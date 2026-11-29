@@ -1,13 +1,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, symlinkSync,unlinkSync} from 'node:fs';
-import {workspaceTemp as tmpdir} from '../test-workspace.mjs';
+import {workspaceTemp} from '../../../scripts/with-workspace-temp.mjs';
 import {join, resolve} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {ACCEPTANCE_IDENTIFIER, verifyAcceptanceDatabasePath, sourceFingerprint,sourceSnapshot,assertSourceUnchanged,prepareTauriManifest} from './acceptance-build.mjs';
 
 test('native database verification rejects normal, sibling, traversal and relative paths', () => {
-  const parent = mkdtempSync(join(tmpdir(), 'gim-acceptance-path-')), root = join(parent, ACCEPTANCE_IDENTIFIER);
+  const parent = mkdtempSync(join(workspaceTemp, 'gim-acceptance-path-')), root = join(parent, ACCEPTANCE_IDENTIFIER);
   try {
     mkdirSync(root); writeFileSync(join(root, 'gim_cache_schema_v1.db'), 'path fixture');
     assert.equal(verifyAcceptanceDatabasePath(join(root, 'gim_cache_schema_v1.db'), root), join(root, 'gim_cache_schema_v1.db'));
@@ -22,13 +22,13 @@ test('native database verification rejects normal, sibling, traversal and relati
     symlinkSync(normal, alias, process.platform === 'win32' ? 'junction' : 'dir');
     assert.throws(() => verifyAcceptanceDatabasePath(join(alias, 'gim_cache_schema_v1.db'), alias), /resolves/);
   } finally {
-    assert.ok(parent.startsWith(join(tmpdir(), 'gim-acceptance-path-')));
+    assert.ok(parent.startsWith(join(workspaceTemp, 'gim-acceptance-path-')));
     rmSync(parent, {recursive: true, force: true});
   }
 });
 
 test('Windows checkout keeps the Tauri manifest stable when the CLI writes LF',()=>{
-  const root=mkdtempSync(join(tmpdir(),'gim-acceptance-eol-'));
+  const root=mkdtempSync(join(workspaceTemp,'gim-acceptance-eol-'));
   const cargo=join(root,'desktop/src-tauri/Cargo.toml');
   try{
     const git=(...args)=>{const result=spawnSync('git',['-C',root,...args],{encoding:'utf8',windowsHide:true});assert.equal(result.status,0,result.stderr);};
@@ -53,13 +53,13 @@ test('Windows checkout keeps the Tauri manifest stable when the CLI writes LF',(
     writeFileSync(cargo,edited.replace('0.2.4','0.2.5'));
     assert.throws(()=>assertSourceUnchanged(before,sourceSnapshot(root)),/Changed files: desktop\/src-tauri\/Cargo\.toml/);
   }finally{
-    assert.ok(root.startsWith(join(tmpdir(),'gim-acceptance-eol-')));
+    assert.ok(root.startsWith(join(workspaceTemp,'gim-acceptance-eol-')));
     rmSync(root,{recursive:true,force:true});
   }
 });
 
 test('source fingerprint includes changed tracked and new source files, excludes ignored build output', () => {
-  const root = mkdtempSync(join(tmpdir(), 'gim-acceptance-source-'));
+  const root = mkdtempSync(join(workspaceTemp, 'gim-acceptance-source-'));
   try {
     assert.equal(spawnSync('git', ['init', '--quiet', root]).status, 0);
     mkdirSync(join(root, 'desktop')); writeFileSync(join(root, '.gitignore'), '*.output\n');
@@ -73,7 +73,7 @@ test('source fingerprint includes changed tracked and new source files, excludes
     writeFileSync(join(root, 'desktop', 'b.output'), 'generated'); assert.equal(sourceFingerprint(root), third);
   } finally {
     // Exact mkdtemp fixture; never a project or application cache directory.
-    assert.ok(root.startsWith(join(tmpdir(), 'gim-acceptance-source-')));
+    assert.ok(root.startsWith(join(workspaceTemp, 'gim-acceptance-source-')));
     rmSync(root, {recursive: true, force: true});
   }
 });

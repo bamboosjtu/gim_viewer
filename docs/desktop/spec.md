@@ -1,8 +1,8 @@
 # 桌面软件规格
 
-GIM Viewer 是面向电网工程模型的本地浏览器，当前运行于 Tauri 2 桌面应用，桌面版本 0.2.5。本页描述桌面端用户可见的行为与能力边界，不覆盖 Android 线路应用；Android 的当前实现与验收边界见[移动端规格](mobile-spec.md)。
+GIM Viewer 是面向电网工程模型的本地浏览器，当前运行于 Tauri 2 桌面应用，桌面版本 0.2.5。本页描述桌面端用户可见的行为与能力边界，不覆盖 Android 线路应用；Android 的当前实现与验收边界见[移动端规格](../app/spec.md)。
 
-布局、视觉样式和 Windows 缩放复核见[桌面端 UI 规范](desktop-ui.md)。
+布局、视觉样式和 Windows 缩放复核见[桌面端 UI 规范](ui.md)。
 
 本页覆盖：
 
@@ -12,7 +12,7 @@ GIM Viewer 是面向电网工程模型的本地浏览器，当前运行于 Tauri
 - 运行边界：工程解析与缓存位于本地；在线底图需要网络服务。
 
 
-变电工程支持第一人称巡视、暂停、对象检查和返回入口。碰撞由来源几何提供，局部近似会显示在视口中。交互和键盘操作见[桌面 UI](desktop-ui.md#第一人称巡视)。
+变电工程支持第一人称巡视、暂停、对象检查和返回入口。碰撞由来源几何提供，局部近似会显示在视口中。交互和键盘操作见[桌面 UI](ui.md#第一人称巡视)。
 
 ## 目录
 
@@ -43,7 +43,7 @@ GIM Viewer 是面向电网工程模型的本地浏览器，当前运行于 Tauri
 缓存只加速读取，不改变源文件：
 
 - 缓存命中不保证全部模型立即可见；IFC 加载和 DEV 几何提交仍有独立进度。
-- 源身份和打开流程见[打开与生命周期](architecture/lifecycle.md)，各缓存域的校验规则见[缓存域](architecture/caches.md)。
+- 源身份和打开流程见[打开与生命周期](../architecture/lifecycle.md)，各缓存域的校验规则见[缓存域](../architecture/caches.md)。
 
 ## 共同交互
 
@@ -70,11 +70,11 @@ GIM Viewer 是面向电网工程模型的本地浏览器，当前运行于 Tauri
 - 树是按工程实体识别结果和业务规则生成的投影，不是原始 CBM/DEV/IFC 文件层级。
 - 工程整体、原始来源、三维表示具有独立身份。
 - 三视图共用搜索和选择，可双向追溯。
-- 规则与边界见[工程实体模型](engineering/README.md)、[三视图](engineering/composition.md)和[表示绑定](architecture/representations.md)。
+- 规则与边界见[工程实体模型](../engineering/README.md)、[三视图](../engineering/composition.md)和[表示绑定](../architecture/representations.md)。
 
 ### 三维视口交互
 
-- 三维视口提供选择、显示、剖切、测量和视角工具。工程模型和附加 IFC 可使用同一套三维工具。操作入口见[三维视口工具](desktop-ui.md#三维视口工具)。
+- 三维视口提供选择、显示、剖切、测量和视角工具。工程模型和附加 IFC 可使用同一套三维工具。操作入口见[三维视口工具](ui.md#三维视口工具)。
 - 自动定位只影响工程树/搜索选择，默认开。
 - 选择模式的三维单击只选择对象，不移动相机。测距模式消耗表面交点，保持原有对象选择。
 - 拖拽超过 5 px 视为相机操作，不触发选择。
@@ -95,7 +95,7 @@ GIM Viewer 是面向电网工程模型的本地浏览器，当前运行于 Tauri
 - “恢复全站”保留用户图层开关。
 - 视角历史在当前工程会话内最多保存 20 个快照，并同时记录可见性筛选；快速移动后可立即返回。
 - 恢复失败时保留历史供重试；重复返回不额外弹出历史；工程切换取消旧返回。
-- 多义来源不自动补关联，边界验收状态见[问题清单 O-05](open-issues.md)。
+- 多义来源不自动补关联，边界验收状态见[问题清单 O-05](../open-issues.md)。
 - 工程切换时清空这些会话状态。
 
 ### 加载与状态
@@ -110,7 +110,7 @@ GIM Viewer 是面向电网工程模型的本地浏览器，当前运行于 Tauri
 - 剩余 IFC 按源大小排序；单个超过 64 MiB 的 IFC 默认仍排到队尾并标注，避免小模型陪它长时间停在“x/y”。
 - 设置面板可开启“跳过 >64 MiB 非关键 IFC”（默认关闭）：开启后超过 64 MiB 的非关键 IFC 不转换，状态栏追加“已跳过 N 个超大 IFC”，来源、连接线源和诊断仍保留，不静默丢弃；未开启时不跳过。
 - 状态栏可暂停自动后台细化，基础表示与连接线任务继续运行；明确请求的精细模型仍可进入优先队列。
-- 取消、精化与跨工程状态已在原生 Release 复核，见[验证·真实桌面复核](validation.md#真实桌面复核)。
+- 取消、精化与跨工程状态已在原生 Release 复核，见[验证·真实桌面复核](../validation.md#真实桌面复核)。
 
 状态栏的索引发布状态：
 
@@ -133,7 +133,7 @@ GIM Viewer 是面向电网工程模型的本地浏览器，当前运行于 Tauri
 
 ### 属性抽屉
 
-- 面板收放、模式差异与焦点行为见[桌面端 UI 规范](desktop-ui.md#导航选择与属性)。
+- 面板收放、模式差异与焦点行为见[桌面端 UI 规范](ui.md#导航选择与属性)。
 - 首屏为对象摘要（名称、类别/类型 · 电压等级 · 所属系统或建筑路径）与不超过 8 行的关键参数（名称/电压/厂家/型号/额定参数/期次），空值与占位符不占行；工程标识默认折叠。
 - 全部原始字段仍保留在“参数/来源”页签并可搜索，技术字段默认折叠。
 - 变电属性以施工、运维可识别的工程整体为单位，显示类别、名称、识别及组成状态。
@@ -242,7 +242,7 @@ GIM Viewer 是面向电网工程模型的本地浏览器，当前运行于 Tauri
 - 状态栏独立显示已处理、已显示、失败数量及当前阶段；悬停查看范围索引、模板编译和缓存等诊断。
 - 处理结束但有失败时明确提示，不能永久停在准备中或冒充成功。
 - 基础表示就绪不等于全类型精确重建；空来源和不支持类型保留明确诊断。
-- 能力边界见 [DEV 几何](architecture/dev-geometry.md)、[XML primitive](schema/xml-primitives.md)和[XML MOD](schema/substation-mod.md)；同 UUID 的 GL 文件仍是可选辅助来源。
+- 能力边界见 [DEV 几何](../architecture/dev-geometry.md)、[XML primitive](../schema/xml-primitives.md)和[XML MOD](../schema/substation-mod.md)；同 UUID 的 GL 文件仍是可选辅助来源。
 
 **几何状态**
 
@@ -261,7 +261,7 @@ GIM Viewer 是面向电网工程模型的本地浏览器，当前运行于 Tauri
 - 存在 SCH/STD/SLD 时加载逻辑模型和单线图；缺失时三维与属性功能继续可用。
 - STD 为 SVG 内容时不生成 STD 电气层级。
 - 单线图通过净化后的 SVG 图像呈现；具有有效关联的 gridId 可参与选择联动。
-- 不能宣称任意对象都能一一关联；格式与内容分型见[逻辑模型](schema/logical-model.md)。
+- 不能宣称任意对象都能一一关联；格式与内容分型见[逻辑模型](../schema/logical-model.md)。
 
 ## 线路工程
 
@@ -276,7 +276,7 @@ GIM Viewer 是面向电网工程模型的本地浏览器，当前运行于 Tauri
 - 支持电力线、房屋、树木、公路、铁路、河流和地下通信电缆。
 - 空属性值仍参与键存在判型；未知/冲突明确保留。
 - 分组标题汇总叶对象类型，原始 CODE 单独保存，不作为分类依据。
-- 桌面继续采用原有 F4 跨越分组及地图关系口径，不改变对象数量；规则见[语义模型](schema/semantic-model.md#线路-cross-被跨越物类型)。
+- 桌面继续采用原有 F4 跨越分组及地图关系口径，不改变对象数量；规则见[语义模型](../schema/semantic-model.md#线路-cross-被跨越物类型)。
 
 塔位与引用：
 
@@ -310,7 +310,7 @@ GIM Viewer 是面向电网工程模型的本地浏览器，当前运行于 Tauri
 
 - 当前导线曲线是二维视觉示意，使用采样近似及缺省值，不能用于工程净空、张力或施工放样。
 - `KVALUE`、挂点和 `MATRIX0` 来源可供审计，不能把现有示意算法宣称为已核验的设计悬链线公式。
-- 四类线路 MOD 与字段边界见[线路 MOD](schema/powerline-mod.md)。
+- 四类线路 MOD 与字段边界见[线路 MOD](../schema/powerline-mod.md)。
 
 ## 能力限制
 
@@ -319,9 +319,9 @@ GIM Viewer 是面向电网工程模型的本地浏览器，当前运行于 Tauri
 - 外部业务插件、坐标核验闭环和独立线路三维仍未实现。
 - 线路底图仅支持 OSM/天地图在线服务与 Canvas 兜底。
 - 完整 Fragments 缓存默认关闭；IFC 浏览 LOD 的独立派生缓存与设备 LOD 派生缓存默认使用，三者的精度与版本契约各自独立。
-- 以上能力的实现边界以本页为准；未关闭缺陷与已接受限制见[问题与限制](open-issues.md)。
+- 以上能力的实现边界以本页为准；未关闭缺陷与已接受限制见[问题与限制](../open-issues.md)。
 
-当前正确性证据范围见[验证](validation.md)，性能声明必须符合[性能测试指南](performance/guide.md)的测量口径。
+当前正确性证据范围见[验证](../validation.md)，性能声明必须符合[性能测试指南](../performance/guide.md)的测量口径。
 
 ### 默认视口与计量
 
@@ -353,16 +353,16 @@ GIM Viewer 是面向电网工程模型的本地浏览器，当前运行于 Tauri
 
 | 文档 | 内容 |
 |---|---|
-| [移动端规格](mobile-spec.md) | Android 线路应用的当前实现与验收边界 |
-| [问题与限制](open-issues.md) | 未关闭缺陷与已接受限制 |
-| [验证](validation.md) | 正确性证据范围、不变量与复核口径 |
-| [性能测试指南](performance/guide.md) | 性能测量口径、测量步骤与本地报告说明 |
-| [工程实体模型](engineering/README.md) | 工程整体、来源与三视图的领域原则 |
-| [工程组成与三视图](engineering/composition.md) | 组成模板、分配规则与来源树 |
-| [表示与绑定](architecture/representations.md) | 来源 occurrence、工程整体与表示的三层身份 |
-| [打开与生命周期](architecture/lifecycle.md) | 源身份、打开决策与会话取消 |
-| [缓存域](architecture/caches.md) | 缓存版本、发布恢复与失效规则 |
-| [DEV 几何运行时](architecture/dev-geometry.md) | DEV/PHM/MOD/STL 编译、放置、LOD 与缓存 |
+| [移动端规格](../app/spec.md) | Android 线路应用的当前实现与验收边界 |
+| [问题与限制](../open-issues.md) | 未关闭缺陷与已接受限制 |
+| [验证](../validation.md) | 正确性证据范围、不变量与复核口径 |
+| [性能测试指南](../performance/guide.md) | 性能测量口径、测量步骤与本地报告说明 |
+| [工程实体模型](../engineering/README.md) | 工程整体、来源与三视图的领域原则 |
+| [工程组成与三视图](../engineering/composition.md) | 组成模板、分配规则与来源树 |
+| [表示与绑定](../architecture/representations.md) | 来源 occurrence、工程整体与表示的三层身份 |
+| [打开与生命周期](../architecture/lifecycle.md) | 源身份、打开决策与会话取消 |
+| [缓存域](../architecture/caches.md) | 缓存版本、发布恢复与失效规则 |
+| [DEV 几何运行时](../architecture/dev-geometry.md) | DEV/PHM/MOD/STL 编译、放置、LOD 与缓存 |
 
 ### 巡视准备与行走
 

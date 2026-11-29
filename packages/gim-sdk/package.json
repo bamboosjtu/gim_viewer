@@ -57,7 +57,7 @@
     "check": "node policy-fingerprints.mjs && tsc -p tsconfig.json && tsc -p tsconfig.test.json",
     "sync:policy": "node policy-fingerprints.mjs --write",
     "build": "npm run check && node build.mjs",
-    "test": "tsc -p tsconfig.test.json && node test-unit.mjs",
+    "test": "tsc -p tsconfig.test.json && node ../../scripts/with-workspace-temp.mjs node_modules/vitest/vitest.mjs run",
     "test:consumer": "node test-consumer.mjs"
   },
   "dependencies": {

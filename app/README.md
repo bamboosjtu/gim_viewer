@@ -1,7 +1,7 @@
 # 线路 GIM Android 应用
 
 基于 Tauri 2、TypeScript、MapLibre 的本地线路查看应用。当前能力、边界和验收见
-[移动端规格](../docs/mobile-spec.md)，界面与响应式布局见[移动端 UI 规范](../docs/mobile-ui.md)。
+[移动端规格](../docs/app/spec.md)，界面与响应式布局见[移动端 UI 规范](../docs/app/ui.md)。
 
 ## 开发与构建
 
@@ -17,7 +17,7 @@ python scripts/prepare-samples.py
 npm run test:sample
 ```
 
-样本准备读取 `demo/line01.gim` 至 `line06.gim`，输出到忽略目录 `output/mobile-samples/`；
+样本准备、前端验收与原生导入验收优先读取 L1 登记的 `demo/lines/line01.gim` 至 `line06.gim`。缺少某一包时从 `demo/` 查找同名文件。预览夹具输出到 `output/mobile-samples/`，
 需要 Python `py7zr`。不覆盖 `demo/`，六包测试缺少输入会失败，不自动跳过。
 浏览器开发模式有本机样本入口，使用 IndexedDB 模拟缓存；正式 Android 构建没有样本入口。
 浏览器预览不能验证 SAF、Android 私有 SQLite 或定位权限。

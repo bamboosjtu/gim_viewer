@@ -3,10 +3,10 @@ import { test } from 'node:test';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { workspaceTemp } from './test-workspace.mjs';
+import { workspaceTemp } from '../../scripts/with-workspace-temp.mjs';
 
 function fixture() {
-  const folder=mkdtempSync(join(workspaceTemp(),'boundary-cli-'));
+  const folder=mkdtempSync(join(workspaceTemp,'boundary-cli-'));
   const files=(relative,content)=>{
     const path=join(folder,relative);
     mkdirSync(dirname(path),{recursive:true});

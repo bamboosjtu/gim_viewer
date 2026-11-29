@@ -74,7 +74,7 @@
 
 以下项目保留为产品后续验收记录，不计入本阶段整改或当前评审关闭条件；进入移动交付阶段时再立项。
 
-以下 3 项是 Android 线路端已知未完成验收项，均未关闭。当前证据与边界见[移动端规格](mobile-spec.md)，证据记录规则见[验证](validation.md)。
+以下 3 项是 Android 线路端已知未完成验收项，均未关闭。当前证据与边界见[移动端规格](app/spec.md)，证据记录规则见[验证](validation.md)。
 
 | ID | 优先级/状态 | 问题 | 下一步与完成条件 |
 |---|---|---|---|
@@ -94,7 +94,7 @@
 
 - [Benchmark CLI](performance/benchmark.md)：生成和判读本地性能报告。
 - [验证](validation.md)：证据分层、自动门禁与真实复核规则。
-- [移动端规格](mobile-spec.md)：Android 当前实现、缓存、隐私与验收口径。
+- [移动端规格](app/spec.md)：Android 当前实现、缓存、隐私与验收口径。
 - [App README](../app/README.md)：Android 开发、构建、签名与存储。
-- [桌面软件规格](software-spec.md)：桌面端用户可见行为与限制。
+- [桌面软件规格](desktop/spec.md)：桌面端用户可见行为与限制。
 - [系统架构](architecture.md)：系统边界、目录归属与运行时主干。

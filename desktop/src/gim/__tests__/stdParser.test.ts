@@ -36,7 +36,11 @@ describe('parseStd', () => {
   });
   it('distinguishes malformed, empty and unsupported documents',()=>{
     expect(parseStd('<STD>','bad.std')).toMatchObject({status:'failed',diagnostics:[{code:'invalid-xml',path:'bad.std'}]});
-    expect(parseStd('')).toMatchObject({status:'empty',diagnostics:[]});
+    const empty = parseStd('');
+    expect(empty.version).toBe('');
+    expect(empty.substation).toBeNull();
+    expect(empty.gridIdIndex.size).toBe(0);
+    expect(empty).toMatchObject({status:'empty',diagnostics:[]});
     expect(parseStd('<OTHER/>')).toMatchObject({status:'unsupported'});
     expect(parseStd('<STD/>')).toMatchObject({status:'empty'});
   });
@@ -120,12 +124,6 @@ describe('parseStd', () => {
     expect(doc.gridIdIndex.get('A0ATA*240GFA*001')!.tag).toBe('ConductingEquipment');
   });
 
-  it('空文本返回空文档', () => {
-    const doc = parseStd('');
-    expect(doc.version).toBe('');
-    expect(doc.substation).toBeNull();
-    expect(doc.gridIdIndex.size).toBe(0);
-  });
 
   it('非 XML 文本返回空文档', () => {
     const doc = parseStd('not xml at all');

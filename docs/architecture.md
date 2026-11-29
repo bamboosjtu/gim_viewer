@@ -20,7 +20,9 @@
 | `packages/gim-sdk/` | GIM 格式 Parser、来源、领域语义、独立物理目录、表示绑定与只读投影；自有测试和目录配置 |
 | `packages/powerline-core/`、`packages/measurement-core/`、`packages/plugin-api/` | 跨端纯线路核心、无平台依赖的测量协议、插件接口 |
 | `packages/contracts-native/`、`packages/gim-primitives/` | 原生 v1 TypeScript 契约、结构化错误和通用格式原语 |
-| `crates/`、`contracts/` | 原生共享解压与 Android 导入插件；跨语言资源限制契约 |
+| `packages/validate-core/` | 规则目录、适用性、局部证据和判定。[规则执行](../packages/validate-core/README.md) |
+| `packages/validate-cli/`、`crates/gim-archive-reader/` | 离线工程适配、归档读取进程与报告输出。[CLI](../packages/validate-cli/README.md) |
+| `crates/gim-native-core/`、`crates/tauri-plugin-gim-import/`、`contracts/` | 共享解压、Android 导入和跨端契约，包含桌面与 CLI 共同消费的报告 Schema |
 | `tools/` | 独立 Python 工具；其 QtWebEngine 页面不属于桌面或 Android 前端 |
 | `docs/`、`research/` | 当前契约与待复核研究；研究结论不能直接充当产品事实 |
 | `tmp/`、`output/`、`demo/` | 忽略的本地暂存、报告与自备工程样本；不进入发布包 |

@@ -9,7 +9,7 @@
   ],
   "scripts": {
     "build": "node build.mjs",
-    "test": "npm run build && node ../../desktop/scripts/with-workspace-temp.mjs --test"
+    "test": "npm run build && node ../../scripts/with-workspace-temp.mjs --test"
   },
   "devDependencies": {
     "@gim/gim-sdk": "file:../gim-sdk",

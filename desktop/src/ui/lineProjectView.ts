@@ -854,7 +854,7 @@ export function renderLineProjectPanels(
   // 5. 主视口：渲染线路地图（隐藏变电 Three canvas，避免透明瓦片透出网格）
   setStationCanvasVisible(false);
 
-  // 共性 UI 契约：状态栏右侧工程统计（docs/software-spec.md）
+  // 共性 UI 契约：状态栏右侧工程统计（docs/desktop/spec.md）
   setStatusRight(
     `${mapData.stats.towerTotal} 杆塔 · ${mapData.wires.length} 导线段 · ${mapData.crosses.length} 跨越物`,
   );

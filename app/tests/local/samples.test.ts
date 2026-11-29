@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { buildPowerlineProject, buildTowerPreview } from '@gim/powerline-core';
@@ -17,7 +17,9 @@ const crossFamilies = [
 describe('six source package mobile contracts (required, never skipped)', () => {
   for (let i = 1; i <= 6; i++) it(`line0${i} has complete unique objects, sources, tree and cache equivalence`, () => {
     const sid = `line0${i}`;
-    const header = parseProjectHeader(readFileSync(resolve(`../demo/${sid}.gim`)).subarray(0,784));
+    const path = resolve(`../demo/lines/${sid}.gim`);
+    const source = readFileSync(existsSync(path) ? path : resolve(`../demo/${sid}.gim`));
+    const header = parseProjectHeader(source.subarray(0,784));
     expect(header.layout).toBe('在册分段头部布局');
     expect(header.fields.find(f => f.label === '工程名称')?.value).toBeTruthy();
     expect(header.fields.find(f => f.label === '导出软件')?.encoding).toBe('UTF-8');
@@ -43,7 +45,7 @@ describe('six source package mobile contracts (required, never skipped)', () => 
     const previewTower = project.objects.find(o => o.previewRef); expect(previewTower).toBeDefined();
     const text = input.files.find((f: { path: string }) => f.path === previewTower!.previewRef)?.text;
     expect(buildTowerPreview(text, previewTower!.previewRef!).segments.length).toBeGreaterThan(0);
-    expect(createHash('sha256').update(readFileSync(resolve(`../demo/${sid}.gim`))).digest('hex')).toBe(input.identity.sha256.toLowerCase());
+    expect(createHash('sha256').update(source).digest('hex')).toBe(input.identity.sha256.toLowerCase());
     // Every source R in the registered HNum corpus has resolvable endpoints. Checking only the
     // first tower or a nonempty preview misses a detached head in trailing-R layouts.
     for (const file of input.files.filter((f: { text: string }) => /^HNum\s*,/im.test(f.text))) {

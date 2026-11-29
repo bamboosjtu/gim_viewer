@@ -18,7 +18,7 @@
  * 缓存以源身份、DEV 路径和表示级别为键，见 device-lod 模板存储。
  * 版本化：通过 GEOMETRY_CACHE_VERSION 失效
  *
- * 关联文档：docs/architecture/dev-geometry.md、docs/software-spec.md
+ * 关联文档：docs/architecture/dev-geometry.md、docs/desktop/spec.md
  */
 
 import * as THREE from 'three';

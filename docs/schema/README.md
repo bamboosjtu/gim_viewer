@@ -15,7 +15,7 @@
 | [线路文本 MOD](powerline-mod.md) | 四类 grammar、WIRE/挂点与当前示意曲线 |
 | [逻辑模型](logical-model.md) | SCH、STD 内容变体、SLD 与关联 |
 
-工程实体和目录是软件领域规则，不是 GIM 格式：见[工程实体模型](../engineering/README.md)与[目录](../engineering/catalogs/README.md)。用户行为见[桌面规格](../software-spec.md)，内部机制见[架构](../architecture.md)。
+工程实体和目录是软件领域规则，不是 GIM 格式：见[工程实体模型](../engineering/README.md)与[目录](../engineering/catalogs/README.md)。用户行为见[桌面规格](../desktop/spec.md)，内部机制见[架构](../architecture.md)。
 
 ## 复核顺序
 

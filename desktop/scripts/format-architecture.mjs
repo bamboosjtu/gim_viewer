@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 // The same bounded adoption scope drives Prettier and type-checked ESLint.
 export const architectureModules = [
+  '../scripts/with-workspace-temp.mjs',
   '../packages/validate-cli/src/adapters/lineDelivery.js',
   '../packages/validate-cli/src/adapters/lineWireAttributes.js',
   '../packages/validate-cli/src/adapters/linePhysicalTemplates.js',
@@ -627,6 +628,7 @@ export const typescriptSourceRoots = [
   'packages/gim-primitives/src',
 ];
 const sourceRoots = [
+  'scripts',
   ...typescriptSourceRoots,
   'desktop/scripts',
   'app/scripts',

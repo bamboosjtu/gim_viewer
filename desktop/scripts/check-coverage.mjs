@@ -3,12 +3,12 @@ import { fileURLToPath } from 'node:url';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { createRequire } from 'node:module';
-import { workspaceTemp } from './test-workspace.mjs';
+import { workspaceTemp } from '../../scripts/with-workspace-temp.mjs';
 const require = createRequire(import.meta.url),
   { createCoverageMap } = require('istanbul-lib-coverage');
 const desktop = fileURLToPath(new URL('..', import.meta.url)),
   repo = resolve(desktop, '..'),
-  temp = workspaceTemp();
+  temp = workspaceTemp;
 const env = { ...process.env, TEMP: temp, TMP: temp, TMPDIR: temp };
 const domainThreshold = { statements: 90, lines: 90, functions: 90, branches: 80 };
 const mergedThresholds = {

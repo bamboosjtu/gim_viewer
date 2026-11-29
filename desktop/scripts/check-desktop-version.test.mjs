@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
-import {workspaceTemp as tmpdir} from './test-workspace.mjs';
+import {workspaceTemp} from '../../scripts/with-workspace-temp.mjs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { checkDesktopVersion, validateDesktopVersions, validateTauriRuntimeVersions } from './check-desktop-version.mjs';
 
@@ -26,7 +26,7 @@ test('allows Tauri patch differences and rejects an incompatible locked or insta
 });
 
 test('resolves release metadata from the desktop root, independently of current working directory', () => {
-  const tempRoot = resolve(tmpdir()), root = mkdtempSync(join(tempRoot, 'gim-version-test-'));
+  const tempRoot = resolve(workspaceTemp), root = mkdtempSync(join(tempRoot, 'gim-version-test-'));
   try {
     mkdirSync(join(root, 'src-tauri'));
     writeFileSync(join(root, 'package.json'), JSON.stringify({ version: '9.8.7' }));

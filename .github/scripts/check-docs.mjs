@@ -4,7 +4,17 @@ import { dirname, resolve } from "node:path";
 
 const files = execFileSync(
   "git",
-  ["ls-files", "-z", "README.md", "AGENTS.md", "docs/**/*.md", "docs/*.md"],
+  [
+    "ls-files",
+    "-z",
+    "README.md",
+    "AGENTS.md",
+    "docs/**/*.md",
+    "docs/*.md",
+    "app/README.md",
+    "packages/*/README.md",
+    "packages/validate-core/review/README.md",
+  ],
   { encoding: "utf8" },
 )
   .split("\0")

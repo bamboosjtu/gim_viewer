@@ -110,7 +110,7 @@ KVALUE、导线材料与局部矩阵的完整工程含义尚未形成可验收�
 它属于视觉示意，不能用于净空、张力或施工放样。
 原属性长度、地理端点直线长度、采样曲线长度和回路里程必须分列。
 
-当前地图行为见 [软件规格](../software-spec.md)，原 F2 长度见
+当前地图行为见 [软件规格](../desktop/spec.md)，原 F2 长度见
 [台账](sample-corpus.md)；公式、词法与预览的未覆盖范围以本文件的能力边界说明为准。
 
 ## 相关文档
@@ -119,7 +119,7 @@ KVALUE、导线材料与局部矩阵的完整工程含义尚未形成可验收�
 - [线路与移动端](../architecture/line-mobile.md)
 - [几何模型](geometry-model.md)
 - [样本台账](sample-corpus.md)
-- [桌面软件规格](../software-spec.md)
+- [桌面软件规格](../desktop/spec.md)
 
 ### 已选装配
 

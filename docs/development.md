@@ -120,7 +120,7 @@ Python 工具位于 `tools/`，各自维护 `.venv` 与打包配置；构建、�
 ## 工作区与临时目录
 
 - 测试与验证的临时输入、缓存、子进程 `TEMP/TMP/TMPDIR` 必须位于工作区 `tmp/`；权威 Benchmark 结果和 Trace/Profile 也保存在 `tmp/gim-bench/`，`output/` 默认写入匿名派生视图（显式非匿名 survey 例外）。
-- 不读取、写入或清理系统目录作为测试数据；Node 测试入口通过 `scripts/with-workspace-temp.mjs` 设置临时目录。
+- 不读取、写入或清理系统目录作为测试数据；Node 测试入口通过 `../scripts/with-workspace-temp.mjs` 设置临时目录。
 - `demo/` 是开发者自备模型目录，不进入 Git；基础功能样本使用 [`desktop/local-tests/mini-samples.example.json`](../desktop/local-tests/mini-samples.example.json)，缺样本明确跳过。
 - 性能样本按形成目的登记在 [`benchmarks/l0/`、`l1/`、`l2/`](../benchmarks/README.md)，GIM 文件不随仓库分发。
 - 样本缺失导致的 skip 不是通过；本地 Benchmark 报告只代表所记录的构建、样本和运行环境。
@@ -157,7 +157,7 @@ Markdown 文档不作为 CI 测试输入；事实正确性仍需对照源码和�
 - [性能测试指南](performance/guide.md)：单机验收的 测量口径与步骤。
 - [文档首页](README.md)：文档地图、写作约定与单一权威表。
 
-仅核对来源按需输入的真实 Worker 协议时，可在 desktop/ 执行 `node scripts/with-workspace-temp.mjs scripts/engineering/check-worker-browser.mjs "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" 14358 source-input`。使用自有无头浏览器及内存 DTO，检查批量输入、物理/语义复用及测量控制消息，不读取工程样本或执行性能验收；结果在 output/log/source-input-browser.json。
+仅核对来源按需输入的真实 Worker 协议时，可在 desktop/ 执行 `node ../scripts/with-workspace-temp.mjs scripts/engineering/check-worker-browser.mjs "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" 14358 source-input`。使用自有无头浏览器及内存 DTO，检查批量输入、物理/语义复用及测量控制消息，不读取工程样本或执行性能验收；结果在 output/log/source-input-browser.json。
 
 格式与 recommended type-checked ESLint 的接入列表共用 `scripts/format-architecture.mjs`，推荐规则按模块逐步接入。Git 签出和编辑器默认使用 CRLF，Prettier 使用相同约定。Tauri 会将桌面 `Cargo.toml` 重写为 LF，Android 的 `gradlew` 在 Linux 执行，这两个文件固定使用 LF。Blender 快照对归一化的源码内容计算摘要。
 

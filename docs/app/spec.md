@@ -3,11 +3,11 @@
 本页维护 `app/` Android 输电线路查看应用的当前实现、数据与缓存契约、隐私边界和验收口径；不覆盖桌面端行为、构建环境细节或性能实测记录。当前版本 `0.1.6 Preview`，以 `app/package.json` 为准。
 
 - 实现：Tauri 2、TypeScript/Vite 与 MapLibre。
-- 界面结构、触控与布局见[移动端 UI 规范](mobile-ui.md)。
+- 界面结构、触控与布局见[移动端 UI 规范](ui.md)。
 - 平台基线：minSdk 29、targetSdk 36。
-- 构建方法：[App README](../app/README.md)。
-- 验收条件：[验证](validation.md#移动端验证)。
-- 未关闭缺陷：[问题与限制](open-issues.md)；移动端遗留项见[移动端验收与遗留问题](open-issues.md#移动端验收与遗留问题)。
+- 构建方法：[App README](../../app/README.md)。
+- 验收条件：[验证](../validation.md#移动端验证)。
+- 未关闭缺陷：[问题与限制](../open-issues.md)；移动端遗留项见[移动端验收与遗留问题](../open-issues.md#移动端验收与遗留问题)。
 
 ## 目录
 
@@ -29,12 +29,12 @@
 | 详情与来源 | 概览、原始属性、关系、按需单文件来源；工程根节点显示源 GIM 头部元信息与字节/编码证据；源长度与几何估算分别展示，原始 FAM 行与键保留 |
 | 杆塔预览 | 按需 HNum Worker 解析；全文件唯一点号支持跨 Body 尾部杆件，重复点号保持 Body 隔离；X/Z 等比例 SVG、拖动缩放重置，按 SHA/MOD/预览版本缓存；无数据明确降级 |
 | 定位 | 用户主动点击、中文说明与前台权限后读取一次系统位置；支持精确/近似权限，15 秒超时，离开前台取消；精度、时间、目标塔水平直线距离；位置仅保留在当前会话 |
-| 响应式与沉浸地图 | 工程树、详情与地图随可用窗口调整，支持 Android 安全区和沉浸模式。布局和触控规则见[移动端 UI 规范](mobile-ui.md)。 |
+| 响应式与沉浸地图 | 工程树、详情与地图随可用窗口调整，支持 Android 安全区和沉浸模式。布局和触控规则见[移动端 UI 规范](ui.md)。 |
 | 外部扩展 | 中立 Plugin API 和 Host 注册/取消/dispose；当前没有实际外部 provider 或 DCP 接入 |
 
 ## 数据与缓存契约
 
-本节按面板、语义投影、缓存恢复和输入限额分组；缓存版本只在[缓存域](architecture/caches.md)维护。
+本节按面板、语义投影、缓存恢复和输入限额分组；缓存版本只在[缓存域](../architecture/caches.md)维护。
 
 ### 工程根节点头部
 
@@ -56,7 +56,7 @@
 - 空值不丢键，未命中/多类型命中保留未知/冲突。
 - 类型及分型字段同时用于普通概览和沉浸浮层，原始业务码单列；类型筛选支持七类及未分类。
 - 电压等级、车道数和通航标志等保留源值，名称中的电压另注来源。
-- 规则见[语义模型](schema/semantic-model.md#线路-cross-被跨越物类型)，六包叶对象分布见[台账](schema/sample-corpus.md#六线路-cross-叶对象分类)。
+- 规则见[语义模型](../schema/semantic-model.md#线路-cross-被跨越物类型)，六包叶对象分布见[台账](../schema/sample-corpus.md#六线路-cross-叶对象分类)。
 - 移动语义契约升级时，从已有私有源和 entries 重建投影，无需手动重新导入；工程身份、预览和用户配置保留。
 
 ### 属性投影
@@ -67,7 +67,7 @@
 
 ### 缓存与恢复
 
-- 缓存身份包含 SHA、大小及 parser 契约，HNum 预览使用独立契约；有效版本集中维护于[缓存域](architecture/caches.md)。
+- 缓存身份包含 SHA、大小及 parser 契约，HNum 预览使用独立契约；有效版本集中维护于[缓存域](../architecture/caches.md)。
 - 版本变动不修改桌面 parser 标记。
 - 原生 SQLite 保存文本 entries、语义 JSON 与预览 JSON，事务提交后才设置完成标记。
 - 启动清理未完成导入；“我的工程”只列已完成工程。
@@ -132,7 +132,7 @@ filesDir/projects/<sha256>/
 
 ## 验证口径
 
-以下记录当前已取得的移动端证据、覆盖范围和不能替代的验收项；命令与完整门禁见[验证](validation.md#移动端验证)。
+以下记录当前已取得的移动端证据、覆盖范围和不能替代的验收项；命令与完整门禁见[验证](../validation.md#移动端验证)。
 
 ### 自动化与语义
 
@@ -157,12 +157,12 @@ filesDir/projects/<sha256>/
 - 浏览器、Windows 原生测试和 Android 模拟器时间不能证明 X Fold5 冷/暖达标。
 - 模拟器分阶段冷/暖记录用于定位瓶颈；当前没有 X Fold5 多次运行、完整响应监测和内存验收结果。
 - Release APK 使用内部测试证书签名，不等于正式发布签名。
-- 具体测试方法见[验证](validation.md#移动端验证)，剩余设备与错误路径见[问题与限制](open-issues.md#移动端验收与遗留问题)。
+- 具体测试方法见[验证](../validation.md#移动端验证)，剩余设备与错误路径见[问题与限制](../open-issues.md#移动端验收与遗留问题)。
 
 ## 相关文档
 
-- [验证](validation.md)：移动端门禁、证据边界与记录规则。
-- [问题与限制](open-issues.md#移动端验收与遗留问题)：移动端未完成验收项与已接受限制。
-- [线路与移动端](architecture/line-mobile.md)：线路运行时、共享 core 与 Android 边界。
-- [App README](../app/README.md)：开发、构建、签名与存储说明。
-- [缓存域](architecture/caches.md)：缓存版本、失效与恢复规则。
+- [验证](../validation.md)：移动端门禁、证据边界与记录规则。
+- [问题与限制](../open-issues.md#移动端验收与遗留问题)：移动端未完成验收项与已接受限制。
+- [线路与移动端](../architecture/line-mobile.md)：线路运行时、共享 core 与 Android 边界。
+- [App README](../../app/README.md)：开发、构建、签名与存储说明。
+- [缓存域](../architecture/caches.md)：缓存版本、失效与恢复规则。

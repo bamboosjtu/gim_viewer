@@ -60,7 +60,7 @@ Windows 也可在 `desktop/` 手动执行 `powershell -ExecutionPolicy Bypass -F
 
 末尾先列首次响应 `firstResponseMs`、首次几何 `firstGeometryMs`、基础几何齐备 `allGeometryReadyMs` 和完全结算 `settledMs`。有分轨观测的工程类型另列 DEV 和 IFC 各自的首绘提交与基础结算范围，沿用同一电压等级和冷暖分组。终端表格以秒为单位，各项采用“最短 - 最长”，按中文显示宽度补齐并将数字右对齐。范围只取 PASS/PARTIAL 项已有的有限非负观测，缺失项显示 `-`。变电电压优先使用报告中的 `voltageKv`，其次识别文件名电压前缀，无法识别的单列“未标注”。该范围只是本轮样本描述，不作为自动性能回退判断。
 
-已有报告无需重跑工程，可在 `desktop/` 执行 `node scripts/with-workspace-temp.mjs scripts/benchmarks/survey-summary.mjs --substation <变电results.json> --line <线路results.json> --substation <通用设计results.json>` 生成同样的终端汇总；各报告须为同一构建已完成的批次。
+已有报告无需重跑工程，可在 `desktop/` 执行 `node ../scripts/with-workspace-temp.mjs scripts/benchmarks/survey-summary.mjs --substation <变电results.json> --line <线路results.json> --substation <通用设计results.json>` 生成同样的终端汇总；各报告须为同一构建已完成的批次。
 
 ## 子命令一览
 

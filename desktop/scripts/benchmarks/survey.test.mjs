@@ -105,8 +105,8 @@ for(const partialExport of [false,true])test(`survey recovers interrupted L0 (${
   const root=mkdtempSync(join(parent,'interrupted-')),desktop=join(root,'desktop'),scripts=join(desktop,'scripts');
   mkdirSync(join(scripts,'benchmarks'),{recursive:true});
   copyFileSync(resolve('run-bench-survey.ps1'),join(desktop,'run-bench-survey.ps1'));
-  copyFileSync(resolve('scripts/with-workspace-temp.mjs'),join(scripts,'with-workspace-temp.mjs'));
-  copyFileSync(resolve('scripts/test-workspace.mjs'),join(scripts,'test-workspace.mjs'));
+  const sharedScripts=join(root,'scripts');mkdirSync(sharedScripts,{recursive:true});
+  copyFileSync(resolve('../scripts/with-workspace-temp.mjs'),join(sharedScripts,'with-workspace-temp.mjs'));
   const manifest=join(root,'acceptance-build.json'),record=join(root,'recovery.json');writeFileSync(manifest,'{}');
   writeFileSync(join(scripts,'benchmarks/cli.mjs'),`import{writeFileSync}from'node:fs';import{join}from'node:path';
 const args=process.argv.slice(2),out=args[args.indexOf('--output')+1];

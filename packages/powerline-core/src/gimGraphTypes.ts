@@ -3,8 +3,6 @@
  *
  * 与变电工程的 CbmNode 不同，GimGraph 统一覆盖线路工程的所有引用类型：
  * CBM/DEV/FAM/PHM/MOD/STL/WIRE/IFC，并保留 rawRefs 用于后续三维渲染挂点。
- *
- * 依据 docs/software-spec.md：线路工程无 IFC，使用 Cbm/Dev/Mod/Phm 目录。
  */
 
 type GimProjectType = "substation" | "transmission_line" | "hybrid" | "unknown";

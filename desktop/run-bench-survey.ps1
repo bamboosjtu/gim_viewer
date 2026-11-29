@@ -146,7 +146,7 @@ try {
                     $recoveryPreference = $ErrorActionPreference
                     try {
                         $ErrorActionPreference = 'Continue'
-                        & node (Join-Path $PSScriptRoot 'scripts/with-workspace-temp.mjs') (Join-Path $PSScriptRoot 'scripts/benchmarks/cli.mjs') recover-batch --output $outputPath 2>&1 | ForEach-Object {
+                        & node (Join-Path $PSScriptRoot '../scripts/with-workspace-temp.mjs') (Join-Path $PSScriptRoot 'scripts/benchmarks/cli.mjs') recover-batch --output $outputPath 2>&1 | ForEach-Object {
                             Write-Host $_
                             [string]$_ | Add-Content -LiteralPath $batchLog -Encoding UTF8 -ErrorAction Continue
                         }
@@ -207,7 +207,7 @@ try {
 
     Write-Host "`n=== Benchmark survey completed; summary follows ===" -ForegroundColor Cyan
     foreach ($group in $requestedGroups) { Write-Host "$group output: ../output/$group-survey-$outputTag" }
-    & node (Join-Path $PSScriptRoot 'scripts/with-workspace-temp.mjs') (Join-Path $PSScriptRoot 'scripts/benchmarks/survey-summary.mjs') @summaryArgs
+    & node (Join-Path $PSScriptRoot '../scripts/with-workspace-temp.mjs') (Join-Path $PSScriptRoot 'scripts/benchmarks/survey-summary.mjs') @summaryArgs
     if ($LASTEXITCODE -ne 0) { throw 'Unable to summarize the completed benchmark reports.' }
     exit 0
 }

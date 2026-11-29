@@ -124,5 +124,5 @@
 - [工程实体运行时](engineering-runtime.md)
 - [IFC 运行时](ifc-runtime.md)
 - [工程实体模型](../engineering/README.md)
-- [桌面软件规格](../software-spec.md)
+- [桌面软件规格](../desktop/spec.md)
 - [验证](../validation.md)

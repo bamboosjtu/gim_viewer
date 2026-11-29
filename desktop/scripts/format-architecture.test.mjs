@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, unlinkSync } from 
 import { dirname, join, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { workspaceTemp } from './test-workspace.mjs';
+import { workspaceTemp } from '../../scripts/with-workspace-temp.mjs';
 import { changedProductionSources, formattedArchitectureModules, unadoptedProductionSources } from './format-architecture.mjs';
 import { changedRustSources } from './check-rust.mjs';
 
@@ -35,7 +35,7 @@ test('changed frontend and project scripts must join the shared list', () => {
 });
 
 function gitFixture(autocrlf = 'true') {
-  const folder = mkdtempSync(join(workspaceTemp(), 'windows-format-'));
+  const folder = mkdtempSync(join(workspaceTemp, 'windows-format-'));
   const git = (...args) => {
     const result = spawnSync('git', ['-c', `core.autocrlf=${autocrlf}`, ...args], {
       cwd: folder, encoding: 'utf8', windowsHide: true, env: process.env,

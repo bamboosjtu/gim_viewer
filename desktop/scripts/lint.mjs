@@ -1,12 +1,12 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { workspaceTemp } from './test-workspace.mjs';
+import { workspaceTemp } from '../../scripts/with-workspace-temp.mjs';
 import {
   architectureModules,
   scriptTestFiles,
   typescriptSourceRoots,
 } from './format-architecture.mjs';
-const temp = workspaceTemp();
+const temp = workspaceTemp;
 const child = spawnSync(
   process.execPath,
   [

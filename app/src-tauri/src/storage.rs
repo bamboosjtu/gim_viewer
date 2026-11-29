@@ -1198,14 +1198,20 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
     #[test]
-    #[ignore = "Requires demo/line01.gim through line06.gim; run explicitly for the mobile release gate"]
+    #[ignore = "Requires the six local line GIM samples; run explicitly for the mobile release gate"]
     fn six_native_imports_deduplicate_and_remove_all_artifacts() {
         let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let root = repo.join("output/mobile-native-verification");
         fs::create_dir_all(&root).unwrap();
         clean_imports(&root).unwrap();
         for i in 1..=6 {
-            let source = repo.join(format!("demo/line{:02}.gim", i));
+            let name = format!("line{i:02}.gim");
+            let registered = repo.join("demo/lines").join(&name);
+            let source = if registered.is_file() {
+                registered
+            } else {
+                repo.join("demo").join(&name)
+            };
             assert!(source.is_file());
             let mut f = fs::File::open(&source).unwrap();
             let mut hasher = Sha256::new();

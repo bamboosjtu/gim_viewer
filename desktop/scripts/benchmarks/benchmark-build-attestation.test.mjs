@@ -2,11 +2,11 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdirSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {workspaceTemp} from '../test-workspace.mjs';
+import {workspaceTemp} from '../../../scripts/with-workspace-temp.mjs';
 import {assertBenchmarkFrontend,assertBenchmarkExecutable} from './benchmark-build-attestation.mjs';
 
 test('benchmark build attestation rejects a normal frontend and an executable with stale assets',()=>{
-  const root=mkdtempSync(join(workspaceTemp(),'benchmark-build-attestation-'));
+  const root=mkdtempSync(join(workspaceTemp,'benchmark-build-attestation-'));
   try{
     const assets=join(root,'dist','assets');mkdirSync(assets,{recursive:true});
     writeFileSync(join(assets,'index-normal.js'),'ordinary frontend');

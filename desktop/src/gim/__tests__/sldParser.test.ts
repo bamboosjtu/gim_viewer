@@ -31,7 +31,11 @@ const SAMPLE_SLD = `<?xml version="1.0" encoding="utf-8"?>
 describe('parseSld', () => {
   it('distinguishes malformed, empty and unsupported documents',()=>{
     expect(parseSld('<svg>','bad.sld')).toMatchObject({status:'failed',diagnostics:[{code:'invalid-xml',path:'bad.sld'}]});
-    expect(parseSld('')).toMatchObject({status:'empty',diagnostics:[]});
+    const empty = parseSld('');
+    expect(empty.version).toBe('');
+    expect(empty.groups).toHaveLength(0);
+    expect(empty.symbols.size).toBe(0);
+    expect(empty).toMatchObject({status:'empty',diagnostics:[]});
     expect(parseSld('<OTHER/>')).toMatchObject({status:'unsupported'});
     expect(parseSld('<svg/>')).toMatchObject({status:'empty'});
   });
@@ -104,12 +108,6 @@ describe('parseSld', () => {
     expect(doc.gridIdIndex.has('A0ATA*240GFA*001')).toBe(true);
   });
 
-  it('空文本返回空文档', () => {
-    const doc = parseSld('');
-    expect(doc.version).toBe('');
-    expect(doc.groups).toHaveLength(0);
-    expect(doc.symbols.size).toBe(0);
-  });
 
   it('非 SVG 文本返回空文档', () => {
     const doc = parseSld('not svg');
