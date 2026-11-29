@@ -3,6 +3,10 @@ import { fileURLToPath } from 'node:url';
 
 // The same bounded adoption scope drives Prettier and type-checked ESLint.
 export const architectureModules = [
+  '../packages/validate-core/src/index.js',
+  '../packages/validate-core/src/catalog.js',
+  '../packages/validate-core/src/checks.js',
+  '../packages/validate-core/src/applicability.js',
   'src/services/presentation/viewerToolBinding.ts',
   'src/services/selection/viewerToolFilters.ts',
   'src/shared/deviceRuntime.ts',
@@ -565,7 +569,7 @@ export const architectureModules = [
 ];
 export const formattedArchitectureModules = [...architectureModules];
 export const scriptTestFiles =
-  '{desktop/scripts,app/scripts,.github/scripts,contracts,packages/gim-sdk,packages/measurement-core,packages/powerline-core,packages/contracts-native,packages/gim-primitives}/**/*.{test,spec}.{js,mjs,cjs}';
+  '{desktop/scripts,app/scripts,.github/scripts,contracts,packages/gim-sdk,packages/measurement-core,packages/powerline-core,packages/contracts-native,packages/gim-primitives,packages/validate-core/src}/**/*.{test,spec}.{js,mjs,cjs}';
 
 export const typescriptSourceRoots = [
   'desktop/src',
@@ -585,6 +589,7 @@ const sourceRoots = [
   'packages/gim-sdk',
   'packages/measurement-core',
   'packages/powerline-core',
+  'packages/validate-core',
   'contracts',
 ];
 const adoptedPaths = new Set(

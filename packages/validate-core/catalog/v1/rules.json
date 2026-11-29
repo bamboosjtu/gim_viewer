@@ -1,0 +1,515 @@
+{
+  "version": "v1",
+  "rules": [
+    {
+      "ruleId": "substation.transformer.projectName.present",
+      "edition": "2023",
+      "discipline": "substation",
+      "entityTypeId": "equipment:oilimmersedtransformer",
+      "targetLevel": "instance",
+      "dimension": "attribute",
+      "item": "工程中名称",
+      "key": "工程中名称",
+      "check": "present",
+      "requirement": "recommended",
+      "expected": "工程中名称宜填写",
+      "sourceMarks": {
+        "generic": "√",
+        "product": "√",
+        "frozen": "无此列",
+        "required": "√",
+        "component": "无此列"
+      },
+      "applicability": {
+        "stages": [
+          "preliminary",
+          "construction",
+          "as-built"
+        ],
+        "modelTypes": [
+          "generic",
+          "product"
+        ],
+        "deliveryItem": "substation.equipment",
+        "conditions": []
+      },
+      "evidenceRequired": {
+        "section": "工程属性",
+        "fact": "present",
+        "carriers": [
+          "FAM",
+          "IFC"
+        ]
+      },
+      "sourceRef": {
+        "standard": "Q/GDW 11810.1—2023",
+        "table": "3",
+        "workbook": "GIM实体属性细度表.xlsx",
+        "sheet": "油浸式变压器",
+        "row": 59,
+        "pdfPage": 10
+      },
+      "reviewStatus": "verified",
+      "reviewNote": "表3勾选列与表注“宜填写”同时保留，缺值提示复核。",
+      "examples": [
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": "示例主变"
+          },
+          "expected": "PASS"
+        },
+        {
+          "observation": {
+            "state": "missing",
+            "complete": true
+          },
+          "expected": "NEEDS_REVIEW"
+        }
+      ]
+    },
+    {
+      "ruleId": "substation.transformer.model.whenProvided",
+      "edition": "2023",
+      "discipline": "substation",
+      "entityTypeId": "equipment:oilimmersedtransformer",
+      "targetLevel": "instance",
+      "dimension": "attribute",
+      "item": "设备型号",
+      "key": "设备型号",
+      "check": "present",
+      "requirement": "optional",
+      "expected": "产品模型填写时保留设备型号",
+      "sourceMarks": {
+        "generic": "—",
+        "product": "√",
+        "frozen": "√",
+        "required": "无此列",
+        "component": "无此列"
+      },
+      "applicability": {
+        "stages": [
+          "preliminary",
+          "construction",
+          "as-built"
+        ],
+        "modelTypes": [
+          "product"
+        ],
+        "deliveryItem": "substation.equipment",
+        "conditions": []
+      },
+      "evidenceRequired": {
+        "section": "技术属性",
+        "fact": "present",
+        "carriers": [
+          "FAM",
+          "IFC"
+        ]
+      },
+      "sourceRef": {
+        "standard": "Q/GDW 11810.1—2023",
+        "table": "B.2",
+        "workbook": "GIM实体属性细度表.xlsx",
+        "sheet": "油浸式变压器",
+        "row": 6,
+        "pdfPage": 22
+      },
+      "reviewStatus": "verified",
+      "reviewNote": "冻结标记不作为字段必填依据。",
+      "examples": [
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": "T"
+          },
+          "expected": "PASS"
+        },
+        {
+          "observation": {
+            "state": "missing",
+            "complete": true
+          },
+          "expected": "NOT_APPLICABLE"
+        }
+      ]
+    },
+    {
+      "ruleId": "substation.transformer.oilPipe.represented",
+      "edition": "2023",
+      "discipline": "substation",
+      "entityTypeId": "equipment:oilimmersedtransformer",
+      "targetLevel": "instance",
+      "dimension": "geometry",
+      "item": "主要油管",
+      "key": "主要油管",
+      "check": "representation",
+      "requirement": "required",
+      "expected": "源表示能示意主要油管",
+      "sourceMarks": {
+        "generic": "√",
+        "product": "√",
+        "frozen": "无此列",
+        "required": "无此列",
+        "component": "—"
+      },
+      "applicability": {
+        "stages": [
+          "preliminary",
+          "construction",
+          "as-built"
+        ],
+        "modelTypes": [
+          "generic",
+          "product"
+        ],
+        "deliveryItem": "substation.equipment",
+        "conditions": []
+      },
+      "evidenceRequired": {
+        "section": "部位表达",
+        "fact": "representation",
+        "carriers": [
+          "DEV",
+          "IFC"
+        ]
+      },
+      "sourceRef": {
+        "standard": "Q/GDW 11810.1—2023",
+        "table": "B.1",
+        "workbook": "GIM实体几何细度表.xlsx",
+        "sheet": "油浸式变压器",
+        "row": 21,
+        "pdfPage": 21
+      },
+      "reviewStatus": "verified",
+      "reviewNote": "允许并入本体，负面证据须覆盖所有适用表达。",
+      "examples": [
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": true
+          },
+          "expected": "PASS"
+        },
+        {
+          "observation": {
+            "state": "missing",
+            "complete": true
+          },
+          "expected": "FAIL"
+        },
+        {
+          "observation": {
+            "state": "missing",
+            "complete": false
+          },
+          "expected": "NEEDS_REVIEW"
+        }
+      ]
+    },
+    {
+      "ruleId": "line.tower.template.ratedNominalHeight.present",
+      "edition": "2023",
+      "discipline": "line",
+      "entityTypeId": "line:TOWER",
+      "targetLevel": "template",
+      "dimension": "attribute",
+      "item": "计算呼高",
+      "key": "ratedNominalHeight",
+      "check": "present",
+      "requirement": "required",
+      "expected": "模板计算呼高有值",
+      "sourceMarks": {
+        "generic": "适用对象含通用",
+        "product": "适用对象含产品",
+        "frozen": "无此列",
+        "required": "Y",
+        "component": "无此列"
+      },
+      "applicability": {
+        "stages": [
+          "preliminary",
+          "construction",
+          "as-built"
+        ],
+        "modelTypes": [
+          "generic",
+          "product"
+        ],
+        "deliveryItem": "line.equipment",
+        "conditions": []
+      },
+      "evidenceRequired": {
+        "section": "模板技术属性",
+        "fact": "present",
+        "carriers": [
+          "FAM"
+        ]
+      },
+      "sourceRef": {
+        "standard": "Q/GDW 11810.2—2023",
+        "table": "B.26",
+        "workbook": "GIM实体属性细度表.xlsx",
+        "sheet": "杆塔",
+        "row": 21,
+        "pdfPage": 26
+      },
+      "reviewStatus": "verified",
+      "reviewNote": "保留字符型多呼高原始表达。",
+      "examples": [
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": "12.00,15.00"
+          },
+          "expected": "PASS"
+        },
+        {
+          "observation": {
+            "state": "missing",
+            "complete": true
+          },
+          "expected": "FAIL"
+        }
+      ]
+    },
+    {
+      "ruleId": "line.tower.instance.nominalHeight.present",
+      "edition": "2023",
+      "discipline": "line",
+      "entityTypeId": "line:TOWER",
+      "targetLevel": "instance",
+      "dimension": "attribute",
+      "item": "呼高",
+      "key": "nominalHeight",
+      "check": "present",
+      "requirement": "required",
+      "expected": "塔位工程呼高有值",
+      "sourceMarks": {
+        "generic": "适用对象含通用",
+        "product": "适用对象含产品",
+        "frozen": "无此列",
+        "required": "Y",
+        "component": "无此列"
+      },
+      "applicability": {
+        "stages": [
+          "preliminary",
+          "construction",
+          "as-built"
+        ],
+        "modelTypes": [
+          "generic",
+          "product"
+        ],
+        "deliveryItem": "line.equipment",
+        "conditions": []
+      },
+      "evidenceRequired": {
+        "section": "工程属性",
+        "fact": "present",
+        "carriers": [
+          "FAM"
+        ]
+      },
+      "sourceRef": {
+        "standard": "Q/GDW 11810.2—2023",
+        "table": "B.27",
+        "workbook": "GIM实体属性细度表.xlsx",
+        "sheet": "杆塔",
+        "row": 30,
+        "pdfPage": 27
+      },
+      "reviewStatus": "verified",
+      "reviewNote": "实例独立于模板。",
+      "examples": [
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": "0"
+          },
+          "expected": "PASS"
+        },
+        {
+          "observation": {
+            "state": "missing",
+            "complete": true
+          },
+          "expected": "FAIL"
+        },
+        {
+          "observation": {
+            "state": "missing",
+            "complete": false
+          },
+          "expected": "NEEDS_REVIEW"
+        }
+      ]
+    },
+    {
+      "ruleId": "line.tower.instance.nominalHeight.type",
+      "edition": "2023",
+      "discipline": "line",
+      "entityTypeId": "line:TOWER",
+      "targetLevel": "instance",
+      "dimension": "attribute",
+      "item": "呼高",
+      "key": "nominalHeight",
+      "check": "float",
+      "requirement": "required",
+      "expected": "塔位呼高是有限浮点数，单位 m",
+      "sourceMarks": {
+        "generic": "适用对象含通用",
+        "product": "适用对象含产品",
+        "frozen": "无此列",
+        "required": "Y",
+        "component": "无此列"
+      },
+      "applicability": {
+        "stages": [
+          "preliminary",
+          "construction",
+          "as-built"
+        ],
+        "modelTypes": [
+          "generic",
+          "product"
+        ],
+        "deliveryItem": "line.equipment",
+        "conditions": []
+      },
+      "evidenceRequired": {
+        "section": "工程属性",
+        "fact": "float",
+        "carriers": [
+          "FAM"
+        ]
+      },
+      "sourceRef": {
+        "standard": "Q/GDW 11810.2—2023",
+        "table": "B.27",
+        "workbook": "GIM实体属性细度表.xlsx",
+        "sheet": "杆塔",
+        "row": 30,
+        "pdfPage": 27
+      },
+      "reviewStatus": "verified",
+      "reviewNote": "缺值只由存在性检查报告。",
+      "examples": [
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": "12.5"
+          },
+          "expected": "PASS"
+        },
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": "十二"
+          },
+          "expected": "FAIL"
+        },
+        {
+          "observation": {
+            "state": "missing",
+            "complete": true
+          },
+          "expected": "NOT_APPLICABLE"
+        }
+      ]
+    },
+    {
+      "ruleId": "line.tower.template.rodEndpoints",
+      "edition": "2023",
+      "discipline": "line",
+      "entityTypeId": "line:TOWER",
+      "targetLevel": "template",
+      "dimension": "geometry",
+      "item": "单线端点",
+      "key": "R",
+      "check": "endpoints",
+      "requirement": "required",
+      "expected": "单线两端节点均能唯一解析",
+      "sourceMarks": {
+        "generic": "通用",
+        "product": "无此列",
+        "frozen": "无此列",
+        "required": "无此列",
+        "component": "无此列"
+      },
+      "applicability": {
+        "stages": [
+          "preliminary",
+          "construction",
+          "as-built"
+        ],
+        "modelTypes": [
+          "generic"
+        ],
+        "deliveryItem": "line.equipment",
+        "conditions": []
+      },
+      "evidenceRequired": {
+        "section": "P/R",
+        "fact": "endpoints",
+        "carriers": [
+          "MOD"
+        ]
+      },
+      "sourceRef": {
+        "standard": "Q/GDW 11810.2—2023",
+        "table": "B.22",
+        "workbook": "GIM实体几何细度表.xlsx",
+        "sheet": "杆塔",
+        "row": 10,
+        "pdfPage": 24
+      },
+      "reviewStatus": "verified",
+      "reviewNote": "只使用同一参数段的原始节点集合。",
+      "examples": [
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": [
+              1,
+              1
+            ]
+          },
+          "expected": "PASS"
+        },
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": [
+              1,
+              0
+            ]
+          },
+          "expected": "FAIL"
+        },
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": [
+              2,
+              1
+            ]
+          },
+          "expected": "NEEDS_REVIEW"
+        }
+      ]
+    }
+  ]
+}

@@ -104,6 +104,13 @@ jobs:
       - name: Install SDK dependencies
         run: npm ci --prefix ../packages/gim-sdk
 
+      - name: Validate reviewed rule catalog and checker contracts
+        working-directory: packages/validate-core
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm test
+
       - name: Install shared line package dependencies
         working-directory: packages/powerline-core
         run: npm ci

@@ -1,0 +1,22 @@
+[
+  {
+    "id": "substation-basic",
+    "edition": "v1",
+    "discipline": "substation",
+    "includedItems": [
+      "substation.equipment"
+    ],
+    "excludedItems": [],
+    "objectContexts": []
+  },
+  {
+    "id": "line-basic",
+    "edition": "v1",
+    "discipline": "line",
+    "includedItems": [
+      "line.equipment"
+    ],
+    "excludedItems": [],
+    "objectContexts": []
+  }
+]

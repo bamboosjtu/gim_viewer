@@ -1,0 +1,18 @@
+[
+  {
+    "id": "equipment:oilimmersedtransformer",
+    "discipline": "substation",
+    "levels": [
+      "instance",
+      "component"
+    ]
+  },
+  {
+    "id": "line:TOWER",
+    "discipline": "line",
+    "levels": [
+      "template",
+      "instance"
+    ]
+  }
+]
