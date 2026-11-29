@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { AppState } from '../../../app/state.js';
 import { buildCbmTree } from '../../../gim/cbmParser.js';
 import { deviceTemplateCacheKey } from '../../../infrastructure/cache/devLodIdentity.js';
-import { writeDevArtifact } from '@desktop/devLodCache.js';
+import { writeDevArtifactDetailed } from '@desktop/devLodCache.js';
 import { DESKTOP_COMMANDS } from '@desktop/contracts.js';
 import { readNodeDevGlb } from '../nodeGeometrySources.js';
 
@@ -53,14 +53,14 @@ it('reads the published L0 artifact from the same source-bound store on node sel
     return response.buffer;
   });
   const key = deviceTemplateCacheKey(sha, path, 0);
-  const published = await writeDevArtifact('templates', key, {
+  const published = await writeDevArtifactDetailed('templates', key, {
     result: {
       bytes,
       status: 'partial',
       diagnostics: { status: 'partial', reason: 'missing-dependency' },
     },
   }, session);
-  expect(published).toBe(true);
+  expect(published.ok).toBe(true);
   expect(await readNodeDevGlb(node, state, session)).toMatchObject({
     path, bytes, diagnostic: { status: 'partial', source: 'warm', reason: 'missing-dependency' },
   });

@@ -8,7 +8,6 @@ import {
   attachDevGlbTemplatePool,
   disposeDevGlbTemplatePool,
   getDevGlbTemplatePool,
-  runBudgetedPlacementWork,
   validateDevGlbTemplate,
 } from '../devGlbTemplateRuntime.js';
 
@@ -236,29 +235,6 @@ describe('DevGlbTemplate immutable placement runtime', () => {
     pool.dispose();
     expect(geometryDispose).toHaveBeenCalledTimes(1);
     expect(materialDispose).toHaveBeenCalledTimes(1);
-  });
-
-  it('yields placement work by slice and stops after a stale yield', async () => {
-    let current = true;
-    let yields = 0;
-    const worked: number[] = [];
-    const result = await runBudgetedPlacementWork(
-      Array.from({ length: 10 }, (_, index) => index),
-      (item) => { worked.push(item); },
-      {
-        maxSliceMs: 1000,
-        maxPlacementsPerSlice: 2,
-        yieldToMain: async () => {
-          yields++;
-          if (yields === 1) current = false;
-        },
-        isCurrent: () => current,
-      },
-    );
-    expect(worked).toEqual([0, 1]);
-    expect(result.yieldCount).toBe(1);
-    expect(result.sliceCount).toBe(1);
-    expect(result.placementCount).toBe(2);
   });
 
   it('stale A cleanup cannot dispose a replacement B template pool on the same root', () => {

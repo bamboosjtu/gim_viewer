@@ -69,7 +69,6 @@ export interface DevWorkCheckpoint {
   path: string;
   durationMs: number;
 }
-export type DevCheckpointHandler = (unit: DevWorkCheckpoint) => Promise<void>;
 
 /**
  * Small, substation-only post-interactive scheduler.

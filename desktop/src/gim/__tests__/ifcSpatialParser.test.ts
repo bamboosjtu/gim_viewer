@@ -1,3 +1,4 @@
+import { buildSubstationSpatialIndexFromTexts } from './ifcSpatialFixture.js';
 import { describe, expect, it } from 'vitest';
 import type { CbmNode, FileDevEntry, IfcEntry } from '../types.js';
 import type {
@@ -7,7 +8,6 @@ import type {
 } from '../ifcSpatialParser.js';
 import {
   buildSubstationSpatialIndexFromFiles,
-  buildSubstationSpatialIndexFromTexts,
 } from '../ifcSpatialParser.js';
 
 const entry: IfcEntry = { modelId: 'model', name: 'model', path: 'DEV/model.ifc' };

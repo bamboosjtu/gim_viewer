@@ -47,16 +47,6 @@ export function prepareDevArtifact(key: string, value: unknown): PreparedDevArti
   if (json.length > 1024 * 1024) throw Error('DEV artifact metadata exceeds 1 MiB quota');
   return { key, metadata: json, data, retainedBytes: json.byteLength + (data?.byteLength ?? 0) };
 }
-function packPreparedDevArtifact(prepared: PreparedDevArtifact): Uint8Array {
-  const out = new Uint8Array(4 + prepared.retainedBytes);
-  new DataView(out.buffer).setUint32(0, prepared.metadata.length, true);
-  out.set(prepared.metadata, 4);
-  if (prepared.data) out.set(prepared.data, 4 + prepared.metadata.length);
-  return out;
-}
-export function packDevArtifact(key: string, value: unknown): Uint8Array {
-  return packPreparedDevArtifact(prepareDevArtifact(key, value));
-}
 export function unpackDevArtifact<T>(key: string, bytes: Uint8Array): T | null {
   if (!bytes.length) return null;
   if (bytes.length < 4) throw Error('DEV artifact header truncated');
@@ -285,17 +275,6 @@ export async function readDevArtifactBatch<T>(
   }
 }
 
-/** Backward-compatible value-only view. New callers that need to distinguish
- * miss/read-error/invalid should use `readDevArtifactResult`. */
-export async function readDevArtifact<T>(
-  store: 'templates' | 'catalog',
-  key: string,
-  context?: CacheContext,
-): Promise<T | null> {
-  const result = await readDevArtifactResult<T>(store, key, context);
-  return result.status === 'hit' ? result.value! : null;
-}
-
 export async function readDevArtifactResult<T>(
   store: 'templates' | 'catalog',
   key: string,
@@ -308,15 +287,6 @@ export async function readDevArtifactResult<T>(
   }
   const values = await readDevArtifactBatch<T>(store, [key], context);
   return values.get(key) ?? { status: 'read-error', error: 'missing idb row' };
-}
-
-export async function writeDevArtifact(
-  store: 'templates' | 'catalog',
-  key: string,
-  value: unknown,
-  context?: CacheContext,
-): Promise<boolean> {
-  return (await writeDevArtifactDetailed(store, key, value, context)).ok;
 }
 
 export async function writeDevArtifactDetailed(

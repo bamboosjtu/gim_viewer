@@ -223,6 +223,7 @@ export const architectureModules = [
   'src/gim/gimValueSemantics.ts',
   'src/gim/gimIndexer.ts',
   'src/gim/ifcOutwardProduct.ts',
+  'src/gim/cbmDocument.ts',
   'src/gim/ifcSpatialParser.ts',
   'src/gim/ifcSpatialRelationships.ts',
   'src/gim/ifcSpatialSourceReader.ts',

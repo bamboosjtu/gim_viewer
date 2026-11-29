@@ -1,3 +1,4 @@
+import { packDevArtifact } from '../../../../bridge/__tests__/devArtifactFixture.js';
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { serializeDevToGlbDetailed, parseDevGlbAsset, analyzeDevCompilation, buildDevCompilePlan, mergeDevGlbParts, aggregateDevGlbDiagnostics, InvalidDevGeometryError } from '../glbCacheService.js';
@@ -70,7 +71,7 @@ it('preserves a sibling STL when one source contains only zero-area facets', asy
 
 it('carries invalid DEV placement evidence through cold compilation and warm diagnostic metadata',async()=>{
   const {diagnosticFromSerialization}=await import('../../../gim/geometry/geometryDiagnostics.js');
-  const {packDevArtifact,unpackDevArtifact}=await import('@desktop/devLodCache.js');
+  const {unpackDevArtifact}=await import('@desktop/devLodCache.js');
   const files=new Map([
     ['device.dev',file('SOLIDMODELS.NUM=1\nSOLIDMODEL0=body.phm\nTRANSFORMMATRIX0=bad','device.dev')],
     ['body.phm',file('SOLIDMODELS.NUM=1\nSOLIDMODEL0=piece.stl','body.phm')],
@@ -90,7 +91,7 @@ it('carries invalid DEV placement evidence through cold compilation and warm dia
 
 it('keeps a renderable MOD with an invalid matrix partial through serialization, merge and warm restore', async () => {
   const { diagnosticFromSerialization } = await import('../../../gim/geometry/geometryDiagnostics.js');
-  const { packDevArtifact, unpackDevArtifact } = await import('@desktop/devLodCache.js');
+  const { unpackDevArtifact } = await import('@desktop/devLodCache.js');
   const files = new Map([
     ['DEV/device.dev', file('SOLIDMODELS.NUM=1\nSOLIDMODEL0=body.phm', 'device.dev')],
     ['PHM/body.phm', file('SOLIDMODELS.NUM=1\nSOLIDMODEL0=piece.mod', 'body.phm')],

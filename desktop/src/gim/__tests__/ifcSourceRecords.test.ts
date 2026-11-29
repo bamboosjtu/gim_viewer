@@ -2,7 +2,7 @@ import {expect,it} from 'vitest';
 import {ifcSourceRecords} from '@gim/gim-sdk/source';
 import {toObjectEvidence} from '@gim/gim-sdk/source-adapter';
 import {normalizeEngineeringModel} from '@gim/gim-sdk/semantic';
-import {buildSubstationSpatialIndexFromTexts} from '../ifcSpatialParser.js';
+import {buildSubstationSpatialIndexFromTexts} from './ifcSpatialFixture.js';
 
 it('keeps the original IFC Name distinct from its meaningful display fallback', () => {
   const index = buildSubstationSpatialIndexFromTexts([{ entry: { modelId: 'm', path: 'source.ifc', name: 'source' },

@@ -674,24 +674,6 @@ export class SubstationSpatialIndexBuilder {
   }
 }
 
-/** 解析多个 IFC 文本并建立变电空间索引。输入文本由调用方决定来自解压包还是缓存。 */
-export function buildSubstationSpatialIndexFromTexts(
-  sources: Array<{ entry: IfcEntry; text: string | null }>,
-  cbmTree: CbmNode | null,
-  fileDevRelations: FileDevEntry[] = [],
-  observer?: SubstationSpatialIndexObserver,
-  eagerPropertyNames: readonly string[] = [],
-): SubstationSpatialIndex {
-  const builder = new SubstationSpatialIndexBuilder(
-    cbmTree,
-    fileDevRelations,
-    observer,
-    eagerPropertyNames,
-  );
-  for (const source of sources) builder.addIfcModel(source.entry, source.text);
-  return builder.finalize();
-}
-
 /** 从解压后的文件集合构建空间索引。路径匹配大小写不敏感，兼容不同导出工具目录布局。 */
 export async function buildSubstationSpatialIndexFromFiles(
   files: Map<string, File>,

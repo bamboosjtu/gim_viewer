@@ -1,33 +1,10 @@
+import { batchEnvelope, packDevArtifact } from './devArtifactFixture.js';
 import { expect, it, vi } from 'vitest';
-import { packDevArtifact, prepareDevArtifact, writeDevArtifactDetailed, readDevArtifactBatch, unpackDevArtifact } from '../devLodCache.js';
+import {  prepareDevArtifact, writeDevArtifactDetailed, readDevArtifactBatch, unpackDevArtifact } from '../devLodCache.js';
 import { packBinaryCacheWrite, packBinaryCacheWriteParts } from '../../src/infrastructure/native/projectFileEnvelope.js';
 
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock("../../src/infrastructure/native/invokeTimed.js", () => ({ invokeTimed: invoke }));
-
-function envelope(items: { path: string; bytes: Uint8Array | null }[]): ArrayBuffer {
-  const encoder = new TextEncoder();
-  const chunks: Uint8Array[] = [];
-  const header = new Uint8Array(57);
-  header.set(encoder.encode('GIMR'), 0); header[4] = 1;
-  new DataView(header.buffer).setUint32(5, items.length, true);
-  chunks.push(header);
-  for (const item of items) {
-    const path = encoder.encode(item.path);
-    const prefix = new Uint8Array(4 + path.length + 1 + 8);
-    const view = new DataView(prefix.buffer);
-    view.setUint32(0, path.length, true); prefix.set(path, 4);
-    prefix[4 + path.length] = item.bytes ? 1 : 0;
-    view.setBigUint64(5 + path.length, BigInt(item.bytes?.length ?? 0), true);
-    chunks.push(prefix);
-    if (item.bytes) chunks.push(item.bytes);
-  }
-  const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
-  const out = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) { out.set(chunk, offset); offset += chunk.length; }
-  return out.buffer;
-}
 
 it('isolates a corrupt row from a valid row and retries a failed batch by splitting', async () => {
   (window as any).__TAURI_INTERNALS__ = {};
@@ -36,8 +13,8 @@ it('isolates a corrupt row from a valid row and retries a failed batch by splitt
   invoke.mockImplementation(async (_command: string, args: { entryPaths: string[] }) => {
     if (args.entryPaths.length > 1) throw Error('transport failed');
     const path = args.entryPaths[0];
-    if (path === badKey) return envelope([{ path, bytes: new Uint8Array([1, 2, 3]) }]);
-    return envelope([{ path, bytes: good }]);
+    if (path === badKey) return batchEnvelope([{ path, bytes: new Uint8Array([1, 2, 3]) }]);
+    return batchEnvelope([{ path, bytes: good }]);
   });
   const result = await readDevArtifactBatch<any>('templates', ['good', 'bad'], {
     projectId: 1, sourceSha256: 'a'.repeat(64),
@@ -62,7 +39,7 @@ it('retains binary template bytes and rejects mismatched or truncated cache reco
 
 it('native batch decoding gives each GLB independent ownership without retaining the response or adjacent records', async () => {
   (window as any).__TAURI_INTERNALS__ = {};
-  const response = envelope(['a', 'b'].map((key, i) => ({ path: `templates/${key}`,
+  const response = batchEnvelope(['a', 'b'].map((key, i) => ({ path: `templates/${key}`,
     bytes: packDevArtifact(key, { result: { bytes: new Uint8Array([i + 1, 7, 9]) } }),
   })));
   invoke.mockReset(); invoke.mockResolvedValue(response);
@@ -120,9 +97,9 @@ it('does not reopen unavailable IndexedDB for every device read and write', asyn
   vi.stubGlobal('indexedDB', { open });
   try {
     const module = await import('../devLodCache.js');
-    expect(await module.readDevArtifact('catalog', 'one')).toBeNull();
-    expect(await module.readDevArtifact('catalog', 'two')).toBeNull();
-    expect(await module.writeDevArtifact('templates', 'three', {})).toBe(false);
+    expect(await module.readDevArtifactResult('catalog', 'one')).toMatchObject({status: 'read-error'});
+    expect(await module.readDevArtifactResult('catalog', 'two')).toMatchObject({status: 'read-error'});
+    expect(await module.writeDevArtifactDetailed('templates', 'three', {})).toMatchObject({ok:false});
     expect(open).toHaveBeenCalledTimes(1);
   } finally { vi.unstubAllGlobals(); }
 });

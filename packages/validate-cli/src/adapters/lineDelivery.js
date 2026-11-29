@@ -262,40 +262,36 @@ async function templateFact(
   }
   if (!string && foundTypes.size !== 1) return;
   const entityTypeId = string ? ids.string : "line:annex:" + [...foundTypes][0];
-  let target = seen.get(dev);
-  if (!target) {
-    target = {
-      id: dev,
-      name: cbm.name,
-      entityTypeId,
-      level: "template",
-      discipline: "line",
-      sourceIds: [dev],
-      devices: [],
-    };
-    seen.set(dev, target);
-    builder.project.entities.push(target);
-    for (const fam of await fileEdges(
-      reader,
+  const target = {
+    id: dev,
+    name: cbm.name,
+    entityTypeId,
+    level: "template",
+    discipline: "line",
+    sourceIds: [dev],
+    devices: [],
+  };
+  seen.set(dev, target);
+  builder.project.entities.push(target);
+  for (const fam of await fileEdges(
+    reader,
+    builder,
+    dev,
+    dev,
+    /^BASEFAMILY(?:POINTER|\d*)$/i,
+    /\.fam$/i,
+  ))
+    addFamily(builder, dev, fam, source.cache, "模板技术属性");
+  for (const fact of facts)
+    geometry(
       builder,
-      dev,
-      dev,
-      /^BASEFAMILY(?:POINTER|\d*)$/i,
-      /\.fam$/i,
-    ))
-      addFamily(builder, dev, fam, source.cache, "模板技术属性");
-    for (const fact of facts)
-      geometry(
-        builder,
-        target,
-        fact.path,
-        string ? "接线点" : "台阶参数",
-        string ? "G" : "stepDimensions",
-        fact.value,
-        fact.complete,
-      );
-  }
-  if (target.entityTypeId !== entityTypeId) return;
+      target,
+      fact.path,
+      string ? "接线点" : "台阶参数",
+      string ? "G" : "stepDimensions",
+      fact.value,
+      fact.complete,
+    );
   return target;
 }
 async function attachInstance(

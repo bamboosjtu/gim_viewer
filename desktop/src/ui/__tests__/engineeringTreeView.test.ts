@@ -241,7 +241,7 @@ describe('engineering composition and provenance navigation', () => {
     expect(f.state.selection.selectionRequest?.target?.key).toBe(f.main.id);
   });
   it('inspects IFC space provenance without turning a building into an engineering entity', async () => {
-    const f = await fixture(), { buildSubstationSpatialIndexFromTexts } = await import('../../app/composition/presentationBindings.js').then(({configurePresentation}) => { configurePresentation(); return import('../../gim/ifcSpatialParser.js'); });
+    const f = await fixture(), { buildSubstationSpatialIndexFromTexts } = await import('../../app/composition/presentationBindings.js').then(({configurePresentation}) => { configurePresentation(); return import('../../gim/__tests__/ifcSpatialFixture.js'); });
     const spatial = buildSubstationSpatialIndexFromTexts([{ entry: { modelId: 'm', path: 'delivery.ifc', name: 'delivery' }, text: [
       "#1=IFCBUILDING('b',$,'主控楼',$,$,$,$,$,.ELEMENT.,$,$,$);", "#2=IFCWALL('w',$,'主控楼墙',$,$,$,$,$);", "#3=IFCRELCONTAINEDINSPATIALSTRUCTURE('r',$,$,$,(#2),#1);",
     ].join('\n') }], null);
@@ -259,7 +259,7 @@ describe('engineering composition and provenance navigation', () => {
     expect(f.state.engineering.snapshot?.entities).toHaveLength(count);
   });
   it('loads detailed IFC source properties explicitly and refuses a late reply after another whole is selected', async () => {
-    const f = await fixture(), { buildSubstationSpatialIndexFromTexts } = await import('../../app/composition/presentationBindings.js').then(({configurePresentation}) => { configurePresentation(); return import('../../gim/ifcSpatialParser.js'); });
+    const f = await fixture(), { buildSubstationSpatialIndexFromTexts } = await import('../../app/composition/presentationBindings.js').then(({configurePresentation}) => { configurePresentation(); return import('../../gim/__tests__/ifcSpatialFixture.js'); });
     const spatial = buildSubstationSpatialIndexFromTexts([{ entry: { modelId: 'm', path: 'delivery.ifc', name: 'delivery' }, text: "#2=IFCWALL('w',$,'墙',$,$,$,$,$);" }], null);
     f.graph.ifcPaths.push('delivery.ifc'); const built = buildTestEngineeringSources('package', f.graph, spatial.objects, spatial.models, spatial.nodes);
     f.state.engineering.sources = built.sources; f.state.engineering.snapshot = built.snapshot; f.state.engineering.navigation = projectEngineeringNavigation(built.sources, built.snapshot);

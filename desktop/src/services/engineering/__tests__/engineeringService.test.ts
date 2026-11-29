@@ -4,7 +4,7 @@ import { projectSpatialComposition } from '../compositionSpatial.js';
 import { projectEngineeringComposition, finalizeEngineeringComposition } from '@gim/gim-sdk/projection';
 import type { ProjectionInput } from '../../../infrastructure/workers/compositionProjectionWorker.js';
 import { AppState } from '../../../app/state.js';
-import { buildSubstationSpatialIndexFromTexts } from '../../../gim/ifcSpatialParser.js';
+import { buildSubstationSpatialIndexFromTexts } from '../../../gim/__tests__/ifcSpatialFixture.js';
 import { beginEngineeringBuild, notifyEngineeringIfcEvidence,getEngineeringEvidenceSnapshot,queryEngineeringEvidence,ensureEngineeringEvidence } from '../engineeringService.js';
 import { EngineeringWorkerClient, type EngineeringWorkerPort } from '../../../infrastructure/workers/engineeringWorkerClient.js';
 import { createEngineeringWorkerHandler } from '../engineeringWorkerHandler.js';

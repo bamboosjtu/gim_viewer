@@ -297,7 +297,7 @@ it('a pending camera operation is replaced when B selects, and cannot jump back 
 });
 
 function spatialFixture(state:AppState) {
-  return import('../../../app/composition/presentationBindings.js').then(({configurePresentation}) => { configurePresentation(); return import('../../../gim/ifcSpatialParser.js'); }).then(({buildSubstationSpatialIndexFromTexts}) => {
+  return import('../../../app/composition/presentationBindings.js').then(({configurePresentation}) => { configurePresentation(); return import('../../../gim/__tests__/ifcSpatialFixture.js'); }).then(({buildSubstationSpatialIndexFromTexts}) => {
     const entry={modelId:'model',name:'model',path:'CBM/model.ifc'};
     state.currentIfcEntries=[entry];state.ifc.runtimeModelIds.set('model','model');
     state.substationSpatialIndex=buildSubstationSpatialIndexFromTexts([{entry,text:[

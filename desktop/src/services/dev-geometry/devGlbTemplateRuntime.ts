@@ -49,22 +49,6 @@ export interface DevGlbPlacementOptions {
   projectSourceToViewerMatrix?: THREE.Matrix4 | null;
 }
 
-export interface PlacementBudgetOptions {
-  maxSliceMs?: number;
-  maxPlacementsPerSlice?: number;
-  yieldToMain: () => Promise<void>;
-  isCurrent: () => boolean;
-  onSlice?: (durationMs: number, yielded: boolean) => void;
-}
-
-export interface PlacementBudgetResult {
-  placementCount: number;
-  sliceCount: number;
-  yieldCount: number;
-  maxSliceMs: number;
-  sliceDurationsMs: number[];
-}
-
 export const DEV_GLB_TEMPLATE_POOL_USER_DATA_KEY = '__gimDevGlbTemplatePool';
 export const DEV_GLB_TEMPLATE_PLACEMENT_USER_DATA_KEY = '__gimDevGlbTemplatePlacement';
 export const DEV_GLB_EXCLUSIVE_PLACEMENT_USER_DATA_KEY = '__gimDevGlbExclusivePlacement';
@@ -90,9 +74,6 @@ export function getLoadedDevOccurrenceKind(
   }
   return raw ? 'raw' : null;
 }
-
-const DEFAULT_MAX_SLICE_MS = 6;
-const DEFAULT_MAX_PLACEMENTS_PER_SLICE = 32;
 
 const IDENTITY = new THREE.Matrix4();
 
@@ -528,60 +509,4 @@ export function disposeDevGlbTemplatePool(
   if (root?.userData?.[DEV_GLB_TEMPLATE_POOL_USER_DATA_KEY] === pool) {
     delete root.userData[DEV_GLB_TEMPLATE_POOL_USER_DATA_KEY];
   }
-}
-
-export async function runBudgetedPlacementWork<T>(
-  items: readonly T[],
-  work: (item: T, index: number) => Promise<void> | void,
-  options: PlacementBudgetOptions,
-): Promise<PlacementBudgetResult> {
-  const maxSliceMs = Math.max(0.1, options.maxSliceMs ?? DEFAULT_MAX_SLICE_MS);
-  const maxPlacementsPerSlice = Math.max(
-    1,
-    Math.floor(options.maxPlacementsPerSlice ?? DEFAULT_MAX_PLACEMENTS_PER_SLICE),
-  );
-  const sliceDurationsMs: number[] = [];
-  let sliceCount = 0;
-  let yieldCount = 0;
-  let processedCount = 0;
-  let sliceStarted = performance.now();
-  let inSlice = 0;
-
-  for (let index = 0; index < items.length; index++) {
-    if (!options.isCurrent()) break;
-    await work(items[index], index);
-    processedCount++;
-    inSlice++;
-    const elapsed = Math.max(0, performance.now() - sliceStarted);
-    const last = index === items.length - 1;
-    const shouldYield = !last && (inSlice >= maxPlacementsPerSlice || elapsed >= maxSliceMs);
-    if (shouldYield) {
-      sliceDurationsMs.push(elapsed);
-      sliceCount++;
-      options.onSlice?.(elapsed, true);
-      yieldCount++;
-      await options.yieldToMain();
-      if (!options.isCurrent()) {
-        inSlice = 0;
-        break;
-      }
-      sliceStarted = performance.now();
-      inSlice = 0;
-    }
-  }
-
-  if (inSlice > 0 || items.length === 0) {
-    const elapsed = Math.max(0, performance.now() - sliceStarted);
-    sliceDurationsMs.push(elapsed);
-    sliceCount++;
-    options.onSlice?.(elapsed, false);
-  }
-
-  return {
-    placementCount: processedCount,
-    sliceCount,
-    yieldCount,
-    maxSliceMs: sliceDurationsMs.length > 0 ? Math.max(...sliceDurationsMs) : 0,
-    sliceDurationsMs,
-  };
 }

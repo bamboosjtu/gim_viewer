@@ -1,5 +1,5 @@
 import {it,expect} from 'vitest';
-import {buildSubstationSpatialIndexFromTexts} from '../ifcSpatialParser.js';
+import {buildSubstationSpatialIndexFromTexts} from './ifcSpatialFixture.js';
 import {ifcSourceRecords} from '@gim/gim-sdk/source';
 import {toObjectEvidence,ENGINEERING_EVIDENCE_FIELDS} from '@gim/gim-sdk/source-adapter';
 import {normalizeEngineeringModel} from '@gim/gim-sdk/semantic';
