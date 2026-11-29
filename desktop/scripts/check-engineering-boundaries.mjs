@@ -33,6 +33,7 @@ const bridgeHostPorts = new Map([
       'utils/backgroundErrors.ts',
     ]),
   ],
+  ['validationReport.ts', new Set(['infrastructure/native/invokeTimed.ts'])],
   ['fileDialog.ts', new Set(['infrastructure/native/invokeTimed.ts'])],
   ['ifcLodCache.ts', new Set(['utils/backgroundErrors.ts'])],
   ['substationParseCopy.ts', new Set(['infrastructure/native/invokeTimed.ts'])],

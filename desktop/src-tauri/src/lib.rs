@@ -14,6 +14,7 @@ mod substation_extraction_job;
 mod substation_extraction_profile;
 mod substation_parse_copy;
 mod tree_export;
+mod validation_report;
 mod window_placement;
 
 use sha2::{Digest, Sha256};
@@ -531,6 +532,9 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             tree_export::save_engineering_tree_json,
+            validation_report::open_validation_report,
+            validation_report::read_validation_report,
+            validation_report::finish_validation_report,
             read_file_bytes,
             read_file_head,
             get_file_info,

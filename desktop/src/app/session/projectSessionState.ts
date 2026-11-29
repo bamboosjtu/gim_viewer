@@ -11,6 +11,20 @@ export function reportProjectReleaseError(error: unknown): void {
 export class ProjectSessionState {
   projectType: GimProjectType | null = null;
   private generation = 0;
+  currentSourceMagic: string | null = null;
+  private readonly identityListeners = new Set<() => void>();
+  observeIdentity(listener: () => void) {
+    this.identityListeners.add(listener);
+    return () => this.identityListeners.delete(listener);
+  }
+  private publishIdentity() {
+    for (const listener of this.identityListeners)
+      try {
+        listener();
+      } catch (error) {
+        reportProjectReleaseError(error);
+      }
+  }
   private geometryToken = 0;
   private projectId: number | null = null;
   private sourceSha256: string | null = null;
@@ -71,6 +85,8 @@ export class ProjectSessionState {
     const generation = ++this.generation;
     this.geometryToken++;
     this.accepting = false;
+    this.currentSourceMagic = null;
+    this.publishIdentity();
     const scope = this.scope;
     this.scope = null;
     if (!needsRelease) return generation;
@@ -86,12 +102,18 @@ export class ProjectSessionState {
     return generation;
   }
 
-  activate(projectId: number | null, sourceSha256?: string | null): ProjectLoadSession {
+  activate(
+    projectId: number | null,
+    sourceSha256?: string | null,
+    sourceMagic?: string,
+  ): ProjectLoadSession {
     const generation = this.invalidate();
     if (generation !== this.generation) throw new StaleSessionError();
     this.projectId = projectId;
     this.sourceSha256 = sourceSha256 ?? null;
+    this.currentSourceMagic = sourceMagic ?? null;
     this.accepting = true;
+    this.publishIdentity();
     return this.capture();
   }
 

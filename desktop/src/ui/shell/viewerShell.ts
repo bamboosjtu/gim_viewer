@@ -94,6 +94,7 @@ function renderRecentList(
 export function setupViewerShell(
   state: AppState,
   openRecentProject: (projectId: number) => Promise<void>,
+  openValidationReport?: () => void,
 ): void {
   setupSelectionToolbar(state);
   const moreButton = document.getElementById('btn-more') as HTMLButtonElement | null;
@@ -183,6 +184,10 @@ export function setupViewerShell(
     document.addEventListener('click', closeMenu);
   }
 
+  document.getElementById('menu-validation-report')?.addEventListener('click', () => {
+    closeMenu();
+    openValidationReport?.();
+  });
   document.getElementById('menu-attach-ifc')?.addEventListener('click', () => {
     closeMenu();
     btnLoadLocal.click();

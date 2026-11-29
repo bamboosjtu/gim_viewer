@@ -707,3 +707,13 @@
 
 @media (prefers-reduced-motion:no-preference){.patrol-prep-title i{animation:patrol-spin 1.2s linear infinite}}
 @keyframes patrol-spin{to{transform:rotate(360deg)}}
+
+#validation-report-panel {position:fixed;right:12px;top:56px;bottom:16px;z-index:550;width:min(540px,calc(100vw - 24px));display:flex;flex-direction:column;gap:8px;padding:14px;background:var(--panel-bg,#fff);color:var(--text,#263442);border:1px solid #b6c3cb;border-radius:8px;box-shadow:0 4px 26px #17273733;font-size:13px;overflow:hidden}
+#validation-report-panel header,#validation-report-panel footer,#validation-report-panel nav,.validation-filters {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#validation-report-panel h2 {margin:0 auto 0 0;font-size:18px}
+#validation-report-panel p {margin:3px 0;overflow-wrap:anywhere}
+#validation-report-panel button,#validation-report-panel select {max-width:100%;cursor:pointer}
+.validation-filters label {flex:1;min-width:60px;display:grid;gap:4px}
+.validation-results {overflow:auto;flex:1}
+.validation-results details {padding:6px 2px;border-bottom:1px solid #a1afb644}
+.validation-results summary {cursor:pointer;overflow-wrap:anywhere}

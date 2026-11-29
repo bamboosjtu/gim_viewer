@@ -16,7 +16,12 @@ tauri-build = { version = "2", features = [] }
 [features]
 benchmark = []
 
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 [dependencies]
+notify = "8"
+same-file = "1"
 gim-native-core = { path = "../../crates/gim-native-core" }
 tauri = { version = "~2.11.3", features = [] }
 tauri-plugin-dialog = "2"

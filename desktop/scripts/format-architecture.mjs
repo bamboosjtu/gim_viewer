@@ -3,6 +3,15 @@ import { fileURLToPath } from 'node:url';
 
 // The same bounded adoption scope drives Prettier and type-checked ESLint.
 export const architectureModules = [
+  'src/ui/validationReportPanel.ts',
+  'src/app/composition/validationReportBinding.ts',
+  'src/app/composition/validationReportNavigation.ts',
+  'src/infrastructure/workers/validationReport.worker.ts',
+  'src/infrastructure/workers/validationReportReader.ts',
+  'src/infrastructure/workers/readValidationReport.ts',
+  'src/shared/validationReport.ts',
+  'bridge/validationReport.ts',
+
   '../contracts/validation-report-links.mjs',
   '../packages/validate-cli/src/command.js',
   '../packages/validate-cli/src/options.js',

@@ -204,6 +204,7 @@ async function addTemplate(builder, reader, source, id, node, object, seen) {
   if (!template.devices.some((d) => d.id === object.id))
     template.devices.push({
       id: object.id,
+      sourcePath: object.sourcePath,
       name: object.name,
       entityTypeId: "line:TOWER",
     });
@@ -254,7 +255,7 @@ export async function lineEvidence(reader, project, options = {}) {
       level: "instance",
       entityTypeId,
       sourceIds: [sourcePath],
-      devices: [{ id, name, entityTypeId }],
+      devices: [{ id, name, entityTypeId, sourcePath }],
     });
     b.locate(sourcePath, sourcePath, { kind: "line", objectId: id });
     for (const path of node.refs.famFiles)

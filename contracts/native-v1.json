@@ -2117,6 +2117,9 @@
     "desktop": {
       "names": [
         "save_engineering_tree_json",
+        "open_validation_report",
+        "read_validation_report",
+        "finish_validation_report",
         "read_file_bytes",
         "read_file_head",
         "get_file_info",

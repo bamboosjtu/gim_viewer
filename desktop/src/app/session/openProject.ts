@@ -80,7 +80,7 @@ async function openInspectedSource(input: OpenSourceInput): Promise<void> {
   if (state.projectGeneration !== cleanedGeneration) return;
   resetLoadingClock();
 
-  const session = state.activateProject(projectId, sourceSha256);
+  const session = state.activateProject(projectId, sourceSha256, source.magic);
   const scope = state.sessionScope(session);
   input.onSession?.(session);
   perfUpdateSessionIdentity({

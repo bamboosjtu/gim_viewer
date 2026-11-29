@@ -343,6 +343,18 @@ function destroyLineMapResources(): void {
 }
 
 /** 属性面板来源按钮的线路路由：定位到可见业务树节点，不把 GUID 路径写进正文。 */
+export function selectLineReportSource(sourcePath: string | undefined): boolean {
+  const graph = currentLineState?.currentGimGraph;
+  if (!sourcePath || !graph || !lineNavigationIndex) return false;
+  const node = graph.nodesByPath.get(sourcePath);
+  if (!node) return false;
+  const target = resolveLineNavigationTarget(lineNavigationIndex, node.path);
+  if (!target) return false;
+  const key = revealLineNavigationTarget(lineNavigationIndex, target.key);
+  if (key) selectTreeRow(key);
+  handleLineNavigationNode(target);
+  return true;
+}
 export function handleLinePropertyReference(detail: PropertyReferenceDetail): boolean {
   const state = currentLineState;
   const graph = state?.currentGimGraph;

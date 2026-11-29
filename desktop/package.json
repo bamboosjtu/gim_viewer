@@ -54,6 +54,7 @@
   "author": "bamboosjtu",
   "license": "MIT",
   "dependencies": {
+    "@cfworker/json-schema": "4.1.1",
     "@gim/measurement-core": "file:../packages/measurement-core",
     "@gim/powerline-core": "file:../packages/powerline-core",
     "@tauri-apps/api": "2.11.1",

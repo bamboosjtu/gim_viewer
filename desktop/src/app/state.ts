@@ -231,8 +231,12 @@ export class AppState {
     return this.projectSession.invalidate();
   }
 
-  activateProject(projectId: number | null, sourceSha256?: string | null): ProjectLoadSession {
-    return this.projectSession.activate(projectId, sourceSha256);
+  activateProject(
+    projectId: number | null,
+    sourceSha256?: string | null,
+    sourceMagic?: string,
+  ): ProjectLoadSession {
+    return this.projectSession.activate(projectId, sourceSha256, sourceMagic);
   }
 
   isCurrentSession(session: ProjectLoadSession): boolean {
