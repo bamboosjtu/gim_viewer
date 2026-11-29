@@ -1,5 +1,6 @@
 import { addDeliveryObjects } from "./lineDelivery.js";
 import { addWireAttributes } from "./lineWireAttributes.js";
+import { addPhysicalTemplates } from "./linePhysicalTemplates.js";
 import { addFamily, fileEdges } from "./lineEvidenceSources.js";
 import {
   readProjectSources,
@@ -295,5 +296,10 @@ export async function lineEvidence(reader, project, options = {}) {
     );
   await addDeliveryObjects(b, reader, source, model);
   await addWireAttributes(b, reader, source, model);
+  if (
+    !options.filters?.dimensions?.length ||
+    options.filters.dimensions.includes("attribute")
+  )
+    await addPhysicalTemplates(b, reader, source, options.signal);
   return project;
 }

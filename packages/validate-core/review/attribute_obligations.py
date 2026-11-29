@@ -57,7 +57,7 @@ def _condition_needs(entry, reason, field, marks, description, note, status):
     return evidence
 
 
-def deferred_proof(entry, row, source, reason):
+def deferred_proof(entry, row, source, reason, known_station, components):
     owner, label, key, marks, description, workbook_ref, _, note, status = (
         str(value or "").strip() for value in row[1:10]
     )
@@ -69,6 +69,11 @@ def deferred_proof(entry, row, source, reason):
     field_id = f"{field}（{key}）" if key else field
     review = _source_need(reason, label, key, marks, source["sourceMatch"])
     required = [review] if review else []
+    type_id = entry["attribute"]["splitKey"]
+    if entry["discipline"] == "substation" and type_id not in known_station:
+        required.append(_require("type-binding", f"分册索引 {type_id} 缺少可分派的 SDK 标准类型。核定「{entry['entity']}」对应的原始 DEV 类型或 IFC 实体及区分同类子型的来源属性，再绑定工程对象。"))
+    if section == "部件技术属性" and heading and heading not in components:
+        required.append(_require("component-binding", f"为「{heading}」核定部件类型或同类设备的标准类型，提供该 occurrence 到父对象 {type_id} 的装配边和部件自己的「{field}」。"))
     if not marks or "类型=" not in marks:
         required.append(_require("rule-split", "先核定该行是否是对象范围或共用条款说明，再定位适用子表和有独立字段的原始数据行。"))
     else:
@@ -81,6 +86,7 @@ def deferred_proof(entry, row, source, reason):
         "sourceRef": source["sourceRef"],
         "pdfPages": source["pdfPages"],
         "sourceMatch": source["sourceMatch"],
+        "sourceDecision": source["decision"],
         "workbookRef": workbook_ref,
         "fieldContract": marks,
         "description": description,

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 export const architectureModules = [
   '../packages/validate-cli/src/adapters/lineDelivery.js',
   '../packages/validate-cli/src/adapters/lineWireAttributes.js',
+  '../packages/validate-cli/src/adapters/linePhysicalTemplates.js',
   '../packages/validate-cli/src/adapters/lineEvidenceSources.js',
   '../packages/validate-cli/src/adapters/ifc/adapter.js',
   '../packages/validate-cli/src/adapters/ifc/properties.js',

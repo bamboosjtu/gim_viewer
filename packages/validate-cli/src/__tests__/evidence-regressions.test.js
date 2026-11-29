@@ -86,7 +86,14 @@ test("wire group role and DEV/CBM family edges keep technical and engineering ch
       "ENTITYNAME=F4System\nGROUPTYPE=WIRE\nWIRETYPE=CONDUCTOR\nSUBDEVICES.NUM=2\nSUBDEVICE0=wire.cbm\nSUBDEVICE1=accessory.cbm",
     "wire.cbm":
       "ENTITYNAME=WIRE\nOBJECTMODELPOINTER=wire.dev\nBASEFAMILY=instance.fam",
-    "wire.dev": "DEVICETYPE=WIRE\nBASEFAMILY=template.fam",
+    "wire.dev":
+      "DEVICETYPE=WIRE\nBASEFAMILY=template.fam\nSOLIDMODEL0=monitor.dev\nSOLIDMODEL1=duplicate.dev",
+    "monitor.dev":
+      "DEVICETYPE=IMAGE_MONITORING\nBASEFAMILY=monitor.fam\nSOLIDMODEL0=wire.dev",
+    "orphan.dev": "DEVICETYPE=IMAGE_MONITORING\nBASEFAMILY=monitor.fam",
+    "a/duplicate.dev": "DEVICETYPE=IMAGE_MONITORING",
+    "b/duplicate.dev": "DEVICETYPE=IMAGE_MONITORING",
+    "monitor.fam": "像素=pixel=640×480",
     "template.fam":
       "20 ℃直流电阻=20dcResistance=0.2\n最大使用张力=maxtension=99",
     "instance.fam":
@@ -106,6 +113,18 @@ test("wire group role and DEV/CBM family edges keep technical and engineering ch
     );
   const project = await run();
   const report = evaluateProject(project, { scope: "line-basic", filters });
+  const monitors = project.entities.filter(
+    (entity) => entity.entityTypeId === "line:IMAGE_MONITORING",
+  );
+  assert.deepEqual(
+    monitors.map((entity) => [entity.level, entity.sourceIds]),
+    [["template", ["monitor.dev"]]],
+  );
+  assert.equal(
+    report.results.find((r) => r.ruleId === "attribute.v1/图像监测装置/4")
+      ?.status,
+    "PASS",
+  );
   const technical = report.results.find(
     (result) => result.ruleId === "attribute.v1/导线/4",
   );

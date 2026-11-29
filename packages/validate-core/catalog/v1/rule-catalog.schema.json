@@ -373,7 +373,9 @@
                 "enum": [
                   "yes-no",
                   "roof-type",
-                  "equipment-polarity"
+                  "equipment-polarity",
+                  "disc-insulator-material",
+                  "minimum-maximum"
                 ]
               },
               "axes": {

@@ -10,10 +10,12 @@ import unicodedata
 
 from openpyxl import load_workbook
 from attribute_obligations import deferred_proof
+from attribute_references import reconcile
 from station_attributes import station_binding
 from verify_sources import Standard
 
 ROOT = Path(__file__).resolve().parents[1]
+TEMPLATE_TABLES = json.loads((ROOT / "catalog/v1/line-template-tables.json").read_text(encoding="utf8"))
 SCALAR = {"字符型": "text", "浮点型": "float", "整型": "integer", "整数型": "integer"}
 WIRE_TYPES = {"line:" + name for name in ("CONDUCTOR", "GROUNDWIRE", "OPGW", "ADSS")}
 WIRE_ACCESSORIES = {"line:SPACER", "line:DAMPER"}
@@ -122,9 +124,19 @@ def classify(entry, row, evidence, known_station, line_standard, components, sta
     item, machine = str(row[2] or ""), str(row[3] or "")
     marks = dict(MARK.findall(str(row[4] or "")))
     table = short_table(str(row[6] or ""))
+    physical_template = not station and type_id.removeprefix("line:") in TEMPLATE_TABLES.get(table, ())
     scalar = SCALAR.get(marks.get("类型"))
+    if table == "B.53" and machine == "windDirection" and marks.get("类型") == "字符串":
+        scalar = "text"
     joined_columns = not station and (table, machine) in JOINED_LINE_COLUMNS
-    if (evidence["sourceMatch"] != "field-located" and not joined_columns) or not table or not scalar:
+    # In B.69 the Chinese label spans two lines in several cells, while the
+    # key, type, unit and mandatory mark remain on the same physical row.
+    facility_field = physical_template and table == "B.69" and (machine, item) in {
+        ("H1", "基底逆坡高度"), ("B1", "基底宽度"), ("B2", "墙顶宽度"),
+        ("B3", "防撞桩截面宽度"), ("B4", "防撞桩截面长度"),
+        ("deep", "基脚埋深"), ("volume", "浆砌块石体积"),
+    }
+    if (evidence["sourceMatch"] != "field-located" and not joined_columns and not facility_field) or not table or not scalar:
         return None, "原文列或字段映射待复核"
     description = str(row[5] or "")
     detail = description.partition("说明：")[2]
@@ -136,6 +148,12 @@ def classify(entry, row, evidence, known_station, line_standard, components, sta
         item, bound_section, conditions = binding
     if type_id in FOUNDATION_TYPES and table == "B.49" and machine in FOUNDATION_CONDITIONS:
         conditions = [FOUNDATION_CONDITIONS[machine]]
+    if physical_template and table == "B.69":
+        wall = type_id in {"line:BANK", "line:SLOPE_PROTECTION", "line:WATER_DAM"}
+        if (machine in {"H1", "B1", "B2"} and not wall) or (machine in {"B3", "B4"} and type_id != "line:FENDER_PILE"):
+            return None, "表 B.69 此字段属于共表中的其他设施"
+        if machine == "volume":
+            conditions = ["hasMortaredRubble"]
     if station and type_id in known_station and str(row[8] or "").startswith("部件技术属性"):
         heading, separator, field = item.partition("／")
         part_type = components.get(compact(heading))
@@ -145,7 +163,7 @@ def classify(entry, row, evidence, known_station, line_standard, components, sta
                      any(compact(item) in compact(text) for page, text in station_standard.tables[table]
                          if page in evidence["pdfPages"]))
     if (not item or (not literal_slash and any(x in item for x in ("／", "/", "…", "~", "～"))) or
-            (not binding and not conditions and SPECIAL.search(detail + str(row[8] or "") + str(row[9] or "")))):
+            (not binding and not conditions and not facility_field and SPECIAL.search(detail + str(row[8] or "") + str(row[9] or "")))):
         return None, "需要对象条件、组合字段或独立来源"
     if station:
         section = "部件技术属性" if parent_type else bound_section or station_section(row, type_id, table)
@@ -174,8 +192,9 @@ def classify(entry, row, evidence, known_station, line_standard, components, sta
         requirement = "recommended" if marks.get("是否必填") == "√" else "optional"
         key = item
     else:
-        target = line_section(type_id, row)
-        if type_id not in SUPPORTED_LINE or not target or (not conditions and str(row[9] or "") not in ELIGIBLE_LINE):
+        target = ("template", "模板技术属性") if physical_template else line_section(type_id, row)
+        if ((not physical_template and type_id not in SUPPORTED_LINE) or not target
+                or (not conditions and not facility_field and str(row[9] or "") not in ELIGIBLE_LINE)):
             return None, "线路模板、实例或适用条件待确认"
         if not re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z_.]*", machine) or marks.get("是否必填") not in {"Y", "N"}:
             return None, "线路字段标识或必填标记待确认"
@@ -189,6 +208,8 @@ def classify(entry, row, evidence, known_station, line_standard, components, sta
         level, section = target
         models = ["generic", "product"]
         requirement = "required" if marks["是否必填"] == "Y" else "optional"
+        if facility_field and type_id == "line:PASSIVE_PROTECTIVE_SCREENING" and machine == "deep":
+            requirement = "optional"
         key = machine
         if type_id in WIRE_ACCESSORIES and machine == "wirePoint":
             return None, "表 B.18 的编号说明与示例需分别核定"
@@ -211,6 +232,10 @@ def classify(entry, row, evidence, known_station, line_standard, components, sta
         constraint = "roof-type"
     if station and table == "3" and key == "极性":
         constraint = "equipment-polarity"
+    if table == "B.14" and key == "material":
+        constraint = "disc-insulator-material"
+    if table == "B.54" and key == "monitoringScope":
+        constraint = "minimum-maximum"
     assertion = [type_id, level, section, item, key, scalar, requirement, models, table,
                  evidence["pdfPages"][0], unit, str(row[4] or ""), constraint, parent_type]
     if conditions:
@@ -285,9 +310,9 @@ def build(workbooks, reference, cache):
         if entry["discipline"] == "substation":
             combined.append(SheetRows(sheet, lines))
         for n, evidence, values in lines:
+            sources[sheet, n] = (entry, values, evidence)
             if (sheet, n) in authored:
                 continue
-            sources[sheet, n] = (entry, values, evidence)
             rule, reason = classify(entry, values, evidence, known_station, standard, components, station_standard)
             if rule:
                 candidates.append([sheet, n, entry["discipline"], *rule])
@@ -303,10 +328,11 @@ def build(workbooks, reference, cache):
             unresolved.append([row[3], row[0], row[1], "同一类型和载体有重复字段定义"])
         else:
             rules.append(row)
-    deferred = [row + [deferred_proof(*sources[row[1], row[2]], row[3])] for row in sorted(unresolved)]
+    unresolved, references = reconcile(unresolved, sources, short_table)
+    deferred = [row + [deferred_proof(*sources[row[1], row[2]], row[3], known_station, components)] for row in sorted(unresolved)]
     crosswalk = review_crosswalk(reference, combined)
     return {"version": 1, "sourceFingerprint": sha(path), "rows": sorted(rules), "deferred": deferred,
-            "supportingWorkbooks":crosswalk}
+            "referenceRows": references, "supportingWorkbooks":crosswalk}
 
 def write_data(path, data):
     def render(value, indent=0):

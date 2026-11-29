@@ -33,6 +33,18 @@ function diameterRange(value, allowZero) {
 }
 
 function attributeValue(value, _complete, { valueContract }, observation) {
+  if (valueContract.constraint === "disc-insulator-material")
+    return integer(value) && [1, 2, 3].includes(Number(value))
+      ? "PASS"
+      : "FAIL";
+  if (valueContract.constraint === "minimum-maximum") {
+    const limits = typeof value === "string" ? value.split(/[,，]/) : [];
+    return limits.length === 2 &&
+      limits.every(finiteFloat) &&
+      Number(limits[0]) <= Number(limits[1])
+      ? "PASS"
+      : "FAIL";
+  }
   if (valueContract.constraint === "yes-no")
     return ["是", "否"].includes(value?.trim?.()) ? "PASS" : "FAIL";
   if (valueContract.constraint === "roof-type")

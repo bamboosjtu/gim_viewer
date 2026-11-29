@@ -49,6 +49,28 @@ test("all consolidated attribute rows have exactly one executable or deferred di
       sheet + ":" + row,
     );
   }
+  const refCoords = new Set(
+    data.referenceRows.map(([, sheet, row]) => JSON.stringify([sheet, row])),
+  );
+  const knownCoords = new Set([
+    ...authoredRows,
+    ...data.rows.map(([s, n]) => JSON.stringify([s, n])),
+    ...data.deferred.map(([, s, n]) => JSON.stringify([s, n])),
+  ]);
+  for (const [, sheet, row, ref] of data.referenceRows) {
+    assert.ok(expected.delete(JSON.stringify([sheet, row])));
+    assert.ok(ref.sourceRef && ref.pdfPages.length && ref.field);
+    assert.ok(
+      ["scope-note", "outside-subtype", "shared-field"].includes(ref.kind),
+    );
+    if (ref.kind === "shared-field") assert.ok(ref.targets.length);
+    for (const target of ref.targets) {
+      assert.ok(
+        knownCoords.has(JSON.stringify(target)) &&
+          !refCoords.has(JSON.stringify(target)),
+      );
+    }
+  }
   assert.equal(expected.size, 0);
   assert.deepEqual(data.supportingWorkbooks.length, 2);
   for (const { rows } of data.supportingWorkbooks) {

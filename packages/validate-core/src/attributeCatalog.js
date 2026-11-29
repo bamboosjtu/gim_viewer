@@ -9,6 +9,8 @@ const examples = new Map([
   ["integer-list", ["1, 2", "1, 2.5"]],
   ["yes-no", ["是", "未知"]],
   ["equipment-polarity", ["+", "A"]],
+  ["disc-insulator-material", ["2", "0"]],
+  ["minimum-maximum", ["-10,40", "40,-10"]],
   ["roof-type", ["1", "3"]],
   ["diameter-range", ["10.00-15.00", "15.00-10.00"]],
   ["diameter-range-or-zero", ["0", "15.00-10.00"]],
