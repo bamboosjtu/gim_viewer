@@ -126,3 +126,29 @@ test("optional scalar placeholders retain their sentinel and defer supplier-prov
   assert.equal(status("制造厂提供"), "NEEDS_REVIEW");
   assert.equal(status("12x"), "FAIL");
 });
+
+test("multi-axis shape and component assertions preserve dimensional arity and parent binding", () => {
+  const { byRuleId } = validateCatalog();
+  const dimensions = byRuleId.get("attribute.v1/干式变压器/26");
+  assert.equal(
+    evaluateObservation(dimensions, {
+      state: "found",
+      value: "1×2×3",
+      complete: true,
+    }),
+    "PASS",
+  );
+  assert.equal(
+    evaluateObservation(dimensions, {
+      state: "found",
+      value: "1×2",
+      complete: true,
+    }),
+    "FAIL",
+  );
+  const component = byRuleId.get("attribute.v1/交流接地开关/38");
+  assert.deepEqual(
+    [component.entityTypeId, component.parentTypeId],
+    ["component:operating_mechanism_box", "equipment:acgroundswitch"],
+  );
+});

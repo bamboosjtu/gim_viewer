@@ -218,6 +218,11 @@ async function modelShapes(reader, b, model, objects, owners, options) {
 export async function bindIfcEvidence(reader, b, models, owners, options) {
   const wanted = requestedTargets(b.project, options, "geometry"),
     attributes = requestedTargets(b.project, options, "attribute");
+  const components = new Set(
+    b.project.entities
+      .filter((entity) => entity.level === "component")
+      .map((entity) => entity.id),
+  );
   for (const m of models) {
     const geometry = [];
     const containers = new Map((m.nodes ?? []).map((node) => [node.key, node]));
@@ -242,8 +247,9 @@ export async function bindIfcEvidence(reader, b, models, owners, options) {
             origin: sid,
           });
       }
-      if (attributes.has(owner))
-        emitIfcProperties(b, o, owner, m.schema, sid, address(o));
+      const propertyOwner = components.has(sid) ? sid : owner;
+      if (attributes.has(propertyOwner))
+        emitIfcProperties(b, o, propertyOwner, m.schema, sid, address(o));
       if (wanted.has(owner)) geometry.push(o);
     }
     if (geometry.length)

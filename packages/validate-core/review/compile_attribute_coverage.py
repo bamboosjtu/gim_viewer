@@ -13,9 +13,18 @@ from verify_sources import Standard
 
 ROOT = Path(__file__).resolve().parents[1]
 SCALAR = {"字符型": "text", "浮点型": "float", "整型": "integer", "整数型": "integer"}
-SUPPORTED_LINE = {
-    "line:TOWER", "line:STRING", "line:annex:台阶基础", "line:annex:铁路", "line:annex:房屋",
-}
+WIRE_TYPES = {"line:" + name for name in ("CONDUCTOR", "GROUNDWIRE", "OPGW", "ADSS")}
+CROSS_TYPES = {"line:annex:" + name for name in (
+    "铁路", "房屋", "等级公路", "树木/林木区", "河流", "与线路相交的架空输电线路", "通信线、地下通信线",
+)}
+FOUNDATION_TYPES = {"line:annex:" + name for name in (
+    "挖孔桩/灌注桩单桩基础", "承台挖孔桩/承台灌注桩基础", "直锚式岩石锚桩基础",
+    "承台式岩石锚桩基础", "嵌固式岩石锚桩基础", "斜锚式岩石锚桩基础", "掏挖基础",
+    "台阶基础", "台阶底板基础", "斜坡底板基础", "复合式沉井基础", "筏板基础",
+    "直埋式基础", "钢套筒式基础", "装配式直柱固接型基础", "装配式直柱铰接型基础",
+    "装配式金属支架型基础", "装配式混凝土构件支架型基础",
+)}
+SUPPORTED_LINE = WIRE_TYPES | CROSS_TYPES | FOUNDATION_TYPES | {"line:TOWER", "line:STRING"}
 ELIGIBLE_LINE = {"必填候选", "选填"}
 SPECIAL = re.compile(r"条件|冲突|待确认|不单设|例外|组合|由程序|自动计算|按实际|如有|如果有|仅当|如果|根据|可不填|图纸|视情况")
 MARK = re.compile(r"(?:^|；)(通用|产品|冻结|是否必填|类型|单位)=([^；]+)")
@@ -66,12 +75,12 @@ def line_section(entity_type, row):
     context = str(row[1] or "").split("｜")[-1]
     if entity_type == "line:TOWER":
         return {"杆塔模板": ("template", "模板技术属性"), "塔位实例": ("instance", "工程属性")}.get(context)
-    if entity_type in {"line:STRING", "line:annex:台阶基础"}:
+    if entity_type in WIRE_TYPES | FOUNDATION_TYPES | {"line:STRING"}:
         return {"属性信息": ("template", "模板技术属性"), "工程信息": ("instance", "工程属性")}.get(context)
     return ("instance", "地物属性")
 
 
-def classify(entry, row, evidence, known_station, line_standard):
+def classify(entry, row, evidence, known_station, line_standard, components):
     type_id = entry["attribute"]["splitKey"]
     station = entry["discipline"] == "substation"
     item, machine = str(row[2] or ""), str(row[3] or "")
@@ -82,17 +91,29 @@ def classify(entry, row, evidence, known_station, line_standard):
         return None, "原文列或字段映射待复核"
     description = str(row[5] or "")
     detail = description.partition("说明：")[2]
+    parent_type = None
+    if station and type_id in known_station and str(row[8] or "").startswith("部件技术属性"):
+        heading, separator, field = item.partition("／")
+        part_type = components.get(compact(heading))
+        if separator and part_type and type_id.startswith("equipment:"):
+            parent_type, type_id, item = type_id, part_type, field.strip()
     if not item or any(x in item for x in ("／", "/", "…", "~", "～")) or SPECIAL.search(detail + str(row[8] or "") + str(row[9] or "")):
         return None, "需要对象条件、组合字段或独立来源"
     if station:
-        section = station_section(row)
-        if (type_id not in known_station or not section
+        section = "部件技术属性" if parent_type else station_section(row)
+        if ((type_id not in known_station and not parent_type) or not section
                 or "项目补充" in entry["mapping"] or "需核对象" in str(entry["appendix"])):
             return None, "变电实体或属性区段待确认"
         # The table 3 note describes its ticks as recommended. Other ticks alone
         # establish model depth, never a mandatory missing-value violation.
-        level = "instance"
+        level = "component" if parent_type else "instance"
         models = [model for mark, model in (("通用", "generic"), ("产品", "product")) if marks.get(mark) == "√"]
+        optional_engineering = (
+            section == "工程属性" and table in {str(n) for n in range(3, 19)} and
+            marks.get("是否必填") == "—" and marks.get("通用") == marks.get("产品") == "—"
+        )
+        if optional_engineering:
+            models = ["generic", "product"]
         if not models:
             return None, "模型列未给出适用证据"
         requirement = "recommended" if marks.get("是否必填") == "√" else "optional"
@@ -112,13 +133,17 @@ def classify(entry, row, evidence, known_station, line_standard):
         key = machine
     unit = marks.get("单位", "")
     if scalar in {"float", "integer"} and ("×" in unit or "×" in item):
-        return None, "原表要求多轴尺寸，需按各轴和单位核对"
+        axes = unit.split("×")
+        if scalar != "float" or len(axes) not in {2, 3} or set(axes) - {"m", "mm", "cm"}:
+            return None, "原表要求多轴尺寸，需按各轴和单位核对"
+        scalar = "float-dimensions"
     if scalar in {"float", "integer"} and re.search(r"分[隔割]", detail):
         scalar += "-list"
     constraint = "yes-no" if "填是或否" in detail or "填写是或否" in detail else ""
     if table == "B.74" and key == "roofType":
         constraint = "roof-type"
-    return [type_id, level, section, item, key, scalar, requirement, models, table, evidence["pdfPages"][0], unit, str(row[4] or ""), constraint], None
+    return [type_id, level, section, item, key, scalar, requirement, models, table,
+            evidence["pdfPages"][0], unit, str(row[4] or ""), constraint, parent_type], None
 
 
 def review_crosswalk(reference, combined):
@@ -173,6 +198,9 @@ def build(workbooks, reference, cache):
     authored = authored_rule_keys(read_json(ROOT / "catalog/v1/rules.json"))
     sdk = ROOT.parent / "gim-sdk/src/semantic/catalog/standardCatalog.json"
     known_station = {x["id"] for x in read_json(sdk)["items"]}
+    parts = read_json(sdk.with_name("catalog.json"))["components"]
+    components = {"油枕": "component:expansion_tank"}
+    components.update({compact(part["label"]): "component:" + part["id"] for part in parts})
     candidates, unresolved, combined = [], [], []
     for entry in ledger["entries"]:
         sheet = entry["sheet"]
@@ -183,18 +211,18 @@ def build(workbooks, reference, cache):
         for n, evidence, values in lines:
             if (sheet, n) in authored:
                 continue
-            rule, reason = classify(entry, values, evidence, known_station, standard)
+            rule, reason = classify(entry, values, evidence, known_station, standard, components)
             if rule:
                 candidates.append([sheet, n, entry["discipline"], *rule])
             else:
                 unresolved.append([entry["attribute"]["splitKey"], sheet, n, reason])
     book.close()
     assert len(authored) + len(candidates) + len(unresolved) == 4374
-    counts = Counter(tuple(row[i] for i in (3, 4, 5, 7)) for row in candidates)
+    counts = Counter(tuple(row[i] for i in (3, 4, 5, 7, 16)) for row in candidates)
     # Multiple rows for the same field and owner can carry different meanings.
     rules = []
     for row in candidates:
-        if counts[tuple(row[i] for i in (3, 4, 5, 7))] > 1:
+        if counts[tuple(row[i] for i in (3, 4, 5, 7, 16))] > 1:
             unresolved.append([row[3], row[0], row[1], "同一类型和载体有重复字段定义"])
         else:
             rules.append(row)

@@ -29,8 +29,13 @@ function scalarRule(row) {
     unit,
     marks,
     constraint,
+    parentTypeId,
   ] = row;
-  const [valid, invalid] = examples.get(constraint || scalar);
+  const axes =
+    scalar === "float-dimensions" ? unit.split("×").length : undefined;
+  const [valid, invalid] = axes
+    ? [Array(axes).fill("1").join("×"), "1"]
+    : examples.get(constraint || scalar);
   const sourceMarks = Object.fromEntries(
     [
       ["generic", "通用"],
@@ -48,11 +53,17 @@ function scalarRule(row) {
     discipline,
     entityTypeId,
     targetLevel,
+    ...(parentTypeId ? { parentTypeId } : {}),
     dimension: "attribute",
     item,
     key,
     check: "attributeValue",
-    valueContract: { scalar, unit, ...(constraint ? { constraint } : {}) },
+    valueContract: {
+      scalar,
+      unit,
+      ...(axes ? { axes } : {}),
+      ...(constraint ? { constraint } : {}),
+    },
     requirement,
     expected:
       item +

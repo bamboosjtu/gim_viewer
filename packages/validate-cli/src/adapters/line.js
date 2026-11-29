@@ -1,4 +1,5 @@
 import { addDeliveryObjects } from "./lineDelivery.js";
+import { addWireAttributes } from "./lineWireAttributes.js";
 import { addFamily, fileEdges } from "./lineEvidenceSources.js";
 import {
   readProjectSources,
@@ -210,7 +211,7 @@ export async function lineEvidence(reader, project, options = {}) {
     if (!node) continue;
     const entityTypeId = object.kind === "tower" ? "line:TOWER" : null;
     if (!entityTypeId) {
-      if (!["project", "line", "strain"].includes(object.kind))
+      if (!["project", "line", "strain", "span"].includes(object.kind))
         project.unidentifiedSourceIds.push(object.sourcePath);
       continue;
     }
@@ -293,5 +294,6 @@ export async function lineEvidence(reader, project, options = {}) {
         : [],
     );
   await addDeliveryObjects(b, reader, source, model);
+  await addWireAttributes(b, reader, source, model);
   return project;
 }

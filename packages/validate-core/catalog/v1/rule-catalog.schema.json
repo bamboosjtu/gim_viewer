@@ -359,7 +359,8 @@
                   "float",
                   "integer",
                   "float-list",
-                  "integer-list"
+                  "integer-list",
+                  "float-dimensions"
                 ]
               },
               "unit": {
@@ -370,8 +371,30 @@
                   "yes-no",
                   "roof-type"
                 ]
+              },
+              "axes": {
+                "enum": [
+                  2,
+                  3
+                ]
               }
-            }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "scalar": {
+                      "const": "float-dimensions"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "axes"
+                  ]
+                }
+              }
+            ]
           }
         },
         "required": [

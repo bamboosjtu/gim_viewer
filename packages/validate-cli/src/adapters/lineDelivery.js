@@ -4,9 +4,49 @@ import { key } from "./snapshot.js";
 const ids = {
   railway: "line:annex:铁路",
   building: "line:annex:房屋",
-  steps: "line:annex:台阶基础",
   string: "line:STRING",
+  road: "line:annex:等级公路",
+  tree: "line:annex:树木/林木区",
+  river: "line:annex:河流",
+  powerline: "line:annex:与线路相交的架空输电线路",
+  "underground-communication-cable": "line:annex:通信线、地下通信线",
 };
+
+const foundationTypes = new Map([
+  ["挖孔桩基础", "挖孔桩/灌注桩单桩基础"],
+  ["灌注桩单桩基础", "挖孔桩/灌注桩单桩基础"],
+  ["承台挖孔桩基础", "承台挖孔桩/承台灌注桩基础"],
+  ["承台灌注桩基础", "承台挖孔桩/承台灌注桩基础"],
+  ...[
+    "直锚式岩石锚桩基础",
+    "承台式岩石锚桩基础",
+    "嵌固式岩石锚桩基础",
+    "斜锚式岩石锚桩基础",
+    "掏挖基础",
+    "台阶基础",
+    "台阶底板基础",
+    "斜坡底板基础",
+    "复合式沉井基础",
+    "筏板基础",
+    "直埋式基础",
+    "钢套筒式基础",
+    "装配式直柱固接型基础",
+    "装配式直柱铰接型基础",
+    "装配式金属支架型基础",
+    "装配式混凝土构件支架型基础",
+  ].map((label) => [label, label]),
+]);
+
+function foundationType(text) {
+  const declared = new Set(
+    [...text.matchAll(/^[ \t]*TYPE[ \t]*=([^\r\n]*)/gim)].map((match) =>
+      match[1].trim(),
+    ),
+  );
+  return declared.size === 1
+    ? foundationTypes.get([...declared][0])
+    : undefined;
+}
 function geometry(
   builder,
   target,
@@ -109,9 +149,11 @@ function crossing(builder, source, o, node) {
   builder.locate(node.path, node.path, { kind: "line", objectId: o.id });
   for (const fam of node.refs.famFiles)
     addFamily(builder, o.id, fam, source.cache, "地物属性");
-  const shapes = source.evidence(node).mods;
-  for (const path of shapes)
-    crossingTopology(builder, source, target, path, shapes.length === 1);
+  if (entityTypeId === ids.railway || entityTypeId === ids.building) {
+    const shapes = source.evidence(node).mods;
+    for (const path of shapes)
+      crossingTopology(builder, source, target, path, shapes.length === 1);
+  }
   return true;
 }
 function stepValues(text) {
@@ -173,7 +215,7 @@ async function templateFact(
 ) {
   const existing = seen.get(dev);
   if (existing) {
-    if (existing.entityTypeId !== (string ? ids.string : ids.steps)) return;
+    if (string !== (existing.entityTypeId === ids.string)) return;
     return existing;
   }
   if (string) {
@@ -208,13 +250,18 @@ async function templateFact(
         shapes.add(child);
   }
   const facts = [];
+  const foundTypes = new Set();
   for (const path of shapes) {
     const raw = source.cache.getText(path) ?? "";
+    if (!string) {
+      const found = foundationType(raw);
+      if (found) foundTypes.add(found);
+    }
     const fact = string ? stringPoints(raw) : stepValues(raw);
     if (fact) facts.push({ path, ...fact });
   }
-  if (!string && !facts.length) return;
-  const entityTypeId = string ? ids.string : ids.steps;
+  if (!string && foundTypes.size !== 1) return;
+  const entityTypeId = string ? ids.string : "line:annex:" + [...foundTypes][0];
   let target = seen.get(dev);
   if (!target) {
     target = {

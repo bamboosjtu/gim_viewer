@@ -76,6 +76,56 @@ const attachment = {
 };
 const filters = { dimensions: ["attribute"] };
 
+test("wire group role and DEV/CBM family edges keep technical and engineering checks on distinct targets", async () => {
+  const files = {
+    "project.cbm": "SUBSYSTEM=f1.cbm\nENTITYNAME=Project",
+    "f1.cbm": "ENTITYNAME=F1System\nSUBDEVICES.NUM=1\nSUBDEVICE0=f2.cbm",
+    "f2.cbm": "ENTITYNAME=F2System\nSUBDEVICES.NUM=1\nSUBDEVICE0=f3.cbm",
+    "f3.cbm": "ENTITYNAME=F3System\nSUBDEVICES.NUM=1\nSUBDEVICE0=group.cbm",
+    "group.cbm":
+      "ENTITYNAME=F4System\nGROUPTYPE=WIRE\nWIRETYPE=CONDUCTOR\nSUBDEVICES.NUM=1\nSUBDEVICE0=wire.cbm",
+    "wire.cbm":
+      "ENTITYNAME=WIRE\nOBJECTMODELPOINTER=wire.dev\nBASEFAMILY=instance.fam",
+    "wire.dev": "DEVICETYPE=WIRE\nBASEFAMILY=template.fam",
+    "template.fam":
+      "20 ℃直流电阻=20dcResistance=0.2\n最大使用张力=maxtension=99",
+    "instance.fam":
+      "最大使用张力=maxtension=12.5\n20 ℃直流电阻=20dcResistance=not-a-number",
+  };
+  const run = () =>
+    lineEvidence(
+      reader(files),
+      snapshot(identity, { stage: "construction", modelType: "generic" }),
+    );
+  const project = await run();
+  const report = evaluateProject(project, { scope: "line-basic", filters });
+  const technical = report.results.find(
+    (result) => result.ruleId === "attribute.v1/导线/4",
+  );
+  const engineering = report.results.find(
+    (result) => result.ruleId === "attribute.v1/导线/11",
+  );
+  assert.deepEqual(
+    [technical.status, technical.target.level, technical.actual.raw],
+    ["PASS", "template", "0.2"],
+  );
+  assert.deepEqual(
+    [engineering.status, engineering.target.level, engineering.actual.raw],
+    ["PASS", "instance", "12.5"],
+  );
+  files["wire.dev"] = files["wire.dev"].replace(
+    "DEVICETYPE=WIRE",
+    "DEVICETYPE=GROUNDWIRE",
+  );
+  const conflict = await run();
+  assert.ok(
+    !conflict.entities.some(
+      (entity) => entity.entityTypeId === "line:CONDUCTOR",
+    ),
+  );
+  assert.ok(conflict.unidentifiedSourceIds.includes("wire.cbm"));
+});
+
 test("GUID match narrows two same-named IFC models to the unique object", async () => {
   const files = {
     ...attachment,

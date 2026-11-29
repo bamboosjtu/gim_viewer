@@ -54,6 +54,12 @@ function attributeValue(value, _complete, { valueContract }, observation) {
       ? "PASS"
       : "FAIL";
   }
+  if (valueContract.scalar === "float-dimensions") {
+    const axes = typeof value === "string" ? value.split(/[×xX]/) : [];
+    return axes.length === valueContract.axes && axes.every(check)
+      ? "PASS"
+      : "FAIL";
+  }
   return check(value) ? "PASS" : "FAIL";
 }
 
