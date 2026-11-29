@@ -7,6 +7,7 @@ import { debugLog, logger } from '../../utils/logger.js';
 import { getFileByPath } from '../../gim/fileLookup.js';
 import { deviceOccurrenceScope } from '../../gim/substationEvidence.js';
 import {
+  type GeometryDiagnostic,
   getGeometryDiagnostic,
   diagnosticForFailure,
   setGeometryDiagnostic,
@@ -91,12 +92,13 @@ async function loadDeviceOccurrence(
   if (!current() || !sources) return;
 
   const { files, mods, stls } = sources;
+  const modFailures = new Map<string, string>();
   if (mods.length || stls.length) {
-    await loadModOccurrences(state, scene, mods, files, current, scope.rootOccurrence);
+    await loadModOccurrences(state, scene, mods, files, current, scope.rootOccurrence, modFailures);
     if (!current()) return;
     await loadStlOccurrences(state, scene, stls, files, current, session, scope.rootOccurrence);
   }
-  if (current()) await publishRawGeometryDiagnostic(state, node, sources, current);
+  if (current()) await publishRawGeometryDiagnostic(state, node, sources, current, modFailures);
 }
 
 type Current = () => boolean;
@@ -109,11 +111,11 @@ async function loadModOccurrences(
   discoveryFiles: Map<string, File>,
   current: Current,
   rootPath: string,
+  failures: Map<string, string>,
 ): Promise<void> {
-  const { loadXmlModFromFiles, applyPlacementTransformToSceneUnits } =
-    await import('../../viewer/xmlModLoader.js');
-  const { readStandardMod } = await import('./rawModOccurrence.js');
-  const sources = new Map<string, ReturnType<typeof readStandardMod>>();
+  const { applyPlacementTransformToSceneUnits } = await import('../../viewer/xmlModLoader.js');
+  const { prepareBrowserMod, placeBrowserMod } = await import('./rawModOccurrence.js');
+  const sources = new Map<string, ReturnType<typeof prepareBrowserMod>>();
   const sourceVersion =
     state.captureProjectSession().sourceSha256 ?? String(state.projectGeneration);
   if (!current()) return;
@@ -123,37 +125,24 @@ async function loadModOccurrences(
       continue;
     }
 
-    let prepared: Awaited<ReturnType<typeof readStandardMod>> | undefined;
+    let prepared: Awaited<ReturnType<typeof prepareBrowserMod>> | undefined;
     const file = getFileByPath(discoveryFiles, geo.modPath);
     if (file) {
       let pending = sources.get(geo.modPath);
       if (!pending) {
-        pending = readStandardMod(file, geo.modPath, sourceVersion);
+        pending = prepareBrowserMod(file, geo.modPath, sourceVersion, current);
         sources.set(geo.modPath, pending);
       }
-      try {
-        prepared = await pending;
-      } catch (error) {
-        logger.warn('[MOD source]', geo.modPath, error);
-        continue;
-      }
+      prepared = await pending;
     }
     if (!current()) return;
-    const group = prepared?.place
-      ? prepared.place(geo, rootPath)
-      : await loadXmlModFromFiles(
-          geo.modPath,
-          discoveryFiles,
-          geo.phmColor,
-          geo.phmColorMaxA,
-          prepared ? { document: prepared.doc } : undefined,
-        );
+    const { group, failure } = await placeBrowserMod(prepared, geo, discoveryFiles, rootPath);
     if (!current()) {
       group?.traverse((object) => (object as THREE.Mesh).geometry?.dispose?.());
       return;
     }
+    if (failure) failures.set(geo.modPath, failure);
     if (!group) continue;
-
     if (!prepared?.place) applyPlacementTransformToSceneUnits(group, geo.placementTransformMatrix);
     applyProjectSourceToViewer(group, state.projectSourceToViewerMatrix);
     const modRoot = ensureGeometryLayer(state, scene, 'mod');
@@ -305,6 +294,7 @@ async function publishRawGeometryDiagnostic(
   node: CbmNode,
   sources: RawGeometry,
   current: Current,
+  modFailures: ReadonlyMap<string, string>,
 ): Promise<void> {
   const { files, mods, stls, reason } = sources;
   const reachabilityError = await checkReachability(node.devPath, files);
@@ -333,13 +323,38 @@ async function publishRawGeometryDiagnostic(
     ...mods.map((geo) => state.loadedXmlModGroups.get(geo.instanceKey)),
     ...stls.map((geo) => state.loadedStlGroups.get(geo.instanceKey)),
   ];
+  publishGroupDiagnostics(
+    state,
+    node.devPath,
+    groups,
+    mods.length,
+    stls.length,
+    reachabilityError,
+    modFailures,
+    XML_MOD_GEOMETRY_DIAGNOSTICS_KEY,
+  );
+}
+
+function publishGroupDiagnostics(
+  state: AppState,
+  devPath: string,
+  groups: (THREE.Group | undefined)[],
+  modCount: number,
+  stlCount: number,
+  reachabilityError: string | undefined,
+  modFailures: ReadonlyMap<string, string>,
+  diagnosticsKey: string,
+) {
   const visible = groups.filter((group) => group && hasRenderableGeometry(group)).length;
   const missing = groups.filter((group) => !group).length;
-  const xml = groups.flatMap((group) =>
-    group?.userData[XML_MOD_GEOMETRY_DIAGNOSTICS_KEY]
-      ? [group.userData[XML_MOD_GEOMETRY_DIAGNOSTICS_KEY] as XmlModGeometryDiagnostics]
-      : [],
-  );
+  const xml: XmlModGeometryDiagnostics[] = [];
+  const fallbacks = new Set(modFailures.values());
+  for (const group of groups) {
+    const diagnostic = group?.userData[diagnosticsKey] as XmlModGeometryDiagnostics | undefined;
+    if (diagnostic) xml.push(diagnostic);
+    const fallback = group?.userData.modFallbackDetail as string | undefined;
+    if (fallback) fallbacks.add(fallback);
+  }
   const degraded = xml.some(
     (diagnostic) => diagnostic.status === 'partial' || diagnostic.status === 'unsupported',
   );
@@ -360,30 +375,29 @@ async function publishRawGeometryDiagnostic(
         : degraded
           ? 'unsupported'
           : 'empty';
+    let reason: GeometryDiagnostic['reason'];
+    let detail: string | undefined;
+    if (missing || reachabilityError) {
+      reason = modFailures.size ? 'parse-failed' : 'missing-dependency';
+      detail = `${missing} 个几何源加载失败；${visible} 个来源可显示。${reachabilityError ?? ''}`;
+    } else if (sourceDiagnostics.length) {
+      reason = 'source-invalid';
+      detail = '源矩阵无效，位置待确认。已使用可浏览的回退表示。';
+    } else if (degraded) {
+      reason = 'parser-unsupported';
+      detail = '部分来源或 primitive 暂不支持；只定位当前实例中可显示的几何。';
+    }
+    if (fallbacks.size) detail = [detail, ...[...fallbacks].slice(0, 8)].filter(Boolean).join(' ');
     setGeometryDiagnostic(state, {
-      devPath: node.devPath,
+      devPath,
       status,
       source: 'raw',
       unsupportedPrimitiveTypeCounts: types,
+      ...(reason ? { reason } : {}),
+      ...(detail ? { detail } : {}),
       ...(sourceDiagnostics.length ? { sourceDiagnostics } : {}),
-      ...(missing || reachabilityError
-        ? {
-            reason: 'missing-dependency' as const,
-            detail: `${missing} 个几何源加载失败；${visible} 个来源可显示。${reachabilityError ?? ''}`,
-          }
-        : sourceDiagnostics.length
-          ? {
-              reason: 'source-invalid' as const,
-              detail: '源矩阵无效，位置待确认。已使用可浏览的回退表示。',
-            }
-          : degraded
-            ? {
-                reason: 'parser-unsupported' as const,
-                detail: '部分来源或 primitive 暂不支持；只定位当前实例中可显示的几何。',
-              }
-            : {}),
-      discoveredModCount: mods.length,
-      discoveredStlCount: stls.length,
+      discoveredModCount: modCount,
+      discoveredStlCount: stlCount,
     });
   }
 }

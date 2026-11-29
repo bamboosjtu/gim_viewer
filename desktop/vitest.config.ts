@@ -64,7 +64,7 @@ export default defineConfig({
         '../packages/powerline-core/src/{towerAssembly,towerTopology,wireGeometry,foundationSelection,preview}.ts':{lines:85,branches:70,functions:85,statements:85},
         'src/features/powerline/presentation/{lineInspectorProjection,lineTowerProjection}.ts':{lines:80,branches:70,functions:85,statements:80},
         'src/viewer/xmlModGeometry.ts':{lines:85,branches:80,functions:85,statements:85},
-        'src/features/substation/presentation/patrolBinding.ts':{lines:60,branches:50,functions:70,statements:60},
+        'src/features/substation/presentation/patrol{Binding,Entry,Exit,Session,Walking}.ts':{lines:60,branches:50,functions:70,statements:60},
         'src/ui/viewerToolbox.ts':{lines:70,branches:70,functions:55,statements:70},
         'src/gim/**': { statements:90, lines:90, functions:90, branches:80 },
         'src/app/session/{openProject,projectSourceAcquisition}.ts': {statements:70,lines:70,functions:80,branches:50},

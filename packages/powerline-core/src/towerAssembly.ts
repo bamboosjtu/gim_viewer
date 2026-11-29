@@ -55,7 +55,7 @@ export function selectTowerParts(
           selected.add(b.points[j]);
     }
   }
-  const confirmed = missing.length === 0;
+  const memberScopesResolved = missing.length === 0;
   const sections = topology.map((s) => ({
     ...s,
     points: s.points.filter((p) => selected.has(p)),
@@ -64,11 +64,10 @@ export function selectTowerParts(
       if (r.start && r.end) return selected.has(r.start) && selected.has(r.end);
       // A trailing reference block can describe any Body. With no resolved endpoint
       // its membership is indeterminate; retain the declaration for the skeleton diagnostic.
-      if (!r.start && !r.end) {
-        missing.push(`unresolved-rod:${s.sectionIndex}:${r.ordinal}`);
-        return true;
-      }
-      return selected.has((r.start ?? r.end)!);
+      const endpoint = r.start ?? r.end;
+      if (endpoint && !selected.has(endpoint)) return false;
+      missing.push(`unresolved-rod:${s.sectionIndex}:${r.ordinal}`);
+      return true;
     }),
     // Section headers scope P nodes. Exporters may put the template G table after all rods.
     ports: s.ports,
@@ -81,7 +80,8 @@ export function selectTowerParts(
       [...subLegs].sort((a, b) => a - b),
     ]),
     sections,
-    confirmed,
+    confirmed: missing.length === 0,
+    memberScopesResolved,
     missing,
   };
 }

@@ -31,6 +31,8 @@ export interface SelectedLineAssembly {
   selectionKey: string;
   sections: readonly SelectedTowerSection[];
   confirmed: boolean;
+  /** Height and leg scopes can be resolved even if individual rods have missing endpoints. */
+  memberScopesResolved?: boolean;
   missing: readonly string[];
   solids?: readonly SelectedSolid[];
 }
@@ -137,7 +139,7 @@ export function compileSelectedLineAssembly(
   const fallback = selection.sections.map((s) => ({
     ...s,
     rods: s.rods.filter((r) => {
-      if (!selection.confirmed) return true;
+      if (!(selection.memberScopesResolved ?? selection.confirmed)) return true;
       const solid = memberSolid(r, `Body/${s.sectionIndex}/R/${r.ordinal}`);
       return !solid || !compile(solid);
     }),

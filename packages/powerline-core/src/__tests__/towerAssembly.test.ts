@@ -19,8 +19,33 @@ it("keeps common Body prefix, explicit leg/subleg, and trailing cross-section ro
   );
 });
 
-it('retains an indeterminate declaration when both P references are missing or repeated',()=>{
- const d=parseHNumCommaRecord('HNum,1\nH,1000,Body1\nBody1\nP,1,1,2,3\nP,1,4,5,6\nR,1,99','a.mod');
- const selected=selectTowerParts(d,{heightMm:1000});expect(selected.sections[0].rods).toHaveLength(1);expect(selected.missing).toContain('unresolved-rod:0:0');
- expect(selected.sections[0].rods[0]).toMatchObject({ordinal:0,start:undefined,end:undefined});
+it("retains an indeterminate declaration when both P references are missing or repeated", () => {
+  const d = parseHNumCommaRecord(
+    "HNum,1\nH,1000,Body1\nBody1\nP,1,1,2,3\nP,1,4,5,6\nR,1,99",
+    "a.mod",
+  );
+  const selected = selectTowerParts(d, { heightMm: 1000 });
+  expect(selected.confirmed).toBe(false);
+  expect(selected.sections[0].rods).toHaveLength(1);
+  expect(selected.missing).toContain("unresolved-rod:0:0");
+  expect(selected.sections[0].rods[0]).toMatchObject({
+    ordinal: 0,
+    start: undefined,
+    end: undefined,
+  });
+});
+
+it("only counts a partly resolved rod when its known endpoint belongs to the selection", () => {
+  const model = parseHNumCommaRecord(
+    "HNum,2\nH,1000,Body1\nH,2000,Body2\nBody1\nP,1,0,0,1000\nBody2\nP,2,0,0,0\nR,2,99",
+    "t.mod",
+  );
+  expect(selectTowerParts(model, { heightMm: 1000 })).toMatchObject({
+    confirmed: true,
+    missing: [],
+  });
+  expect(selectTowerParts(model, { heightMm: 2000 })).toMatchObject({
+    confirmed: false,
+    missing: ["unresolved-rod:1:0"],
+  });
 });

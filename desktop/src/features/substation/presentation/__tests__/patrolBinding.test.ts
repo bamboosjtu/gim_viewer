@@ -14,6 +14,7 @@ const f = vi.hoisted(() => ({
   inspect: vi.fn(),
   visible: vi.fn(),
   prepare: vi.fn(),
+  projection: vi.fn(),
   relocate: vi.fn(),
   dispose: vi.fn(),
   resumeHistory: vi.fn(),
@@ -42,7 +43,7 @@ vi.mock('../../../../viewer/patrol/patrolContextSnapshot.js', () => ({
 const pose = () => ({ feet: new Vector3(1, 2, 3), sourceId: 'road', yaw: 0, pitch: 0 });
 vi.mock('../../runtime/patrolNavigationRuntime.js', () => ({
   PatrolNavigationRuntime: class {
-    metrics = { estimatedSectionOccurrences: 0 };
+    metrics = { estimatedSectionOccurrences: 0, queryMs: [] };
     hasDoors = true;
     toggleDoor = f.toggle;
     leave = vi.fn();
@@ -71,7 +72,7 @@ vi.mock('../../../../viewer/patrol/firstPersonController.js', () => ({
   },
 }));
 
-async function walking(gridVisible = true) {
+async function bindProject(gridVisible = true) {
   const controller = new AbortController(),
     navigation = new ViewerNavigationCommands();
   const matrix = new Matrix4(),
@@ -104,7 +105,7 @@ async function walking(gridVisible = true) {
       referenceGrid,
       world: {
         renderer: { three: { domElement: document.createElement('canvas') } },
-        camera: { controls, projection: { set: vi.fn() } },
+        camera: { controls, projection: { set: f.projection } },
       },
     },
     patrol: {
@@ -118,9 +119,6 @@ async function walking(gridVisible = true) {
   });
   const show = vi.fn();
   await bindPatrol(state as unknown as AppState, scope as unknown as SessionScope, show);
-  await vi.waitFor(() => expect(navigation.mode, String(show.mock.calls)).toBe('ready'));
-  navigation.execute!('start');
-  await vi.waitFor(() => expect(navigation.mode).toBe('walking'));
   return {
     navigation,
     referenceGrid,
@@ -131,6 +129,14 @@ async function walking(gridVisible = true) {
       dispose();
     },
   };
+}
+async function walking(gridVisible = true) {
+  const project = await bindProject(gridVisible);
+  const { navigation, show } = project;
+  await vi.waitFor(() => expect(navigation.mode, String(show.mock.calls)).toBe('ready'));
+  navigation.execute!('start');
+  await vi.waitFor(() => expect(navigation.mode).toBe('walking'));
+  return project;
 }
 function deferred() {
   let resolve!: (value: string) => void;
@@ -172,6 +178,70 @@ describe('patrol command ownership', () => {
       expect(referenceGrid.visible).toBe(visible);
     },
   );
+  it('cancels preparation and ignores the old scene progress after a new entrance is ready', async () => {
+    const old = deferred();
+    f.prepare.mockImplementationOnce(async (_signal, progress) => {
+      progress('准备中', 1, 3);
+      await old.promise;
+      progress('过期的工程进度', 3, 3);
+    });
+    const { navigation: port, cleanup } = await bindProject();
+    try {
+      await vi.waitFor(() => expect(port.preparationProgress).toEqual({ done: 1, total: 3 }));
+      const signal = f.prepare.mock.calls[0][0] as AbortSignal;
+      port.execute!('exit');
+      await vi.waitFor(() => expect(port.mode).toBe('orbit'));
+      expect(signal.aborted).toBe(true);
+      port.execute!('prepare');
+      await vi.waitFor(() => expect(port.mode).toBe('ready'));
+      old.resolve('');
+      await old.promise;
+      expect(port.message).toContain('面向站内');
+      expect(port.preparationProgress).toBeUndefined();
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('gives queued exit priority over pause during the camera handoff', async () => {
+    const projection = deferred();
+    f.projection.mockReturnValueOnce(projection.promise);
+    const { navigation: port, referenceGrid, cleanup } = await bindProject();
+    try {
+      await vi.waitFor(() => expect(port.mode).toBe('ready'));
+      port.execute!('start');
+      port.execute!('pause');
+      port.execute!('exit');
+      port.execute!('pause');
+      projection.resolve('');
+      await vi.waitFor(() => expect(port.mode).toBe('orbit'));
+      expect(referenceGrid.visible).toBe(true);
+      expect(f.resumeHistory).toHaveBeenCalledOnce();
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('ends a walking measurement and verifies support before returning to the entrance', async () => {
+    const { navigation: port, state, cleanup } = await walking();
+    try {
+      port.execute!('pause');
+      await vi.waitFor(() => expect(port.mode).toBe('paused'));
+      port.execute!('measure');
+      expect(state.viewerCommands.snapshot.tool).toBe('distance');
+      port.execute!('return');
+      await vi.waitFor(() => expect(f.relocate).toHaveBeenCalledOnce());
+      expect(port.measuring).toBe(false);
+      expect(state.viewerCommands.snapshot.tool).toBe('select');
+      expect(port.evidence?.()).toMatchObject({
+        mode: 'paused',
+        home: { gate: true },
+        startKind: 'gate',
+      });
+    } finally {
+      cleanup();
+    }
+  });
   it('freezes the person through the door pick and sweep, and rejects a late completion after cancel', async () => {
     const door = deferred();
     f.toggle.mockReturnValue(door.promise);

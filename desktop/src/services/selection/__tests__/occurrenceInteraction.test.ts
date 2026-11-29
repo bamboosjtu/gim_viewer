@@ -1,3 +1,4 @@
+import { getGeometryDiagnostic } from '../../../gim/geometry/geometryDiagnostics.js';
 import { prepareDeviceOccurrence } from '../../dev-geometry/nodeGeometryLoader.js';
 import { it, expect, vi, beforeEach } from 'vitest';
 import * as THREE from 'three';
@@ -229,4 +230,65 @@ it('raw STL lookup decodes a shared leaf once and places both PHM references ind
     new Set(bothRoots.map((mesh) => mesh.userData.geometrySourceAddress.rootOccurrence)),
   ).toEqual(new Set([root.path, tree.children[1].path]));
   expect(read).toHaveBeenCalledTimes(2);
+});
+
+it.each([true, false])(
+  'shares a MOD host retry across placements and reports its outcome (recoverable=%s)',
+  async (recoverable) => {
+    const files = fixture();
+    files.set(
+      'DEV/other.dev',
+      new File(['SOLIDMODELS.NUM=1\nSOLIDMODEL0=sibling.phm'], 'other.dev'),
+    );
+    files.set(
+      'PHM/sibling.phm',
+      new File(['SOLIDMODELS.NUM=1\nSOLIDMODEL0=sibling.mod'], 'sibling.phm'),
+    );
+    const leaf = files.get('MOD/leaf.mod')!;
+    files.set('MOD/sibling.mod', new File([leaf], 'sibling.mod'));
+    const read = vi.spyOn(leaf, 'text').mockRejectedValueOnce(new Error('temporary source read'));
+    if (!recoverable) read.mockRejectedValue(new Error('host read failed'));
+    const tree = (await buildCbmTree(files))!;
+    const state = new AppState();
+    state.currentCbmTree = tree;
+    state.currentFiles = files;
+    const root = tree.children[0];
+    await prepareDeviceOccurrence(state, root, state.captureProjectSession());
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(state.loadedXmlModGroups.size).toBe(recoverable ? 3 : 1);
+    if (recoverable) {
+      const hostGroups = [...state.loadedXmlModGroups.values()].filter(
+        (g) => g.userData.modFallbackDetail,
+      );
+      const positions = hostGroups
+        .map((g) => new THREE.Box3().setFromObject(g).min.x)
+        .sort((a, b) => a - b);
+      expect(positions).toHaveLength(2);
+      expect(positions[1] - positions[0]).toBeCloseTo(0.1);
+    }
+    const diagnostic = getGeometryDiagnostic(state, root.devPath);
+    expect(diagnostic?.status).toBe(recoverable ? 'renderable' : 'partial');
+    expect(diagnostic?.detail).toContain('leaf.mod');
+    expect(diagnostic?.detail).toContain(recoverable ? '已使用宿主回退' : 'host read failed');
+  },
+);
+
+it('reports a deterministic XML rejection at the source without rereading every placement', async () => {
+  const files = fixture();
+  const leaf = new File(['<!DOCTYPE Device><Device/>'], 'leaf.mod');
+  files.set('MOD/leaf.mod', leaf);
+  const read = vi.spyOn(leaf, 'text');
+  const tree = (await buildCbmTree(files))!,
+    state = new AppState();
+  state.currentCbmTree = tree;
+  state.currentFiles = files;
+  const root = tree.children[0];
+  await prepareDeviceOccurrence(state, root, state.captureProjectSession());
+  expect(read).toHaveBeenCalledOnce();
+  expect(state.loadedXmlModGroups.size).toBe(0);
+  expect(getGeometryDiagnostic(state, root.devPath)).toMatchObject({
+    status: 'failed',
+    reason: 'parse-failed',
+    detail: expect.stringMatching(/leaf\.mod.*DOCTYPE/),
+  });
 });

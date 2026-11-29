@@ -57,13 +57,14 @@ export function linePreviewBatch(
     const foundation = selectedFoundationParts({
       piles: [{ key: 'pile', topMm: [0, 0, 0], profile }],
     });
+    const confirmed = foundation.missing.length === 0;
     source = compileSelectedLineAssembly(entry.path, version, {
       ...foundation,
       selectionKey: 'foundation',
-      confirmed: true,
+      confirmed,
       sections: [],
     });
-    caption = '基础模型';
+    caption = confirmed ? '基础模型' : '基础模型不完整';
   } else if ('OUTSIDEDIAMETER' in records) {
     const span = wirePreview(node, entry.path, version, records.OUTSIDEDIAMETER, spacing);
     if (!span) return;
