@@ -18,14 +18,12 @@ export default defineConfig({
       reportsDirectory: "../../output/coverage/sdk",
       include: ["src/**/*.ts"],
       exclude: ["src/**/__tests__/**", "src/**/*.d.ts"],
-      thresholds: process.env.GIM_COMBINED_COVERAGE
-        ? undefined
-        : Object.fromEntries(
-            Object.entries(policy).map(([domain, thresholds]) => [
-              `src/${domain}/**`,
-              thresholds,
-            ]),
-          ),
+      thresholds: Object.fromEntries(
+        Object.entries(policy).map(([domain, thresholds]) => [
+          `src/${domain}/**`,
+          thresholds,
+        ]),
+      ),
     },
     poolOptions: { forks: { minForks: 1, maxForks: 2 } },
   },

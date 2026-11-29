@@ -24,7 +24,7 @@ const configTest = spawnSync(process.execPath, ['--test', 'scripts/check-coverag
 if (configTest.error) throw configTest.error;
 if (configTest.status !== 0) process.exitCode = configTest.status ?? 1;
 for (const [cwd, extra] of [
-  [resolve(repo, 'packages/gim-sdk'), { GIM_COMBINED_COVERAGE: '1' }],
+  [resolve(repo, 'packages/gim-sdk'), {}],
   [desktop, { GIM_SDK_COVERAGE_OWNED: '1' }],
 ]) {
   if (process.exitCode) break;

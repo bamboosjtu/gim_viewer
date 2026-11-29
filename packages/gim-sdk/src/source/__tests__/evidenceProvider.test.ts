@@ -133,3 +133,14 @@ it('restores only checkpoint metadata, with zero reads and without treating pars
   expect(()=>restored.restoreMetadata({...metadata,scope:'foreign'})).toThrow('checkpoint metadata');
   expect(()=>restored.restoreMetadata({...metadata,entries:metadata.entries.slice(1)})).toThrow('checkpoint metadata');
 });
+
+it('records source-local failures without inventing attribute coverage',()=>{
+ const provider=new ModelEvidenceProvider('sha',['a.fam','b.fam'],async()=> '');
+ const before=provider.getRevision();
+ provider.recordFailure('a.fam');
+ expect(provider.getRevision()).toBeGreaterThan(before);
+ const snapshot=provider.getSnapshot();
+ expect(snapshot.entries.find(e=>e.id==='a.fam')).toMatchObject({status:'failed',readStatus:'failed'});
+ expect(snapshot.entries.find(e=>e.id==='b.fam')?.readStatus).toBe('not_requested');
+ expect(provider.familyDocument('a.fam')).toBeUndefined();
+});

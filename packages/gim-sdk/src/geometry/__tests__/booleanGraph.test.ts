@@ -1,3 +1,4 @@
+import { DetailedBooleanEvaluation, type GeometryBooleanBackend } from "../algorithms/boolean/evaluate.js";
 import { expect, it } from "vitest";
 import { identityPlacement } from "../affineMatrix.js";
 import {
@@ -75,4 +76,23 @@ it("records a cycle and missing skipped cutter with bounded traversal", () => {
     [8, "missing-reference"],
   ]);
   expect(outlinePartThresholdMm("Wire")).toBe(0);
+});
+
+it("evaluates ordered placed operands with the injected backend and caches the result",async()=>{
+ const nodes=new Map<number,BooleanNode>([[1,{localToParent:t(1)}],[2,{localToParent:t(2)}],[3,{localToParent:t(3),operation:{op:'Difference',entity1:1,entity2:2}}]]);
+ const mesh={positions:new Float32Array([0,0,0,1,0,0,0,1,0]),normals:new Float32Array([0,0,1,0,0,1,0,0,1])};
+ let calls=0;
+ const backend:GeometryBooleanBackend={backendId:'test',version:'1',async evaluate({operation,operands}){
+   calls++;expect(operation).toBe('difference');expect(operands.map(operand=>operand.positions[0])).toEqual([1,2]);
+   return {status:'success',mesh:operands[0],diagnostics:[]};
+ }};
+ const graph=new BooleanGraph(id=>nodes.get(id));
+ const leaf=()=>({status:'success' as const,mesh,diagnostics:[]});
+ const evaluation=new DetailedBooleanEvaluation(graph,leaf,backend,'source','detail');
+ const outcome=await evaluation.evaluate(3);
+ expect(outcome.status).toBe('success');
+ if(outcome.status==='success') expect(outcome.mesh.positions[0]).toBe(4);
+ expect(await evaluation.evaluate(3)).toBe(outcome);expect(calls).toBe(1);
+ const unsupported=new DetailedBooleanEvaluation(graph,leaf,undefined,'source','detail');
+ expect(collect(unsupported.steps(3))).toMatchObject({status:'failed',diagnostics:[{code:'boolean-backend-unavailable'}]});
 });

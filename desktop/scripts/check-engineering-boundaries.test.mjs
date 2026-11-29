@@ -311,7 +311,9 @@ test('geometry compilers cannot grow rendering entry points and SDK facades cann
  const {files,run}=fixture();
  files('desktop/src/geometry-compiler/compiler.ts',"import {WebGLRenderer} from 'three';export const make=()=>new WebGLRenderer();");
  files('desktop/src/engineering/catalogLabels.ts','export const label = () => 1;');
+ files('desktop/src/gim/geometry/affineMatrix.ts','export const matrix = () => 1;');
  const result=run();assert.equal(result.status,1);
  assert.match(result.stderr,/geometry compilation cannot initialize a renderer/);
- assert.match(result.stderr,/SDK facades only forward exports/);
+ assert.match(result.stderr,/engineering\/catalogLabels.ts: SDK facades only forward exports/);
+ assert.match(result.stderr,/gim\/geometry\/affineMatrix.ts: SDK facades only forward exports/);
 });

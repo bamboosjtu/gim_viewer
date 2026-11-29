@@ -235,6 +235,18 @@ const adapterSemanticPorts = new Map([
   ],
   ['semantic/recognition/neutralAssemblyResolver', new Set(['completeNeutralAssemblies'])],
 ]);
+// These host paths still have consumers importing the SDK through a facade.
+const sdkFacades = new Set([
+  'gim/entryResolver.ts',
+  'gim/sourceDocument.ts',
+  'gim/famParser.ts',
+  'gim/gimValueSemantics.ts',
+  'gim/ifcOutwardProduct.ts',
+  'gim/geometry/affineMatrix.ts',
+  'gim/geometry/devParser.ts',
+  'gim/geometry/phmParser.ts',
+  'gim/geometry/stlSource.ts',
+]);
 const desktopLayers = [
   'geometry-compiler',
   'engineering',
@@ -824,7 +836,7 @@ for (const path of all) {
   const ast = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true);
   const facade = relative(root, path).split(sep).join('/');
   if (
-    /^(?:engineering|gim\/engineering)\/[^/]+\.ts$/.test(facade) &&
+    (/^(?:engineering|gim\/engineering)\/[^/]+\.ts$/.test(facade) || sdkFacades.has(facade)) &&
     !ast.statements.every(
       (statement) =>
         ts.isExportDeclaration(statement) ||

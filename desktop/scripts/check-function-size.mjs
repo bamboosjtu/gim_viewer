@@ -33,7 +33,22 @@ const branch = new Set([
   ts.SyntaxKind.WhileStatement,
   ts.SyntaxKind.DoStatement,
 ]);
-function functions(path, text) {
+// Compare syntax trees so a formatting-only edit does not re-report historical functions.
+function functionTokens(fn, ast) {
+  const tokens = [];
+  function visit(node) {
+    if (node.kind === ts.SyntaxKind.SemicolonToken || node.kind === ts.SyntaxKind.CommaToken)
+      return;
+    tokens.push(node.kind);
+    const children = node.getChildren(ast);
+    if (children.length) children.forEach(visit);
+    else tokens.push(ts.isStringLiteralLike(node) ? node.text : node.getText(ast));
+    tokens.push(-1);
+  }
+  visit(fn);
+  return JSON.stringify(tokens);
+}
+function functions(path, text, previous = false) {
   const ast = ts.createSourceFile(path, text.replace(/\r\n/g, '\n'), ts.ScriptTarget.Latest, true),
     out = [];
   function visit(node) {
@@ -47,9 +62,9 @@ function functions(path, text) {
       count(node);
       const start = ast.getLineAndCharacterOfPosition(node.getStart(ast)).line + 1;
       const lines = ast.getLineAndCharacterOfPosition(node.end).line - start + 2;
-      if (lines > 80 || branches > 12)
+      if (previous || lines > 80 || branches > 12)
         out.push({
-          body: node.getText(ast),
+          body: functionTokens(node, ast),
           line: start,
           lines,
           branches,
@@ -62,14 +77,16 @@ function functions(path, text) {
   return out;
 }
 for (const file of changed) {
+  const flagged = functions(file, readFileSync(resolve(root, file), 'utf8'));
+  if (!flagged.length) continue;
   let previous = '';
   try {
     previous = git('show', base + ':' + file);
   } catch {
     /* new file */
   }
-  const old = new Set(functions(file, previous).map((f) => f.body));
-  for (const f of functions(file, readFileSync(resolve(root, file), 'utf8')))
+  const old = new Set(functions(file, previous, true).map((f) => f.body));
+  for (const f of flagged)
     if (!old.has(f.body))
       console.log(
         (process.env.GITHUB_ACTIONS ? `::warning file=${file},line=${f.line}::` : '') +

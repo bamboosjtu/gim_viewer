@@ -163,4 +163,4 @@ Markdown 文档不作为 CI 测试输入；事实正确性仍需对照源码和�
 
 Desktop、Android 前端与 SDK 的 TypeScript 固定为 5.9.3，Vitest 固定为 2.0.0。各可独立安装的软件包保留自己的锁文件。
 
-桌面格式检查遍历 Git 登记的桌面、Android 与共享包生产源码，同时检查两个宿主的开发脚本；生成文件与测试夹具由各自的生成或契约检查负责。SDK 独立覆盖率与宿主合并覆盖率的域阈值共用 [coverage-policy.json](../packages/gim-sdk/coverage-policy.json)。
+桌面格式检查遍历 Git 登记的桌面、Android 与共享包生产源码，同时检查两个宿主的开发脚本；生成文件与测试夹具由各自的生成或契约检查负责。CI 先验 SDK 独立用例，再复用其覆盖率与桌面消费者合并验收。两次判定的域阈值共用 [coverage-policy.json](../packages/gim-sdk/coverage-policy.json)。
