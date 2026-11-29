@@ -55,12 +55,9 @@ export interface ValidationResult {
   expected: unknown;
   actual: unknown;
   sourceRef: {
-    standard: string;
-    table?: string;
-    clause?: string;
     workbook: string;
     sheet: string;
-    row?: number;
+    row: number;
   };
   evidence: Array<{ locationId: string; key?: string; raw?: string; unit?: string }>;
   scopeIds: string[];

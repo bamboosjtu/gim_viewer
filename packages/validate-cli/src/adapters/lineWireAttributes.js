@@ -43,7 +43,7 @@ async function wireType(reader, wire, devPath, groupTypes) {
   const type = dev ? declaration(dev, "DEVICETYPE") : "";
   const values = new Set(groupTypes.get(wire.sourcePath) ?? []);
   if (local === null || local) values.add(local);
-  // A.29 allows the generic WIRE model. The role is then supplied by its F4 group.
+  // A generic WIRE takes its conductor role from the referenced F4 group.
   if (type !== "" && type !== "WIRE") values.add(type);
   if (values.size !== 1) return undefined;
   const [recognized] = values;

@@ -13,7 +13,6 @@ const files = execFileSync(
     "docs/*.md",
     "app/README.md",
     "packages/*/README.md",
-    "packages/validate-core/review/README.md",
   ],
   { encoding: "utf8" },
 )

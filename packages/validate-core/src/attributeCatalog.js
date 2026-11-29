@@ -33,8 +33,6 @@ function scalarRule(row) {
     scalar,
     requirement,
     modelTypes,
-    table,
-    pdfPage,
     unit,
     marks,
     constraint,
@@ -60,7 +58,7 @@ function scalarRule(row) {
   );
   const rule = {
     ruleId: "attribute.v1/" + sheet + "/" + number,
-    edition: "2023",
+    edition: "v1",
     discipline,
     entityTypeId,
     targetLevel,
@@ -99,12 +97,9 @@ function scalarRule(row) {
       fact: "attributeValue",
     },
     sourceRef: {
-      standard: "Q/GDW 11810." + (discipline === "line" ? "2" : "1") + "—2023",
-      table,
       workbook: "GIM实体属性细度表.xlsx",
       sheet,
       row: number,
-      pdfPage,
     },
     reviewStatus: conditions.length ? "conditional" : "verified",
     reviewNote:
@@ -149,9 +144,9 @@ function scalarRule(row) {
   }
   if (constraint === "hgis-rated-current") {
     rule.expected =
-      "HGIS 额定电流填写时可取单个数值，或按表 B.30 的示例用斜线分隔两个数值（A）";
+      "HGIS 额定电流填写时可取单个数值，或按实体页的示例用斜线分隔两个数值（A）";
     rule.reviewNote =
-      "表 B.30 给出的示例为 4000/5000，其他组数需核对工程记录的表达约定。";
+      "额定电流的示例为 4000/5000，其他组数需核对工程记录的表达约定。";
   }
   if (additionalTypes.length) {
     rule.bindings = additionalTypes.map((id) => ({
@@ -204,8 +199,7 @@ export const attributeRules = [
       ...rule,
       ruleId: rule.ruleId + "/layout",
       expected: "每个接线点含非负整数编号及三个有限坐标，编号逐点递增",
-      reviewNote:
-        "本断言检查记录格式与相邻编号。首编号依表 B.18 的说明及示例另行复核。",
+      reviewNote: "本断言检查记录格式与相邻编号。首编号约定见属性工作簿末页。",
     };
   }),
 ];
@@ -233,15 +227,14 @@ export function addAttributeTypes(base) {
 }
 
 const uncovered = new Map();
-for (const [entityTypeId, sheet, row, reason, proof] of coverage.deferred) {
+for (const [entityTypeId, sheet, row, field] of coverage.unimplemented) {
   const list = uncovered.get(entityTypeId) ?? [];
   list.push({
     sheet,
     row,
-    reason,
-    field: proof.field,
-    sourceRef: proof.sourceRef,
-    requiredEvidence: proof.requiredEvidence[0].detail,
+    reason: "该文档条目尚未完整实现自动检查",
+    field,
+    sourceRef: "GIM实体属性细度表.xlsx · " + sheet + "!" + row,
   });
   uncovered.set(entityTypeId, list);
 }

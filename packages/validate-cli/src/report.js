@@ -26,7 +26,7 @@ export function makeReport(project, options) {
     reportProfile: "local-full",
     runId: project.runId,
     input: project.input,
-    ruleSet: { edition: "2023", version: "v1", fingerprint: q.ruleFingerprint },
+    ruleSet: { edition: "v1", version: "v1", fingerprint: q.ruleFingerprint },
     evaluatorVersion,
     readerVersion,
     protocolVersion,

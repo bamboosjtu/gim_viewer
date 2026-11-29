@@ -740,10 +740,6 @@
     "sourceRef": {
       "type": "object",
       "properties": {
-        "standard": {
-          "type": "string",
-          "minLength": 1
-        },
         "workbook": {
           "type": "string",
           "minLength": 1
@@ -751,24 +747,16 @@
         "sheet": {
           "type": "string",
           "minLength": 1
+        },
+        "row": {
+          "type": "integer",
+          "minimum": 1
         }
       },
       "required": [
-        "standard",
         "workbook",
-        "sheet"
-      ],
-      "anyOf": [
-        {
-          "required": [
-            "clause"
-          ]
-        },
-        {
-          "required": [
-            "table"
-          ]
-        }
+        "sheet",
+        "row"
       ]
     },
     "context": {

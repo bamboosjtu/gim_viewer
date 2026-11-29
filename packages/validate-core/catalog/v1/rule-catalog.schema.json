@@ -183,14 +183,6 @@
           "sourceRef": {
             "type": "object",
             "properties": {
-              "standard": {
-                "type": "string",
-                "minLength": 1
-              },
-              "table": {
-                "type": "string",
-                "minLength": 1
-              },
               "workbook": {
                 "type": "string",
                 "minLength": 1
@@ -202,36 +194,14 @@
               "row": {
                 "type": "integer",
                 "minimum": 1
-              },
-              "pdfPage": {
-                "type": "integer",
-                "minimum": 1
-              },
-              "clause": {
-                "type": "string",
-                "minLength": 1
               }
             },
             "required": [
-              "standard",
               "workbook",
               "sheet",
-              "row",
-              "pdfPage"
+              "row"
             ],
-            "additionalProperties": false,
-            "anyOf": [
-              {
-                "required": [
-                  "table"
-                ]
-              },
-              {
-                "required": [
-                  "clause"
-                ]
-              }
-            ]
+            "additionalProperties": false
           },
           "reviewStatus": {
             "enum": [

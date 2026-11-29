@@ -55,9 +55,9 @@ test("identically named AC and DC current-transformer cells select disjoint sour
       (r) =>
         r.entityTypeId === "equipment:electronicta" &&
         r.key === "生产厂家" &&
-        ["B.15", "B.16"].includes(r.sourceRef.table),
+        r.sourceRef.sheet === "电子式电流互感器",
     )
-    .sort((a, b) => a.sourceRef.table.localeCompare(b.sourceRef.table));
+    .sort((a, b) => a.sourceRef.row - b.sourceRef.row);
   const decisions = (dcEquipment) =>
     rows.map((r) =>
       applicability(

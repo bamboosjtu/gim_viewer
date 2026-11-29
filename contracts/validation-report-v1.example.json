@@ -4,7 +4,7 @@
   "reportProfile": "local-full",
   "runId": "example-run-01",
   "input": {"path": "tmp/station.gim", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "magic": "GIMPKGS"},
-  "ruleSet": {"edition": "2023", "version": "v1", "fingerprint": "2222222222222222222222222222222222222222222222222222222222222222"},
+  "ruleSet": {"edition": "v1", "version": "v1", "fingerprint": "2222222222222222222222222222222222222222222222222222222222222222"},
   "catalogFingerprint": "3333333333333333333333333333333333333333333333333333333333333333",
   "evaluatorVersion": "1.0.0",
   "readerVersion": "1.0.0",
@@ -72,7 +72,7 @@
       "expected": "工程中名称有值",
       "actual": {"raw": "示例主变 07"},
       "reason": "在已绑定的工程属性段找到该字段。",
-      "sourceRef": {"standard": "Q/GDW 11810.1—2023", "table": "3", "workbook": "GIM实体属性细度表.xlsx", "sheet": "油浸式变压器", "row": 59},
+      "sourceRef": {"workbook": "GIM实体属性细度表.xlsx", "sheet": "油浸式变压器", "row": 59},
       "evidence": [{"locationId": "fam-name", "key": "工程中名称", "raw": "示例主变 07"}],
       "scopeIds": ["s-cbm", "s-fam"],
       "diagnosticIds": [],
@@ -91,7 +91,7 @@
       "expected": "适用模型能示意主要油管",
       "actual": null,
       "reason": "来源归属不唯一，无法确认油管表达。",
-      "sourceRef": {"standard": "Q/GDW 11810.1—2023", "table": "B.1", "workbook": "GIM实体几何细度表.xlsx", "sheet": "油浸式变压器", "row": 21},
+      "sourceRef": {"workbook": "GIM实体几何细度表.xlsx", "sheet": "油浸式变压器", "row": 21},
       "evidence": [
         {"locationId": "cbm-ref", "key": "IFCFILE", "raw": "model.ifc"},
         {"locationId": "cbm-guid", "key": "IFCGUID", "raw": "0AAAAAAAAAAAAAAAAAAAAA"}

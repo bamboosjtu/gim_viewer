@@ -15,7 +15,7 @@ for (const [field, mutate] of Object.entries({
   ruleId: (bundle) => bundle.rules.push(bundle.rules[0]),
   entityTypeId: (bundle) => (bundle.rules[0].entityTypeId = "missing"),
   check: (bundle) => (bundle.rules[0].check = "unimplemented"),
-  sourceRef: (bundle) => delete bundle.rules[0].sourceRef.table,
+  sourceRef: (bundle) => delete bundle.rules[0].sourceRef.sheet,
   applicability: (bundle) => (bundle.rules[0].applicability.stages = ["later"]),
   examples: (bundle) => (bundle.rules[0].examples[0].expected = "FAIL"),
   reviewStatus: (bundle) => (bundle.rules[0].reviewStatus = "review-required"),

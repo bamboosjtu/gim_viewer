@@ -219,7 +219,7 @@ export function mountValidationPanel(actions: ReportPanelActions) {
         el('p', r.reason),
         el(
           'p',
-          [r.sourceRef.standard, r.sourceRef.clause, r.sourceRef.table, r.ruleId]
+          [r.sourceRef.workbook, r.sourceRef.sheet + '!' + r.sourceRef.row, r.ruleId]
             .filter(Boolean)
             .join(' · '),
         ),

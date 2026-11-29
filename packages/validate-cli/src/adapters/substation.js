@@ -64,7 +64,7 @@ export async function substationEvidence(reader, project, options = {}) {
   return project;
 }
 
-// These standard catalog types explicitly distinguish AC/DC equipment in table 1.
+// These standard catalog types explicitly distinguish AC/DC equipment.
 const electricalSystem = new Map([
   ...[
     "acporcelaincircuitbreaker",

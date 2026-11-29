@@ -11,7 +11,7 @@
 | `desktop/` | [桌面规格](desktop/spec.md)、[工作台与报告面板](desktop/ui.md)、[工程运行时](architecture/engineering-runtime.md) |
 | `app/`、`packages/powerline-core/` | [Android 构建与本地样本](../app/README.md)、[移动端规格](app/spec.md)、[移动端界面](app/ui.md)、[线路运行时](architecture/line-mobile.md) |
 | `packages/gim-sdk/`、`packages/gim-primitives/` | [SDK 入口](../packages/gim-sdk/README.md)、[Parser](architecture/parser.md)、[来源](architecture/source.md)、[语义](architecture/semantic.md)、[几何与表示](architecture/representations.md) |
-| `packages/validate-core/` | [规则执行与证据](../packages/validate-core/README.md)、[规则目录复核](../packages/validate-core/review/README.md) |
+| `packages/validate-core/` | [规则执行与证据](../packages/validate-core/README.md)、[项目粒度工作簿](validateCLI/README.md) |
 | `packages/validate-cli/`、`crates/gim-archive-reader/` | [离线运行、归档与报告输出](../packages/validate-cli/README.md) |
 | `contracts/`、`crates/gim-native-core/`、`packages/contracts-native/` | [原生边界](architecture/platform.md)、[GIM 容器](schema/container.md)、[校验报告 Schema](../contracts/validation-report-v1.schema.json) |
 | `packages/measurement-core/`、`benchmarks/` | [测量协议](architecture/measurement.md)、[Benchmark CLI](performance/benchmark.md) |

@@ -3,7 +3,7 @@
   "rules": [
     {
       "ruleId": "substation.transformer.projectName.present",
-      "edition": "2023",
+      "edition": "v1",
       "discipline": "substation",
       "entityTypeId": "equipment:oilimmersedtransformer",
       "targetLevel": "instance",
@@ -42,15 +42,12 @@
         ]
       },
       "sourceRef": {
-        "standard": "Q/GDW 11810.1—2023",
-        "table": "3",
         "workbook": "GIM实体属性细度表.xlsx",
         "sheet": "油浸式变压器",
-        "row": 59,
-        "pdfPage": 10
+        "row": 59
       },
       "reviewStatus": "verified",
-      "reviewNote": "表3勾选列与表注“宜填写”同时保留，缺值提示复核。",
+      "reviewNote": "工程中名称宜填写。",
       "examples": [
         {
           "observation": {
@@ -71,7 +68,7 @@
     },
     {
       "ruleId": "substation.transformer.model.whenProvided",
-      "edition": "2023",
+      "edition": "v1",
       "discipline": "substation",
       "entityTypeId": "equipment:oilimmersedtransformer",
       "targetLevel": "instance",
@@ -109,12 +106,9 @@
         ]
       },
       "sourceRef": {
-        "standard": "Q/GDW 11810.1—2023",
-        "table": "B.2",
         "workbook": "GIM实体属性细度表.xlsx",
         "sheet": "油浸式变压器",
-        "row": 6,
-        "pdfPage": 22
+        "row": 6
       },
       "reviewStatus": "verified",
       "reviewNote": "冻结标记不作为字段必填依据。",
@@ -138,7 +132,7 @@
     },
     {
       "ruleId": "substation.transformer.oilPipe.represented",
-      "edition": "2023",
+      "edition": "v1",
       "discipline": "substation",
       "entityTypeId": "equipment:oilimmersedtransformer",
       "targetLevel": "instance",
@@ -177,12 +171,9 @@
         ]
       },
       "sourceRef": {
-        "standard": "Q/GDW 11810.1—2023",
-        "table": "B.1",
         "workbook": "GIM实体几何细度表.xlsx",
         "sheet": "油浸式变压器",
-        "row": 21,
-        "pdfPage": 21
+        "row": 21
       },
       "reviewStatus": "verified",
       "reviewNote": "允许并入本体，负面证据须覆盖所有适用表达。",
@@ -213,7 +204,7 @@
     },
     {
       "ruleId": "line.tower.template.ratedNominalHeight.present",
-      "edition": "2023",
+      "edition": "v1",
       "discipline": "line",
       "entityTypeId": "line:TOWER",
       "targetLevel": "template",
@@ -251,12 +242,9 @@
         ]
       },
       "sourceRef": {
-        "standard": "Q/GDW 11810.2—2023",
-        "table": "B.26",
         "workbook": "GIM实体属性细度表.xlsx",
         "sheet": "杆塔",
-        "row": 21,
-        "pdfPage": 26
+        "row": 21
       },
       "reviewStatus": "verified",
       "reviewNote": "保留字符型多呼高原始表达。",
@@ -280,7 +268,7 @@
     },
     {
       "ruleId": "line.tower.instance.nominalHeight.present",
-      "edition": "2023",
+      "edition": "v1",
       "discipline": "line",
       "entityTypeId": "line:TOWER",
       "targetLevel": "instance",
@@ -318,12 +306,9 @@
         ]
       },
       "sourceRef": {
-        "standard": "Q/GDW 11810.2—2023",
-        "table": "B.27",
         "workbook": "GIM实体属性细度表.xlsx",
         "sheet": "杆塔",
-        "row": 30,
-        "pdfPage": 27
+        "row": 30
       },
       "reviewStatus": "verified",
       "reviewNote": "实例独立于模板。",
@@ -354,7 +339,7 @@
     },
     {
       "ruleId": "line.tower.instance.nominalHeight.type",
-      "edition": "2023",
+      "edition": "v1",
       "discipline": "line",
       "entityTypeId": "line:TOWER",
       "targetLevel": "instance",
@@ -392,12 +377,9 @@
         ]
       },
       "sourceRef": {
-        "standard": "Q/GDW 11810.2—2023",
-        "table": "B.27",
         "workbook": "GIM实体属性细度表.xlsx",
         "sheet": "杆塔",
-        "row": 30,
-        "pdfPage": 27
+        "row": 30
       },
       "reviewStatus": "verified",
       "reviewNote": "缺值只由存在性检查报告。",
@@ -429,7 +411,7 @@
     },
     {
       "ruleId": "line.tower.template.rodEndpoints",
-      "edition": "2023",
+      "edition": "v1",
       "discipline": "line",
       "entityTypeId": "line:TOWER",
       "targetLevel": "template",
@@ -466,12 +448,9 @@
         ]
       },
       "sourceRef": {
-        "standard": "Q/GDW 11810.2—2023",
-        "table": "B.22",
         "workbook": "GIM实体几何细度表.xlsx",
         "sheet": "杆塔",
-        "row": 10,
-        "pdfPage": 24
+        "row": 10
       },
       "reviewStatus": "verified",
       "reviewNote": "只使用同一参数段的原始节点集合。",
@@ -513,7 +492,7 @@
     },
     {
       "ruleId": "substation.equipment.projectName.present",
-      "edition": "2023",
+      "edition": "v1",
       "discipline": "substation",
       "entityTypeId": "equipment:drytypetransformer",
       "targetLevel": "instance",
@@ -552,15 +531,12 @@
         ]
       },
       "sourceRef": {
-        "standard": "Q/GDW 11810.1—2023",
-        "table": "3",
         "workbook": "GIM实体属性细度表.xlsx",
         "sheet": "干式变压器",
-        "row": 48,
-        "pdfPage": 10
+        "row": 48
       },
       "reviewStatus": "verified",
-      "reviewNote": "表3勾选列与表注“宜填写”同时保留，缺值提示复核。",
+      "reviewNote": "工程中名称宜填写。",
       "examples": [
         {
           "observation": {
@@ -940,7 +916,7 @@
     },
     {
       "ruleId": "substation.insulator.name",
-      "edition": "2023",
+      "edition": "v1",
       "discipline": "substation",
       "entityTypeId": "material:insulatorssring",
       "targetLevel": "instance",
@@ -979,15 +955,12 @@
         "fact": "present"
       },
       "sourceRef": {
-        "standard": "Q/GDW 11810.1—2023",
         "workbook": "GIM实体属性细度表.xlsx",
         "sheet": "绝缘子串",
-        "row": 4,
-        "pdfPage": 98,
-        "table": "C.5"
+        "row": 4
       },
       "reviewStatus": "verified",
-      "reviewNote": "C.5 没有独立必填列，冻结不作为必填。",
+      "reviewNote": "名称按模型范围填写；冻结单独记录。",
       "examples": [
         {
           "observation": {
@@ -1008,7 +981,7 @@
     },
     {
       "ruleId": "substation.insulator.shape",
-      "edition": "2023",
+      "edition": "v1",
       "discipline": "substation",
       "entityTypeId": "material:insulatorssring",
       "targetLevel": "instance",
@@ -1047,12 +1020,9 @@
         "fact": "representation"
       },
       "sourceRef": {
-        "standard": "Q/GDW 11810.1—2023",
         "workbook": "GIM实体几何细度表.xlsx",
         "sheet": "绝缘子串",
-        "row": 4,
-        "pdfPage": 6,
-        "clause": "§4.5、§5.3 a)"
+        "row": 4
       },
       "reviewStatus": "verified",
       "reviewNote": "只查可核实的表示存在性，关键部位尺寸另需设计基准。",
@@ -1076,7 +1046,7 @@
     },
     {
       "ruleId": "substation.door.width",
-      "edition": "2023",
+      "edition": "v1",
       "discipline": "substation",
       "entityTypeId": "construction:door",
       "targetLevel": "instance",
@@ -1117,12 +1087,9 @@
         "fact": "float"
       },
       "sourceRef": {
-        "standard": "Q/GDW 11810.1—2023",
         "workbook": "GIM实体属性细度表.xlsx",
         "sheet": "门",
-        "row": 6,
-        "pdfPage": 114,
-        "table": "D.18"
+        "row": 6
       },
       "reviewStatus": "conditional",
       "reviewNote": "仅建筑语境，来源单位须另行核对。",
@@ -1177,7 +1144,7 @@
     },
     {
       "ruleId": "substation.door.shape",
-      "edition": "2023",
+      "edition": "v1",
       "discipline": "substation",
       "entityTypeId": "construction:door",
       "targetLevel": "instance",
@@ -1218,12 +1185,9 @@
         "fact": "representation"
       },
       "sourceRef": {
-        "standard": "Q/GDW 11810.1—2023",
         "workbook": "GIM实体几何细度表.xlsx",
         "sheet": "门",
-        "row": 4,
-        "pdfPage": 113,
-        "table": "D.17"
+        "row": 4
       },
       "reviewStatus": "conditional",
       "reviewNote": "仅核实整门的外形表示。",
@@ -1277,7 +1241,7 @@
     },
     {
       "ruleId": "substation.transformer.oilTank.oilModel",
-      "edition": "2023",
+      "edition": "v1",
       "discipline": "substation",
       "entityTypeId": "component:expansion_tank",
       "targetLevel": "component",
@@ -1316,15 +1280,12 @@
         "fact": "present"
       },
       "sourceRef": {
-        "standard": "Q/GDW 11810.1—2023",
         "workbook": "GIM实体属性细度表.xlsx",
         "sheet": "油浸式变压器",
-        "row": 52,
-        "pdfPage": 23,
-        "table": "B.2"
+        "row": 52
       },
       "reviewStatus": "verified",
-      "reviewNote": "仅属于已确认油浸式变压器的油枕，原表缺值可留空。",
+      "reviewNote": "仅属于已确认油浸式变压器的油枕，可留空。",
       "parentTypeId": "equipment:oilimmersedtransformer",
       "examples": [
         {
@@ -1346,7 +1307,7 @@
     },
     {
       "ruleId": "substation.transformer.terminal.length",
-      "edition": "2023",
+      "edition": "v1",
       "discipline": "substation",
       "entityTypeId": "component:terminal_boards",
       "targetLevel": "component",
@@ -1385,12 +1346,9 @@
         "fact": "float"
       },
       "sourceRef": {
-        "standard": "Q/GDW 11810.1—2023",
         "workbook": "GIM实体属性细度表.xlsx",
         "sheet": "油浸式变压器",
-        "row": 54,
-        "pdfPage": 23,
-        "table": "B.2"
+        "row": 54
       },
       "reviewStatus": "verified",
       "reviewNote": "只查父属已确认的接线端子板，不以网格估算值代填。",
@@ -1416,7 +1374,7 @@
     },
     {
       "ruleId": "line.string.wirePoint.present",
-      "edition": "2023",
+      "edition": "v1",
       "discipline": "line",
       "entityTypeId": "line:STRING",
       "targetLevel": "template",
@@ -1453,15 +1411,12 @@
         "fact": "present"
       },
       "sourceRef": {
-        "standard": "Q/GDW 11810.2—2023",
         "workbook": "GIM实体属性细度表.xlsx",
         "sheet": "绝缘子串_2",
-        "row": 14,
-        "pdfPage": 21,
-        "table": "B.10"
+        "row": 14
       },
       "reviewStatus": "verified",
-      "reviewNote": "原表 Y，表注允许通用模型免填。",
+      "reviewNote": "产品模型必填，通用模型可省略。",
       "examples": [
         {
           "observation": {
@@ -1482,7 +1437,7 @@
     },
     {
       "ruleId": "line.string.application.usage",
-      "edition": "2023",
+      "edition": "v1",
       "discipline": "line",
       "entityTypeId": "line:STRING",
       "targetLevel": "template",
@@ -1520,15 +1475,12 @@
         "fact": "review"
       },
       "sourceRef": {
-        "standard": "Q/GDW 11810.2—2023",
         "workbook": "GIM实体属性细度表.xlsx",
         "sheet": "绝缘子串_2",
-        "row": 8,
-        "pdfPage": 21,
-        "table": "B.10"
+        "row": 8
       },
       "reviewStatus": "review-required",
-      "reviewNote": "表 B.10 对两个语义使用相同机器键，需独立来源核实。",
+      "reviewNote": "串用途与总质量共用 application，需确认字段映射。",
       "examples": [
         {
           "observation": {
@@ -1553,7 +1505,7 @@
     },
     {
       "ruleId": "line.string.application.mass",
-      "edition": "2023",
+      "edition": "v1",
       "discipline": "line",
       "entityTypeId": "line:STRING",
       "targetLevel": "template",
@@ -1591,15 +1543,12 @@
         "fact": "review"
       },
       "sourceRef": {
-        "standard": "Q/GDW 11810.2—2023",
         "workbook": "GIM实体属性细度表.xlsx",
         "sheet": "绝缘子串_2",
-        "row": 10,
-        "pdfPage": 21,
-        "table": "B.10"
+        "row": 10
       },
       "reviewStatus": "review-required",
-      "reviewNote": "表 B.10 对两个语义使用相同机器键，需独立来源核实。",
+      "reviewNote": "串用途与总质量共用 application，需确认字段映射。",
       "examples": [
         {
           "observation": {
@@ -1624,7 +1573,7 @@
     },
     {
       "ruleId": "line.string.geometry.connectionIds",
-      "edition": "2023",
+      "edition": "v1",
       "discipline": "line",
       "entityTypeId": "line:STRING",
       "targetLevel": "template",
@@ -1662,12 +1611,9 @@
         "fact": "pointSequence"
       },
       "sourceRef": {
-        "standard": "Q/GDW 11810.2—2023",
         "workbook": "GIM实体几何细度表.xlsx",
         "sheet": "绝缘子串_2",
-        "row": 7,
-        "pdfPage": 20,
-        "table": "B.9"
+        "row": 7
       },
       "reviewStatus": "verified",
       "reviewNote": "使用已解析 MOD G 行的整数编号及坐标，与 FAM 免填条件独立。",
@@ -1698,7 +1644,7 @@
     },
     {
       "ruleId": "line.stepFoundation.grade",
-      "edition": "2023",
+      "edition": "v1",
       "discipline": "line",
       "entityTypeId": "line:annex:台阶基础",
       "targetLevel": "template",
@@ -1736,12 +1682,9 @@
         "fact": "present"
       },
       "sourceRef": {
-        "standard": "Q/GDW 11810.2—2023",
         "workbook": "GIM实体属性细度表.xlsx",
         "sheet": "台阶基础",
-        "row": 5,
-        "pdfPage": 42,
-        "table": "B.48"
+        "row": 5
       },
       "reviewStatus": "verified",
       "reviewNote": "已由参数 MOD 的 TYPE 确认台阶基础子型。",
@@ -1765,7 +1708,7 @@
     },
     {
       "ruleId": "line.stepFoundation.dimensions",
-      "edition": "2023",
+      "edition": "v1",
       "discipline": "line",
       "entityTypeId": "line:annex:台阶基础",
       "targetLevel": "template",
@@ -1803,12 +1746,9 @@
         "fact": "stepDimensions"
       },
       "sourceRef": {
-        "standard": "Q/GDW 11810.2—2023",
         "workbook": "GIM实体几何细度表.xlsx",
         "sheet": "台阶基础",
-        "row": 4,
-        "pdfPage": 33,
-        "table": "B.35"
+        "row": 4
       },
       "reviewStatus": "verified",
       "reviewNote": "限已确认的台阶基础型式，原点和实际尺寸另需基准。",
@@ -1846,7 +1786,7 @@
     },
     {
       "ruleId": "line.railway.name",
-      "edition": "2023",
+      "edition": "v1",
       "discipline": "line",
       "entityTypeId": "line:annex:铁路",
       "targetLevel": "instance",
@@ -1884,12 +1824,9 @@
         "fact": "present"
       },
       "sourceRef": {
-        "standard": "Q/GDW 11810.2—2023",
         "workbook": "GIM实体属性细度表.xlsx",
         "sheet": "铁路",
-        "row": 4,
-        "pdfPage": 50,
-        "table": "B.74"
+        "row": 4
       },
       "reviewStatus": "verified",
       "reviewNote": "铁路由自身 FAM 的特征键族确认。",
@@ -1913,7 +1850,7 @@
     },
     {
       "ruleId": "line.railway.endpoints",
-      "edition": "2023",
+      "edition": "v1",
       "discipline": "line",
       "entityTypeId": "line:annex:铁路",
       "targetLevel": "instance",
@@ -1951,12 +1888,9 @@
         "fact": "endpoints"
       },
       "sourceRef": {
-        "standard": "Q/GDW 11810.2—2023",
         "workbook": "GIM实体几何细度表.xlsx",
         "sheet": "铁路",
-        "row": 8,
-        "pdfPage": 50,
-        "table": "B.73"
+        "row": 8
       },
       "reviewStatus": "verified",
       "reviewNote": "不对铁路设置闭合义务。",
@@ -1987,7 +1921,7 @@
     },
     {
       "ruleId": "line.building.floor.type",
-      "edition": "2023",
+      "edition": "v1",
       "discipline": "line",
       "entityTypeId": "line:annex:房屋",
       "targetLevel": "instance",
@@ -2025,12 +1959,9 @@
         "fact": "integer"
       },
       "sourceRef": {
-        "standard": "Q/GDW 11810.2—2023",
         "workbook": "GIM实体属性细度表.xlsx",
         "sheet": "房屋",
-        "row": 6,
-        "pdfPage": 50,
-        "table": "B.74"
+        "row": 6
       },
       "reviewStatus": "verified",
       "reviewNote": "缺值由单独存在性约束处理。",
@@ -2055,7 +1986,7 @@
     },
     {
       "ruleId": "line.building.floor.present",
-      "edition": "2023",
+      "edition": "v1",
       "discipline": "line",
       "entityTypeId": "line:annex:房屋",
       "targetLevel": "instance",
@@ -2093,15 +2024,12 @@
         "fact": "present"
       },
       "sourceRef": {
-        "standard": "Q/GDW 11810.2—2023",
         "workbook": "GIM实体属性细度表.xlsx",
         "sheet": "房屋",
-        "row": 6,
-        "pdfPage": 50,
-        "table": "B.74"
+        "row": 6
       },
       "reviewStatus": "verified",
-      "reviewNote": "原表标明 Y，须确认实际房屋子型。",
+      "reviewNote": "此项必填，须确认实际房屋子型。",
       "examples": [
         {
           "observation": {
@@ -2122,7 +2050,7 @@
     },
     {
       "ruleId": "line.building.geometry.closed",
-      "edition": "2023",
+      "edition": "v1",
       "discipline": "line",
       "entityTypeId": "line:annex:房屋",
       "targetLevel": "instance",
@@ -2160,12 +2088,9 @@
         "fact": "closedBoundary"
       },
       "sourceRef": {
-        "standard": "Q/GDW 11810.2—2023",
         "workbook": "GIM实体几何细度表.xlsx",
         "sheet": "房屋",
-        "row": 8,
-        "pdfPage": 50,
-        "table": "B.73"
+        "row": 8
       },
       "reviewStatus": "verified",
       "reviewNote": "对完整单个区域的原始点线检查，连接歧义留待确认。",

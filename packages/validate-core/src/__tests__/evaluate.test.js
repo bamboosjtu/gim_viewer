@@ -82,7 +82,7 @@ test("instance FAM and template FAM retain source keys and separate their owners
 });
 const height = (report) =>
   report.results.find((r) => r.ruleId.endsWith("nominalHeight.present"));
-test("foundation delivery facts control B.49 separately for each instance", () => {
+test("foundation delivery facts control foundation engineering fields separately for each instance", () => {
   const project = fixture();
   project.entities = ["a", "b", "c", "d"].map((id) => ({
     ...entity(id),

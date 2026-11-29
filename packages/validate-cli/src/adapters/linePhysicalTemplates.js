@@ -1,11 +1,11 @@
 import { sourceScalar } from "@gim/gim-sdk/source";
-import { lineTemplateTables } from "@gim/validate-core";
+import { lineTemplateTypes } from "@gim/validate-core";
 import { addFamily, fileEdges } from "./lineEvidenceSources.js";
 import { key } from "./snapshot.js";
 
-const supported = new Set(Object.values(lineTemplateTables).flat());
+const supported = new Set(lineTemplateTypes);
 
-// A.29 assigns physical attributes to DEV.BASEFAMILY. Only visit models
+// Physical template attributes come from DEV.BASEFAMILY. Only visit models
 // reachable by a unique physical reference from the project.
 function linkedModels(doc, reader, fields, builder, unknown) {
   const paths = new Set();

@@ -1,111 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import data from "../../catalog/v1/attribute-coverage.json" with { type: "json" };
-import authored from "../../catalog/v1/rules.json" with { type: "json" };
-import ledger from "../../review/entity-coverage-v1.json" with { type: "json" };
 import {
   validateCatalog,
   evaluateProject,
   evaluateObservation,
 } from "../index.js";
-
-test("all consolidated attribute rows have exactly one executable or deferred disposition", () => {
-  const expected = new Set();
-  for (const entity of ledger.entries)
-    for (const group of entity.attribute.records)
-      for (const span of group.rows.split(",")) {
-        const [first, last] = span.split("-").map(Number);
-        for (let row = first; row <= (last ?? first); row++)
-          expected.add(JSON.stringify([entity.sheet, row]));
-      }
-  const authoredRows = new Set();
-  for (const rule of authored.rules.filter(
-    (r) => r.dimension === "attribute",
-  )) {
-    authoredRows.add(
-      JSON.stringify([rule.sourceRef.sheet, rule.sourceRef.row]),
-    );
-    for (const binding of rule.bindings ?? [])
-      authoredRows.add(
-        JSON.stringify([binding.sourceRef.sheet, binding.sourceRef.row]),
-      );
-  }
-  for (const row of authoredRows) assert.ok(expected.delete(row), row);
-  const { byRuleId } = validateCatalog();
-  for (const [sheet, row] of data.rows) {
-    assert.ok(expected.delete(JSON.stringify([sheet, row])), sheet + ":" + row);
-    assert.ok(byRuleId.has("attribute.v1/" + sheet + "/" + row));
-  }
-  for (const [, sheet, row, reason, proof] of data.deferred) {
-    assert.ok(reason);
-    assert.ok(expected.delete(JSON.stringify([sheet, row])), sheet + ":" + row);
-    assert.ok(
-      proof.field &&
-        proof.sourceRef &&
-        proof.sourceMatch &&
-        proof.primaryBlocker,
-      sheet + ":" + row,
-    );
-    assert.ok(
-      proof.requiredEvidence.length &&
-        proof.requiredEvidence.every((need) => need.kind && need.detail),
-      sheet + ":" + row,
-    );
-  }
-  const refCoords = new Set(
-    data.referenceRows.map(([, sheet, row]) => JSON.stringify([sheet, row])),
-  );
-  const knownCoords = new Set([
-    ...authoredRows,
-    ...data.rows.map(([s, n]) => JSON.stringify([s, n])),
-    ...data.deferred.map(([, s, n]) => JSON.stringify([s, n])),
-  ]);
-  for (const [, sheet, row, ref] of data.referenceRows) {
-    assert.ok(expected.delete(JSON.stringify([sheet, row])));
-    assert.ok(ref.sourceRef && ref.pdfPages.length && ref.field);
-    assert.ok(
-      ["scope-note", "outside-subtype", "shared-field"].includes(ref.kind),
-    );
-    if (ref.kind === "shared-field") assert.ok(ref.targets.length);
-    for (const target of ref.targets) {
-      assert.ok(
-        knownCoords.has(JSON.stringify(target)) &&
-          !refCoords.has(JSON.stringify(target)),
-      );
-    }
-  }
-  assert.equal(expected.size, 0);
-  assert.deepEqual(data.supportingWorkbooks.length, 2);
-  for (const { rows } of data.supportingWorkbooks) {
-    assert.ok(rows.some((r) => r[4] === "mapped"));
-    assert.ok(rows.every((r) => r[4] !== "field-context"));
-  }
-  const voltage = data.supportingWorkbooks[1].rows.find(
-    (r) => r[2] === "3" && r[3] === "电压等级 a",
-  );
-  assert.ok(voltage[5].some(([sheet]) => sheet === "交流接地开关"));
-  assert.ok(voltage[5].some(([sheet]) => sheet === "油浸式变压器"));
-});
-
-test("deferred requirements preserve distinct source, owner, and conditional evidence gaps", () => {
-  const find = (sheet, field) =>
-    data.deferred.find(
-      (row) => row[1] === sheet && row[4].fieldKey === field,
-    )[4];
-  const wirePoint = find("间隔棒_2", "wirePoint");
-  assert.deepEqual(wirePoint.pdfPages, [23]);
-  assert.deepEqual(wirePoint.partialRuleIds, [
-    "attribute.v1/间隔棒_2/10/layout",
-  ]);
-  assert.match(wirePoint.requiredEvidence[0].detail, /从 0.*从 1/);
-  assert.match(
-    wirePoint.requiredEvidence[1].detail,
-    /DEV\.BASEFAMILY.*wirePoint/,
-  );
-  const wallSteel = find("基础_2", "wallSteelGrade");
-  assert.match(wallSteel.requiredEvidence[0].detail, /实例 CBM\.BASEFAMILY/);
-  assert.match(wallSteel.requiredEvidence[1].detail, /有护壁/);
-});
 
 test("spacer layout validates coordinates and adjacent numbering independently of the disputed origin", () => {
   const { byRuleId } = validateCatalog();
@@ -122,7 +22,7 @@ test("spacer layout validates coordinates and adjacent numbering independently o
     "NEEDS_REVIEW",
   );
   for (const [sheet, row] of data.partialRows) {
-    assert.ok(data.deferred.some(([, s, n]) => s === sheet && n === row));
+    assert.ok(data.unimplemented.some(([, s, n]) => s === sheet && n === row));
     assert.ok(byRuleId.has("attribute.v1/" + sheet + "/" + row + "/layout"));
   }
 });
@@ -236,8 +136,8 @@ test("shared engineering tables keep recommendations separate from optional fiel
   const dispatchCode = byRuleId.get("attribute.v1/交流接地开关/57");
   const phase = byRuleId.get("attribute.v1/交流接地开关/58");
   assert.deepEqual(
-    [dispatchCode.evidenceRequired.section, phase.sourceRef.table],
-    ["工程属性", "3"],
+    [dispatchCode.evidenceRequired.section, phase.sourceRef.sheet],
+    ["工程属性", "交流接地开关"],
   );
   const missing = { state: "missing", complete: true };
   assert.equal(evaluateObservation(dispatchCode, missing), "NOT_APPLICABLE");
@@ -257,7 +157,7 @@ test("only the spacer table supplies the no-parameter diameter sentinel", () => 
   assert.equal(status("attribute.v1/防振锤/5", "10.00-15.00"), "PASS");
 });
 
-test("B.30 accepts the printed rated-current pair only in its HGIS equipment field", () => {
+test("the workbook accepts the rated-current pair only in its HGIS equipment field", () => {
   const { byRuleId } = validateCatalog();
   const whole = byRuleId.get("attribute.v1/组合电器 HGIS/13");
   const part = byRuleId.get("attribute.v1/组合电器 GIS/36");
@@ -272,7 +172,7 @@ test("B.30 accepts the printed rated-current pair only in its HGIS equipment fie
   assert.equal(evaluateObservation(part, value("4000/5000")), "FAIL");
 });
 
-test("table 3 polarity distinguishes a blank non-DC field from an unproved carrier", () => {
+test("equipment polarity distinguishes a blank non-DC field from an unproved carrier", () => {
   const rule = validateCatalog().dispatchRules.find(
     (r) => r.entityTypeId === "equipment:acgroundswitch" && r.key === "极性",
   );
@@ -292,7 +192,7 @@ test("construction headings and arrester tables use the intended owner", () => {
   const { dispatchRules } = validateCatalog();
   const forType = (id) => dispatchRules.filter((r) => r.entityTypeId === id);
   const windows = forType("construction:window").filter(
-    (r) => r.sourceRef.table === "D.18",
+    (r) => r.sourceRef.sheet === "窗",
   );
   assert.ok(
     windows.some(
@@ -301,16 +201,20 @@ test("construction headings and arrester tables use the intended owner", () => {
         r.applicability.conditions.includes("buildingContext"),
     ),
   );
-  for (const [id, allowed, other] of [
-    ["equipment:dcarrester", "B.85", "B.86"],
-    ["equipment:filterarrester", "B.86", "B.85"],
+  for (const [id, sheet] of [
+    ["equipment:dcarrester", "直流避雷器"],
+    ["equipment:filterarrester", "直流滤波避雷器"],
   ]) {
     assert.ok(
       forType(id).some(
-        (r) => r.sourceRef.table === allowed && r.key === "设备型号",
+        (r) => r.sourceRef.sheet === sheet && r.key === "设备型号",
       ),
     );
-    assert.ok(!forType(id).some((r) => r.sourceRef.table === other));
+    assert.ok(
+      forType(id)
+        .filter((r) => r.key === "设备型号" && r.targetLevel === "instance")
+        .every((r) => r.sourceRef.sheet === sheet),
+    );
   }
 });
 
