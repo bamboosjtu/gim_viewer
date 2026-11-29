@@ -37,6 +37,18 @@ JOINED_LINE_COLUMNS = {
     ("B.20", "vibrationDamperWeight"),
 }
 SHARED_ENGINEERING_TABLES = {"3": "equipment:", "9": "material:"}
+# Object-scoped delivery facts for table B.49. The field under test cannot
+# establish its own applicability.
+FOUNDATION_CONDITIONS = {
+    "rotateAngle": "foundationSlabRotated",
+    "foudationBoltLevel": "foundationAnchorBolts",
+    "foudationBoltType": "foundationAnchorBolts",
+    "boltNumber": "foundationAnchorBolts",
+    "wallConcreteGrade": "foundationLining",
+    "wallVol": "foundationLining",
+    "wallSteelGrade": "foundationLining",
+    "wallSteelWeight": "foundationLining",
+}
 CROSSWALK_LABELS = {
     ("3", "电压等级a"): "电压等级",
     ("3", "相序b"): "相序",
@@ -119,6 +131,8 @@ def classify(entry, row, evidence, known_station, line_standard, components):
     door = (type_id == "construction:door" and table == "D.18"
             and item.startswith("门／") and evidence["sourceMatch"] == "field-located")
     conditions = ["buildingContext"] if door else []
+    if type_id in FOUNDATION_TYPES and table == "B.49" and machine in FOUNDATION_CONDITIONS:
+        conditions = [FOUNDATION_CONDITIONS[machine]]
     if door:
         item = item.split("／", 1)[1]
     if station and type_id in known_station and str(row[8] or "").startswith("部件技术属性"):
@@ -127,7 +141,7 @@ def classify(entry, row, evidence, known_station, line_standard, components):
         if separator and part_type and type_id.startswith("equipment:"):
             parent_type, type_id, item = type_id, part_type, field.strip()
     if (not item or any(x in item for x in ("／", "/", "…", "~", "～")) or
-            (not door and SPECIAL.search(detail + str(row[8] or "") + str(row[9] or "")))):
+            (not conditions and SPECIAL.search(detail + str(row[8] or "") + str(row[9] or "")))):
         return None, "需要对象条件、组合字段或独立来源"
     if station:
         section = "部件技术属性" if parent_type else "技术属性" if door else station_section(row, type_id, table)
@@ -150,12 +164,15 @@ def classify(entry, row, evidence, known_station, line_standard, components):
         key = item
     else:
         target = line_section(type_id, row)
-        if type_id not in SUPPORTED_LINE or not target or str(row[9] or "") not in ELIGIBLE_LINE:
+        if type_id not in SUPPORTED_LINE or not target or (not conditions and str(row[9] or "") not in ELIGIBLE_LINE):
             return None, "线路模板、实例或适用条件待确认"
         if not re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z_.]*", machine) or marks.get("是否必填") not in {"Y", "N"}:
             return None, "线路字段标识或必填标记待确认"
         separator = r"\s*" if joined_columns else r"\s+"
         mark = re.compile(r"(?<!\S)" + re.escape(machine) + separator + marks["是否必填"] + r"(?![A-Za-z])")
+        # The right-hand Y is wrapped within this physical row in PDF 27/42.
+        if (table, machine) in {("B.27", "towerHeight"), ("B.48", "steelGrade")}:
+            mark = re.compile(r"\b" + machine + r"\b[^\n]*\n[ \t]+Y\b")
         if not any(mark.search(text) for page, text in line_standard.tables[table] if page in evidence["pdfPages"]):
             return None, "原表同行的线路标识与必填标记待复核"
         level, section = target
@@ -174,6 +191,8 @@ def classify(entry, row, evidence, known_station, line_standard, components):
         scalar = "diameter-range-or-zero" if table == "B.18" else "diameter-range"
     if scalar in {"float", "integer"} and re.search(r"分[隔割]", detail):
         scalar += "-list"
+    if table == "B.48" and key == "steelGrade":
+        scalar = "text-list"
     constraint = "yes-no" if "填是或否" in detail or "填写是或否" in detail or (
         type_id in WIRE_ACCESSORIES and key in {"isPhase", "isEntanglement"} and "是、否" in detail
     ) else ""

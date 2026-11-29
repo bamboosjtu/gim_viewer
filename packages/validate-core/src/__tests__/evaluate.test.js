@@ -82,6 +82,31 @@ test("instance FAM and template FAM retain source keys and separate their owners
 });
 const height = (report) =>
   report.results.find((r) => r.ruleId.endsWith("nominalHeight.present"));
+test("foundation delivery facts control B.49 separately for each instance", () => {
+  const project = fixture();
+  project.entities = ["a", "b", "c", "d"].map((id) => ({
+    ...entity(id),
+    entityTypeId: "line:annex:台阶基础",
+  }));
+  project.scopeCoverage[0].entityIds = ["a", "b", "c", "d"];
+  project.context.objectContexts = [
+    { targetId: "a", conditions: { foundationLining: true } },
+    { targetId: "b", conditions: { foundationLining: false } },
+    { targetId: "d", conditions: { foundationLining: true } },
+    { sourceId: "src-d", conditions: { foundationLining: false } },
+  ];
+  const report = evaluateProject(project, {
+    scope: "line-basic",
+    filters: opts.filters,
+  });
+  const rows = report.results.filter(
+    (row) => row.ruleId === "attribute.v1/台阶基础/21",
+  );
+  assert.deepEqual(
+    Object.fromEntries(rows.map((row) => [row.target.id, row.status])),
+    { a: "FAIL", b: "NOT_APPLICABLE", c: "NEEDS_REVIEW", d: "NEEDS_REVIEW" },
+  );
+});
 test("absence requires complete carrier and correct target section", () => {
   for (const [read, parse, want] of [
     ["complete", "ok", "FAIL"],

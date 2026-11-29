@@ -5,6 +5,7 @@ const examples = new Map([
   ["float", ["12.5", "1.2x"]],
   ["integer", ["2", "2.5"]],
   ["float-list", ["12.5, 3", "1.2, x"]],
+  ["text-list", ["HPB300，HRB400", "HPB300, "]],
   ["integer-list", ["1, 2", "1, 2.5"]],
   ["yes-no", ["是", "未知"]],
   ["roof-type", ["1", "3"]],

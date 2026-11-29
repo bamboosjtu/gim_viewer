@@ -359,6 +359,7 @@
                   "float",
                   "integer",
                   "float-list",
+                  "text-list",
                   "integer-list",
                   "float-dimensions",
                   "diameter-range",

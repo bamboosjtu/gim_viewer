@@ -74,7 +74,7 @@ test("deferred requirements preserve distinct source, owner, and conditional evi
     wirePoint.requiredEvidence[1].detail,
     /DEV\.BASEFAMILY.*wirePoint/,
   );
-  const wallSteel = find("直锚式岩石锚桩基础", "wallSteelGrade");
+  const wallSteel = find("基础_2", "wallSteelGrade");
   assert.match(wallSteel.requiredEvidence[0].detail, /实例 CBM\.BASEFAMILY/);
   assert.match(wallSteel.requiredEvidence[1].detail, /有护壁/);
 });
