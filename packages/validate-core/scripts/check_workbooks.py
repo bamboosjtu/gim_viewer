@@ -2,6 +2,7 @@
 
 import json
 import posixpath
+import sys
 from collections import defaultdict
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -70,6 +71,8 @@ def verify(path, released):
 
 
 if __name__ == "__main__":
+    # Keep workbook names readable when Windows CI redirects stdout to a log.
+    sys.stdout.reconfigure(encoding="utf-8")
     released = released_rows()
     attributes = verify(BOOKS / "GIM实体属性细度表.xlsx", released)
     geometry = verify(BOOKS / "GIM实体几何细度表.xlsx", released)
