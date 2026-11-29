@@ -7,12 +7,12 @@ import { compileXmlModDocument } from '@gim/gim-sdk/geometry';
 import { parseXmlMod, readDomXmlMod } from '../../gim/geometry/xmlModParser.js';
 import { parseWorkerXmlMod, readWorkerXmlMod } from '../../gim/geometry/xmlModWorkerParser.js';
 import { projectXmlMod } from '../../gim/geometry/xmlModDocument.js';
-import { collectBakedGeometriesByMaterial, geometryFromMeshData } from '../xmlModGeometry.js';
+import { collectBakedGeometriesByMaterial, geometryFromMeshData } from '../../geometry-compiler/xmlModGeometry.js';
 import {
   applyPlacementTransformToSceneUnits,
   loadXmlModFromFiles,
   XML_MOD_GEOMETRY_DIAGNOSTICS_KEY,
-} from '../xmlModLoader.js';
+} from '../../geometry-compiler/xmlModLoader.js';
 
 const path = 'MOD/mixed.mod';
 const wrap = (rows: string) => '<Device><Entities>' + rows + '</Entities></Device>';

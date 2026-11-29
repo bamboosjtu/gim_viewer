@@ -10,17 +10,10 @@ const desktop = fileURLToPath(new URL('..', import.meta.url)),
   repo = resolve(desktop, '..'),
   temp = workspaceTemp;
 const env = { ...process.env, TEMP: temp, TMP: temp, TMPDIR: temp };
-const domainThreshold = { statements: 90, lines: 90, functions: 90, branches: 80 };
+// Both the standalone SDK runner and the merged host/SDK gate use the same domain floors.
 const mergedThresholds = {
-  parser: { statements: 80, lines: 80, functions: 75, branches: 65 },
-  semantic: { statements: 95, lines: 95, functions: 95, branches: 90 },
-  source: domainThreshold,
-  geometry: domainThreshold,
+  ...JSON.parse(readFileSync(resolve(repo, 'packages/gim-sdk/coverage-policy.json'), 'utf8')),
   powerlineGeometry: { lines: 85, branches: 70, functions: 85, statements: 85 },
-  engineering: domainThreshold,
-  shared: domainThreshold,
-  projection: domainThreshold,
-  adapters: domainThreshold,
 };
 const configTest = spawnSync(process.execPath, ['--test', 'scripts/check-coverage.test.mjs'], {
   cwd: desktop,

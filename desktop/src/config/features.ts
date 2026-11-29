@@ -4,8 +4,11 @@ export const LARGE_IFC_BYTES = 64 * 1024 * 1024;
 /** Trial stays opt-in until native draw-call and interaction gates pass. */
 export const DEV_INSTANCE_BATCHES_DEBUG_KEY = 'gim-debug-dev-instancing';
 export function isDevInstanceBatchesEnabled(): boolean {
-  try { return localStorage.getItem(DEV_INSTANCE_BATCHES_DEBUG_KEY) === '1'; }
-  catch { return false; }
+  try {
+    return localStorage.getItem(DEV_INSTANCE_BATCHES_DEBUG_KEY) === '1';
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -21,11 +24,7 @@ export function isDevInstanceBatchesEnabled(): boolean {
  * 未配置 key 时自动回退到 OSM（由 lineProjectView 处理）。
  */
 export type LineBasemapMode =
-  | 'empty'
-  | 'osm-online'
-  | 'tianditu-satellite'
-  | 'tianditu-terrain'
-  | 'tianditu-vector';
+  'empty' | 'osm-online' | 'tianditu-satellite' | 'tianditu-terrain' | 'tianditu-vector';
 
 /**
  * 默认底图模式：OpenStreetMap online。
@@ -48,14 +47,21 @@ export let runtimeBasemapMode: LineBasemapMode = LINE_BASEMAP_MODE;
 
 const LINE_BASEMAP_STORAGE_KEY = 'gim-line-basemap-mode';
 const LINE_BASEMAP_MODES: readonly LineBasemapMode[] = [
-  'empty', 'osm-online', 'tianditu-satellite', 'tianditu-terrain', 'tianditu-vector',
+  'empty',
+  'osm-online',
+  'tianditu-satellite',
+  'tianditu-terrain',
+  'tianditu-vector',
 ];
 
 function readStoredBasemapMode(): LineBasemapMode {
   try {
     const value = localStorage.getItem(LINE_BASEMAP_STORAGE_KEY);
-    if (value && (LINE_BASEMAP_MODES as readonly string[]).includes(value)) return value as LineBasemapMode;
-  } catch { /* storage unavailable */ }
+    if (value && (LINE_BASEMAP_MODES as readonly string[]).includes(value))
+      return value as LineBasemapMode;
+  } catch {
+    /* storage unavailable */
+  }
   return LINE_BASEMAP_MODE;
 }
 
@@ -68,7 +74,11 @@ function readStoredBasemapMode(): LineBasemapMode {
  */
 export function setRuntimeBasemapMode(mode: LineBasemapMode): void {
   runtimeBasemapMode = mode;
-  try { localStorage.setItem(LINE_BASEMAP_STORAGE_KEY, mode); } catch { /* storage unavailable */ }
+  try {
+    localStorage.setItem(LINE_BASEMAP_STORAGE_KEY, mode);
+  } catch {
+    /* storage unavailable */
+  }
 }
 
 /** 重置运行时底图模式为用户上次选择（首次为编译期默认值）。 */
@@ -123,10 +133,16 @@ export const SUBSTATION_EARLY_SEMANTIC_DEFAULT = false;
 
 /** Default BIM browsing representation; full remains an internal reference path. */
 export type IfcOpeningPolicy = 'full' | 'omit-rel-voids' | 'bim-lod';
-export const IFC_DETAIL_MODE_KEY='gim-ifc-detail-mode';
+export const IFC_DETAIL_MODE_KEY = 'gim-ifc-detail-mode';
 /** 近景 LOD1 的相机半径与中小开洞门槛（口径说明见 IFC 细节设置面板）。 */
 export const IFC_NEAR_DETAIL_RADIUS_M = 30;
 export const IFC_NEAR_SMALL_HOLE_MM = 50;
-export function isIfcNearDetailEnabled():boolean {try{return localStorage.getItem(IFC_DETAIL_MODE_KEY)!=='far';}catch{return true;}}
-export const IFC_LOD_CACHE_VERSION=`bim-lod-v1|single-parse-source-properties|near30m-small50mm|fragments@${__FRAGMENTS_PKG_VERSION__}|web-ifc@${__WEB_IFC_PKG_VERSION__}`;
-export const IFC_NEAR_TEMPLATE_CACHE_VERSION='near-templates-v1';
+export function isIfcNearDetailEnabled(): boolean {
+  try {
+    return localStorage.getItem(IFC_DETAIL_MODE_KEY) !== 'far';
+  } catch {
+    return true;
+  }
+}
+export const IFC_LOD_CACHE_VERSION = `bim-lod-v1|single-parse-source-properties|near30m-small50mm|fragments@${__FRAGMENTS_PKG_VERSION__}|web-ifc@${__WEB_IFC_PKG_VERSION__}`;
+export const IFC_NEAR_TEMPLATE_CACHE_VERSION = 'near-templates-v1';

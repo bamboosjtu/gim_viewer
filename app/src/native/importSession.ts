@@ -1,5 +1,5 @@
-import type { PowerlineProject } from '@gim/powerline-core';
-import { commit, deleteProject, prepareNative, type Prepared } from './bridge';
+import type { PowerlineProject } from "@gim/powerline-core";
+import { commit, deleteProject, prepareNative, type Prepared } from "./bridge";
 
 /** Owns the native writes started by one import until they settle. */
 export class NativeImportSession {
@@ -18,7 +18,7 @@ export class NativeImportSession {
   }
 
   rollback(): Promise<void> {
-    return this.rollbackTask ??= this.rollbackWrites();
+    return (this.rollbackTask ??= this.rollbackWrites());
   }
 
   private async rollbackWrites(): Promise<void> {

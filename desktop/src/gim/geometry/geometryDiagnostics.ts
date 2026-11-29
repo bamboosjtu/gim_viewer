@@ -10,11 +10,7 @@
  */
 
 export type GeometryDiagnosticStatus =
-  | 'renderable'
-  | 'partial'
-  | 'empty'
-  | 'unsupported'
-  | 'failed';
+  'renderable' | 'partial' | 'empty' | 'unsupported' | 'failed';
 
 export type GeometryDiagnosticReason =
   | 'empty-device-xml'
@@ -30,7 +26,9 @@ export type GeometryDiagnosticReason =
 
 export type GeometryDiagnosticSource = 'cold' | 'warm' | 'raw';
 export interface GeometryRootFailure {
-  modPath: string; rootId: number; dependencies: { id: number; reason: string }[];
+  modPath: string;
+  rootId: number;
+  dependencies: { id: number; reason: string }[];
 }
 
 export interface GeometryDiagnostic {
@@ -101,23 +99,34 @@ function diagnosticKey(path: string): string {
   return normalizeGeometryDiagnosticPath(path).toLowerCase();
 }
 
-function statusFromSerialization(status: SerializationDiagnosticInput['status']): GeometryDiagnosticStatus {
+function statusFromSerialization(
+  status: SerializationDiagnosticInput['status'],
+): GeometryDiagnosticStatus {
   switch (status) {
-    case 'complete': return 'renderable';
-    case 'partial': return 'partial';
-    case 'unsupported': return 'unsupported';
+    case 'complete':
+      return 'renderable';
+    case 'partial':
+      return 'partial';
+    case 'unsupported':
+      return 'unsupported';
 
-    case 'empty': return 'empty';
+    case 'empty':
+      return 'empty';
   }
 }
 
 function statusFromManifest(status: ManifestDiagnosticInput['status']): GeometryDiagnosticStatus {
   switch (status) {
-    case 'glb': return 'renderable';
-    case 'partial': return 'partial';
-    case 'empty': return 'empty';
-    case 'unsupported': return 'unsupported';
-    case 'source-invalid': return 'failed';
+    case 'glb':
+      return 'renderable';
+    case 'partial':
+      return 'partial';
+    case 'empty':
+      return 'empty';
+    case 'unsupported':
+      return 'unsupported';
+    case 'source-invalid':
+      return 'failed';
   }
 }
 
@@ -143,7 +152,7 @@ export function diagnosticFromSerialization(
 ): GeometryDiagnostic {
   const status = statusFromSerialization(input.status);
   return {
-    ...(input.sourceDiagnostics?.length ? {sourceDiagnostics:input.sourceDiagnostics} : {}),
+    ...(input.sourceDiagnostics?.length ? { sourceDiagnostics: input.sourceDiagnostics } : {}),
     devPath: normalizeGeometryDiagnosticPath(devPath),
     status,
     source,
@@ -153,18 +162,28 @@ export function diagnosticFromSerialization(
     ...(input.renderableModCount != null ? { renderableModCount: input.renderableModCount } : {}),
     ...(input.renderableStlCount != null ? { renderableStlCount: input.renderableStlCount } : {}),
     ...(input.emptySourceCount != null ? { emptySourceCount: input.emptySourceCount } : {}),
-    ...(input.unsupportedSourceCount != null ? { unsupportedSourceCount: input.unsupportedSourceCount } : {}),
+    ...(input.unsupportedSourceCount != null
+      ? { unsupportedSourceCount: input.unsupportedSourceCount }
+      : {}),
     ...(input.partialSourceCount != null ? { partialSourceCount: input.partialSourceCount } : {}),
     unsupportedPrimitiveTypeCounts: { ...(input.unsupportedPrimitiveTypeCounts ?? {}) },
     failedVisibleRootCount: input.failedVisibleRootCount,
-    failedVisibleRoots: input.failedVisibleRoots?.map(root => ({ ...root, dependencies: root.dependencies.map(dep => ({ ...dep })) })),
+    failedVisibleRoots: input.failedVisibleRoots?.map((root) => ({
+      ...root,
+      dependencies: root.dependencies.map((dep) => ({ ...dep })),
+    })),
     simplifiedBooleans: input.simplifiedBooleans,
     representationPolicy: input.representationPolicy,
-    approximatedBooleans: input.approximatedBooleans ? { ...input.approximatedBooleans } : undefined,
+    approximatedBooleans: input.approximatedBooleans
+      ? { ...input.approximatedBooleans }
+      : undefined,
     omittedSmallParts: input.omittedSmallParts,
     omittedMaxExtentMm: input.omittedMaxExtentMm,
-    ...(input.sourceDiagnostics?.length ? {detail:'来源字段有歧义或矩阵无效；已降级浏览，位置待确认。'}
-      : defaultDetail(status) ? { detail: defaultDetail(status) } : {}),
+    ...(input.sourceDiagnostics?.length
+      ? { detail: '来源字段有歧义或矩阵无效；已降级浏览，位置待确认。' }
+      : defaultDetail(status)
+        ? { detail: defaultDetail(status) }
+        : {}),
   };
 }
 
@@ -172,7 +191,8 @@ export function diagnosticFromManifest(
   devPath: string,
   input: ManifestDiagnosticInput,
 ): GeometryDiagnostic {
-  if (input.status === 'source-invalid') return diagnosticForFailure(devPath, 'source-invalid', 'warm', input.diagnostic);
+  if (input.status === 'source-invalid')
+    return diagnosticForFailure(devPath, 'source-invalid', 'warm', input.diagnostic);
   const status = statusFromManifest(input.status);
   return {
     devPath: normalizeGeometryDiagnosticPath(devPath),
@@ -201,7 +221,8 @@ export function diagnosticForFailure(
 
 /** User-facing explanation; the full source evidence stays in diagnostic.detail. */
 export function geometryDiagnosticSummary(diagnostic: GeometryDiagnostic): string {
-  if (diagnostic.reason === 'source-invalid') return '源模型几何异常，已跳过渲染。属性和来源信息仍可查看。';
+  if (diagnostic.reason === 'source-invalid')
+    return '源模型几何异常，已跳过渲染。属性和来源信息仍可查看。';
   return `${geometryStatusLabel(diagnostic.status)}${diagnostic.reason ? `：${geometryReasonLabel(diagnostic.reason)}` : ''}${diagnostic.detail ? `；${diagnostic.detail}` : ''}`;
 }
 
@@ -227,7 +248,8 @@ export function getGeometryDiagnostic(
 ): GeometryDiagnostic | undefined {
   if (!devPath) return undefined;
   const entries = store.geometryDiagnosticsByDevPath;
-  const key = diagnosticKey(devPath), exact = entries?.get(key);
+  const key = diagnosticKey(devPath),
+    exact = entries?.get(key);
   if (exact || key.includes('/')) return exact;
   // CBM equipment references may be bare filenames. Join only a unique
   // current diagnostic; custom archive directories never become DEV/ aliases.
@@ -237,25 +259,40 @@ export function getGeometryDiagnostic(
 
 export function geometryStatusLabel(status: GeometryDiagnosticStatus): string {
   switch (status) {
-    case 'renderable': return '可渲染';
-    case 'partial': return '部分可渲染';
-    case 'empty': return '无可渲染几何';
-    case 'unsupported': return '当前解析器不支持';
-    case 'failed': return '加载失败（已隔离）';
+    case 'renderable':
+      return '可渲染';
+    case 'partial':
+      return '部分可渲染';
+    case 'empty':
+      return '无可渲染几何';
+    case 'unsupported':
+      return '当前解析器不支持';
+    case 'failed':
+      return '加载失败（已隔离）';
   }
 }
 
 export function geometryReasonLabel(reason: GeometryDiagnosticReason): string {
   switch (reason) {
-    case 'empty-device-xml': return 'EMPTY_DEVICE_XML 空设备源';
-    case 'assembly-node-without-own-geometry': return '装配节点无自有几何';
-    case 'phm-no-solidmodel': return 'PHM 未声明 SOLIDMODEL';
-    case 'dev-no-solidmodel': return 'DEV 未声明可达 SOLIDMODEL';
-    case 'parser-unsupported': return '几何类型暂不支持';
-    case 'missing-dependency': return '几何依赖缺失';
-    case 'capacity-exceeded': return '几何编译容量或预算超限';
-    case 'source-invalid': return '源几何异常，禁止渲染';
-    case 'parse-failed': return '几何解析失败';
-    case 'unknown': return '未分类';
+    case 'empty-device-xml':
+      return 'EMPTY_DEVICE_XML 空设备源';
+    case 'assembly-node-without-own-geometry':
+      return '装配节点无自有几何';
+    case 'phm-no-solidmodel':
+      return 'PHM 未声明 SOLIDMODEL';
+    case 'dev-no-solidmodel':
+      return 'DEV 未声明可达 SOLIDMODEL';
+    case 'parser-unsupported':
+      return '几何类型暂不支持';
+    case 'missing-dependency':
+      return '几何依赖缺失';
+    case 'capacity-exceeded':
+      return '几何编译容量或预算超限';
+    case 'source-invalid':
+      return '源几何异常，禁止渲染';
+    case 'parse-failed':
+      return '几何解析失败';
+    case 'unknown':
+      return '未分类';
   }
 }

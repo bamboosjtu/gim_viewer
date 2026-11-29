@@ -14,6 +14,7 @@
 - [状态与诊断](#状态与诊断)
 - [性能与边界](#性能与边界)
 - [相关文档](#相关文档)
+- [普通浏览路径的检查边界](#普通浏览路径的检查边界)
 
 ## 从来源到 occurrence
 
@@ -193,16 +194,6 @@ DEV 模板是共享资产，不是工程实体资产：很小的 DEV 由同一 W
 - L0/L1 不做 CSG；L2 的 CSG/导出仍可能形成不可中断长尾。
 - 真实样本的冷/暖结果以开发者本地 `tmp/gim-bench/` 私有报告为准，`output/` 默认保存匿名派生视图（非匿名 survey 例外）；测量方法见[Benchmark CLI](../performance/benchmark.md)，未达标项见[问题与限制](../open-issues.md)。
 
-## 相关文档
-
-- [几何资产与表示索引](geometry-assets.md)
-- [表示与绑定](representations.md)
-- [缓存域](caches.md)
-- [XML primitive](../schema/xml-primitives.md)
-- [几何模型](../schema/geometry-model.md)
-- [IFC 运行时](ifc-runtime.md)
-
-
 ## 普通浏览路径的检查边界
 
 正常模板命中不再重算整个 GLB 的 SHA-256；内容 SHA 沿用生成/写入时的身份，键中的源 SHA、DEV/LOD、长度与 GLB 解码仍有效。模板共享资格、包围盒、资源引用收集和冻结合并为一次节点遍历，后续构造/LRU 复用结果，不再重复扫顶点或整棵场景。
@@ -224,3 +215,12 @@ GLB 解码是把 Worker/磁盘字节转换为渲染对象的工作，仍须进�
 ### 原始 MOD 浏览
 
 节点的原始 MOD 检查入口按来源复用已解析文档。标准实体在 Geometry Core 中编译局部模板并按来源 occurrence 放置。Boolean、宿主兼容型钢、电缆中心线及带来源缺项的混合文档使用原装配器，以保留材质、导线、近似和局部失败诊断。DEV LOD 缓存继续按材质合批和可见根编译。
+
+## 相关文档
+
+- [几何资产与表示索引](geometry-assets.md)
+- [表示与绑定](representations.md)
+- [缓存域](caches.md)
+- [XML primitive](../schema/xml-primitives.md)
+- [几何模型](../schema/geometry-model.md)
+- [IFC 运行时](ifc-runtime.md)

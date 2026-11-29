@@ -1,6 +1,4 @@
 //! Opt-in desktop 7z job. Early sources are session-local, not a published cache.
-pub use gim_native_core::{JobSnapshot};
-use gim_native_core::{NativeError, NativeErrorCode};
 use crate::db::{
     commit_cache_staging, create_cache_staging_dir, ensure_project_exists,
     remove_cache_dir_if_safe, BatchCachePathResolver, CacheStagingWriter, DbState,
@@ -11,7 +9,8 @@ use crate::gim_extract::{
 };
 use crate::substation_parse_copy::{ParseCopy, COPY_PATH};
 use crate::{require_authorized_path, AuthorizedFilePaths};
-use tauri::Manager;
+pub use gim_native_core::JobSnapshot;
+use gim_native_core::{NativeError, NativeErrorCode};
 use sha2::{Digest, Sha256};
 use std::{
     collections::{HashMap, HashSet},
@@ -22,6 +21,7 @@ use std::{
     },
     time::Instant,
 };
+use tauri::Manager;
 
 type SharedJob = Arc<Mutex<Job>>;
 struct RegisteredJob {
@@ -56,24 +56,23 @@ fn registry() -> &'static Mutex<HashMap<String, RegisteredJob>> {
     JOBS.get_or_init(Default::default)
 }
 
-
-fn clone_without_details(snapshot:&JobSnapshot)->JobSnapshot {
-        JobSnapshot {
-            job_id: snapshot.job_id.clone(),
-            project_id: snapshot.project_id,
-            source_sha256: snapshot.source_sha256.clone(),
-            status: snapshot.status.clone(),
-            entries: Vec::new(),
-            trace: Vec::new(),
-            semantic_copy: snapshot.semantic_copy.clone(),
-            semantic_ready_at_ms: snapshot.semantic_ready_at_ms,
-            materialization_complete_at_ms: snapshot.materialization_complete_at_ms,
-            materialized_entries: snapshot.materialized_entries,
-            error: snapshot.error.clone(),
-            profile: snapshot.profile.clone(),
-            cache_root: snapshot.cache_root.clone(),
-        }
+fn clone_without_details(snapshot: &JobSnapshot) -> JobSnapshot {
+    JobSnapshot {
+        job_id: snapshot.job_id.clone(),
+        project_id: snapshot.project_id,
+        source_sha256: snapshot.source_sha256.clone(),
+        status: snapshot.status.clone(),
+        entries: Vec::new(),
+        trace: Vec::new(),
+        semantic_copy: snapshot.semantic_copy.clone(),
+        semantic_ready_at_ms: snapshot.semantic_ready_at_ms,
+        materialization_complete_at_ms: snapshot.materialization_complete_at_ms,
+        materialized_entries: snapshot.materialized_entries,
+        error: snapshot.error.clone(),
+        profile: snapshot.profile.clone(),
+        cache_root: snapshot.cache_root.clone(),
     }
+}
 
 struct Job {
     snapshot: JobSnapshot,
@@ -89,7 +88,7 @@ fn get(id: &str) -> Result<SharedJob, NativeError> {
         .map_err(|e| e.to_string())?
         .get(id)
         .map(|entry| entry.job.clone())
-        .ok_or_else(||NativeError::new(NativeErrorCode::Cancelled,"extraction job unavailable"))
+        .ok_or_else(|| NativeError::new(NativeErrorCode::Cancelled, "extraction job unavailable"))
 }
 pub(crate) fn source_sha(path: &Path) -> Result<String, NativeError> {
     use std::io::Read;
@@ -110,27 +109,46 @@ pub(crate) fn source_sha(path: &Path) -> Result<String, NativeError> {
 #[tauri::command]
 pub async fn inspect_substation_early_eligibility(
     app: tauri::AppHandle,
-    file_path: String, project_id: i64, source_sha256: String,
+    file_path: String,
+    project_id: i64,
+    source_sha256: String,
 ) -> Result<crate::gim_extract::SubstationEarlyEligibility, NativeError> {
     tauri::async_runtime::spawn_blocking(move || {
-        let access=app.state::<AuthorizedFilePaths>();
-        let db=app.state::<DbState>();
+        let access = app.state::<AuthorizedFilePaths>();
+        let db = app.state::<DbState>();
 
         let path = require_authorized_path(&access, &file_path, Some("gim"))?;
         {
             let conn = db.0.lock().map_err(|e| e.to_string())?;
             ensure_project_exists(&conn, project_id)?;
-            let (record_path, record_sha): (String,String) = conn.query_row(
-                "SELECT path, sha256 FROM gim_project WHERE id=?1", [project_id], |r| Ok((r.get(0)?,r.get(1)?)))
+            let (record_path, record_sha): (String, String) = conn
+                .query_row(
+                    "SELECT path, sha256 FROM gim_project WHERE id=?1",
+                    [project_id],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
                 .map_err(|e| e.to_string())?;
-            if record_sha != source_sha256 || crate::canonical_identity(Path::new(&record_path))?.1 != crate::canonical_identity(&path)?.1 {
-                return Err(NativeError::new(NativeErrorCode::SourceChanged,"extraction project/source identity mismatch"));
+            if record_sha != source_sha256
+                || crate::canonical_identity(Path::new(&record_path))?.1
+                    != crate::canonical_identity(&path)?.1
+            {
+                return Err(NativeError::new(
+                    NativeErrorCode::SourceChanged,
+                    "extraction project/source identity mismatch",
+                ));
             }
         }
 
-        if source_sha(&path)? != source_sha256 { return Err(NativeError::new(NativeErrorCode::SourceChanged,"extraction source SHA mismatch")); }
+        if source_sha(&path)? != source_sha256 {
+            return Err(NativeError::new(
+                NativeErrorCode::SourceChanged,
+                "extraction source SHA mismatch",
+            ));
+        }
         crate::gim_extract::inspect_substation_eligibility(&path, &ExtractionQuota::default())
-    }).await.map_err(|e| NativeError::new(NativeErrorCode::Internal,e.to_string()))?
+    })
+    .await
+    .map_err(|e| NativeError::new(NativeErrorCode::Internal, e.to_string()))?
 }
 
 #[tauri::command]
@@ -144,11 +162,14 @@ pub async fn start_substation_extraction(
     let (ticket, start_lease) = reserve_start()?;
     crate::native_command::blocking("start_substation_extraction", move || {
         let _start_lease = start_lease;
-        let access=app.state::<AuthorizedFilePaths>();
-        let db=app.state::<DbState>();
+        let access = app.state::<AuthorizedFilePaths>();
+        let db = app.state::<DbState>();
 
         if CLOSING.load(Ordering::Acquire) {
-            return Err(NativeError::new(NativeErrorCode::Cancelled,"application closing"));
+            return Err(NativeError::new(
+                NativeErrorCode::Cancelled,
+                "application closing",
+            ));
         }
         let path = require_authorized_path(&access, &file_path, Some("gim"))?;
         {
@@ -165,17 +186,26 @@ pub async fn start_substation_extraction(
                 || crate::canonical_identity(Path::new(&record_path))?.1
                     != crate::canonical_identity(&path)?.1
             {
-                return Err(NativeError::new(NativeErrorCode::SourceChanged,"extraction project/source identity mismatch"));
+                return Err(NativeError::new(
+                    NativeErrorCode::SourceChanged,
+                    "extraction project/source identity mismatch",
+                ));
             }
         }
         claim_start(registry(), &CURRENT_START, &CLOSING, ticket)?;
         let entries = inspect_substation_entries(&path, &ExtractionQuota::default())?;
         let actual_sha = source_sha(&path)?;
         if CURRENT_START.load(Ordering::Acquire) != ticket || CLOSING.load(Ordering::Acquire) {
-            return Err(NativeError::new(NativeErrorCode::SessionSuperseded,"extraction start superseded"));
+            return Err(NativeError::new(
+                NativeErrorCode::SessionSuperseded,
+                "extraction start superseded",
+            ));
         }
         if actual_sha != source_sha256 {
-            return Err(NativeError::new(NativeErrorCode::SourceChanged,"extraction source SHA mismatch"));
+            return Err(NativeError::new(
+                NativeErrorCode::SourceChanged,
+                "extraction source SHA mismatch",
+            ));
         }
         let (final_root, staging) = create_cache_staging_dir(&app, project_id)?;
         let id = format!("{}-{}", std::process::id(), ticket);
@@ -209,13 +239,22 @@ pub async fn start_substation_extraction(
                 drop(jobs);
                 let staging = job.lock().map_err(|e| e.to_string())?.staging.clone();
                 let _ = remove_cache_dir_if_safe(&staging, " superseded staging");
-                return Err(NativeError::new(NativeErrorCode::SessionSuperseded,"extraction start superseded"));
+                return Err(NativeError::new(
+                    NativeErrorCode::SessionSuperseded,
+                    "extraction start superseded",
+                ));
             }
-            jobs.insert(id, RegisteredJob {job:job.clone(),cancelled});
+            jobs.insert(
+                id,
+                RegisteredJob {
+                    job: job.clone(),
+                    cancelled,
+                },
+            );
         }
         ACTIVE.fetch_add(1, Ordering::AcqRel);
         let worker_lease = WorkerLease;
-        let worker_app=app.clone();
+        let worker_app = app.clone();
         tauri::async_runtime::spawn_blocking(move || {
             let _lease = worker_lease;
             let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -225,15 +264,18 @@ pub async fn start_substation_extraction(
                 let staging = {
                     let mut j = job.lock().unwrap_or_else(|e| e.into_inner());
                     j.snapshot.status = "failed".into();
-                    j.snapshot.error = Some(NativeError::new(NativeErrorCode::Internal,"extraction worker panicked"));
+                    j.snapshot.error = Some(NativeError::new(
+                        NativeErrorCode::Internal,
+                        "extraction worker panicked",
+                    ));
                     j.staging.clone()
                 };
                 let _ = remove_cache_dir_if_safe(&staging, " failed early staging");
             }
         });
         Ok(snapshot)
-
-    }).await
+    })
+    .await
 }
 
 fn run_job(app: tauri::AppHandle, path: PathBuf, job: SharedJob) {
@@ -275,7 +317,10 @@ fn run_job(app: tauri::AppHandle, path: PathBuf, job: SharedJob) {
             &ExtractionQuota::default(),
             |p, bytes| {
                 if cancelled.load(Ordering::Acquire) {
-                    return Err(NativeError::new(NativeErrorCode::Cancelled,"extraction cancelled"));
+                    return Err(NativeError::new(
+                        NativeErrorCode::Cancelled,
+                        "extraction cancelled",
+                    ));
                 }
                 if expected_sizes.get(&p) != Some(&(bytes.len() as u64)) {
                     return Err("decoded source size mismatch".into());
@@ -316,7 +361,10 @@ fn run_job(app: tauri::AppHandle, path: PathBuf, job: SharedJob) {
         // cancel and commit are a short serialized publication phase. Partial staging is never valid.
         if j.cancelled.load(Ordering::Acquire) || CURRENT_START.load(Ordering::Acquire) != j.ticket
         {
-            return Err(NativeError::new(NativeErrorCode::Cancelled,"extraction cancelled"));
+            return Err(NativeError::new(
+                NativeErrorCode::Cancelled,
+                "extraction cancelled",
+            ));
         }
         if j.ready.len() != j.snapshot.entries.len() || semantic_written != required {
             return Err("incomplete extraction".into());
@@ -348,7 +396,6 @@ pub async fn substation_extraction_status(
     details: Option<bool>,
 ) -> Result<JobSnapshot, NativeError> {
     crate::native_command::blocking("substation_extraction_status", move || {
-
         let job = get(&job_id)?;
         let j = job.lock().map_err(|e| e.to_string())?;
         // Polls do not clone/serialize 11k paths and timings.
@@ -362,8 +409,8 @@ pub async fn substation_extraction_status(
             snapshot.trace = j.snapshot.trace.clone();
         }
         Ok(snapshot)
-
-    }).await
+    })
+    .await
 }
 
 #[tauri::command]
@@ -372,13 +419,19 @@ pub async fn read_substation_extraction_source(
     entry_path: Option<String>,
 ) -> Result<tauri::ipc::Response, NativeError> {
     crate::native_command::blocking("read_substation_extraction_source", move || {
-
         let job = get(&job_id)?;
         let j = job.lock().map_err(|e| e.to_string())?;
         if j.cancelled.load(Ordering::Acquire) {
-            return Err(NativeError::new(NativeErrorCode::Cancelled,"extraction unavailable"));
+            return Err(NativeError::new(
+                NativeErrorCode::Cancelled,
+                "extraction unavailable",
+            ));
         }
-        if j.snapshot.status == "failed" { return Err(j.snapshot.error.clone().unwrap_or_else(||NativeError::new(NativeErrorCode::OperationFailed,"extraction unavailable"))); }
+        if j.snapshot.status == "failed" {
+            return Err(j.snapshot.error.clone().unwrap_or_else(|| {
+                NativeError::new(NativeErrorCode::OperationFailed, "extraction unavailable")
+            }));
+        }
         let (path, expected_size) = if let Some(path) = entry_path {
             let expected = j
                 .snapshot
@@ -388,7 +441,10 @@ pub async fn read_substation_extraction_source(
                 .ok_or("unknown source entry")?
                 .1;
             if !j.ready.contains(&path) {
-                return Err(NativeError::new(NativeErrorCode::SourceMaterializing,"source materializing"));
+                return Err(NativeError::new(
+                    NativeErrorCode::SourceMaterializing,
+                    "source materializing",
+                ));
             }
             (path, expected)
         } else {
@@ -397,7 +453,12 @@ pub async fn read_substation_extraction_source(
                 j.snapshot
                     .semantic_copy
                     .as_ref()
-                    .ok_or_else(||NativeError::new(NativeErrorCode::SourceMaterializing,"source materializing"))?
+                    .ok_or_else(|| {
+                        NativeError::new(
+                            NativeErrorCode::SourceMaterializing,
+                            "source materializing",
+                        )
+                    })?
                     .size as u64,
             )
         };
@@ -412,19 +473,30 @@ pub async fn read_substation_extraction_source(
         use std::io::Read;
         let file = std::fs::File::open(file_path).map_err(|e| e.to_string())?;
         if file.metadata().map_err(|e| e.to_string())?.len() != expected_size {
-            return Err(NativeError::new(NativeErrorCode::SourceChanged,"source size mismatch"));
+            return Err(NativeError::new(
+                NativeErrorCode::SourceChanged,
+                "source size mismatch",
+            ));
         }
         let mut bytes = Vec::with_capacity(expected_size as usize);
         file.take(expected_size + 1)
             .read_to_end(&mut bytes)
             .map_err(|e| e.to_string())?;
         if bytes.len() as u64 != expected_size {
-            return Err(NativeError::new(NativeErrorCode::SourceChanged,"source size mismatch"));
+            return Err(NativeError::new(
+                NativeErrorCode::SourceChanged,
+                "source size mismatch",
+            ));
         }
-        if j.cancelled.load(Ordering::Acquire) { return Err(NativeError::new(NativeErrorCode::Cancelled,"extraction unavailable")); }
+        if j.cancelled.load(Ordering::Acquire) {
+            return Err(NativeError::new(
+                NativeErrorCode::Cancelled,
+                "extraction unavailable",
+            ));
+        }
         Ok(tauri::ipc::Response::new(bytes))
-
-    }).await
+    })
+    .await
 }
 
 #[tauri::command]
@@ -434,27 +506,45 @@ pub fn cancel_substation_extraction(job_id: String) -> Result<(), NativeError> {
 
 // Control-plane operations never wait for a job's read/commit lifecycle mutex.
 fn cancel_job(jobs: &Mutex<HashMap<String, RegisteredJob>>, id: &str) -> Result<(), NativeError> {
-    let entry = jobs.lock().map_err(|error| error.to_string())?.remove(id)
+    let entry = jobs
+        .lock()
+        .map_err(|error| error.to_string())?
+        .remove(id)
         .ok_or("extraction job unavailable")?;
     entry.cancelled.store(true, Ordering::Release);
     Ok(())
 }
 
 fn reserve_start() -> Result<(u64, WorkerLease), NativeError> {
-    if CLOSING.load(Ordering::Acquire) { return Err(NativeError::new(NativeErrorCode::Cancelled,"application closing")); }
+    if CLOSING.load(Ordering::Acquire) {
+        return Err(NativeError::new(
+            NativeErrorCode::Cancelled,
+            "application closing",
+        ));
+    }
     ACTIVE.fetch_add(1, Ordering::AcqRel);
     Ok((NEXT.fetch_add(1, Ordering::Relaxed), WorkerLease))
 }
 
-fn claim_start(jobs: &Mutex<HashMap<String, RegisteredJob>>, current: &AtomicU64, closing: &AtomicBool, ticket: u64) -> Result<(), NativeError> {
+fn claim_start(
+    jobs: &Mutex<HashMap<String, RegisteredJob>>,
+    current: &AtomicU64,
+    closing: &AtomicBool,
+    ticket: u64,
+) -> Result<(), NativeError> {
     let jobs = jobs.lock().map_err(|error| error.to_string())?;
     let previous = current.fetch_max(ticket, Ordering::AcqRel);
     if previous > ticket || closing.load(Ordering::Acquire) {
-        return Err(NativeError::new(NativeErrorCode::SessionSuperseded,"extraction start superseded"));
+        return Err(NativeError::new(
+            NativeErrorCode::SessionSuperseded,
+            "extraction start superseded",
+        ));
     }
     // Claim and cancellation share one registry lock: a delayed older preflight
     // cannot cancel a newer job inserted between its claim and revocation loop.
-    for entry in jobs.values() { entry.cancelled.store(true, Ordering::Release); }
+    for entry in jobs.values() {
+        entry.cancelled.store(true, Ordering::Release);
+    }
     Ok(())
 }
 
@@ -462,32 +552,72 @@ fn claim_start(jobs: &Mutex<HashMap<String, RegisteredJob>>, current: &AtomicU64
 mod threading_tests {
     use super::*;
     fn entry() -> RegisteredJob {
-        let cancelled=Arc::new(AtomicBool::new(false));
-        let snapshot=JobSnapshot {job_id:"fixture".into(),project_id:1,source_sha256:"sha".into(),status:"running".into(),
-            entries:vec![],semantic_copy:None,semantic_ready_at_ms:None,materialization_complete_at_ms:None,materialized_entries:0,
-            error:None,profile:None,trace:vec![],cache_root:None};
-        RegisteredJob {job:Arc::new(Mutex::new(Job {snapshot,staging:PathBuf::new(),final_root:PathBuf::new(),ticket:2,ready:HashSet::new(),cancelled:cancelled.clone()})),cancelled}
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let snapshot = JobSnapshot {
+            job_id: "fixture".into(),
+            project_id: 1,
+            source_sha256: "sha".into(),
+            status: "running".into(),
+            entries: vec![],
+            semantic_copy: None,
+            semantic_ready_at_ms: None,
+            materialization_complete_at_ms: None,
+            materialized_entries: 0,
+            error: None,
+            profile: None,
+            trace: vec![],
+            cache_root: None,
+        };
+        RegisteredJob {
+            job: Arc::new(Mutex::new(Job {
+                snapshot,
+                staging: PathBuf::new(),
+                final_root: PathBuf::new(),
+                ticket: 2,
+                ready: HashSet::new(),
+                cancelled: cancelled.clone(),
+            })),
+            cancelled,
+        }
     }
     #[test]
     fn cancellation_does_not_wait_for_a_source_read_lifecycle_lock() {
-        let row=entry();let job=row.job.clone();let cancelled=row.cancelled.clone();
-        let jobs=Arc::new(Mutex::new(HashMap::from([("job".into(),row)])));
-        let held=job.lock().unwrap();
-        let (tx,rx)=std::sync::mpsc::channel();
-        let worker=std::thread::spawn({let jobs=jobs.clone();move || {tx.send(cancel_job(&jobs,"job")).unwrap();}});
-        let result=rx.recv_timeout(std::time::Duration::from_secs(5));
-        drop(held);worker.join().unwrap();
-        result.expect("cancellation waited for the file-read lock").unwrap();
-        assert!(cancelled.load(Ordering::Acquire));assert!(jobs.lock().unwrap().is_empty());
+        let row = entry();
+        let job = row.job.clone();
+        let cancelled = row.cancelled.clone();
+        let jobs = Arc::new(Mutex::new(HashMap::from([("job".into(), row)])));
+        let held = job.lock().unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let worker = std::thread::spawn({
+            let jobs = jobs.clone();
+            move || {
+                tx.send(cancel_job(&jobs, "job")).unwrap();
+            }
+        });
+        let result = rx.recv_timeout(std::time::Duration::from_secs(5));
+        drop(held);
+        worker.join().unwrap();
+        result
+            .expect("cancellation waited for the file-read lock")
+            .unwrap();
+        assert!(cancelled.load(Ordering::Acquire));
+        assert!(jobs.lock().unwrap().is_empty());
     }
     #[test]
     fn delayed_old_preflight_cannot_revoke_a_newer_job() {
-        let current=AtomicU64::new(0);let closing=AtomicBool::new(false);let jobs=Mutex::new(HashMap::new());
-        claim_start(&jobs,&current,&closing,2).unwrap();
-        let row=entry();let cancelled=row.cancelled.clone();jobs.lock().unwrap().insert("new".into(),row);
-        assert!(claim_start(&jobs,&current,&closing,1).is_err());
-        assert!(!cancelled.load(Ordering::Acquire));assert_eq!(current.load(Ordering::Acquire),2);
-        claim_start(&jobs,&current,&closing,3).unwrap();assert!(cancelled.load(Ordering::Acquire));
-        closing.store(true,Ordering::Release);assert!(claim_start(&jobs,&current,&closing,4).is_err());
+        let current = AtomicU64::new(0);
+        let closing = AtomicBool::new(false);
+        let jobs = Mutex::new(HashMap::new());
+        claim_start(&jobs, &current, &closing, 2).unwrap();
+        let row = entry();
+        let cancelled = row.cancelled.clone();
+        jobs.lock().unwrap().insert("new".into(), row);
+        assert!(claim_start(&jobs, &current, &closing, 1).is_err());
+        assert!(!cancelled.load(Ordering::Acquire));
+        assert_eq!(current.load(Ordering::Acquire), 2);
+        claim_start(&jobs, &current, &closing, 3).unwrap();
+        assert!(cancelled.load(Ordering::Acquire));
+        closing.store(true, Ordering::Release);
+        assert!(claim_start(&jobs, &current, &closing, 4).is_err());
     }
 }

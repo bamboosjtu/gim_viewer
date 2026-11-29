@@ -36,6 +36,8 @@ export function renderLineNavigationTree(
   onNodeClick: (node: LineNavigationNode) => void,
 ): LineNavigationTreeHandle {
   treeOwners.get(parentEl)?.destroy();
+  parentEl.setAttribute('role', 'tree');
+  parentEl.setAttribute('aria-label', '线路工程导航');
   const controller = new (parentEl.ownerDocument.defaultView?.AbortController ?? AbortController)();
   let destroyed = false;
   const handle: LineNavigationTreeHandle = {
@@ -55,6 +57,20 @@ export function renderLineNavigationTree(
   return handle;
 }
 
+export function selectNavigationRow(row: HTMLElement): void {
+  const tree = row.closest('[role="tree"]');
+  for (const previous of tree?.querySelectorAll<HTMLElement>(
+    '.tree-row.selected, .tree-row[tabindex="0"]',
+  ) ?? []) {
+    previous.classList.remove('selected');
+    previous.setAttribute('aria-selected', 'false');
+    previous.tabIndex = -1;
+  }
+  row.classList.add('selected');
+  row.setAttribute('aria-selected', 'true');
+  row.tabIndex = 0;
+}
+
 function renderNode(
   node: LineNavigationNode,
   parentEl: HTMLElement,
@@ -70,7 +86,9 @@ function renderNode(
   row.className = 'tree-row line-navigation-row';
   row.dataset.nodePath = node.key;
   row.setAttribute('role', 'treeitem');
-  row.tabIndex = 0;
+  row.setAttribute('aria-selected', 'false');
+  row.tabIndex = parentEl.getAttribute('role') === 'tree' ? 0 : -1;
+  row.setAttribute('aria-selected', 'false');
   // 导航树的 tooltip 只保留业务语义；GUID/完整路径由右侧“来源”页签
   // 的可读按钮承载，避免用户在树上被技术文件名干扰。
   row.title = [node.label, node.subtitle].filter(Boolean).join(' · ');
@@ -81,6 +99,7 @@ function renderNode(
   toggle.textContent = '▶';
   if (hasChildren) {
     const button = toggle as HTMLButtonElement;
+    button.tabIndex = -1;
     button.type = 'button';
     button.dataset.toggleKey = node.key;
     button.setAttribute('aria-label', `展开或折叠 ${node.label}`);
@@ -142,14 +161,7 @@ function renderNode(
   row.addEventListener(
     'click',
     () => {
-      parentEl
-        .closest('[role="tree"]')
-        ?.querySelectorAll('.tree-row.selected')
-        .forEach((item) => item.classList.remove('selected'));
-      document
-        .querySelectorAll('.line-navigation-row.selected')
-        .forEach((item) => item.classList.remove('selected'));
-      row.classList.add('selected');
+      selectNavigationRow(row);
       onNodeClick(node);
     },
     { signal },
@@ -160,6 +172,17 @@ function renderNode(
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
         row.click();
+      } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const rows = [
+          ...(row.closest('[role="tree"]')?.querySelectorAll<HTMLElement>('.tree-row') ?? []),
+        ].filter((item) => !item.closest('.tree-children:not(.expanded)'));
+        const next = rows[rows.indexOf(row) + (event.key === 'ArrowDown' ? 1 : -1)];
+        if (next) {
+          row.tabIndex = -1;
+          next.tabIndex = 0;
+          next.focus();
+        }
       } else if (event.key === 'ArrowRight' && hasChildren && !expanded) {
         event.preventDefault();
         setExpanded(true);

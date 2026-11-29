@@ -9,10 +9,12 @@ export function startupChunkViolations(bundle) {
     if (visited.has(chunk.fileName)) return;
     visited.add(chunk.fileName);
     const path = [...parents, chunk.fileName];
-    const packages = new Set(chunk.moduleIds.flatMap((id) => {
-      const match = heavyPackage.exec(id.replaceAll('\\', '/'));
-      return match ? [match[1]] : [];
-    }));
+    const packages = new Set(
+      chunk.moduleIds.flatMap((id) => {
+        const match = heavyPackage.exec(id.replaceAll('\\', '/'));
+        return match ? [match[1]] : [];
+      }),
+    );
     if (packages.size) violations.push(`${path.join(' → ')} (${[...packages].join(', ')})`);
 
     for (const name of chunk.imports) {

@@ -717,3 +717,115 @@
 .validation-results {overflow:auto;flex:1}
 .validation-results details {padding:6px 2px;border-bottom:1px solid #a1afb644}
 .validation-results summary {cursor:pointer;overflow-wrap:anywhere}
+
+.search-box-wrap {
+  position:relative;
+  padding:6px 8px 2px;
+}
+
+.search-box-input {
+  width:100%;
+  box-sizing:border-box;
+  padding:5px 8px;
+  height:35px;
+  border:1px solid var(--ui-control-border, #8794a4);
+  border-radius:4px;
+  background:var(--surface-1);
+  color:var(--text-1);
+  font-size:12px;
+}
+
+.search-box-list {
+  display:none;
+  position:absolute;
+  left:8px;
+  right:8px;
+  top:100%;
+  margin-top:-2px;
+  max-height:260px;
+  overflow-y:auto;
+  background:var(--surface-2);
+  border:1px solid var(--ui-control-border, #8794a4);
+  border-radius:4px;
+  z-index:60;
+  box-shadow:0 4px 12px rgba(0,0,0,0.4);
+}
+
+.search-no-results {
+  padding:8px 10px;
+  color:#64748b;
+  font-size:12px;
+}
+
+.search-result-option {
+  padding:6px 10px;
+  cursor:pointer;
+  font-size:12px;
+  color:var(--text-1);
+  line-height:1.5;
+}
+
+.search-results-remaining {
+  padding:6px 10px;
+  color:#64748b;
+  font-size:11px;
+  border-top:1px solid var(--ui-control-border, #8794a4);
+}
+
+.basemap-switcher-section {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid #cbd5e1;
+}
+
+.basemap-switcher-title {
+  font-weight: 600;
+  margin-bottom: 4px;
+  color: #334155;
+}
+
+.basemap-switcher-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.basemap-switcher-option {
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: #f1f5f9;
+  color: #475569;
+  cursor: pointer;
+  font-size: 11px;
+  transition: background 0.15s;
+}
+
+.basemap-switcher-option[aria-pressed='true'] { background:#0d84fc; color:white; border-color:#0d84fc; }
+.basemap-switcher-option:disabled { opacity:0.4; cursor:not-allowed; }
+
+.basemap-mount {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+}
+
+.engineering-tree-feedback {
+  flex-basis:100%;
+  font-size:11px;
+  color:var(--text-3);
+}
+
+.engineering-tree-export {
+  padding:3px 7px;
+  font-size:12px;
+  background:var(--surface-2);
+  color:var(--text-1);
+  border:1px solid var(--border);
+  border-radius:4px;
+}
+
+.search-result-option:hover { background:var(--surface-3); }
+.basemap-switcher-option:not(:disabled)[aria-pressed='false']:hover { background:#e2e8f0; }

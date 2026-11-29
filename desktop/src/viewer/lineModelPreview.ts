@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { geometryBatchToGroup } from './geometryBatch.js';
+import { geometryBatchToGroup } from '../geometry-compiler/geometryBatch.js';
 import type { GeometryBatch } from '@gim/gim-sdk/geometry';
 
 export function lineModelPreview(canvas: HTMLCanvasElement) {

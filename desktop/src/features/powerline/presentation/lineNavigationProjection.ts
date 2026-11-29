@@ -1,3 +1,4 @@
+import { formatCoordinate } from '../../../shared/formatEngineering.js';
 /**
  * 线路路线导航树投影。
  *
@@ -1392,7 +1393,7 @@ function coordFromWire(wire: WireSegment, start: boolean): Coord | undefined {
 }
 
 function coordKey(lat: number, lng: number): string {
-  return `${lat.toFixed(8)},${lng.toFixed(8)}`;
+  return `${formatCoordinate(lat)},${formatCoordinate(lng)}`;
 }
 
 function coordKeyFromCoord(coord: Coord | undefined): string | undefined {

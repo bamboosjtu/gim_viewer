@@ -9,7 +9,7 @@
  */
 
 import * as THREE from 'three';
-import { invalidGeometryBounds } from '../../viewer/geometryBounds.js';
+import { invalidGeometryBounds } from '../../geometry-compiler/geometryBounds.js';
 import type { AppState } from '../../app/state.js';
 import type { ProjectSessionIdentity } from '../../shared/projectSession.js';
 

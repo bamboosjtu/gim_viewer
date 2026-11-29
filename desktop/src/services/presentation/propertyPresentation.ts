@@ -6,7 +6,7 @@
  * 默认折叠的技术字段区域。
  */
 
-import { escHtml } from '../../shared/html.js';
+import { escapeHtml } from '../../shared/html.js';
 import { isGimEmptyValue } from '../../gim/gimValueSemantics.js';
 
 export type PropertyComponent =
@@ -592,7 +592,7 @@ export function formatPropertyValue(
   const unit = unitOverride ?? definition?.unit;
   const suffix = unit && text !== '—' && !text.endsWith(` ${unit}`) ? ` ${unit}` : '';
   const displayText = `${text}${suffix}`;
-  return { text: displayText, html: escHtml(displayText) };
+  return { text: displayText, html: escapeHtml(displayText) };
 }
 
 /**
@@ -607,7 +607,7 @@ function formatCoordinateValue(key: string, raw: string): { text: string; html: 
     .split(/\s*,\s*/)
     .map((part) => part.trim())
     .filter(Boolean);
-  if (parts.length < 2) return { text: raw, html: escHtml(raw) };
+  if (parts.length < 2) return { text: raw, html: escapeHtml(raw) };
   const labels = ['纬度', '经度', '高程', '方位角'];
   const units = ['°', '°', 'm', '°'];
   const prefix = /POINT0/i.test(key) ? '起点' : /POINT1/i.test(key) ? '终点' : '';
@@ -618,7 +618,7 @@ function formatCoordinateValue(key: string, raw: string): { text: string; html: 
   });
   const text = lines.join('\n');
   const html = `<div class="prop-coordinate">${lines
-    .map((line) => `<div class="prop-coordinate-row">${escHtml(line)}</div>`)
+    .map((line) => `<div class="prop-coordinate-row">${escapeHtml(line)}</div>`)
     .join('')}</div>`;
   return { text, html };
 }
@@ -689,7 +689,7 @@ export function fileReferenceValue(
   const text = label || labels[kind];
   return {
     text,
-    html: `<button type="button" class="prop-ref-link" data-prop-ref="1" data-reference-kind="${escHtml(kind)}" data-reference-path="${escHtml(path)}">${escHtml(text)}</button>`,
+    html: `<button type="button" class="prop-ref-link" data-prop-ref="1" data-reference-kind="${escapeHtml(kind)}" data-reference-path="${escapeHtml(path)}">${escapeHtml(text)}</button>`,
   };
 }
 
@@ -746,7 +746,7 @@ export function renderPropertyRows(
         valueHtml = reference.html;
         valueText = reference.text;
       }
-      const title = definition?.description ? ` title="${escHtml(definition.description)}"` : '';
+      const title = definition?.description ? ` title="${escapeHtml(definition.description)}"` : '';
       const classes = ['prop-val'];
       if (row.mono || definition?.dataType === 'matrix') classes.push('mono-val');
       if (definition?.dataType === 'coordinate') classes.push('coordinate-val');
@@ -755,7 +755,7 @@ export function renderPropertyRows(
       // fallback even when valueHtml is a reference button.  Keeping it on the
       // row makes the renderer safe for callers that provide a formatted link
       // while still exposing the human-readable value to assistive technology.
-      return `<tr><td class="prop-key"${title}>${escHtml(definition?.label || row.key)}</td><td class="${classes.join(' ')}" aria-label="${escHtml(valueText)}">${valueHtml}</td></tr>`;
+      return `<tr><td class="prop-key"${title}>${escapeHtml(definition?.label || row.key)}</td><td class="${classes.join(' ')}" aria-label="${escapeHtml(valueText)}">${valueHtml}</td></tr>`;
     })
     .join('')}</table>`;
 }
@@ -774,8 +774,8 @@ export function renderPropertySection(
   const table = renderPropertyRows(component, rows, options);
   if (!table) return '';
   return options.details
-    ? `<details class="props-advanced"><summary>${escHtml(title)}</summary>${table}</details>`
-    : `<div class="props-section"><div class="props-section-title">${escHtml(title)}</div>${table}</div>`;
+    ? `<details class="props-advanced"><summary>${escapeHtml(title)}</summary>${table}</details>`
+    : `<div class="props-section"><div class="props-section-title">${escapeHtml(title)}</div>${table}</div>`;
 }
 
 export function renderTechnicalSection(

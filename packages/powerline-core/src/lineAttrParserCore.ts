@@ -1,11 +1,14 @@
 /** 线路 FAM/DEV 属性解析的纯核心，可在 Worker 中运行。 */
 
-import type { GimGraph } from './gimGraphTypes.js';
-import type { LineFamPropertyPayload, LineDevPropertyPayload } from './attributeRecords.js';
-import { normalizeGimPath, getFileNameLower } from './linePathNormalize.js';
-import { parseLineFam } from './lineFamParser.js';
-import { parseLineDev } from './lineDevParser.js';
-import { LineParserTextCache } from './lineParserCache.js';
+import type { GimGraph } from "./gimGraphTypes.js";
+import type {
+  LineFamPropertyPayload,
+  LineDevPropertyPayload,
+} from "./attributeRecords.js";
+import { normalizeGimPath, getFileNameLower } from "./linePathNormalize.js";
+import { parseLineFam } from "./lineFamParser.js";
+import { parseLineDev } from "./lineDevParser.js";
+import { LineParserTextCache } from "./lineParserCache.js";
 
 export interface LineAttributePayloadsCore {
   famPayloads: LineFamPropertyPayload[];
@@ -13,7 +16,10 @@ export interface LineAttributePayloadsCore {
   unmatchedRefs: string[];
 }
 
-function collectAttrRefs(graph: GimGraph): { famRefs: string[]; devRefs: string[] } {
+function collectAttrRefs(graph: GimGraph): {
+  famRefs: string[];
+  devRefs: string[];
+} {
   const famSet = new Set<string>();
   const devSet = new Set<string>();
   for (const node of graph.nodesByPath.values()) {
@@ -27,7 +33,7 @@ function parseFamPayload(
   sourcePath: string,
   cache: LineParserTextCache,
 ): LineFamPropertyPayload[] | null {
-  const parsed = cache.parse('fam', sourcePath, parseLineFam);
+  const parsed = cache.parse("fam", sourcePath, parseLineFam);
   if (!parsed) return null;
   const normalizedPath = normalizeGimPath(sourcePath);
   const fileNameLower = getFileNameLower(sourcePath);
@@ -47,7 +53,7 @@ function parseDevPayload(
   sourcePath: string,
   cache: LineParserTextCache,
 ): LineDevPropertyPayload[] | null {
-  const parsed = cache.parse('dev', sourcePath, parseLineDev);
+  const parsed = cache.parse("dev", sourcePath, parseLineDev);
   if (!parsed) return null;
   const normalizedPath = normalizeGimPath(sourcePath);
   const fileNameLower = getFileNameLower(sourcePath);
@@ -87,7 +93,10 @@ export function parseLineAttributesFromCache(
     }
     try {
       const payloads = parseFamPayload(matchedPath, cache);
-      if (!payloads) unmatchedRefs.push(`FAM: ${refValue} (matched key ${matchedPath} 但文件缺失)`);
+      if (!payloads)
+        unmatchedRefs.push(
+          `FAM: ${refValue} (matched key ${matchedPath} 但文件缺失)`,
+        );
       else famPayloads.push(...payloads);
     } catch {
       unmatchedRefs.push(`FAM: ${refValue} (读取/解析失败)`);
@@ -102,7 +111,10 @@ export function parseLineAttributesFromCache(
     }
     try {
       const payloads = parseDevPayload(matchedPath, cache);
-      if (!payloads) unmatchedRefs.push(`DEV: ${refValue} (matched key ${matchedPath} 但文件缺失)`);
+      if (!payloads)
+        unmatchedRefs.push(
+          `DEV: ${refValue} (matched key ${matchedPath} 但文件缺失)`,
+        );
       else devPayloads.push(...payloads);
     } catch {
       unmatchedRefs.push(`DEV: ${refValue} (读取/解析失败)`);
@@ -113,7 +125,8 @@ export function parseLineAttributesFromCache(
 }
 
 /** 构建一次共享文本 cache；Worker 输入和主线程回退都复用。 */
-export function createLineParserCache(files: Iterable<{ path: string; text: string }>): LineParserTextCache {
+export function createLineParserCache(
+  files: Iterable<{ path: string; text: string }>,
+): LineParserTextCache {
   return new LineParserTextCache(files);
 }
-

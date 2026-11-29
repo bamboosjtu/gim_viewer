@@ -222,6 +222,99 @@ export class DevLodTemplateStore {
     }
   }
 
+  private async cachedArtifact(
+    dev: string,
+    lod: DeviceLod,
+    key: string,
+    lease: Awaited<ReturnType<DevTemplateCacheReader<CachedTemplate>['read']>>,
+  ): Promise<CachedTemplate | undefined> {
+    let artifact: CachedTemplate | undefined;
+    const cacheStatus = lease.status;
+    if (cacheStatus === 'read-error') {
+      this.options.diagnostics.lodReadErrors[lod]++;
+      this.options.diagnostics.cacheReadErrorCount++;
+      this.options.recordCacheDecision(dev, lod, 'read-error', lease.error);
+      this.options.diagnostics.errors.push(`模板读取失败 ${dev} LOD${lod}: ${lease.error ?? ''}`);
+      if (this.options.diagnostics.errors.length > 32) this.options.diagnostics.errors.shift();
+      artifact = undefined;
+    } else if (cacheStatus === 'invalid') {
+      this.options.diagnostics.lodInvalid[lod]++;
+      this.options.diagnostics.cacheInvalidCount++;
+      this.options.recordCacheDecision(dev, lod, 'invalid', lease.error);
+      this.options.diagnostics.errors.push(`模板缓存无效 ${dev} LOD${lod}: ${lease.error ?? ''}`);
+      if (this.options.diagnostics.errors.length > 32) this.options.diagnostics.errors.shift();
+      artifact = undefined;
+    } else if (cacheStatus === 'miss') {
+      this.options.diagnostics.lodMisses[lod]++;
+      this.options.diagnostics.cacheMisses++;
+      this.options.recordCacheDecision(dev, lod, 'miss');
+      artifact = undefined;
+    } else artifact = lease.value;
+    if (artifact?.sourceInvalid?.evidence) {
+      const error = new InvalidDevGeometryError(
+        dev,
+        artifact.sourceInvalid.message,
+        artifact.sourceInvalid.evidence,
+        'warm',
+      );
+      this.sourceFailures.set(dev, error);
+      this.options.diagnostics.lodHits[lod]++;
+      this.options.diagnostics.templateHits++;
+      this.options.diagnostics.cacheHits++;
+      this.options.recordCacheDecision(dev, lod, 'hit', 'source-invalid');
+      throw error;
+    }
+    if (
+      artifact &&
+      (!artifact.result ||
+        !['complete', 'partial', 'empty', 'unsupported'].includes(artifact.result.status) ||
+        artifact.result.diagnostics?.status !== artifact.result.status)
+    ) {
+      this.options.recordCacheDecision(dev, lod, 'invalid', 'artifact-shape');
+      this.options.diagnostics.lodInvalid[lod]++;
+      this.options.diagnostics.cacheInvalidCount++;
+      await deleteDevArtifact('templates', key, this.options.session);
+      artifact = undefined;
+    }
+    return artifact;
+  }
+
+  private async compileSource(
+    dev: string,
+    lod: DeviceLod,
+    key: string,
+    priority: number,
+    identity: PerfTaskIdentity,
+  ) {
+    try {
+      return await this.worker.compile(
+        dev,
+        lod,
+        key,
+        this.priorities.get(key) ?? priority,
+        identity.taskId,
+      );
+    } catch (error) {
+      if (
+        error instanceof InvalidDevGeometryError &&
+        error.sourceEvidence &&
+        this.options.current()
+      ) {
+        this.sourceFailures.set(dev, error);
+        if (this.options.session.sourceSha256 && lod === 0)
+          await this.options.persistArtifact(
+            'templates',
+            key,
+            { sourceInvalid: { message: error.reason, evidence: error.sourceEvidence } },
+            lod,
+            dev,
+            identity,
+          );
+      }
+      throw error;
+    }
+  }
+
   async template(dev: string, lod: DeviceLod, priority: number): Promise<TemplateRow | null> {
     if (this.sourceFailures.has(dev)) throw this.sourceFailures.get(dev)!;
     const key = this.options.key(dev, lod),
@@ -296,7 +389,7 @@ export class DevLodTemplateStore {
         identity.priority = this.priorities.get(key) ?? priority;
         identity.cacheSource = lease.status === 'hit' ? 'disk' : 'compiled';
         if (!this.options.current()) return null;
-        let artifact: CachedTemplate | undefined = lease.value;
+        let artifact: CachedTemplate | undefined;
         let parsed: Awaited<ReturnType<typeof parseDevGlbAsset>> = null;
         let validated: Awaited<ReturnType<typeof parseDevGlbAsset>> = null;
         const validate = () => {
@@ -320,56 +413,8 @@ export class DevLodTemplateStore {
         let demand = lod === 1 ? (this.templateDemand.get(key) ?? 0) : 0;
         if (!this.options.current()) return null;
         const cacheStatus = lease.status;
-        if (cacheStatus === 'read-error') {
-          this.options.diagnostics.lodReadErrors[lod]++;
-          this.options.diagnostics.cacheReadErrorCount++;
-          this.options.recordCacheDecision(dev, lod, 'read-error', lease.error);
-          this.options.diagnostics.errors.push(
-            `模板读取失败 ${dev} LOD${lod}: ${lease.error ?? ''}`,
-          );
-          if (this.options.diagnostics.errors.length > 32) this.options.diagnostics.errors.shift();
-          artifact = undefined;
-        } else if (cacheStatus === 'invalid') {
-          this.options.diagnostics.lodInvalid[lod]++;
-          this.options.diagnostics.cacheInvalidCount++;
-          this.options.recordCacheDecision(dev, lod, 'invalid', lease.error);
-          this.options.diagnostics.errors.push(
-            `模板缓存无效 ${dev} LOD${lod}: ${lease.error ?? ''}`,
-          );
-          if (this.options.diagnostics.errors.length > 32) this.options.diagnostics.errors.shift();
-          artifact = undefined;
-        } else if (cacheStatus === 'miss') {
-          this.options.diagnostics.lodMisses[lod]++;
-          this.options.diagnostics.cacheMisses++;
-          this.options.recordCacheDecision(dev, lod, 'miss');
-          artifact = undefined;
-        } else artifact = lease.value;
-        if (artifact?.sourceInvalid?.evidence) {
-          const error = new InvalidDevGeometryError(
-            dev,
-            artifact.sourceInvalid.message,
-            artifact.sourceInvalid.evidence,
-            'warm',
-          );
-          this.sourceFailures.set(dev, error);
-          this.options.diagnostics.lodHits[lod]++;
-          this.options.diagnostics.templateHits++;
-          this.options.diagnostics.cacheHits++;
-          this.options.recordCacheDecision(dev, lod, 'hit', 'source-invalid');
-          throw error;
-        }
-        if (
-          artifact &&
-          (!artifact.result ||
-            !['complete', 'partial', 'empty', 'unsupported'].includes(artifact.result.status) ||
-            artifact.result.diagnostics?.status !== artifact.result.status)
-        ) {
-          this.options.recordCacheDecision(dev, lod, 'invalid', 'artifact-shape');
-          this.options.diagnostics.lodInvalid[lod]++;
-          this.options.diagnostics.cacheInvalidCount++;
-          await deleteDevArtifact('templates', key, this.options.session);
-          artifact = undefined;
-        }
+        artifact = await this.cachedArtifact(dev, lod, key, lease);
+        if (!this.options.current()) return null;
         if (artifact?.result.bytes) {
           try {
             if (artifact.result.bytes.byteLength > this.inputBudget.limit)
@@ -446,27 +491,7 @@ export class DevLodTemplateStore {
           const workerAt = performance.now();
           let result: Awaited<ReturnType<DevGeometryPreprocessor['compile']>>;
           try {
-            result = await this.worker
-              .compile(dev, lod, key, this.priorities.get(key) ?? priority, identity.taskId)
-              .catch(async (error) => {
-                if (
-                  error instanceof InvalidDevGeometryError &&
-                  error.sourceEvidence &&
-                  this.options.current()
-                ) {
-                  this.sourceFailures.set(dev, error);
-                  if (this.options.session.sourceSha256 && lod === 0)
-                    await this.options.persistArtifact(
-                      'templates',
-                      key,
-                      { sourceInvalid: { message: error.reason, evidence: error.sourceEvidence } },
-                      lod,
-                      dev,
-                      identity,
-                    );
-                }
-                throw error;
-              });
+            result = await this.compileSource(dev, lod, key, priority, identity);
           } finally {
             workerAwaitMs = performance.now() - workerAt;
             const workerQueue = this.worker.takeWorkerQueueStats?.(key);

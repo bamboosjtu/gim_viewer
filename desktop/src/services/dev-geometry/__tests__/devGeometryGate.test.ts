@@ -11,12 +11,12 @@ import { isUsableAffineMatrix } from '@gim/gim-sdk/geometry';
 import { createSourcePlacementMatrix } from '../devGlbTemplateRuntime.js';
 import { discoverGeometriesFromDevPath } from '../modGeometryDiscovery.js';
 import { parseWorkerXmlMod } from '../../../gim/geometry/xmlModWorkerParser.js';
-import { loadXmlModFromFiles, applyPlacementTransformToSceneUnits } from '../../../viewer/xmlModLoader.js';
+import { loadXmlModFromFiles, applyPlacementTransformToSceneUnits } from '../../../geometry-compiler/xmlModLoader.js';
 import { buildDevSourceBounds } from '../devSpatialCatalog.js';
 import { chooseDeviceLod, deviceViewMetrics } from '../../../viewer/devLodPolicy.js';
 import type { GimIndexResult } from '@desktop/database.js';
 import { parseDev } from '../../../gim/geometry/devParser.js';
-import { primitiveToGeometry, collectBakedGeometriesByMaterial } from '../../../viewer/xmlModGeometry.js';
+import { primitiveToGeometry, collectBakedGeometriesByMaterial } from '../../../geometry-compiler/xmlModGeometry.js';
 import { primitiveBounds } from '../devSpatialCatalog.js';
 import { primitiveName } from '../../../gim/geometry/ir.js';
 

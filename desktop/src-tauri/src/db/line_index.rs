@@ -1,45 +1,55 @@
 //! Chunked line graph/attribute transactions and queries.
 
-pub use gim_native_core::{LineGraphPayload, LineCbmNodeRecord, LineCbmChildRecord, LineCbmRefRecord, LineFileStatRecord, LineGraphResult, LineAttributeResult};
+pub use gim_native_core::{
+    LineAttributeResult, LineCbmChildRecord, LineCbmNodeRecord, LineCbmRefRecord,
+    LineFileStatRecord, LineGraphPayload, LineGraphResult,
+};
+pub use gim_native_core::{
+    LineDevPropertyPayload, LineDevPropertyRecord, LineFamPropertyPayload, LineFamPropertyRecord,
+};
 use gim_native_core::{NativeError, NativeErrorCode};
-pub use gim_native_core::{LineFamPropertyPayload, LineDevPropertyPayload, LineFamPropertyRecord, LineDevPropertyRecord};
 
-use tauri::Manager;
-use rusqlite::params;
-use std::path::Path;
-use std::collections::HashMap;
-use std::sync::{Mutex, OnceLock, atomic::{AtomicU64, Ordering}};
 use super::cache_paths::{ensure_cache_project_id, validate_entry_path};
 use super::projects::{ensure_project_exists, ensure_project_source_sha};
-use super::{DbState, LINE_PARSER_VERSION, MAX_LINE_TEXT_BYTES, PARSER_VERSION, now_ms};
+use super::{now_ms, DbState, LINE_PARSER_VERSION, MAX_LINE_TEXT_BYTES, PARSER_VERSION};
+use rusqlite::params;
+use std::collections::HashMap;
+use std::path::Path;
+use std::sync::{
+    atomic::{AtomicU64, Ordering},
+    Mutex, OnceLock,
+};
+use tauri::Manager;
 
 static NEXT_LINE_BEGIN: AtomicU64 = AtomicU64::new(1);
 type AcceptedLineBegins = Mutex<HashMap<(usize, i64), u64>>;
 static ACCEPTED_LINE_BEGINS: OnceLock<AcceptedLineBegins> = OnceLock::new();
 
-pub(super) fn reserve_line_begin() -> u64 { NEXT_LINE_BEGIN.fetch_add(1, Ordering::Relaxed) }
+pub(super) fn reserve_line_begin() -> u64 {
+    NEXT_LINE_BEGIN.fetch_add(1, Ordering::Relaxed)
+}
 
 // Called only after source validation while holding this database's connection lock.
 // The process-local ticket is not a persisted protocol or an input supplied by JS.
 fn claim_line_begin(state: &DbState, project_id: i64, ticket: u64) -> Result<(), NativeError> {
-    let mut accepted=ACCEPTED_LINE_BEGINS.get_or_init(Default::default).lock().map_err(|error|error.to_string())?;
-    let latest=accepted.entry((state as *const DbState as usize, project_id)).or_default();
-    if *latest > ticket { return Err(NativeError::new(NativeErrorCode::SessionSuperseded,"线路缓存 begin 已被更新的会话取代")); }
-    *latest=ticket;
+    let mut accepted = ACCEPTED_LINE_BEGINS
+        .get_or_init(Default::default)
+        .lock()
+        .map_err(|error| error.to_string())?;
+    let latest = accepted
+        .entry((state as *const DbState as usize, project_id))
+        .or_default();
+    if *latest > ticket {
+        return Err(NativeError::new(
+            NativeErrorCode::SessionSuperseded,
+            "线路缓存 begin 已被更新的会话取代",
+        ));
+    }
+    *latest = ticket;
     Ok(())
 }
 
 // ===== 线路工程图缓存（v4） =====
-
-
-
-
-
-
-
-
-
-
 
 // ===== v5: 线路工程 FAM/DEV 属性缓存 =====
 
@@ -158,7 +168,10 @@ fn validate_line_dev_property_payload(p: &LineDevPropertyPayload) -> Result<(), 
 //
 // 分块收益：避免数十 MB payload 一次性 JSON 序列化过 IPC 的开销。
 
-pub(super) fn clear_powerline_tables(tx: &rusqlite::Transaction, pid: i64) -> Result<(), NativeError> {
+pub(super) fn clear_powerline_tables(
+    tx: &rusqlite::Transaction,
+    pid: i64,
+) -> Result<(), NativeError> {
     for table in [
         "powerline_cbm_node",
         "powerline_cbm_child",
@@ -177,10 +190,7 @@ pub(super) fn clear_powerline_tables(tx: &rusqlite::Transaction, pid: i64) -> Re
 fn validate_line_graph_payload(payload: &LineGraphPayload) -> Result<(), NativeError> {
     ensure_cache_project_id(payload.project_id)?;
     if payload.project_type != "transmission_line" {
-        return Err(format!(
-            "线路缓存 project_type 无效: {}",
-            payload.project_type
-        ).into());
+        return Err(format!("线路缓存 project_type 无效: {}", payload.project_type).into());
     }
     if payload
         .source_sha256
@@ -227,7 +237,8 @@ fn validate_line_graph_payload(payload: &LineGraphPayload) -> Result<(), NativeE
             return Err(format!(
                 "线路 child 引用不存在节点: {} -> {}",
                 c.parent_path, c.child_path
-            ).into());
+            )
+            .into());
         }
         if c.ref_type.trim().is_empty()
             || c.ref_type.len() > 128
@@ -373,7 +384,10 @@ fn insert_line_graph(
 /// 阶段 1/3：清空旧索引 + 写入线路图（graph 4 张表）
 /// 清空项目 parser_version（P1 评审：入库开始时立即失效缓存，
 /// 半成品数据在 finish 提交前不可能被 validate_gim_cache 命中）
-pub(super) fn invalidate_line_parser_version(tx: &rusqlite::Transaction, pid: i64) -> Result<(), NativeError> {
+pub(super) fn invalidate_line_parser_version(
+    tx: &rusqlite::Transaction,
+    pid: i64,
+) -> Result<(), NativeError> {
     tx.execute(
         "UPDATE gim_project SET parser_version = NULL, line_parser_version = NULL WHERE id = ?1",
         params![pid],
@@ -394,9 +408,18 @@ pub async fn save_line_graph_begin(
 ) -> Result<(), NativeError> {
     let ticket = reserve_line_begin();
     crate::native_command::blocking("save_line_graph_begin", move || {
-        save_line_graph_begin_blocking(&app_handle.state::<DbState>(), ticket, project_id, session_id,
-            graph_payload, source_sha256, expected_fam_properties, expected_dev_properties)
-    }).await
+        save_line_graph_begin_blocking(
+            &app_handle.state::<DbState>(),
+            ticket,
+            project_id,
+            session_id,
+            graph_payload,
+            source_sha256,
+            expected_fam_properties,
+            expected_dev_properties,
+        )
+    })
+    .await
 }
 
 /// 阶段 2/3：写入一批 FAM/DEV 属性（可多次调用）
@@ -461,8 +484,15 @@ pub async fn save_line_attrs_chunk(
     dev_props: Vec<LineDevPropertyPayload>,
 ) -> Result<(), NativeError> {
     crate::native_command::blocking("save_line_attrs_chunk", move || {
-        save_line_attrs_chunk_blocking(&app_handle.state::<DbState>(), project_id, session_id, fam_props, dev_props)
-    }).await
+        save_line_attrs_chunk_blocking(
+            &app_handle.state::<DbState>(),
+            project_id,
+            session_id,
+            fam_props,
+            dev_props,
+        )
+    })
+    .await
 }
 
 /// 阶段 3/3：提交点——写入 parser_version / project_type，使缓存生效
@@ -474,20 +504,11 @@ pub async fn save_line_project_finish(
 ) -> Result<(), NativeError> {
     crate::native_command::blocking("save_line_project_finish", move || {
         save_line_project_finish_blocking(&app_handle.state::<DbState>(), project_id, session_id)
-    }).await
+    })
+    .await
 }
 
 // ===== 线路工程图读取 =====
-
-
-
-
-
-
-
-
-
-
 
 /// Tauri command：读取线路工程图缓存
 #[tauri::command]
@@ -611,7 +632,6 @@ pub async fn get_line_gim_graph(
 
 /// 线路工程 FAM/DEV 属性读取结果
 
-
 /// Tauri command：读取线路工程 FAM/DEV 属性缓存（只读）
 ///
 /// 二次打开线路 GIM（缓存命中）时调用，配合 get_line_gim_graph 恢复全部状态。
@@ -680,8 +700,13 @@ pub async fn get_line_attributes(
     }).await
 }
 
-pub(super) fn save_line_attrs_chunk_blocking(state: &DbState, project_id: i64, session_id: String, fam_props: Vec<LineFamPropertyPayload>, dev_props: Vec<LineDevPropertyPayload>) -> Result<(), NativeError> {
-
+pub(super) fn save_line_attrs_chunk_blocking(
+    state: &DbState,
+    project_id: i64,
+    session_id: String,
+    fam_props: Vec<LineFamPropertyPayload>,
+    dev_props: Vec<LineDevPropertyPayload>,
+) -> Result<(), NativeError> {
     if session_id.trim().is_empty() || session_id.len() > 128 {
         return Err("线路缓存 session_id 无效".to_string().into());
     }
@@ -708,7 +733,10 @@ pub(super) fn save_line_attrs_chunk_blocking(state: &DbState, project_id: i64, s
         params![project_id], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)),
     ).map_err(|_| NativeError::new(NativeErrorCode::SessionSuperseded,"线路缓存 session 不存在或已结束"))?;
     if stored_session != session_id {
-        return Err(NativeError::new(NativeErrorCode::SessionSuperseded,"线路缓存 session_id 不匹配"));
+        return Err(NativeError::new(
+            NativeErrorCode::SessionSuperseded,
+            "线路缓存 session_id 不匹配",
+        ));
     }
     let next_fam = received_fam
         .checked_add(fam_props.len() as i64)
@@ -724,11 +752,13 @@ pub(super) fn save_line_attrs_chunk_blocking(state: &DbState, project_id: i64, s
         .map_err(|e| format!("更新线路缓存 session 计数失败: {}", e))?;
     tx.commit().map_err(|e| format!("提交事务失败: {}", e))?;
     Ok(())
-
 }
 
-pub(super) fn save_line_project_finish_blocking(state: &DbState, project_id: i64, session_id: String) -> Result<(), NativeError> {
-
+pub(super) fn save_line_project_finish_blocking(
+    state: &DbState,
+    project_id: i64,
+    session_id: String,
+) -> Result<(), NativeError> {
     let mut conn = state
         .0
         .lock()
@@ -742,7 +772,10 @@ pub(super) fn save_line_project_finish_blocking(state: &DbState, project_id: i64
         params![project_id], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?, row.get(6)?, row.get(7)?)),
     ).map_err(|_| NativeError::new(NativeErrorCode::SessionSuperseded,"线路缓存 session 不存在或已结束"))?;
     if session.0 != session_id {
-        return Err(NativeError::new(NativeErrorCode::SessionSuperseded,"线路缓存 session_id 不匹配"));
+        return Err(NativeError::new(
+            NativeErrorCode::SessionSuperseded,
+            "线路缓存 session_id 不匹配",
+        ));
     }
     let counts: [(&str, i64); 6] = [
         ("powerline_cbm_node", session.1),
@@ -764,7 +797,8 @@ pub(super) fn save_line_project_finish_blocking(state: &DbState, project_id: i64
             return Err(format!(
                 "线路缓存 {} 数量不完整（期望 {}, 实际 {}）",
                 table, expected, actual
-            ).into());
+            )
+            .into());
         }
     }
     let now = now_ms();
@@ -781,13 +815,18 @@ pub(super) fn save_line_project_finish_blocking(state: &DbState, project_id: i64
     tx.commit()
         .map_err(|e| format!("提交线路缓存 finish 失败: {}", e))?;
     Ok(())
-
 }
 
-pub(super) fn save_line_graph_begin_blocking(state: &DbState, ticket: u64, project_id: i64,
-    session_id: String, graph_payload: LineGraphPayload, source_sha256: Option<String>,
-    expected_fam_properties: i64, expected_dev_properties: i64) -> Result<(), NativeError> {
-
+pub(super) fn save_line_graph_begin_blocking(
+    state: &DbState,
+    ticket: u64,
+    project_id: i64,
+    session_id: String,
+    graph_payload: LineGraphPayload,
+    source_sha256: Option<String>,
+    expected_fam_properties: i64,
+    expected_dev_properties: i64,
+) -> Result<(), NativeError> {
     if session_id.trim().is_empty() || session_id.len() > 128 {
         return Err("线路缓存 session_id 无效".to_string().into());
     }
@@ -807,7 +846,9 @@ pub(super) fn save_line_graph_begin_blocking(state: &DbState, ticket: u64, proje
         graph_payload.source_sha256.as_deref(),
     ) {
         if external != in_payload {
-            return Err("source_sha256 与 graph_payload.source_sha256 不一致".to_string().into());
+            return Err("source_sha256 与 graph_payload.source_sha256 不一致"
+                .to_string()
+                .into());
         }
     }
     let mut conn = state
@@ -835,5 +876,4 @@ pub(super) fn save_line_graph_begin_blocking(state: &DbState, ticket: u64, proje
     ).map_err(|e| format!("创建线路缓存 session 失败: {}", e))?;
     tx.commit().map_err(|e| format!("提交事务失败: {}", e))?;
     Ok(())
-
 }

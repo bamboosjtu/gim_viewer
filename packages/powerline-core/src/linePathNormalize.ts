@@ -23,15 +23,15 @@
  * @returns 归一化路径（如 `Cbm/sub/x.fam`），空输入返回空字符串
  */
 export function normalizeGimPath(path: string): string {
-  if (!path) return '';
+  if (!path) return "";
   // 1. 反斜杠统一为正斜杠
-  let p = path.replace(/\\/g, '/');
+  let p = path.replace(/\\/g, "/");
   // 2. 去掉空 segment：连续斜杠合并、去除首尾斜杠
   //    注意：不拆分后再 join，因为目录/文件名本身不应含斜杠
   p = p
-    .split('/')
+    .split("/")
     .filter((seg) => seg.length > 0)
-    .join('/');
+    .join("/");
   return p;
 }
 
@@ -45,10 +45,13 @@ export function normalizeGimPath(path: string): string {
  * @returns 文件名小写，空输入返回空字符串
  */
 export function getFileNameLower(path: string): string {
-  if (!path) return '';
-  const normalized = path.replace(/\\/g, '/');
-  const lastSeg = normalized.split('/').filter((seg) => seg.length > 0).pop();
-  return lastSeg ? lastSeg.toLowerCase() : '';
+  if (!path) return "";
+  const normalized = path.replace(/\\/g, "/");
+  const lastSeg = normalized
+    .split("/")
+    .filter((seg) => seg.length > 0)
+    .pop();
+  return lastSeg ? lastSeg.toLowerCase() : "";
 }
 
 export interface LineEntryLookup {
@@ -63,26 +66,33 @@ export function resolveLineReference(
   ownerPath: string | undefined,
   lookup: LineEntryLookup,
 ): string | null {
-  const path = normalizeGimPath(reference.trim()).replace(/^\.\//, '').toLowerCase();
+  const path = normalizeGimPath(reference.trim())
+    .replace(/^\.\//, "")
+    .toLowerCase();
   if (!path) return null;
-  const parts = path.split('/');
-  const archiveMatch = parts.some(part => part === '.' || part === '..')
+  const parts = path.split("/");
+  const archiveMatch = parts.some((part) => part === "." || part === "..")
     ? undefined
     : lookup.exact(path);
   if (parts.length > 1 && archiveMatch !== undefined) return archiveMatch;
 
   if (ownerPath) {
-    const relative = normalizeGimPath(ownerPath).toLowerCase().split('/').slice(0, -1);
+    const relative = normalizeGimPath(ownerPath)
+      .toLowerCase()
+      .split("/")
+      .slice(0, -1);
     for (const part of parts) {
-      if (part === '..') {
+      if (part === "..") {
         if (!relative.length) return null;
         relative.pop();
-      } else if (part !== '.') {
+      } else if (part !== ".") {
         relative.push(part);
       }
     }
-    const sibling = lookup.exact(relative.join('/'));
+    const sibling = lookup.exact(relative.join("/"));
     if (sibling !== undefined) return sibling;
   }
-  return archiveMatch === undefined ? lookup.uniqueBasename(parts[parts.length - 1]) : archiveMatch;
+  return archiveMatch === undefined
+    ? lookup.uniqueBasename(parts[parts.length - 1])
+    : archiveMatch;
 }

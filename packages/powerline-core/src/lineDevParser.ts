@@ -36,14 +36,14 @@ export function parseLineDev(text: string): LineDevProperty[] {
   const result: LineDevProperty[] = [];
   if (!text) return result;
 
-  const cleaned = text.replace(BOM_RE, '');
+  const cleaned = text.replace(BOM_RE, "");
 
   for (const raw of cleaned.split(/\r?\n/)) {
-    const line = raw.replace(CTRL_RE, '').trim();
+    const line = raw.replace(CTRL_RE, "").trim();
     if (!line) continue;
 
     // 按第一个 `=` 拆分（值中可能含 =，但 DEV 不做二次拆分）
-    const idx = line.indexOf('=');
+    const idx = line.indexOf("=");
     if (idx > 0) {
       const prop_key = line.slice(0, idx).trim();
       const prop_value = line.slice(idx + 1).trim();

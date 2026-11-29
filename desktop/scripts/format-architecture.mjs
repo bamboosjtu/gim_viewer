@@ -3,6 +3,15 @@ import { fileURLToPath } from 'node:url';
 
 // The same bounded adoption scope drives Prettier and type-checked ESLint.
 export const architectureModules = [
+  'scripts/benchmarks/acceptance-build.mjs',
+  'scripts/benchmarks/batch.mjs',
+  'scripts/benchmarks/native-run.mjs',
+  'scripts/benchmarks/observability.mjs',
+  'src/geometry-compiler/geometryBounds.ts',
+  'src/shared/formatEngineering.ts',
+  'src/shared/html.ts',
+  'src/ui/lineBasemapControls.ts',
+  '../packages/gim-sdk/vitest.config.ts',
   '../scripts/check-workspace-boundaries.mjs',
   'scripts/import-edge.mjs',
   'scripts/check-engineering-catalog.mjs',
@@ -99,8 +108,9 @@ export const architectureModules = [
   'src/services/presentation/viewerToolContext.ts',
   'src/features/substation/presentation/patrolPreparation.ts',
   'src/features/powerline/presentation/lineTowerProjection.ts',
-  'src/features/powerline/runtime/lineGeometryPreview.ts',
-  'src/features/powerline/presentation/lineModelDialog.ts',
+  'src/features/powerline/presentation/lineGeometryPreview.ts',
+  'src/ui/lineModelDialog.ts',
+  'src/services/presentation/lineModelPreview.ts',
   'src/viewer/lineModelPreview.ts',
   'src/services/dev-geometry/rawModOccurrence.ts',
   'src/viewer/patrol/collision/doorSweep.ts',
@@ -114,7 +124,7 @@ export const architectureModules = [
   'src/viewer/patrol/collision/treadContacts.ts',
   'src/viewer/patrol/collision/patrolWorker.ts',
   'src/viewer/patrol/doorMotion.ts',
-  'src/viewer/xmlModGeometry.ts',
+  'src/geometry-compiler/xmlModGeometry.ts',
   'src/gim/geometry/steelSection.ts',
   'src/viewer/patrol/firstPersonController.ts',
   'src/viewer/patrol/ifcNavigationSource.ts',
@@ -210,7 +220,7 @@ export const architectureModules = [
   '../packages/gim-sdk/src/geometry/contracts/geometryBatch.ts',
   '../packages/gim-sdk/src/geometry/geometrySource.ts',
   '../packages/gim-sdk/src/geometry/geometryInstances.ts',
-  'src/viewer/geometryBatch.ts',
+  'src/geometry-compiler/geometryBatch.ts',
   '../packages/gim-sdk/neutral-geometry-consumer.mjs',
   '../packages/gim-sdk/src/geometry/analysisGeometry.ts',
   '../packages/gim-sdk/src/geometry/compilePrimitive.ts',
@@ -219,7 +229,7 @@ export const architectureModules = [
   '../packages/gim-sdk/src/geometry/wireSweep.ts',
   'src/gim/geometry/stlSource.ts',
   'src/gim/geometry/xmlModDocument.ts',
-  'src/viewer/stlLoader.ts',
+  'src/geometry-compiler/stlLoader.ts',
   '../packages/gim-sdk/build.mjs',
   '../packages/gim-sdk/geometry-consumer.mjs',
   '../packages/gim-sdk/node-xml-mod-consumer.mjs',
@@ -227,7 +237,7 @@ export const architectureModules = [
   '../packages/gim-sdk/src/geometry/formats/ifc.ts',
   '../packages/gim-sdk/src/geometry/algorithms/boolean/graph.ts',
   '../packages/gim-sdk/src/geometry/algorithms/boolean/evaluate.ts',
-  'src/viewer/meshBooleanBackend.ts',
+  'src/geometry-compiler/meshBooleanBackend.ts',
   '../packages/gim-sdk/src/geometry/geometryBudget.ts',
   '../packages/gim-sdk/src/geometry/interpretXmlModPrimitive.ts',
   '../packages/gim-sdk/src/geometry/perforatedPlate.ts',
@@ -343,7 +353,7 @@ export const architectureModules = [
   'src/features/substation/runtime/stdSldService.ts',
   'src/features/substation/runtime/substationDocumentRuntime.ts',
   'src/services/dev-geometry/glbCacheService.ts',
-  'src/viewer/xmlModLoader.ts',
+  'src/geometry-compiler/xmlModLoader.ts',
   'src/features/substation/runtime/substationIfcRuntime.ts',
   'src/features/substation/runtime/substationIfcModelLoad.ts',
   'src/features/substation/runtime/substationIfcQueue.ts',
@@ -634,7 +644,6 @@ export const architectureModules = [
   'scripts/benchmarks/compare.mjs',
   'scripts/benchmarks/survey-summary.mjs',
 ];
-export const formattedArchitectureModules = [...architectureModules];
 export const scriptTestFiles =
   '{desktop/scripts,app/scripts,.github/scripts,contracts,packages/gim-sdk,packages/measurement-core,packages/powerline-core,packages/contracts-native,packages/gim-primitives,packages/validate-core/src}/**/*.{test,spec}.{js,mjs,cjs}';
 
@@ -648,6 +657,37 @@ export const typescriptSourceRoots = [
   'packages/contracts-native/src',
   'packages/gim-primitives/src',
 ];
+// Format the full tracked production tree, including modules predating typed-script lint adoption.
+const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
+const productionPaths = execFileSync(
+  'git',
+  [
+    'ls-files',
+    '-z',
+    '--',
+    ...typescriptSourceRoots,
+    'packages/validate-cli/src',
+    'packages/validate-core/src',
+    'desktop/scripts',
+    'app/scripts',
+  ],
+  { cwd: repoRoot, encoding: 'utf8' },
+)
+  .split('\0')
+  .filter(
+    (path) =>
+      /\.[cm]?[jt]s$/.test(path) &&
+      !/\.(?:test|spec)\.[cm]?[jt]s$/.test(path) &&
+      !/\/(?:__tests__|__fixtures__|tests|generated)\//.test(path) &&
+      path !== 'packages/contracts-native/src/generated/nativeContracts.ts',
+  );
+export const formattedArchitectureModules = [
+  ...new Set([
+    ...architectureModules,
+    ...productionPaths.map((path) => (path.startsWith('desktop/') ? path.slice(8) : '../' + path)),
+  ]),
+];
+
 const sourceRoots = [
   'scripts',
   ...typescriptSourceRoots,
@@ -662,7 +702,9 @@ const sourceRoots = [
   'contracts',
 ];
 const adoptedPaths = new Set(
-  architectureModules.map((path) => (path.startsWith('../') ? path.slice(3) : `desktop/${path}`)),
+  formattedArchitectureModules.map((path) =>
+    path.startsWith('../') ? path.slice(3) : `desktop/${path}`,
+  ),
 );
 
 export function unadoptedProductionSources(paths) {
@@ -723,11 +765,21 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       process.exit(1);
     }
   }
-  const child = spawnSync(
-    process.execPath,
-    ['node_modules/prettier/bin/prettier.cjs', mode, ...formattedArchitectureModules],
-    { stdio: 'inherit', windowsHide: true, env: process.env },
-  );
-  if (child.error) throw child.error;
-  process.exitCode = child.status ?? 1;
+  // Keep Windows process arguments comfortably below CreateProcessW's command-line limit.
+  for (let start = 0; start < formattedArchitectureModules.length; start += 160) {
+    const child = spawnSync(
+      process.execPath,
+      [
+        'node_modules/prettier/bin/prettier.cjs',
+        mode,
+        ...formattedArchitectureModules.slice(start, start + 160),
+      ],
+      { stdio: 'inherit', windowsHide: true, env: process.env },
+    );
+    if (child.error) throw child.error;
+    if (child.status !== 0) {
+      process.exitCode = child.status ?? 1;
+      break;
+    }
+  }
 }

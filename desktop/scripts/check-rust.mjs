@@ -1,12 +1,13 @@
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { changedPaths } from './format-architecture.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const rustRoots = ['desktop/src-tauri', 'app/src-tauri', 'crates'];
 
-export function changedRustSources(cwd, base) {
-  return [...new Set(changedPaths(cwd, base, rustRoots))].filter((path) => path.endsWith('.rs'));
+export function trackedRustSources(cwd) {
+  return execFileSync('git', ['ls-files', '-z', '--', ...rustRoots], { cwd, encoding: 'utf8' })
+    .split('\0')
+    .filter((path) => path.endsWith('.rs'));
 }
 
 function run(command, args) {
@@ -18,11 +19,11 @@ function run(command, args) {
 function checkRust() {
   run('rustfmt', ['--version']);
   run('cargo', ['clippy', '--version']);
-  const files = changedRustSources(root, process.env.GIM_FORMAT_BASE);
+  const files = trackedRustSources(root);
   if (files.length) {
     run('rustfmt', ['--edition', '2021', '--config', 'skip_children=true', '--check', ...files]);
   } else {
-    console.log('No added or modified Rust sources in the selected Git range.');
+    throw Error('No tracked Rust sources found.');
   }
   const targets = [
     ['crates/gim-archive-reader/Cargo.toml', '--all-features'],

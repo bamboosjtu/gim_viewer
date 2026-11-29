@@ -9,7 +9,7 @@ export async function withSharedIfcImport<T>(
   bytes: Uint8Array,
   settings: LoaderSettings,
   observe: (mesh: FlatMesh) => void,
-  run: () => Promise<T>
+  run: () => Promise<T>,
 ): Promise<T> {
   if (model !== 0) throw Error('Installed Fragments requires IFC model 0');
   const proto = IfcAPI.prototype;
@@ -48,12 +48,10 @@ export async function withSharedIfcImport<T>(
     return model;
   };
   proto.Dispose = function () {
-    if (!borrowed.has(this))
-      throw Error('Shared IFC owner cannot be disposed by importer');
+    if (!borrowed.has(this)) throw Error('Shared IFC owner cannot be disposed by importer');
   };
   proto.CloseModel = function (id) {
-    if (!borrowed.has(this) || id !== model)
-      throw Error('Unexpected shared IFC close');
+    if (!borrowed.has(this) || id !== model) throw Error('Unexpected shared IFC close');
   };
   proto.GetLine = function (id, expressId, ...args) {
     if (id === model && !args.some(Boolean) && rows.has(expressId))
@@ -61,23 +59,19 @@ export async function withSharedIfcImport<T>(
     return original.GetLine.call(this, id, expressId, ...args);
   };
   proto.StreamMeshes = function (id, ids, callback, scale = true) {
-    if (id !== model || !borrowed.has(this))
-      throw Error('Unexpected shared IFC stream');
+    if (id !== model || !borrowed.has(this)) throw Error('Unexpected shared IFC stream');
     original.StreamMeshes.call(
       this,
       id,
       ids,
       (mesh, index, total) => {
         if (!rows.has(mesh.expressID))
-          rows.set(
-            mesh.expressID,
-            original.GetLine.call(owner, model, mesh.expressID, false)
-          );
+          rows.set(mesh.expressID, original.GetLine.call(owner, model, mesh.expressID, false));
         if (rows.size > 2048) rows.delete(rows.keys().next().value!);
         observe(mesh);
         callback(mesh, index, total);
       },
-      scale
+      scale,
     );
   };
   try {

@@ -98,7 +98,7 @@ translation = array[12], array[13], array[14]
 不能再次旋转已经处于 viewer 坐标的 IFC，也不能重复缩放缓存 GLB。
 
 共享模板 placement 不修改共享 geometry；局部 raw fallback 的顶点烘焙有独立所有权。
-源单位与轴转换的具体实现见[xmlModLoader](../../desktop/src/viewer/xmlModLoader.ts)、[坐标对齐](../../desktop/src/services/project/coordinateAlignmentService.ts)。
+源单位与轴转换的具体实现见[xmlModLoader](../../desktop/src/geometry-compiler/xmlModLoader.ts)、[坐标对齐](../../desktop/src/services/project/coordinateAlignmentService.ts)。
 
 ## 颜色
 
@@ -116,7 +116,7 @@ PHM 颜色覆盖应作用于当前 occurrence 所有资源，不能修改共享�
 ASCII 常以 `solid` 和 `facet/vertex` 记录组成；二进制头也可能含 solid，不能仅按开头文字判断。
 
 PHM 可引用 MOD、STL 或混合。没有证据表明它们固定构成某种 LOD、互斥备用或固定设备类别。
-二进制/ASCII 转换和单位逻辑见 [stlLoader](../../desktop/src/viewer/stlLoader.ts)。
+二进制/ASCII 转换和单位逻辑见 [stlLoader](../../desktop/src/geometry-compiler/stlLoader.ts)。
 
 ## GL 辅助来源
 

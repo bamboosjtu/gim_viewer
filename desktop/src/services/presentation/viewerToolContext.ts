@@ -1,5 +1,11 @@
 import type { AppState } from '../../app/state.js';
-export function viewerToolContext(state: AppState) {
+type ViewerToolState = {
+  readonly currentProjectType: AppState['currentProjectType'];
+  readonly ifc: { readonly loadedModels: { readonly size: number } };
+  readonly selection: Readonly<Pick<AppState['selection'], 'canIsolateSelection' | 'onlySelected'>>;
+  readonly viewState: Readonly<Pick<AppState['viewState'], 'viewHistory'>>;
+};
+export function viewerToolContext(state: ViewerToolState) {
   return {
     hasModel:
       state.currentProjectType === 'substation' ||

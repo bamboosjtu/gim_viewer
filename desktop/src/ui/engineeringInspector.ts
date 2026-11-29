@@ -3,7 +3,7 @@ import type {
   EngineeringDetailsCursor,
 } from '../services/engineering/engineeringInspectorModel.js';
 import { openPropsDrawerUI, renderInspectorTabs, sectionHtml } from './propsDrawer.js';
-import { escHtml } from '../shared/html.js';
+import { escapeHtml } from '../shared/html.js';
 import { catalogPathLabel } from '../engineering/catalogLabels.js';
 
 /** Whole summaries do not flatten component parameters or replace the entity
@@ -37,7 +37,7 @@ export function renderEngineeringInspector(input: EngineeringInspectorInput): vo
   const parts = entity
     ? '<div class="props-section"><h3>部件</h3>' +
       (input.parts?.length
-        ? '<ul>' + input.parts.map((name) => `<li>${escHtml(name)}</li>`).join('') + '</ul>'
+        ? '<ul>' + input.parts.map((name) => `<li>${escapeHtml(name)}</li>`).join('') + '</ul>'
         : '<p class="props-note">未提供部件信息</p>') +
       '</div>'
     : '';
@@ -49,11 +49,11 @@ export function renderEngineeringInspector(input: EngineeringInspectorInput): vo
     : entity?.phaseBodyCount
       ? [['单相本体数', String(entity.phaseBodyCount)]]
       : [['属性', '选择具体实体或在来源视图查看属性']];
-  renderInspectorTabs(`<div class="props-header">${escHtml(input.title)}</div>`, {
+  renderInspectorTabs(`<div class="props-header">${escapeHtml(input.title)}</div>`, {
     overview:
       sectionHtml('对象信息', rows) +
       parts +
-      `<p class="props-note" data-engineering-geometry-note>${escHtml(unassignedDeclaration ? '当前分组暂无可用对象。' : input.geometryNote)}</p>` +
+      `<p class="props-note" data-engineering-geometry-note>${escapeHtml(unassignedDeclaration ? '当前分组暂无可用对象。' : input.geometryNote)}</p>` +
       '<div class="props-actions"><button class="prop-ref-link" id="engineering-fit">定位</button><button class="prop-ref-link" id="engineering-isolate">仅显示此范围</button><button class="prop-ref-link" id="engineering-restore">恢复显示</button></div>' +
       (input.onOwner
         ? '<button class="prop-ref-link" id="engineering-owner">查看所属对象</button>'
@@ -92,7 +92,7 @@ export function renderEngineeringInspector(input: EngineeringInspectorInput): vo
             .slice(0, 100)
             .map(
               (item, index) =>
-                `<button type="button" class="prop-ref-link" data-engineering-declaration-index="${index}">查看 ${escHtml(item.title)} 的来源声明</button>`,
+                `<button type="button" class="prop-ref-link" data-engineering-declaration-index="${index}">查看 ${escapeHtml(item.title)} 的来源声明</button>`,
             )
             .join('') +
           '</div>'
@@ -104,7 +104,7 @@ export function renderEngineeringInspector(input: EngineeringInspectorInput): vo
         .slice(0, 100)
         .map(
           (s, i) =>
-            `<button type="button" class="prop-ref-link" data-engineering-source-index="${i}">${escHtml(s.name || s.source)}</button>`,
+            `<button type="button" class="prop-ref-link" data-engineering-source-index="${i}">${escapeHtml(s.name || s.source)}</button>`,
         )
         .join('')}</div>` +
       (sources.length > 100 ? '<p class="props-note">更多来源可在来源视图中查看。</p>' : ''),
@@ -182,7 +182,7 @@ export function renderEngineeringInspector(input: EngineeringInspectorInput): vo
       if (detailHost?.isConnected)
         detailHost.insertAdjacentHTML(
           'beforeend',
-          `<p class="props-note">${escHtml(`来源属性未能读取：${String(error)}；可重新读取。`)}</p>`,
+          `<p class="props-note">${escapeHtml(`来源属性未能读取：${String(error)}；可重新读取。`)}</p>`,
         );
       cursor = undefined;
       details.textContent = '重新读取详细来源属性';

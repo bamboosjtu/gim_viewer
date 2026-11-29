@@ -3,6 +3,16 @@
 线路 MOD 采用四类内容 grammar。它不是变电 Device XML，也不是所有文件都可用 KEY=VALUE Map 读取。
 分型与类型定义以 [lineModParser](../../packages/gim-primitives/src/geometry/lineModParser.ts) 和[IR](../../desktop/src/gim/geometry/ir.ts) 为准。
 
+## 目录
+
+- [内容分型](#内容分型)
+- [HNum 逗号记录](#hnum-逗号记录)
+- [POINT_LINE](#point_line)
+- [Bolt 分节键值记录](#bolt-分节键值记录)
+- [KEY_VALUE](#key_value)
+- [WIRE、串与挂点](#wire串与挂点)
+- [相关文档](#相关文档)
+
 ## 内容分型
 
 | 优先级 | 类型 | 签名 |

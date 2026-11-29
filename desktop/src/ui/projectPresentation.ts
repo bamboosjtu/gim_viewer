@@ -1,6 +1,6 @@
 import type { ProjectPresentation } from '../services/presentation/projectPresentationPort.js';
 import { setSelectionStatus } from './shell/statusBar.js';
-import { escHtml } from '../shared/html.js';
+import { escapeHtml } from '../shared/html.js';
 
 export const projectPresentation: ProjectPresentation = {
   async refreshDeviceBounds(state, current) {
@@ -79,7 +79,7 @@ export const projectPresentation: ProjectPresentation = {
         choices
           .map(
             (choice, i) =>
-              `<button class="prop-ref-link" data-engineering-choice="${i}">${escHtml(choice.label)}</button>`,
+              `<button class="prop-ref-link" data-engineering-choice="${i}">${escapeHtml(choice.label)}</button>`,
           )
           .join(''),
       params: '',

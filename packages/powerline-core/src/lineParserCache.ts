@@ -6,16 +6,20 @@
  * 重复 TextDecoder、KEY=VALUE/FAM/DEV 解析。
  */
 
-import type { LineFamProperty } from './lineFamParser.js';
-import type { LineDevProperty } from './lineDevParser.js';
-import { normalizeGimPath, resolveLineReference, type LineEntryLookup } from './linePathNormalize.js';
+import type { LineFamProperty } from "./lineFamParser.js";
+import type { LineDevProperty } from "./lineDevParser.js";
+import {
+  normalizeGimPath,
+  resolveLineReference,
+  type LineEntryLookup,
+} from "./linePathNormalize.js";
 
 export interface LineParserTextFile {
   path: string;
   text: string;
 }
 
-type ParserKind = 'kv' | 'fam' | 'dev';
+type ParserKind = "kv" | "fam" | "dev";
 
 /** 解析器函数由调用方传入，避免 cache 层依赖具体解析器造成循环引用。 */
 export class LineParserTextCache {
@@ -24,11 +28,12 @@ export class LineParserTextCache {
   private readonly filesByName = new Map<string, string[]>();
   private readonly parsed = new Map<string, Map<ParserKind, unknown>>();
   private readonly lookup: LineEntryLookup = {
-    exact: key => this.ambiguousPaths.has(key) ? null : this.filesByPath.get(key)?.path,
-    uniqueBasename: name => {
+    exact: (key) =>
+      this.ambiguousPaths.has(key) ? null : this.filesByPath.get(key)?.path,
+    uniqueBasename: (name) => {
       const matches = this.filesByName.get(name);
       return matches?.length === 1 && !this.ambiguousPaths.has(matches[0])
-        ? this.filesByPath.get(matches[0])?.path ?? null
+        ? (this.filesByPath.get(matches[0])?.path ?? null)
         : null;
     },
   };
@@ -43,7 +48,7 @@ export class LineParserTextCache {
         continue;
       }
       this.filesByPath.set(key, { path: file.path, text: file.text });
-      const name = key.slice(key.lastIndexOf('/') + 1);
+      const name = key.slice(key.lastIndexOf("/") + 1);
       const list = this.filesByName.get(name) ?? [];
       list.push(key);
       this.filesByName.set(name, list);
@@ -52,13 +57,16 @@ export class LineParserTextCache {
 
   /** 按完整路径查找，路径分隔符和大小写均不敏感。 */
   resolvePath(path: string): string | null {
-    const normalized = normalizeGimPath(path.trim()).replace(/^\.\//, '');
+    const normalized = normalizeGimPath(path.trim()).replace(/^\.\//, "");
     if (!normalized) return null;
     const exactKey = normalized.toLowerCase();
-    if (this.filesByPath.has(exactKey)) return this.ambiguousPaths.has(exactKey) ? null : exactKey;
-    const name = exactKey.slice(exactKey.lastIndexOf('/') + 1);
+    if (this.filesByPath.has(exactKey))
+      return this.ambiguousPaths.has(exactKey) ? null : exactKey;
+    const name = exactKey.slice(exactKey.lastIndexOf("/") + 1);
     const matches = this.filesByName.get(name);
-    return matches?.length === 1 && !this.ambiguousPaths.has(matches[0]) ? matches[0] : null;
+    return matches?.length === 1 && !this.ambiguousPaths.has(matches[0])
+      ? matches[0]
+      : null;
   }
 
   /** 取得引用对应的实际原始路径（用于 payload/source_path）。 */
@@ -68,11 +76,15 @@ export class LineParserTextCache {
 
   getText(path: string): string | null {
     const key = this.resolvePath(path);
-    return key ? this.filesByPath.get(key)?.text ?? null : null;
+    return key ? (this.filesByPath.get(key)?.text ?? null) : null;
   }
 
   /** 对同一文件的同一种语义解析只执行一次。 */
-  parse<T>(kind: ParserKind, path: string, parser: (text: string) => T): T | null {
+  parse<T>(
+    kind: ParserKind,
+    path: string,
+    parser: (text: string) => T,
+  ): T | null {
     const key = this.resolvePath(path);
     if (!key) return null;
     const existing = this.parsed.get(key)?.get(kind);

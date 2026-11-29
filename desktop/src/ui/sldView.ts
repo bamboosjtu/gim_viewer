@@ -41,7 +41,8 @@ export function renderSldView(state: AppState): void {
 
   if (!sld && !std) {
     // 区分"未加载工程"与"已加载工程但无电气图数据"（如 Bentley 导出的 substation02 不含 .sld/.std）
-    const hasProject = !!(state.currentCbmTree || state.currentGimGraph) || state.currentProjectId != null;
+    const hasProject =
+      !!(state.currentCbmTree || state.currentGimGraph) || state.currentProjectId != null;
     const msg = hasProject
       ? '当前工程不含电气图数据（未找到 .sld / .std 文件）'
       : '加载 GIM 文件后显示电气单线图';
@@ -108,7 +109,10 @@ function ensureSldOverlayInteractions(): void {
 }
 
 function isSldTabActive(): boolean {
-  return document.querySelector<HTMLElement>('#workspace-rail .rail-item.active')?.dataset.tab === 'tab-sld';
+  return (
+    document.querySelector<HTMLElement>('#workspace-rail .rail-item.active')?.dataset.tab ===
+    'tab-sld'
+  );
 }
 
 // ===== 头部信息 =====
@@ -143,7 +147,11 @@ function renderHeader(sld: SldDocument | null, std: StdDocument | null): HTMLEle
 
 // ===== 工具栏（模式切换） =====
 
-function renderToolbar(state: AppState, sld: SldDocument | null, std: StdDocument | null): HTMLElement {
+function renderToolbar(
+  state: AppState,
+  sld: SldDocument | null,
+  std: StdDocument | null,
+): HTMLElement {
   const toolbar = document.createElement('div');
   toolbar.className = 'sld-toolbar';
 
@@ -184,7 +192,12 @@ function renderToolbar(state: AppState, sld: SldDocument | null, std: StdDocumen
   return toolbar;
 }
 
-function replaceContent(state: AppState, sld: SldDocument | null, std: StdDocument | null, mode: SldViewMode): void {
+function replaceContent(
+  state: AppState,
+  sld: SldDocument | null,
+  std: StdDocument | null,
+  mode: SldViewMode,
+): void {
   const old = sldPanel.querySelector('.sld-svg-wrap, .sld-topo-list');
   if (old) {
     old.replaceWith(renderContent(state, sld, std, mode));
@@ -194,7 +207,12 @@ function replaceContent(state: AppState, sld: SldDocument | null, std: StdDocume
 
 // ===== 内容区 =====
 
-function renderContent(state: AppState, sld: SldDocument | null, std: StdDocument | null, mode: SldViewMode): HTMLElement {
+function renderContent(
+  state: AppState,
+  sld: SldDocument | null,
+  std: StdDocument | null,
+  mode: SldViewMode,
+): HTMLElement {
   if (mode === 'topology') {
     return renderTopologyList(state, std);
   }
@@ -208,8 +226,18 @@ function renderSvgDiagram(_state: AppState, sld: SldDocument | null): HTMLElemen
   wrap.className = 'sld-svg-wrap';
 
   if (!sld || !sld.safeSvgOuterHTML) {
-    const message=sld?.status==='failed'?'SLD 单线图解析失败':sld?.status==='unsupported'?'当前 SLD 格式暂不支持':sld?.status==='empty'?'SLD 文档为空':'此工程无 SLD 单线图';
-    const empty=document.createElement('div');empty.className='sld-empty';empty.textContent=message;wrap.appendChild(empty);
+    const message =
+      sld?.status === 'failed'
+        ? 'SLD 单线图解析失败'
+        : sld?.status === 'unsupported'
+          ? '当前 SLD 格式暂不支持'
+          : sld?.status === 'empty'
+            ? 'SLD 文档为空'
+            : '此工程无 SLD 单线图';
+    const empty = document.createElement('div');
+    empty.className = 'sld-empty';
+    empty.textContent = message;
+    wrap.appendChild(empty);
     return wrap;
   }
 
@@ -275,8 +303,18 @@ function renderTopologyList(state: AppState, std: StdDocument | null): HTMLEleme
   wrap.className = 'sld-topo-list';
 
   if (!std || !std.substation) {
-    const message=std?.status==='failed'?'STD 拓扑解析失败':std?.status==='unsupported'?'此文档没有受支持的独立 STD 拓扑':std?.status==='empty'?'STD 文档为空':'此工程无 STD 拓扑定义';
-    const empty=document.createElement('div');empty.className='sld-empty';empty.textContent=message;wrap.appendChild(empty);
+    const message =
+      std?.status === 'failed'
+        ? 'STD 拓扑解析失败'
+        : std?.status === 'unsupported'
+          ? '此文档没有受支持的独立 STD 拓扑'
+          : std?.status === 'empty'
+            ? 'STD 文档为空'
+            : '此工程无 STD 拓扑定义';
+    const empty = document.createElement('div');
+    empty.className = 'sld-empty';
+    empty.textContent = message;
+    wrap.appendChild(empty);
     return wrap;
   }
 

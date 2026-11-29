@@ -34,6 +34,12 @@ export default defineConfig({
     },
   },
   test: {
+    ...(process.env.CI
+      ? {
+          reporters: ['default', 'junit'],
+          outputFile: { junit: '../output/test-results/desktop.xml' },
+        }
+      : {}),
     environment: 'jsdom',
     globals: true,
     // selectionInteraction 的 5 s 超时在默认高并发下会因 CPU 抢占偶发超时；
@@ -81,9 +87,19 @@ export default defineConfig({
         lines: 70,
         functions: 75,
         branches: 65,
-        'src/ui/propsDrawer.ts': {lines:55, branches:55, functions:65, statements:55},
-        'src/viewer/ifcRegionalRuntime.ts': {lines:60, branches:63, functions:63, statements:60},
-        'src/features/powerline/diagnostics/lineSpanGroupingAuditService.ts': {lines:70,branches:30,functions:75,statements:70},
+        'src/ui/propsDrawer.ts': { lines: 55, branches: 55, functions: 65, statements: 55 },
+        'src/viewer/ifcRegionalRuntime.ts': {
+          lines: 60,
+          branches: 63,
+          functions: 63,
+          statements: 60,
+        },
+        'src/features/powerline/diagnostics/lineSpanGroupingAuditService.ts': {
+          lines: 70,
+          branches: 30,
+          functions: 75,
+          statements: 70,
+        },
         '../packages/powerline-core/src/{towerAssembly,towerTopology,wireGeometry,foundationSelection,preview}.ts':
           { lines: 85, branches: 70, functions: 85, statements: 85 },
         'src/features/powerline/presentation/{lineInspectorProjection,lineTowerProjection}.ts': {

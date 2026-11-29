@@ -1,12 +1,7 @@
 import { resolveTowerTopology } from '@gim/powerline-core/towerTopology.js';
 import type { HNumModFile } from '../../../gim/geometry/ir.js';
-export function formatNumber(value: number, digits = 2): string {
-  if (!Number.isFinite(value)) return '—';
-  return value
-    .toFixed(digits)
-    .replace(/\.0+$/, '')
-    .replace(/(\.\d*?)0+$/, '$1');
-}
+import { formatNumber } from '../../../shared/formatEngineering.js';
+export { formatNumber } from '../../../shared/formatEngineering.js';
 
 /**
  * 为 SVG 点标记做按高度分层的自适应抽样。

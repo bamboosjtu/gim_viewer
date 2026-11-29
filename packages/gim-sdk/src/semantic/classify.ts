@@ -283,13 +283,10 @@ function interpretClassification(
   };
 }
 
-/** Category, vocabulary type and engineering purpose have independent evidence. */
-export function interpretRecognitionObject(
+function applyStandardClass(
   object: ObjectEvidence,
-  hasChildren = false,
-): ObjectInterpretation {
-  const result = interpretClassification(object, hasChildren);
-  result.sourceName = object.name;
+  result: ObjectInterpretation,
+): void {
   const classes = object.standardClasses ?? [],
     unique = new Map(classes.map((c) => [c.id, c]));
   const perDeclaration = new Map<string, string>();
@@ -394,6 +391,12 @@ export function interpretRecognitionObject(
   )
     result.classificationStatus =
       result.category === "U-OBJECT" ? "unresolved" : "candidate";
+}
+
+function applyPurpose(
+  object: ObjectEvidence,
+  result: ObjectInterpretation,
+): void {
   const purposes = [...new Set(object.purposes?.map((p) => p.value) ?? [])];
   result.purpose =
     purposes.length === 1
@@ -435,6 +438,12 @@ export function interpretRecognitionObject(
       result.classificationStatus = "unresolved";
     }
   }
+}
+
+function applyEquipmentAndComponent(
+  object: ObjectEvidence,
+  result: ObjectInterpretation,
+): void {
   const equipmentCandidates = object.equipmentTypeCandidates ?? [],
     componentCandidates = object.componentTypeCandidates ?? [];
   if (new Set(equipmentCandidates.map((p) => p.value)).size === 1)
@@ -480,6 +489,12 @@ export function interpretRecognitionObject(
         ? "candidate"
         : "unresolved";
   }
+}
+
+function finalizeRole(
+  object: ObjectEvidence,
+  result: ObjectInterpretation,
+): void {
   // A vocabulary lookup is not proof that its mapping was checked against the standard.
   if (
     result.classificationStatus === "confirmed" &&
@@ -520,6 +535,19 @@ export function interpretRecognitionObject(
           : "candidate",
     evidence: roleEvidence,
   };
+}
+
+/** Category, vocabulary type and engineering purpose have independent evidence. */
+export function interpretRecognitionObject(
+  object: ObjectEvidence,
+  hasChildren = false,
+): ObjectInterpretation {
+  const result = interpretClassification(object, hasChildren);
+  result.sourceName = object.name;
+  applyStandardClass(object, result);
+  applyPurpose(object, result);
+  applyEquipmentAndComponent(object, result);
+  finalizeRole(object, result);
   return result;
 }
 

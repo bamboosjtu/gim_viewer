@@ -11,7 +11,7 @@ import { inspectAuxiliarySources } from '../../services/presentation/inspectorSe
 import { buildGeometryRefsPayload } from '../../services/__tests__/geometryRefsPayload.js';
 import { restoreGimIndexToState } from '../../features/substation/runtime/gimIndexRestoreService.js';
 import { AppState } from '../../app/state.js';
-import { loadXmlModFromText } from '../../viewer/xmlModLoader.js';
+import { loadXmlModFromText } from '../../geometry-compiler/xmlModLoader.js';
 import { parseXmlMod } from '../geometry/xmlModParser.js';
 import { getNodeDisplayName } from '../../shared/displayName.js';
 

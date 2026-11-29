@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { workspaceTemp } from '../../scripts/with-workspace-temp.mjs';
 import { changedProductionSources, formattedArchitectureModules, unadoptedProductionSources } from './format-architecture.mjs';
-import { changedRustSources } from './check-rust.mjs';
+import { trackedRustSources } from './check-rust.mjs';
 
 test('changed frontend and project scripts must join the shared list', () => {
   assert.deepEqual(unadoptedProductionSources([
@@ -74,8 +74,7 @@ test('incremental scope finds committed, renamed and untracked files against the
   ]);
   assert.deepEqual(changedProductionSources(folder),['packages/gim-sdk/src/untracked.ts']);
   assert.throws(()=>changedProductionSources(folder,'--staged'),/Git commit SHA/);
-  assert.deepEqual(changedRustSources(folder,base), ['crates/example/src/lib.rs']);
-  assert.deepEqual(changedRustSources(folder), []);
+  assert.deepEqual(trackedRustSources(folder), ['crates/example/src/lib.rs']);
 });
 
 test('Windows CI fetches the exact previous push tip after an amend', () => {

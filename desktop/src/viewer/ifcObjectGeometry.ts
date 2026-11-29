@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { compileIfcParts, queryIfcIndexRange } from '../gim/geometry/ifcObject.js';
-import { geometryBatchToGroup } from './geometryBatch.js';
+import { geometryBatchToGroup } from '../geometry-compiler/geometryBatch.js';
 import type { IfcObjectIdentity } from './ifcObjectIdentity.js';
 import type { ObjectFineResult } from './ifcObjectFineData.js';
 

@@ -34,7 +34,7 @@ export function renderSearchBox(
   }));
   const wrap = document.createElement('div');
   wrap.className = 'search-box-wrap';
-  wrap.style.cssText = 'position:relative;padding:6px 8px 2px;';
+  wrap.classList.add('search-box-wrap');
 
   const input = document.createElement('input');
   input.type = 'text';
@@ -43,37 +43,13 @@ export function renderSearchBox(
   input.setAttribute('role', 'combobox');
   input.setAttribute('aria-autocomplete', 'list');
   input.setAttribute('aria-expanded', 'false');
-  input.style.cssText = [
-    'width:100%',
-    'box-sizing:border-box',
-    'padding:5px 8px',
-    'height:35px',
-    'border:1px solid var(--ui-control-border, #8794a4)',
-    'border-radius:4px',
-    'background:var(--surface-1)',
-    'color:var(--text-1)',
-    'font-size:12px',
-  ].join(';');
+  input.classList.add('search-box-input');
 
   const list = document.createElement('div');
   list.id = `search-results-${++searchInstanceId}`;
   list.setAttribute('role', 'listbox');
   input.setAttribute('aria-controls', list.id);
-  list.style.cssText = [
-    'display:none',
-    'position:absolute',
-    'left:8px',
-    'right:8px',
-    'top:100%',
-    'margin-top:-2px',
-    'max-height:260px',
-    'overflow-y:auto',
-    'background:var(--surface-2)',
-    'border:1px solid var(--ui-control-border, #8794a4)',
-    'border-radius:4px',
-    'z-index:60',
-    'box-shadow:0 4px 12px rgba(0,0,0,0.4)',
-  ].join(';');
+  list.classList.add('search-box-list');
 
   function hideList(): void {
     list.style.display = 'none';
@@ -112,7 +88,7 @@ export function renderSearchBox(
     list.innerHTML = '';
     if (total === 0) {
       const empty = document.createElement('div');
-      empty.style.cssText = 'padding:8px 10px;color:#64748b;font-size:12px;';
+      empty.classList.add('search-no-results');
       empty.textContent = '无匹配结果';
       list.appendChild(empty);
     } else {
@@ -121,17 +97,10 @@ export function renderSearchBox(
         rowEl.setAttribute('role', 'option');
         rowEl.tabIndex = -1;
         rowEl.setAttribute('aria-selected', 'false');
-        rowEl.style.cssText =
-          'padding:6px 10px;cursor:pointer;font-size:12px;color:var(--text-1);line-height:1.5;';
+        rowEl.classList.add('search-result-option');
         rowEl.innerHTML =
           `<div>${escapeHtml(e.title)}</div>` +
           (e.subtitle ? `<div class="search-result-subtitle">${escapeHtml(e.subtitle)}</div>` : '');
-        rowEl.addEventListener('mouseenter', () => {
-          rowEl.style.background = 'var(--surface-3)';
-        });
-        rowEl.addEventListener('mouseleave', () => {
-          rowEl.style.background = 'transparent';
-        });
         rowEl.addEventListener('click', () => {
           if (destroyed) return;
           hideList();
@@ -141,8 +110,7 @@ export function renderSearchBox(
       }
       if (total > MAX_HITS) {
         const more = document.createElement('div');
-        more.style.cssText =
-          'padding:6px 10px;color:#64748b;font-size:11px;border-top:1px solid var(--ui-control-border, #8794a4);';
+        more.classList.add('search-results-remaining');
         more.textContent = `共 ${total} 条匹配，仅显示前 ${MAX_HITS} 条，请细化关键字`;
         list.appendChild(more);
       }

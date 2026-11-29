@@ -22,7 +22,7 @@ export function renderVirtualOutline(
 ): OutlineElement {
   const element = document.createElement('div') as OutlineElement;
   element.className = 'functional-virtual-outline';
-  element.setAttribute('role', 'group');
+  element.setAttribute('role', host.closest('[role="tree"]') ? 'group' : 'tree');
   const top = document.createElement('div'),
     rows = document.createElement('div'),
     bottom = document.createElement('div');

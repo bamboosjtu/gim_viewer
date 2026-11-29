@@ -1,5 +1,5 @@
 /** Pure inspector HTML formatting, without DOM or application state. */
-import { escHtml } from '../../shared/html.js';
+import { escapeHtml } from '../../shared/html.js';
 import { isGimEmptyValue } from '../../shared/gimParsing.js';
 import type { InspectorSummary } from './inspectorService.js';
 import {
@@ -105,7 +105,7 @@ export function renderIfcItemData(data: Record<string, unknown>, depth = 0): str
   for (const [key, value] of nested) {
     const child = renderIfcItemData(value, depth + 1);
     if (child)
-      html += `<div class="props-section"><div class="props-section-title">${escHtml(getPropertyLabel('ifc-object', key))}</div>${child}</div>`;
+      html += `<div class="props-section"><div class="props-section-title">${escapeHtml(getPropertyLabel('ifc-object', key))}</div>${child}</div>`;
   }
   return html;
 }
@@ -148,7 +148,7 @@ export function renderInspectorSummary(summary: InspectorSummary): string {
       ? `<div class="props-section inspector-key"><div class="props-section-title">关键参数</div><div class="key-grid">${summary.keyRows
           .map(
             (row) =>
-              `<div class="key-cell"><span class="key-label">${escHtml(row.label)}</span><span class="key-value" title="${escHtml(row.value)}">${escHtml(row.value)}</span></div>`,
+              `<div class="key-cell"><span class="key-label">${escapeHtml(row.label)}</span><span class="key-value" title="${escapeHtml(row.value)}">${escapeHtml(row.value)}</span></div>`,
           )
           .join('')}</div></div>`
       : '';
@@ -157,18 +157,18 @@ export function renderInspectorSummary(summary: InspectorSummary): string {
       ? `<details class="props-section inspector-ids"><summary>工程标识（${summary.idRows.length}）</summary><div class="id-grid">${summary.idRows
           .map(
             (row) =>
-              `<div class="id-row"><span class="id-label">${escHtml(row.label)}</span><code class="id-value" title="${escHtml(row.value)}">${escHtml(row.value)}</code></div>`,
+              `<div class="id-row"><span class="id-label">${escapeHtml(row.label)}</span><code class="id-value" title="${escapeHtml(row.value)}">${escapeHtml(row.value)}</code></div>`,
           )
           .join('')}</div></details>`
       : '';
   const identity = summary.identity
-    ? `<div class="inspector-identity">${escHtml(summary.identity)}</div>`
+    ? `<div class="inspector-identity">${escapeHtml(summary.identity)}</div>`
     : '';
   const components =
     summary.componentCount > 0
       ? `<div class="inspector-components">已合并 ${summary.componentCount} 个组件来源的属性</div>`
       : '';
-  return `<div class="inspector-summary"><div class="inspector-name" title="${escHtml(summary.name)}">${escHtml(summary.name)}</div>${identity}${components}</div>${keyHtml}${idHtml}`;
+  return `<div class="inspector-summary"><div class="inspector-name" title="${escapeHtml(summary.name)}">${escapeHtml(summary.name)}</div>${identity}${components}</div>${keyHtml}${idHtml}`;
 }
 
 /** FAM/DEV 导出器常用的空值哨兵不占用首屏；真实负数等正常值不受影响。 */

@@ -1,3 +1,4 @@
+import { formatNumber } from '../shared/formatEngineering.js';
 import type { InspectorBuckets } from '../services/presentation/inspectorMarkup.js';
 import {
   readInspectorIfcProperties,
@@ -44,7 +45,7 @@ import {
   connectionOwnershipRows,
   connectionEndpointRows,
 } from '../services/presentation/inspectorService.js';
-import { escHtml } from '../shared/html.js';
+import { escapeHtml } from '../shared/html.js';
 import { getFirstNonEmptyKv } from '../shared/gimParsing.js';
 import { getNodeDisplayName } from '../shared/displayName.js';
 import {
@@ -277,7 +278,7 @@ export async function showIfcRegionalProperties(
         )
       : [];
     renderInspectorTabs(
-      `<div class="props-header">${escHtml(object.name || object.ifcType)} · 近景</div>`,
+      `<div class="props-header">${escapeHtml(object.name || object.ifcType)} · 近景</div>`,
       {
         overview:
           sectionHtml('原 IFC 对象', [
@@ -297,7 +298,7 @@ export async function showIfcRegionalProperties(
                 sectionHtml('属性集 / 类型 / 材料', [['原始值', JSON.stringify(set)]], true),
               )
               .join('')
-          : `<div class="props-note">${escHtml(error || '正在读取属性…')}</div>`,
+          : `<div class="props-note">${escapeHtml(error || '正在读取属性…')}</div>`,
         relations: '<div class="props-note">沿用原始 IFC 对象身份。</div>',
         source: sectionHtml('来源', [
           ['IFC 文件', runtime.sourcePath],
@@ -400,7 +401,7 @@ function renderNodeGeometryDiagnostics(state: AppState, node: CbmNode): string {
     state.selection.selectionRequest.target.key === node.path &&
     state.selection.selectionGeometry
   ) {
-    rows.push({ key: '当前选择几何', value: state.selection.selectionGeometry.detail });
+    rows.push({ key: '当前选择几何', value: state.selection.selectionGeometry?.detail ?? '' });
   }
   if (diagnostic) {
     appendGeometryDiagnosticRows(rows, diagnostic);
@@ -436,7 +437,7 @@ function renderNodeGeometryDiagnostics(state: AppState, node: CbmNode): string {
   }
   const technical =
     diagnostic?.reason === 'source-invalid' && diagnostic.detail
-      ? `<div data-geometry-details class="props-section"><details><summary>查看技术详情</summary><pre class="geometry-diagnostic-details">${escHtml(`${diagnostic.devPath}\n${diagnostic.reason}\n${diagnostic.detail}`)}</pre></details><button type="button" class="prop-ref-link" data-copy-geometry-diagnostic>复制诊断信息</button><span role="status" data-copy-result></span></div>`
+      ? `<div data-geometry-details class="props-section"><details><summary>查看技术详情</summary><pre class="geometry-diagnostic-details">${escapeHtml(`${diagnostic.devPath}\n${diagnostic.reason}\n${diagnostic.detail}`)}</pre></details><button type="button" class="prop-ref-link" data-copy-geometry-diagnostic>复制诊断信息</button><span role="status" data-copy-result></span></div>`
       : '';
   const retry =
     diagnostic?.status === 'failed' &&
@@ -461,7 +462,7 @@ function devRefinementHtml(state: AppState, node: CbmNode): string {
     return '<div class="props-note">精细模型入口将在设备浏览表示就绪后提供。</div>';
   }
   const root = deviceOccurrenceScope(state.currentCbmTree, node).rootOccurrence;
-  return `<div class="props-section dev-refinement" data-dev-refinement-root="${escHtml(root)}">
+  return `<div class="props-section dev-refinement" data-dev-refinement-root="${escapeHtml(root)}">
     <div class="props-section-title">设备表示</div>
     <div class="props-note">当前浏览使用低成本轮廓；精细模型只在明确请求后生成。</div>
     <div class="props-actions">
@@ -490,14 +491,14 @@ function bindDevRefinementControls(
       return runtime?.releaseFine ? () => runtime.releaseFine!(root) : undefined;
     },
     onRefined() {
-      state.selection.selectionGeometry = {
+      state.selection.setGeometry(request, {
         status: 'renderable',
         detail: '已显示精细模型；返回浏览表示可释放 L2。',
-      };
+      });
       setSelectionStatus(name() + ' · 精细模型');
     },
     onReleased() {
-      state.selection.selectionGeometry = { status: 'available', detail: '已返回浏览表示。' };
+      state.selection.setGeometry(request, { status: 'available', detail: '已返回浏览表示。' });
       setSelectionStatus(name());
     },
   });
@@ -519,10 +520,10 @@ function bindDevGeometryRetryControls(
     try {
       await state.deviceLodRuntime.retry(root);
       if (!state.selection.isCurrentSelection(request)) return;
-      state.selection.selectionGeometry = {
+      state.selection.setGeometry(request, {
         status: 'available',
         detail: '局部重试已提交，保留当前浏览表示。',
-      };
+      });
       if (result) result.textContent = '重试已提交';
     } catch (error) {
       if (result) result.textContent = `重试失败：${String(error)}`;
@@ -561,14 +562,17 @@ function bindIfcRefinementControls(
     refine: () => () => runtime.refine(object),
     release: () => () => runtime.releaseFine(object.expressId),
     onRefined() {
-      state.selection.selectionGeometry = {
+      state.selection.setGeometry(request, {
         status: 'renderable',
         detail: '已显示 IFC 精细模型；返回浏览表示可释放 L2。',
-      };
+      });
       setSelectionStatus(name + ' · IFC 精细模型');
     },
     onReleased() {
-      state.selection.selectionGeometry = { status: 'available', detail: '已返回 IFC 浏览表示。' };
+      state.selection.setGeometry(request, {
+        status: 'available',
+        detail: '已返回 IFC 浏览表示。',
+      });
       setSelectionStatus(name + ' · IFC 近景');
     },
   });
@@ -603,7 +607,7 @@ async function renderNodeFamDevProperties(state: AppState, node: CbmNode): Promi
       html += `<details class="props-section"><summary>原始属性键与值</summary><table><thead><tr><th>来源行</th><th>分节</th><th>标签</th><th>原始键</th><th>原始值</th></tr></thead><tbody>${records
         .map(
           (p) =>
-            `<tr title="${escHtml(p.rawLine)}"><td>${p.sourceLine ?? ''}</td><td>${escHtml(p.section)}</td><td>${escHtml(p.label)}</td><td>${escHtml(p.rawKey)}</td><td>${escHtml(p.rawValue)}</td></tr>`,
+            `<tr title="${escapeHtml(p.rawLine)}"><td>${p.sourceLine ?? ''}</td><td>${escapeHtml(p.section)}</td><td>${escapeHtml(p.label)}</td><td>${escapeHtml(p.rawKey)}</td><td>${escapeHtml(p.rawValue)}</td></tr>`,
         )
         .join('')}</tbody></table></details>`;
     }
@@ -691,7 +695,11 @@ function buildCbmOverviewAndSource(
 
   return {
     overview: summaryHtml + sectionHtml('基本信息', ov),
-    source: sectionHtml('来源引用', src),
+    source:
+      sectionHtml('来源引用', src) +
+      (node.transformMatrix && node.transformMatrix !== '1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1'
+        ? sectionHtml('变换矩阵', [['矩阵（列主序）', node.transformMatrix]], true)
+        : ''),
   };
 }
 
@@ -761,9 +769,7 @@ function buildCbmRelations(state: AppState, node: CbmNode): string {
 }
 
 function formatSpatialNumber(value: number): string {
-  return Number.isInteger(value)
-    ? String(value)
-    : value.toFixed(3).replace(/0+$/, '').replace(/\.$/, '');
+  return formatNumber(value, 3);
 }
 
 function appendSourceDesignRows(
@@ -789,14 +795,14 @@ export function showUnlinkedSldProperties(
   if (!state.selection.isCurrentSelection(request)) return;
   openPropsDrawerUI();
   setSelectionStatus(`SLD ${gridId}`);
-  state.selection.selectionGeometry = {
+  state.selection.setGeometry(request, {
     status: 'unlinked',
     detail: '此拓扑对象未关联 CBM 设备，保留相机位置。',
-  };
+  });
   renderInspectorTabs('<div class="props-header">SLD 拓扑对象</div>', {
     overview: sectionHtml('拓扑对象', [
       ['gridId', gridId],
-      ['关联状态', state.selection.selectionGeometry.detail],
+      ['关联状态', state.selection.selectionGeometry?.detail ?? ''],
     ]),
     params: '',
     relations: '',
@@ -820,7 +826,7 @@ export async function showNodePropertiesBasic(
   }
   if (!state.selection.isCurrentSelection(request)) return;
   const { overview, source } = buildCbmOverviewAndSource(state, node, summaryHtml);
-  const title = `<div class="props-header">${escHtml(getNodeDisplayName(node, state.ifcGuidToName, state.currentIfcEntries))}</div>`;
+  const title = `<div class="props-header">${escapeHtml(getNodeDisplayName(node, state.ifcGuidToName, state.currentIfcEntries))}</div>`;
   const owner = `${request.session.generation}:${request.id}:${node.path}`;
   const devControl = devRefinementHtml(state, node);
   const ifcControl = nodeIfcRefinement(state, node);
@@ -888,45 +894,30 @@ export async function showNodeProperties(
 ): Promise<void> {
   if (!state.selection.isCurrentSelection(request)) return;
   setSelectionStatus(getNodeDisplayName(node, state.ifcGuidToName, state.currentIfcEntries));
-  let overview = '';
-  let params = '';
-  let relations = buildCbmRelations(state, node);
-  let source = '';
-
-  // 概览：基本信息
-  const bp: Array<[string, string | FileReferenceValue]> = [
-    ['实体类型', node.entityName],
-    ['分类名称', node.classifyName],
-  ];
-  const spatialLink = state.substationSpatialIndex?.linksByCbmPath.get(node.path);
-  const ifcModelId = findDeviceIfcModel(state, node.path);
-  const inferredIfcPath = ifcModelId ? ifcReferencePath(ifcModelId, state.currentIfcEntries) : '';
-  if (inferredIfcPath && !node.ifcFile) {
-    bp.push(['所属 IFC 文件', fileReferenceValue('ifc', inferredIfcPath)]);
+  if (propsDrawerBody.dataset.cbmSelection !== String(request.id)) {
+    renderInspectorTabs(
+      '<div class="props-header">' +
+        escapeHtml(getNodeDisplayName(node, state.ifcGuidToName, state.currentIfcEntries)) +
+        '</div>',
+      {
+        overview: '<div class="props-note">正在读取选中对象…</div>',
+        params: '',
+        relations: '',
+        source: '',
+      },
+    );
+    propsDrawerBody.dataset.cbmSelection = String(request.id);
   }
-  if (node.children.length > 0) bp.push(['子节点数', String(node.children.length)]);
+  const basic = buildCbmOverviewAndSource(state, node);
   const ifcControl = nodeIfcRefinement(state, node);
-  overview +=
-    sectionHtml('基本信息', bp) +
+  const overview =
+    basic.overview +
     devRefinementHtml(state, node) +
     (ifcControl ? ifcRefinementHtml(ifcControl.runtime, ifcControl.object) : '');
-
-  // 参数：FAM/DEV 属性
-  params += await renderNodeFamDevProperties(state, node);
-
-  // 来源：路径 + GUID + 变换矩阵
-  const sp: Array<[string, string | FileReferenceValue]> = [
-    ['CBM 文件', fileReferenceValue('cbm', node.path, '定位当前 CBM')],
-  ];
-  const directIfcPath = node.ifcFile ? ifcReferencePath(node.ifcFile, state.currentIfcEntries) : '';
-  if (directIfcPath) sp.push(['IFC 文件', fileReferenceValue('ifc', directIfcPath)]);
-  if (node.ifcGuid) sp.push(['IFC GUID', node.ifcGuid]);
-  appendSourceDesignRows(sp, spatialLink);
-  appendAuxiliarySources(sp, state, node);
-  source += sectionHtml('来源引用', sp);
-  if (node.transformMatrix && node.transformMatrix !== '1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1') {
-    source += sectionHtml('变换矩阵', [['矩阵（列主序）', node.transformMatrix]], true);
-  }
+  const source = basic.source;
+  let params = await buildCbmParams(state, node);
+  let relations = buildCbmRelations(state, node);
+  if (!state.selection.isCurrentSelection(request)) return;
 
   // IFC 构件原生属性 → 参数；GUID 关联 → 关系
   if (node.ifcFile && node.ifcGuid) {
@@ -958,7 +949,7 @@ export async function showNodeProperties(
     }
   }
 
-  const title = `<div class="props-header">${escHtml(getNodeDisplayName(node, state.ifcGuidToName, state.currentIfcEntries))}</div>`;
+  const title = `<div class="props-header">${escapeHtml(getNodeDisplayName(node, state.ifcGuidToName, state.currentIfcEntries))}</div>`;
   if (!state.selection.isCurrentSelection(request)) return;
   const summaryHtml = renderInspectorSummary(await buildInspectorSummary(state, node));
   if (!state.selection.isCurrentSelection(request)) return;
@@ -993,14 +984,14 @@ export async function showIfcElementProperties(
     source: '',
   });
   if (!model) {
-    state.selection.selectionGeometry = {
+    state.selection.setGeometry(request, {
       status: 'not-loaded',
       detail: '对应 IFC 模型尚未加载或已卸载，无法读取对象详情。',
-    };
+    });
     renderInspectorTabs('<div class="props-header">IFC 构件</div>', {
       overview: sectionHtml('当前选择', [
         ['LocalId', String(localId)],
-        ['状态', state.selection.selectionGeometry.detail],
+        ['状态', state.selection.selectionGeometry?.detail ?? ''],
       ]),
       params: '',
       relations: '',
@@ -1102,7 +1093,7 @@ export async function showIfcElementProperties(
         ])
           params += sectionHtml('属性集 / 类型 / 材料', [['原始值', JSON.stringify(item)]], true);
       } catch (error) {
-        params += `<div class="props-note">${escHtml(`源属性暂不可用：${String(error)}`)}</div>`;
+        params += `<div class="props-note">${escapeHtml(`源属性暂不可用：${String(error)}`)}</div>`;
       }
     }
   }

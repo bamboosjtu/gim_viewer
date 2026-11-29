@@ -202,13 +202,7 @@ export async function createMapLibreProbe(
 
   // 挂载点 div（底图层，z-index:0 在 Canvas overlay 之下）
   const mountDiv = document.createElement('div');
-  mountDiv.style.cssText = `
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    z-index: 0;
-  `;
+  mountDiv.classList.add('basemap-mount');
   if (options?.signal?.aborted) {
     options.signal.throwIfAborted();
   }

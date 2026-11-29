@@ -4,6 +4,7 @@
 # Tauri rewrites Cargo.toml as LF. The Android wrapper runs as a POSIX script.
 /desktop/src-tauri/Cargo.toml text eol=lf
 /app/src-tauri/gen/android/gradlew text eol=lf
+/app/scripts/smoke-apk.sh text eol=lf
 
 # Retain space/tab checks for existing CRLF blobs in the repository.
 /desktop/src/gim/substationEvidence.ts whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

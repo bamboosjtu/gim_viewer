@@ -2,6 +2,18 @@
 
 本文件回答“代码放在哪里、允许依赖谁”。具体流程见[打开与生命周期](lifecycle.md)，工程实体契约见[工程实体](../engineering/README.md)。
 
+## 目录
+
+- [运行面](#运行面)
+- [桌面目录](#桌面目录)
+- [依赖规则](#依赖规则)
+- [入口与接线](#入口与接线)
+- [五组能力入口](#五组能力入口)
+- [宿主业务域收敛](#宿主业务域收敛)
+- [边界检查](#边界检查)
+- [源码包与跨层类型](#源码包与跨层类型)
+- [相关文档](#相关文档)
+
 ## 运行面
 
 | 运行面 | 入口 | 说明 |
@@ -87,9 +99,13 @@ bootstrap
 
 `app/composition/presentationBindings` 是展示端口的组合根。`ProjectPresentation` 管理树渲染、面板清理、展开状态、选择反馈和候选交互；`SourceInspectorPresentation` 接收来源文档/空间上下文与回调，UI 持有分页与 DOM 监听；`ViewerPresentation` 提供属性/模型展示及绑定释放器；加载遮罩与计时由 `LoadingPresentation` 的 UI 实现持有。状态栏端口仅声明状态命令，不从 UI 模块推导接口。services 不直接值导入 ui，不查询或修改 DOM。Viewer 使用 `shared/viewerState`、会话和选择契约，不引用 AppState。CBM/GUID 与 IFC 名称补充属于 services；Viewer 高亮只接收已解析的 runtime model/local ID 集合。几何纯函数按符号白名单导入，不能借此引入 CBM 业务语义。
 
-通用 UI 模块 loader 已删除。`SelectionPresentation` 接收选择意图、只读属性模型与有效性回调；`DiagramPresentation` 返回绑定释放器；`LinePresentation` 返回视图句柄并由 SessionScope 持有；`ProjectOpenPresentation` 管理浏览器选择器、按钮与输入框。惰性 UI import 留在 UI 实现，services 不请求 UI 模块或操作 DOM。边界脚本拒绝旧 loader 的直接调用、显式别名和字符串属性访问，传入非字面量键同样会被拒绝。门禁同时检查 DOM 写入及未声明共享包导入。
+通用 UI 模块 loader 已删除。`SelectionPresentation` 接收选择意图、只读属性模型与有效性回调；`DiagramPresentation` 返回绑定释放器；`LinePresentation` 返回视图句柄并由 SessionScope 持有；`ProjectOpenPresentation` 管理浏览器选择器、按钮与输入框。
 
-独立设备打开使用显式 `EquipmentPresentationPort`：服务提交工程身份、导航树、选择回调与会话 signal，UI 的 `equipmentProjectView` 负责工程栏、导航 DOM、搜索、空态及设备状态栏；端口返回仅属于该视图实例的释放器。旧释放器不能移除新导航。设备运行时不访问 DOM 或 `loadPresentation`，边界脚本单独禁止其退回通用 UI 模块加载器和旧 DOM 适配器。通用加载遮罩保留 `gimOpenCore` 公开入口，内部只转发加载展示端口；DOM、进度格式和计时器均属于 UI。
+惰性 UI import 留在 UI 实现，services 不请求 UI 模块或操作 DOM。边界脚本拒绝旧 loader 的直接调用、显式别名和字符串属性访问，传入非字面量键同样会被拒绝。门禁同时检查 DOM 写入及未声明共享包导入。
+
+独立设备打开使用显式 `EquipmentPresentationPort`：服务提交工程身份、导航树、选择回调与会话 signal，UI 的 `equipmentProjectView` 负责工程栏、导航 DOM、搜索、空态及设备状态栏；端口返回仅属于该视图实例的释放器。
+
+旧释放器不能移除新导航。设备运行时不访问 DOM 或 `loadPresentation`，边界脚本单独禁止其退回通用 UI 模块加载器和旧 DOM 适配器。通用加载遮罩保留 `gimOpenCore` 公开入口，内部只转发加载展示端口；DOM、进度格式和计时器均属于 UI。
 
 `AppState.engineering` 持有工程事实与构建状态。`viewState` 持有导航、展开、相机意图和历史，并负责工程导航释放和全站视角命令。`sourceGeometry` 独立持有物理目录、就绪 Promise 与缓存状态，读取由所有者统一做会话前后校验，不等待语义。`ifcLoading` 持有 IFC 尾部 pending 与明确跳过清单，`properties` 直接持有属性 Map 并负责 reset。选择请求、取消、相机意图快照、反馈、IFC 与 MOD/STL 高亮索引均由 `selection` 持有。Viewer 通过窄端口清理高亮并释放材质副本，工程重置清空选择索引。AppState 根字段由工程边界检查核对所有者与释放登记。IFC 会话地址、模型与区域运行时由 `ifc` 注册表持有，登记和迟到删除在注册表内统一校验。新所有者通过窄运行时端口接线。应用组合根仍保留工程源数据与运行面协调状态。工程实体、导航、几何目录的构建由服务层启动，UI 通过订阅和回调刷新。工程切换后，旧 Worker、旧请求和旧投影必须释放或拒绝提交。
 
@@ -97,7 +113,13 @@ bootstrap
 
 ## 五组能力入口
 
-桌面应用通过 `@gim/gim-sdk` 的 source / semantic / geometry / engineering / projection 五个能力出口、source-adapter 接线以及 parser 基础入口。现有目录仅保留有生产消费者的转发入口：`gim/engineering/source.ts` 提供来源收集，`gim/engineering/semanticAdapter.ts` 将来源传入领域归一化，`gim/engineering/geometry.ts` 提供独立物理目录，`engineering/fusion.ts` 提供实体/表示绑定，`gim/engineering/projection.ts` 提供现有三视图投影。宿主 Worker 和工程装配通过这些入口接线；SDK 内部按八个顶层目录组织——格式语法、原始值与诊断位于 `parser/`，来源图和原始事实位于 `source/`，候选解释和归属位于 `semantic/`（词典在 `semantic/catalog/`），几何地址位于 `geometry/`，绑定在 `engineering/`，只读投影在 `projection/`，来源适配在 `adapters/`，中立契约在 `shared/`；位置提示由几何能力显式提供。SDK 发布构建检验各入口的运行时依赖闭包。
+桌面应用通过 `@gim/gim-sdk` 的 source / semantic / geometry / engineering / projection 五个能力出口、source-adapter 接线以及 parser 基础入口。
+
+现有目录仅保留有生产消费者的转发入口：`gim/engineering/source.ts` 提供来源收集，`gim/engineering/semanticAdapter.ts` 将来源传入领域归一化，`gim/engineering/geometry.ts` 提供独立物理目录，`engineering/fusion.ts` 提供实体/表示绑定，`gim/engineering/projection.ts` 提供现有三视图投影。
+
+宿主 Worker 和工程装配通过这些入口接线；SDK 内部按八个顶层目录组织——格式语法、原始值与诊断位于 `parser/`，来源图和原始事实位于 `source/`，候选解释和归属位于 `semantic/`（词典在 `semantic/catalog/`），几何地址位于 `geometry/`，绑定在 `engineering/`，只读投影在 `projection/`，来源适配在 `adapters/`，中立契约在 `shared/`；位置提示由几何能力显式提供。
+
+SDK 发布构建检验各入口的运行时依赖闭包。
 
 [Source Core](source.md) 定义文档、FAM 索引和两类 occurrence 遍历的所有权及会话边界。
 
@@ -147,11 +169,21 @@ desktop/src/
 
 线路导航的数据装配位于 `features/powerline/presentation/lineNavigationProjection.ts`，不依赖 DOM、AppState 或平台 IO；搜索 DTO 位于 `shared/searchTypes.ts`。`ui/lineNavigationTreeView` 负责按需渲染、展开和交互，返回幂等 destroy 句柄。工程会话持有地图与树的展示句柄，释放只作用于对应视图代次。
 
-线路属性分桶、来源关系与 HNum 预览格式化由 `features/powerline/presentation/lineInspectorProjection.ts` 提供；字典与纯字符串格式化在 `services/presentation/propertyPresentation.ts`，DOM 引用事件桥保留于 UI。地图唯一坐标工作集、Mercator 计算与导线样式语义由 `features/powerline/presentation/lineMapGeometry.ts` 提供。三者无 DOM、AppState、平台 IO 依赖。线路工程视图返回有代次保护的 `destroy()` 句柄，并由会话登记释放地图、导航、搜索及设置监听；旧句柄不得销毁新视图。
+线路属性分桶、来源关系与 HNum 预览格式化由 `features/powerline/presentation/lineInspectorProjection.ts` 提供；字典与纯字符串格式化在 `services/presentation/propertyPresentation.ts`，DOM 引用事件桥保留于 UI。
+
+地图唯一坐标工作集、Mercator 计算与导线样式语义由 `features/powerline/presentation/lineMapGeometry.ts` 提供。三者无 DOM、AppState、平台 IO 依赖。线路工程视图返回有代次保护的 `destroy()` 句柄，并由会话登记释放地图、导航、搜索及设置监听；旧句柄不得销毁新视图。
 
 属性抽屉的页签、FAM、IFC 与概览 HTML 位于 `services/presentation/inspectorMarkup.ts`；线路地图的导线路径、命中距离和塔位分类位于 `features/powerline/presentation/lineMapGeometry.ts`，分帧预算位于 `features/powerline/presentation/lineMapStages.ts`。UI 持有 DOM、Canvas 句柄和取消代次，纯模块只接收值与回调。
 `ui/lineMapView.ts` 负责线路地图的 DOM、相机和实例释放。`ui/lineMapRenderer.ts` 持有分帧任务和相机投影缓存，`ui/lineMapPainter.ts` 绘制工程覆盖层并保留 Canvas 模式的塔位屏幕快照。`ui/lineMapPointer.ts` 负责选择、光标与塔位提示，Canvas 手势监听仍由 `ui/lineMapCanvasInput.ts` 持有。塔位和导线命中计算位于 `features/powerline/presentation/lineMapHitTesting.ts`，与绘制使用同一条导线屏幕路径。销毁实例后，迟到的绘制、定位和交互回调均被拒绝。
 线路底图按钮和配置状态由 `ui/lineBasemapControls.ts` 渲染；`lineProjectView` 只连接当前地图实例、切换回调和清理代次。
+
+## 源码包与跨层类型
+
+桌面与 Android 的内部共享包通过各自 package.json 的 exports 消费，随宿主编译 TypeScript。独立 Node SDK 与 Validate CLI 使用构建产物。Android 使用本仓声明的插件接口，目前没有内置外部 provider。
+
+UI、features 和 services 可用 type-only 引用 AppState；新增读取应优先依赖使用到的状态域或窄接口。线路 UI 可消费已登记的 features/powerline 展示选择器。桌面 SDK 转发文件只承担已有调用点的命名转发，最后一个调用点改用 SDK 公共出口时一并删除。
+
+桌面 `geometry-compiler/` 负责 DEV、MOD、STL 的宿主几何编译。Worker 和 Viewer 共同使用带材质的 Three 几何及 CSG 后端。场景交互、相机控制和 WebGL 渲染器归 Viewer。编译层门禁检查反向依赖和渲染器入口。
 
 ## 相关文档
 
@@ -161,9 +193,3 @@ desktop/src/
 - [运行时与数据库模块](runtime-modules.md)
 - [开发指南](../development.md)
 - [工程实体模型](../engineering/README.md)
-
-## 源码包与跨层类型
-
-桌面与 Android 的内部共享包通过各自 package.json 的 exports 消费，随宿主编译 TypeScript。独立 Node SDK 与 Validate CLI 使用构建产物。Android 使用本仓声明的插件接口，目前没有内置外部 provider。
-
-UI、features 和 services 可用 type-only 引用 AppState；新增读取应优先依赖使用到的状态域或窄接口。线路 UI 可消费已登记的 features/powerline 展示选择器。桌面 SDK 转发文件只承担已有调用点的命名转发，最后一个调用点改用 SDK 公共出口时一并删除。

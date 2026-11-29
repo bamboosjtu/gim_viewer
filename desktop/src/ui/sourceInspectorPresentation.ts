@@ -1,11 +1,11 @@
 import type { SourceInspectorPresentation } from '../services/presentation/sourceInspectorPresentationPort.js';
-import { escHtml } from '../shared/html.js';
+import { escapeHtml } from '../shared/html.js';
 import { openPropsDrawerUI, renderInspectorTabs, sectionHtml } from './propsDrawer.js';
 export const sourceInspectorPresentation: SourceInspectorPresentation = {
   error(path, error, current) {
     if (!current()) return;
     openPropsDrawerUI();
-    renderInspectorTabs(`<div class="props-header">${escHtml(path)}</div>`, {
+    renderInspectorTabs(`<div class="props-header">${escapeHtml(path)}</div>`, {
       overview: sectionHtml('来源', [
         ['文件', path],
         ['状态', error],
@@ -34,7 +34,7 @@ export const sourceInspectorPresentation: SourceInspectorPresentation = {
         lines = doc?.rawLines ?? [],
         last = Math.max(0, Math.ceil(lines.length / 200) - 1);
       renderInspectorTabs(
-        `<div class="props-header">${escHtml(path.split('/').pop()!)}</div>`,
+        `<div class="props-header">${escapeHtml(path.split('/').pop()!)}</div>`,
         {
           overview: sectionHtml('来源文档', rows),
           params: doc
@@ -63,12 +63,12 @@ export const sourceInspectorPresentation: SourceInspectorPresentation = {
             references
               .map((reference, i) =>
                 reference.target
-                  ? `<button type="button" class="prop-ref-link" data-engineering-document-ref="${i}">${escHtml(reference.target)}</button>`
+                  ? `<button type="button" class="prop-ref-link" data-engineering-document-ref="${i}">${escapeHtml(reference.target)}</button>`
                   : '',
               )
               .join(''),
           source: doc
-            ? `<p class="props-note">原始行 ${start + 1}–${Math.min(start + 200, lines.length)} / ${lines.length}</p><pre>${escHtml(lines.slice(start, start + 200).join('\n'))}</pre>`
+            ? `<p class="props-note">原始行 ${start + 1}–${Math.min(start + 200, lines.length)} / ${lines.length}</p><pre>${escapeHtml(lines.slice(start, start + 200).join('\n'))}</pre>`
             : sectionHtml('来源', [['文件', path]]),
         },
         active,
@@ -87,7 +87,7 @@ export const sourceInspectorPresentation: SourceInspectorPresentation = {
           candidates
             .map(
               (id, i) =>
-                `<button class="prop-ref-link" data-source-candidate="${i}">${escHtml(id.label)}</button>`,
+                `<button class="prop-ref-link" data-source-candidate="${i}">${escapeHtml(id.label)}</button>`,
             )
             .join(''),
         );
@@ -133,7 +133,7 @@ export const sourceInspectorPresentation: SourceInspectorPresentation = {
   }) {
     if (!current()) return;
     openPropsDrawerUI();
-    renderInspectorTabs(`<div class="props-header">${escHtml(node.name)}</div>`, {
+    renderInspectorTabs(`<div class="props-header">${escapeHtml(node.name)}</div>`, {
       overview: sectionHtml('空间来源', [
         ['浏览对象', 'IFC 交付空间容器'],
         ['类型', node.ifcType],
@@ -155,7 +155,7 @@ export const sourceInspectorPresentation: SourceInspectorPresentation = {
           .slice(0, 100)
           .map(
             (member, index) =>
-              `<button class="prop-ref-link" data-context-member="${index}">${escHtml(member.label)}</button>`,
+              `<button class="prop-ref-link" data-context-member="${index}">${escapeHtml(member.label)}</button>`,
           )
           .join('') +
         (memberCount > 100 ? '<p class="props-note">全部对象可在来源树展开或搜索。</p>' : ''),

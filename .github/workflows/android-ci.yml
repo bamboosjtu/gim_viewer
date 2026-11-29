@@ -141,7 +141,7 @@ jobs:
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: stable
-          targets: aarch64-linux-android
+          targets: ${{ github.event_name == 'workflow_dispatch' && 'aarch64-linux-android,x86_64-linux-android' || 'aarch64-linux-android' }}
 
       - name: Check Android ARM64 and run native contracts on PRs
         if: github.event_name == 'pull_request'
@@ -231,6 +231,34 @@ jobs:
             fs.writeFileSync("dist/android/build-info.json", JSON.stringify(info, null, 2) + "\n");
           '
           rm -f "$KEYSTORE" "$RUNNER_TEMP/aligned.apk"
+
+      - name: Smoke test Android startup on a disposable emulator
+        if: github.event_name == 'workflow_dispatch'
+        timeout-minutes: 25
+        shell: bash
+        run: |
+          set -euo pipefail
+          export TMPDIR="$GITHUB_WORKSPACE/tmp/android-smoke" ANDROID_AVD_HOME="$GITHUB_WORKSPACE/tmp/android-smoke/avd"
+          export ANDROID_USER_HOME="$TMPDIR/home" ANDROID_SERIAL=emulator-5554
+          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
+          # Android emulator acceleration on the hosted Linux worker.
+          test -e /dev/kvm
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          sdkmanager 'emulator' 'system-images;android-35;google_apis;x86_64'
+          echo no | avdmanager create avd -f -n smoke -k 'system-images;android-35;google_apis;x86_64'
+          npm run tauri -- android build --debug --target x86_64 --apk
+          mapfile -t apks < <(find src-tauri/gen/android/app/build/outputs/apk -type f -iname '*debug*.apk')
+          test "${#apks[@]}" -eq 1
+          "$ANDROID_HOME/emulator/emulator" @smoke -port 5554 -no-window -no-audio -no-snapshot -gpu swiftshader_indirect > "$TMPDIR/emulator.log" 2>&1 &
+          child=$!
+          trap 'kill "$child" 2>/dev/null || true' EXIT
+          timeout 300 bash -c 'until [[ "$(adb -s "$ANDROID_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" == 1 ]]; do sleep 2; done'
+          bash scripts/smoke-apk.sh "${apks[0]}"
+
+      - name: Generate Android dependency inventory
+        if: github.event_name == 'workflow_dispatch'
+        run: python scripts/release-inventory.py app dist/android/android-sbom.json
+        working-directory: .
 
       - name: Upload signed APK as Actions artifact
         if: github.event_name == 'workflow_dispatch'

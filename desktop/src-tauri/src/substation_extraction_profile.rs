@@ -1,6 +1,5 @@
-pub use gim_native_core::{SemanticCheckpoint};
 use crate::gim_extract::{is_core_semantic_path, ExtractionEntryTiming};
-
+pub use gim_native_core::SemanticCheckpoint;
 
 pub fn checkpoint(entries: &[ExtractionEntryTiming]) -> Option<SemanticCheckpoint> {
     let last = entries

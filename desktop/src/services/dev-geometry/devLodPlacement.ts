@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 import type { AppState } from '../../app/state.js';
-import { invalidGeometryBounds } from '../../viewer/geometryBounds.js';
+import { invalidGeometryBounds } from '../../geometry-compiler/geometryBounds.js';
 import { addModHighlightGroup, removeModHighlightGroup } from '../../viewer/highlight.js';
 import type { DeviceLod } from '../../viewer/devLodPolicy.js';
 import type { Occurrence, TemplateRow } from './devLodTypes.js';

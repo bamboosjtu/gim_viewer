@@ -69,7 +69,12 @@ export async function resolveWebIfcWasmBaseUrl(): Promise<string> {
       }
 
       const len = Number(res.headers.get('content-length') || '0');
-      debugLog(DEBUG_IFC_LOAD, '[WASM] web-ifc.wasm 可访问:', { url, baseUrl, status: res.status, contentLength: len });
+      debugLog(DEBUG_IFC_LOAD, '[WASM] web-ifc.wasm 可访问:', {
+        url,
+        baseUrl,
+        status: res.status,
+        contentLength: len,
+      });
       resolvedWasmBaseUrl = baseUrl;
       return baseUrl;
     } catch (err) {
@@ -78,5 +83,7 @@ export async function resolveWebIfcWasmBaseUrl(): Promise<string> {
     }
   }
 
-  throw new Error(`web-ifc.wasm 不可访问，已尝试: ${candidates.map(getWebIfcWasmUrl).join(', ')}; last=${lastError instanceof Error ? lastError.message : String(lastError)}`);
+  throw new Error(
+    `web-ifc.wasm 不可访问，已尝试: ${candidates.map(getWebIfcWasmUrl).join(', ')}; last=${lastError instanceof Error ? lastError.message : String(lastError)}`,
+  );
 }

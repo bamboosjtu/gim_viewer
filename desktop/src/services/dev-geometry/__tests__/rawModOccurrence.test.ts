@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import * as geometry from '@gim/gim-sdk/geometry';
 import { readStandardMod, prepareBrowserMod, placeBrowserMod } from '../rawModOccurrence.js';
-import { loadXmlModFromText } from '../../../viewer/xmlModLoader.js';
+import { loadXmlModFromText } from '../../../geometry-compiler/xmlModLoader.js';
 import { Box3 } from 'three';
 const matrix = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1000, 0, 0, 1];
 const xml =

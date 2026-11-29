@@ -36,14 +36,22 @@ export function getNodeDisplayName(
 ): string {
   // Source-backed substation names survive generic IFC/DEV type-name fallbacks.
   // Legacy nodes (including line projections) keep their existing priority.
-  if (node.rawProperties && node.name && !isPlaceholderName(node.name)
-    && (node.systemNames.length > 0 || (resolveBaseFamilyReferences(node.rawProperties).length > 0
-      && node.name !== node.classifyName && node.name !== node.entityName))) return node.name;
+  if (
+    node.rawProperties &&
+    node.name &&
+    !isPlaceholderName(node.name) &&
+    (node.systemNames.length > 0 ||
+      (resolveBaseFamilyReferences(node.rawProperties).length > 0 &&
+        node.name !== node.classifyName &&
+        node.name !== node.entityName))
+  )
+    return node.name;
 
   // 1. IFC 名称索引（跳过占位符）
   if (node.ifcFile && node.ifcGuid) {
-    const modelId = resolveIfcModelId(node.ifcFile, ifcEntries)
-      ?? (node.ifcFile.startsWith('ifc_') ? node.ifcFile : '');
+    const modelId =
+      resolveIfcModelId(node.ifcFile, ifcEntries) ??
+      (node.ifcFile.startsWith('ifc_') ? node.ifcFile : '');
     const ifcName = modelId ? ifcGuidToName.get(`${modelId}:${node.ifcGuid}`) : undefined;
     if (ifcName && !isPlaceholderName(ifcName)) return ifcName;
   }

@@ -1,3 +1,4 @@
+import { formatCoordinate } from '../shared/formatEngineering.js';
 import type { TowerMarker } from '../gim/lineMapData.js';
 import { towerLabel } from '../features/powerline/presentation/lineMapGeometry.js';
 import { escapeHtml } from '../shared/html.js';
@@ -11,8 +12,8 @@ export function createLineMapTooltip(element: HTMLElement) {
         `塔型: ${escapeHtml(tower.towerType || '—')}`,
         `呼高: ${escapeHtml(tower.towerHeight || '—')}`,
         `转角: ${escapeHtml(tower.turnAngle || '—')}`,
-        `纬度: ${tower.lat.toFixed(6)}`,
-        `经度: ${tower.lng.toFixed(6)}`,
+        `纬度: ${formatCoordinate(tower.lat)}`,
+        `经度: ${formatCoordinate(tower.lng)}`,
       );
       if (tower.elev != null) lines.push(`高程: ${tower.elev} m`);
       lines.push(

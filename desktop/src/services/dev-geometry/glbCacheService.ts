@@ -38,12 +38,12 @@ import {
   hasRenderableGeometry,
   invalidGeometryExtent,
   GEOMETRY_MAX_EXTENT_M,
-} from '../../viewer/geometryBounds.js';
+} from '../../geometry-compiler/geometryBounds.js';
 import {
   disposeXmlModGroup,
   XML_MOD_GEOMETRY_DIAGNOSTICS_KEY,
   type XmlModGeometryDiagnostics,
-} from '../../viewer/xmlModLoader.js';
+} from '../../geometry-compiler/xmlModLoader.js';
 import type { GeometryDiagnosticReason } from '../../gim/geometry/geometryDiagnostics.js';
 
 const IDENTITY_MATRIX = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
@@ -445,7 +445,7 @@ export async function serializeDevToGlbDetailed(
   options: {
     parseXml?: typeof import('../../gim/geometry/xmlModParser.js').parseXmlMod;
     discovery?: import('./modGeometryDiscovery.js').GeometryDiscoveryOptions;
-    lod?: import('../../viewer/xmlModGeometry.js').DeviceLod;
+    lod?: import('../../geometry-compiler/xmlModGeometry.js').DeviceLod;
     timings?: Record<string, number>;
     onStage?: import('../../measurement/core.js').StageObserver;
     /** Pre-discovered edges from analyzeDevCompilation. */
@@ -523,9 +523,9 @@ export async function serializeDevToGlbDetailed(
 
   // 2. 加载所有 MOD + STL，烘焙 placement 到顶点，合并到 devGroup
   const { loadXmlModFromFiles, applyPlacementTransformToSceneUnits } =
-    await import('../../viewer/xmlModLoader.js');
-  const { parseStlBinary } = await import('../../viewer/stlLoader.js');
-  const { applyPhmColorOverride } = await import('../../viewer/xmlModGeometry.js');
+    await import('../../geometry-compiler/xmlModLoader.js');
+  const { parseStlBinary } = await import('../../geometry-compiler/stlLoader.js');
+  const { applyPhmColorOverride } = await import('../../geometry-compiler/xmlModGeometry.js');
 
   const devGroup = new THREE.Group();
   devGroup.name = `glb-dev:${canonicalDevPath}`;

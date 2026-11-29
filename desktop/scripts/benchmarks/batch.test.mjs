@@ -581,3 +581,21 @@ test('completed export repair refuses to race its still-running finalizer',async
   unlinkSync(join(out,'report.html'));
   assert.throws(()=>recoverInterruptedBatch(fixtureRoot,out,{getProcessStartAt:()=>Date.parse(processStartedAt)}),/still-running/);
 });
+
+test('public rows retain both time windows and measured versions and alias equal geometry content', () => {
+  const project=createPublicProjector();
+  const digest='9'.repeat(64);
+  const {rows}=project({rows:[
+    {appVersion:'0.2.5',webviewVersion:'130.0.1.2',geometryCommitMs:8,firstGeometryMs:11,processPrivatePeakBytes:19,wholeRunPrivatePeakBytes:24,devContentDigest:digest},
+    {appVersion:'unexpected/path',webviewVersion:null,devContentDigest:digest},
+  ]});
+  assert.equal(rows[0].appVersion,'0.2.5');
+  assert.equal(rows[0].webviewVersion,'130.0.1.2');
+  assert.equal(rows[0].geometryCommitMs,8);
+  assert.equal(rows[0].firstGeometryMs,11);
+  assert.equal(rows[0].processPrivatePeakBytes,19);
+  assert.equal(rows[0].wholeRunPrivatePeakBytes,24);
+  assert.equal(rows[0].devContentDigest,rows[1].devContentDigest);
+  assert.notEqual(rows[0].devContentDigest,digest);
+  assert.equal(rows[1].appVersion,undefined);
+});

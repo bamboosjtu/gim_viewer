@@ -1,5 +1,5 @@
-import {loadingEl,emptyTipEl} from './dom.js';
-import {pushBusy,popBusy} from './shell/statusBar.js';
+import { loadingEl, emptyTipEl } from './dom.js';
+import { pushBusy, popBusy } from './shell/statusBar.js';
 
 let loadingRevision = 0;
 let loadingStartedAt: number | null = null;
@@ -9,14 +9,18 @@ let loadingProgress = 0;
 function updateLoadingElapsed(): void {
   const elapsed = document.getElementById('loading-elapsed');
   if (!elapsed) return;
-  if (loadingStartedAt == null) { elapsed.textContent = ''; return; }
+  if (loadingStartedAt == null) {
+    elapsed.textContent = '';
+    return;
+  }
   elapsed.textContent = `${((performance.now() - loadingStartedAt) / 1000).toFixed(1)} s`;
 }
 
 function inferLoadingProgress(text: string): number {
   const explicitIfc = text.match(/\bIFC\s+(\d+)\s*\/\s*(\d+)/i);
   if (explicitIfc) {
-    const done = Number(explicitIfc[1]), total = Math.max(1, Number(explicitIfc[2]));
+    const done = Number(explicitIfc[1]),
+      total = Math.max(1, Number(explicitIfc[2]));
     return 78 + Math.min(1, done / total) * 10;
   }
   const percent = text.match(/(\d+(?:\.\d+)?)\s*%/);
@@ -78,7 +82,10 @@ export function hideLoading(): void {
   loadingRevision += 1;
   loadingEl.style.display = 'none';
   loadingEl.classList.remove('active');
-  if (loadingTimer) { clearInterval(loadingTimer); loadingTimer = null; }
+  if (loadingTimer) {
+    clearInterval(loadingTimer);
+    loadingTimer = null;
+  }
   loadingStartedAt = null;
   loadingProgress = 0;
   emptyTipEl?.classList.remove('loading');
@@ -87,7 +94,10 @@ export function hideLoading(): void {
 
 /** 新工程开始时把计时和进度归零；不清除遮罩，由后续 showLoading 接管。 */
 export function resetLoadingClock(): void {
-  if (loadingTimer) { clearInterval(loadingTimer); loadingTimer = null; }
+  if (loadingTimer) {
+    clearInterval(loadingTimer);
+    loadingTimer = null;
+  }
   loadingStartedAt = null;
   loadingProgress = 0;
   updateLoadingElapsed();
@@ -95,7 +105,12 @@ export function resetLoadingClock(): void {
 }
 
 /** Delayed UI changes must retain the identity captured when scheduled. */
-export function scheduleHideLoading(isCurrent: () => boolean, delay: number): ReturnType<typeof setTimeout> {
+export function scheduleHideLoading(
+  isCurrent: () => boolean,
+  delay: number,
+): ReturnType<typeof setTimeout> {
   const revision = loadingRevision;
-  return setTimeout(() => { if (revision === loadingRevision && isCurrent()) hideLoading(); }, delay);
+  return setTimeout(() => {
+    if (revision === loadingRevision && isCurrent()) hideLoading();
+  }, delay);
 }

@@ -70,17 +70,13 @@ export function createOsmOnlineRasterStyle(): StyleSpecification {
       // 上层加载成功后完全覆盖 fallback，不影响正常 OSM 显示。
       'osm-fallback': {
         type: 'raster',
-        tiles: [
-          'https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',
-        ],
+        tiles: ['https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png'],
         tileSize: 256,
         attribution: '© OpenStreetMap contributors © CARTO',
       },
       osm: {
         type: 'raster',
-        tiles: [
-          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-        ],
+        tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
         tileSize: 256,
         attribution: '© OpenStreetMap contributors',
       },

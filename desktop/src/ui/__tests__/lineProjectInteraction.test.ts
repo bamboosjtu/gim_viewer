@@ -86,6 +86,12 @@ it('releases overlay bridges and forwards map interactions only through the acti
   const observeMapFrames = vi.fn();
   m.probe.mockResolvedValue(probe);const {state,handles}=await fixture({ observeMapFrames });
   await vi.waitFor(()=>expect(m.render).toHaveBeenCalledTimes(2));
+  const {getBasemapStatusSnapshot}=await import('../../services/presentation/basemapStatusService.js');
+  const notifyTileFailure=m.probe.mock.calls[0][1].onBasemapUnavailable;
+  notifyTileFailure(new Error('tile unavailable'));
+  expect(getBasemapStatusSnapshot()).toMatchObject({maplibreEnabled:true,fallbackReason:'tile unavailable'});
+  notifyTileFailure(new Error('duplicate tile notification'));
+  expect(getBasemapStatusSnapshot().fallbackReason).toBe('tile unavailable');
   callbacks.onPointerMove({x:1,y:2} as never);callbacks.onPointerClick({x:3,y:4} as never);callbacks.onPointerLeave();callbacks.onViewChange('resize' as never);callbacks.onViewSettled();
   expect(handles[1].handlePointerMove).toHaveBeenCalledWith(1,2);expect(handles[1].handlePointerClick).toHaveBeenCalledWith(3,4);expect(handles[1].handlePointerLeave).toHaveBeenCalledOnce();
   expect(m.probe.mock.calls[0][1].onMapCreated).toBe(observeMapFrames);
@@ -101,4 +107,16 @@ it('opens the referenced tower from the real inspector and places the chosen hei
  await vi.waitFor(()=>expect(m.model).toHaveBeenCalled());const h=document.querySelector<HTMLSelectElement>('dialog select[aria-label="呼高"]')!;h.value='1000';h.dispatchEvent(new Event('change'));
  const batch=m.model.mock.lastCall![0];expect(batch.objects[0].address.rootOccurrence).toBe(nodes.tower0.path);expect([...batch.templates.values()].some((x:any)=>x.kind==='mesh')).toBe(true);
  document.querySelector('dialog')!.close();
+});
+
+it('releases a provider with no map and restores a usable Canvas view', async () => {
+  const destroy=vi.fn();
+  m.probe.mockResolvedValue({destroy,getMap:()=>null});
+  const {handles}=await fixture();
+  const {getBasemapStatusSnapshot}=await import('../../services/presentation/basemapStatusService.js');
+  await vi.waitFor(()=>expect(destroy).toHaveBeenCalledOnce());
+  expect(handles).toHaveLength(2);
+  expect(handles[0].destroy).toHaveBeenCalledOnce();
+  expect(handles[1].destroy).not.toHaveBeenCalled();
+  expect(getBasemapStatusSnapshot()).toMatchObject({maplibreEnabled:false,fallbackReason:'MapLibre map 实例为 null'});
 });

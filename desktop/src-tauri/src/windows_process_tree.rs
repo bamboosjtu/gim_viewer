@@ -9,28 +9,68 @@ const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
 
 #[repr(C)]
 #[derive(Default)]
-struct FileTime { low:u32, high:u32 }
-struct ProcessHandle(*mut c_void);
-impl Drop for ProcessHandle {fn drop(&mut self){unsafe{CloseHandle(self.0);}}}
-fn opened(pid:u32)->Result<Option<(ProcessHandle,u64)>, NativeError>{
-    let handle=unsafe{OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,0,pid)};
-    if handle.is_null(){let error=unsafe{GetLastError()};return if error==87{Ok(None)}else{Err(format!("process-query-failed:{error}").into())}}
-    let handle=ProcessHandle(handle);
-    let(mut created,mut exited,mut kernel,mut user)=(FileTime::default(),FileTime::default(),FileTime::default(),FileTime::default());
-    if unsafe{GetProcessTimes(handle.0,&mut created,&mut exited,&mut kernel,&mut user)}==0{return Err("process-times-unavailable".into())}
-    if exited.low!=0||exited.high!=0{return Ok(None)}
-    Ok(Some((handle,((created.high as u64)<<32)|created.low as u64)))
+struct FileTime {
+    low: u32,
+    high: u32,
 }
-fn owned_descendants<H>(root_pid:u32,children:&HashMap<u32,Vec<u32>>,mut open:impl FnMut(u32)->Result<Option<(H,u64)>, NativeError>)->Result<Vec<(u32,H,u64)>, NativeError>{
-    let root=open(root_pid)?.ok_or("root-exited")?;
-    let mut processes=vec![(root_pid,root.0,root.1)];let mut cursor=0;
-    while cursor<processes.len(){
-        let (parent,created)=(processes[cursor].0,processes[cursor].2);
-        for child in children.get(&parent).into_iter().flatten(){
-            if *child==parent||processes.iter().any(|(id,_,_)|id==child){continue}
-            if let Some((handle,born))=open(*child)?{if born>=created{processes.push((*child,handle,born));}}
+struct ProcessHandle(*mut c_void);
+impl Drop for ProcessHandle {
+    fn drop(&mut self) {
+        unsafe {
+            CloseHandle(self.0);
         }
-        cursor+=1;
+    }
+}
+fn opened(pid: u32) -> Result<Option<(ProcessHandle, u64)>, NativeError> {
+    let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
+    if handle.is_null() {
+        let error = unsafe { GetLastError() };
+        return if error == 87 {
+            Ok(None)
+        } else {
+            Err(format!("process-query-failed:{error}").into())
+        };
+    }
+    let handle = ProcessHandle(handle);
+    let (mut created, mut exited, mut kernel, mut user) = (
+        FileTime::default(),
+        FileTime::default(),
+        FileTime::default(),
+        FileTime::default(),
+    );
+    if unsafe { GetProcessTimes(handle.0, &mut created, &mut exited, &mut kernel, &mut user) } == 0
+    {
+        return Err("process-times-unavailable".into());
+    }
+    if exited.low != 0 || exited.high != 0 {
+        return Ok(None);
+    }
+    Ok(Some((
+        handle,
+        ((created.high as u64) << 32) | created.low as u64,
+    )))
+}
+fn owned_descendants<H>(
+    root_pid: u32,
+    children: &HashMap<u32, Vec<u32>>,
+    mut open: impl FnMut(u32) -> Result<Option<(H, u64)>, NativeError>,
+) -> Result<Vec<(u32, H, u64)>, NativeError> {
+    let root = open(root_pid)?.ok_or("root-exited")?;
+    let mut processes = vec![(root_pid, root.0, root.1)];
+    let mut cursor = 0;
+    while cursor < processes.len() {
+        let (parent, created) = (processes[cursor].0, processes[cursor].2);
+        for child in children.get(&parent).into_iter().flatten() {
+            if *child == parent || processes.iter().any(|(id, _, _)| id == child) {
+                continue;
+            }
+            if let Some((handle, born)) = open(*child)? {
+                if born >= created {
+                    processes.push((*child, handle, born));
+                }
+            }
+        }
+        cursor += 1;
     }
     Ok(processes)
 }
@@ -72,17 +112,19 @@ extern "system" {
     fn GetLastError() -> u32;
     fn OpenProcess(access: u32, inherit_handle: i32, process_id: u32) -> *mut c_void;
     fn CloseHandle(handle: *mut c_void) -> i32;
-    fn GetProcessTimes(handle:*mut c_void,created:*mut FileTime,exited:*mut FileTime,kernel:*mut FileTime,user:*mut FileTime)->i32;
-    fn GetExitCodeProcess(handle:*mut c_void,code:*mut u32)->i32;
+    fn GetProcessTimes(
+        handle: *mut c_void,
+        created: *mut FileTime,
+        exited: *mut FileTime,
+        kernel: *mut FileTime,
+        user: *mut FileTime,
+    ) -> i32;
+    fn GetExitCodeProcess(handle: *mut c_void, code: *mut u32) -> i32;
 }
 
 #[link(name = "psapi")]
 extern "system" {
-    fn GetProcessMemoryInfo(
-        process: *mut c_void,
-        counters: *mut c_void,
-        size: u32,
-    ) -> i32;
+    fn GetProcessMemoryInfo(process: *mut c_void, counters: *mut c_void, size: u32) -> i32;
 }
 
 pub(super) struct Snapshot {
@@ -90,7 +132,7 @@ pub(super) struct Snapshot {
     pub(super) private_bytes: Option<u64>,
     pub(super) root_private_bytes: Option<u64>,
     pub(super) process_count: Option<u32>,
-    pub(super) process_instances: Vec<(u32,String)>,
+    pub(super) process_instances: Vec<(u32, String)>,
     pub(super) available: bool,
     pub(super) source: String,
     pub(super) reason: Option<String>,
@@ -127,18 +169,31 @@ fn query_rss(handle: *mut c_void) -> Option<(u64, u64)> {
             private_usage: 0,
         };
         if GetProcessMemoryInfo(handle, &mut counters as *mut _ as *mut c_void, counters.cb) != 0 {
-            Some((counters.working_set_size as u64, counters.private_usage as u64))
+            Some((
+                counters.working_set_size as u64,
+                counters.private_usage as u64,
+            ))
         } else {
             None
         }
     }
 }
 
-fn unavailable_with_root(root_pid:u32,reason:String)->Snapshot{
-    let root_private_bytes=opened(root_pid).ok().flatten()
-        .and_then(|(handle,_)|query_rss(handle.0).map(|(_,private)|private));
-    Snapshot{rss_bytes:None,private_bytes:None,root_private_bytes,process_count:None,process_instances:Vec::new(),
-        available:false,source:"root-process-private-fallback".into(),reason:Some(reason)}
+fn unavailable_with_root(root_pid: u32, reason: String) -> Snapshot {
+    let root_private_bytes = opened(root_pid)
+        .ok()
+        .flatten()
+        .and_then(|(handle, _)| query_rss(handle.0).map(|(_, private)| private));
+    Snapshot {
+        rss_bytes: None,
+        private_bytes: None,
+        root_private_bytes,
+        process_count: None,
+        process_instances: Vec::new(),
+        available: false,
+        source: "root-process-private-fallback".into(),
+        reason: Some(reason),
+    }
 }
 
 pub(super) fn snapshot(root_pid: u32) -> Snapshot {
@@ -164,7 +219,9 @@ pub(super) fn snapshot(root_pid: u32) -> Snapshot {
     };
     let first_ok = unsafe { Process32FirstW(snapshot, &mut entry) } != 0;
     if !first_ok {
-        unsafe { CloseHandle(snapshot); }
+        unsafe {
+            CloseHandle(snapshot);
+        }
         return unavailable("Process32FirstW-failed");
     }
     loop {
@@ -175,33 +232,47 @@ pub(super) fn snapshot(root_pid: u32) -> Snapshot {
         if unsafe { Process32NextW(snapshot, &mut entry) } == 0 {
             let error = unsafe { GetLastError() };
             if error != ERROR_NO_MORE_FILES {
-                unsafe { CloseHandle(snapshot); }
+                unsafe {
+                    CloseHandle(snapshot);
+                }
                 return unavailable(format!("Process32NextW-failed:{}", error));
             }
             break;
         }
     }
-    unsafe { CloseHandle(snapshot); }
+    unsafe {
+        CloseHandle(snapshot);
+    }
 
     // Holding every accepted handle also prevents PID reuse between discovery
     // and accounting. Toolhelp parent IDs alone can refer to a dead old parent.
-    let process_ids=match owned_descendants(root_pid,&children,opened){Ok(value)=>value,Err(reason)=>return unavailable_with_root(root_pid,reason.to_string())};
+    let process_ids = match owned_descendants(root_pid, &children, opened) {
+        Ok(value) => value,
+        Err(reason) => return unavailable_with_root(root_pid, reason.to_string()),
+    };
 
     let mut total_rss = 0u64;
     let mut total_private = 0u64;
     let mut root_private = None;
-    let mut live_count=0;
-    let mut process_instances=Vec::new();
-    for (pid,handle,created) in &process_ids {
-        let mut code=0;
-        if unsafe{GetExitCodeProcess(handle.0,&mut code)}!=0&&code!=259{continue;}
+    let mut live_count = 0;
+    let mut process_instances = Vec::new();
+    for (pid, handle, created) in &process_ids {
+        let mut code = 0;
+        if unsafe { GetExitCodeProcess(handle.0, &mut code) } != 0 && code != 259 {
+            continue;
+        }
         let rss = query_rss(handle.0);
         let Some((rss, private)) = rss else {
-            if unsafe{GetExitCodeProcess(handle.0,&mut code)}!=0&&code!=259{continue;}
-            return unavailable_with_root(root_pid,"GetProcessMemoryInfo-failed".into());
+            if unsafe { GetExitCodeProcess(handle.0, &mut code) } != 0 && code != 259 {
+                continue;
+            }
+            return unavailable_with_root(root_pid, "GetProcessMemoryInfo-failed".into());
         };
-        live_count+=1;process_instances.push((*pid,created.to_string()));
-        if *pid == root_pid { root_private = Some(private); }
+        live_count += 1;
+        process_instances.push((*pid, created.to_string()));
+        if *pid == root_pid {
+            root_private = Some(private);
+        }
         let Some(next_total) = total_rss.checked_add(rss) else {
             return unavailable("process-tree-rss-overflow");
         };
@@ -225,14 +296,30 @@ pub(super) fn snapshot(root_pid: u32) -> Snapshot {
 }
 
 #[cfg(test)]
-mod tests{
+mod tests {
     #[test]
-    fn old_parent_pid_links_do_not_claim_unrelated_processes(){
-        let children=std::collections::HashMap::from([(10,vec![20,30,50]),(20,vec![40]),(30,vec![60,10])]);
-        let births=std::collections::HashMap::from([(10,100),(20,5),(30,110),(40,120),(60,130)]);
-        let rows=super::owned_descendants(10,&children,|pid|Ok(births.get(&pid).map(|born|((),*born)))).unwrap();
-        assert_eq!(rows.into_iter().map(|row|row.0).collect::<Vec<_>>(),vec![10,30,60]);
+    fn old_parent_pid_links_do_not_claim_unrelated_processes() {
+        let children = std::collections::HashMap::from([
+            (10, vec![20, 30, 50]),
+            (20, vec![40]),
+            (30, vec![60, 10]),
+        ]);
+        let births =
+            std::collections::HashMap::from([(10, 100), (20, 5), (30, 110), (40, 120), (60, 130)]);
+        let rows = super::owned_descendants(10, &children, |pid| {
+            Ok(births.get(&pid).map(|born| ((), *born)))
+        })
+        .unwrap();
+        assert_eq!(
+            rows.into_iter().map(|row| row.0).collect::<Vec<_>>(),
+            vec![10, 30, 60]
+        );
         // Unknown access failures remain incomplete, unlike a confirmed exit.
-        assert!(super::owned_descendants(10,&children,|pid|if pid==30{Err("unavailable".into())}else{Ok(births.get(&pid).map(|born|((),*born)))}).is_err());
+        assert!(super::owned_descendants(10, &children, |pid| if pid == 30 {
+            Err("unavailable".into())
+        } else {
+            Ok(births.get(&pid).map(|born| ((), *born)))
+        })
+        .is_err());
     }
 }

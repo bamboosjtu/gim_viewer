@@ -8,6 +8,7 @@
     "../.github/scripts",
     "../contracts",
     "../packages/gim-sdk/scripts",
+    "../packages/gim-sdk/vitest.config.ts",
     "../packages/gim-sdk/*.mjs",
     "../packages/gim-sdk/*.js",
     "../packages/gim-sdk/*.cjs",

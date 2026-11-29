@@ -72,7 +72,8 @@ for (const file of changed) {
   for (const f of functions(file, readFileSync(resolve(root, file), 'utf8')))
     if (!old.has(f.body))
       console.log(
-        file +
+        (process.env.GITHUB_ACTIONS ? `::warning file=${file},line=${f.line}::` : '') +
+          file +
           ':' +
           f.line +
           ' ' +

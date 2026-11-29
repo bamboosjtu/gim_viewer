@@ -54,9 +54,7 @@ function parseDebugCategories(): DebugCategory[] | null {
   const cats = raw
     .split(',')
     .map((s) => s.trim())
-    .filter((s): s is DebugCategory =>
-      (ALL_CATEGORIES as string[]).includes(s),
-    );
+    .filter((s): s is DebugCategory => (ALL_CATEGORIES as string[]).includes(s));
   return cats;
 }
 

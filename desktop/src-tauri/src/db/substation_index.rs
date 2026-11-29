@@ -1,42 +1,27 @@
 //! Transactional substation source/index persistence and geometry references.
 
-pub use gim_native_core::{GimIndexPayload, IfcModelRecord, CbmNodeRecord, GimEntryRecord, FileDevEntryRecord, GetGimIndexResult, GeometryRefsPayload, SubstationSemanticRestPayload};
+pub use gim_native_core::{
+    CbmNodeRecord, FileDevEntryRecord, GeometryRefsPayload, GetGimIndexResult, GimEntryRecord,
+    GimIndexPayload, IfcModelRecord, SubstationSemanticRestPayload,
+};
+pub use gim_native_core::{
+    DevPropertyPayload, DevPropertyRecord, FamPropertyPayload, FamPropertyRecord,
+};
 use gim_native_core::{NativeError, NativeErrorCode};
-pub use gim_native_core::{FamPropertyPayload, DevPropertyPayload, FamPropertyRecord, DevPropertyRecord};
 
-use rusqlite::{params, Connection};
-use tauri::Manager;
 use super::cache_paths::{
-    CacheValidationContext,
-    ensure_cache_project_id,
-    readable_source_of_size,
-    validate_entry_path,
+    ensure_cache_project_id, readable_source_of_size, validate_entry_path, CacheValidationContext,
 };
 use super::projects::{ensure_project_exists, ensure_project_source_sha};
+use super::semantic_pack::substation_pack_contains;
+use super::validation_profile::ValidationSpan;
 use super::{
-    DbState,
-    MAX_LINE_TEXT_BYTES,
-    PARSER_VERSION,
-    SUBSTATION_PARSER_VERSION,
-    count_rows,
-    now_ms,
+    count_rows, now_ms, DbState, MAX_LINE_TEXT_BYTES, PARSER_VERSION, SUBSTATION_PARSER_VERSION,
 };
-use super::semantic_pack::{substation_pack_contains};
-use super::validation_profile::{ValidationSpan};
+use rusqlite::{params, Connection};
+use tauri::Manager;
 
 // ===== GIM 索引入库 =====
-
-
-
-
-
-
-
-
-
-
-
-
 
 fn validate_index_payload(payload: &GimIndexPayload) -> Result<(), NativeError> {
     ensure_cache_project_id(payload.project_id)?;
@@ -125,10 +110,7 @@ fn validate_index_payload(payload: &GimIndexPayload) -> Result<(), NativeError> 
             return Err("IFC model_id 无效".to_string().into());
         }
         if entry_paths.get(m.entry_path.as_str()) != Some(&"IFC") {
-            return Err(format!(
-                "IFC 模型 entry_path 未指向 IFC entry: {}",
-                m.entry_path
-            ).into());
+            return Err(format!("IFC 模型 entry_path 未指向 IFC entry: {}", m.entry_path).into());
         }
     }
     for f in &payload.file_dev_entries {
@@ -141,18 +123,29 @@ fn validate_index_payload(payload: &GimIndexPayload) -> Result<(), NativeError> 
             || f.device_count > MAX_INDEX_NODES as i64
             || f.ifc_name.len() > 4096
             || f.ifc_file.len() > 4096
-            || f.source_design_file.as_ref().map(|v| v.len() > 4096).unwrap_or(false)
+            || f.source_design_file
+                .as_ref()
+                .map(|v| v.len() > 4096)
+                .unwrap_or(false)
             || f.device_cbm.len() > 4096
         {
             return Err("文件设备关系字段无效".to_string().into());
         }
     }
-    validate_substation_properties(&payload.fam_properties,&payload.dev_properties)?;
+    validate_substation_properties(&payload.fam_properties, &payload.dev_properties)?;
     Ok(())
 }
 
-fn validate_substation_properties(fam:&[FamPropertyPayload],dev:&[DevPropertyPayload])->Result<(),NativeError> {
-    if fam.len()>2_000_000 || dev.len()>2_000_000 {return Err(NativeError::new(NativeErrorCode::ResourceLimit,"属性数量超过安全上限"));}
+fn validate_substation_properties(
+    fam: &[FamPropertyPayload],
+    dev: &[DevPropertyPayload],
+) -> Result<(), NativeError> {
+    if fam.len() > 2_000_000 || dev.len() > 2_000_000 {
+        return Err(NativeError::new(
+            NativeErrorCode::ResourceLimit,
+            "属性数量超过安全上限",
+        ));
+    }
     for p in fam {
         validate_entry_path(&p.source_path)?;
         if p.section_name.len() > 4096
@@ -162,7 +155,8 @@ fn validate_substation_properties(fam:&[FamPropertyPayload],dev:&[DevPropertyPay
                 .as_ref()
                 .map(|v| v.len() > MAX_LINE_TEXT_BYTES)
                 .unwrap_or(false)
-            || p.sort_order < 0 || p.sort_order==i64::MAX
+            || p.sort_order < 0
+            || p.sort_order == i64::MAX
         {
             return Err("FAM 属性字段无效或过长".to_string().into());
         }
@@ -180,8 +174,17 @@ fn validate_substation_properties(fam:&[FamPropertyPayload],dev:&[DevPropertyPay
         }
     }
     for row in fam {
-        if row.source_line.map(|line|line<=0).unwrap_or(false) || row.raw_property_json.as_ref().map(|text|text.len()>MAX_LINE_TEXT_BYTES).unwrap_or(false) {
-            return Err(NativeError::new(NativeErrorCode::InvalidInput,"FAM 来源行号或原始属性长度无效"));
+        if row.source_line.map(|line| line <= 0).unwrap_or(false)
+            || row
+                .raw_property_json
+                .as_ref()
+                .map(|text| text.len() > MAX_LINE_TEXT_BYTES)
+                .unwrap_or(false)
+        {
+            return Err(NativeError::new(
+                NativeErrorCode::InvalidInput,
+                "FAM 来源行号或原始属性长度无效",
+            ));
         }
     }
     Ok(())
@@ -197,13 +200,25 @@ pub async fn save_gim_index(
 ) -> Result<(), NativeError> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app_handle.state::<DbState>();
-        let mut conn = state.0.lock().map_err(|e| format!("获取数据库锁失败: {}", e))?;
+        let mut conn = state
+            .0
+            .lock()
+            .map_err(|e| format!("获取数据库锁失败: {}", e))?;
         save_gim_index_connection(&mut conn, payload)
-    }).await.map_err(|e| NativeError::new(NativeErrorCode::Internal,format!("索引后台任务失败: {}", e)))?
+    })
+    .await
+    .map_err(|e| {
+        NativeError::new(
+            NativeErrorCode::Internal,
+            format!("索引后台任务失败: {}", e),
+        )
+    })?
 }
 
-pub(super) fn save_gim_index_connection(conn: &mut Connection, payload: GimIndexPayload) -> Result<(), NativeError> {
-
+pub(super) fn save_gim_index_connection(
+    conn: &mut Connection,
+    payload: GimIndexPayload,
+) -> Result<(), NativeError> {
     validate_index_payload(&payload)?;
 
     ensure_project_exists(&conn, payload.project_id)?;
@@ -338,32 +353,53 @@ pub(super) fn save_gim_index_connection(conn: &mut Connection, payload: GimIndex
 
 /// substation_ifc_model 表完整记录
 
-
 /// substation_cbm_node 表完整记录
-
 
 // Publication receipt belongs to the existing semantic domain. It detects
 // truncated/deleted index rows on the next open without depending on GLBs.
 fn substation_index_receipt(conn: &Connection, project_id: i64) -> Result<String, NativeError> {
     let _timing = ValidationSpan::new("receipt");
-    let sha: String = conn.query_row("SELECT sha256 FROM gim_project WHERE id=?1", params![project_id], |r| r.get(0))
+    let sha: String = conn
+        .query_row(
+            "SELECT sha256 FROM gim_project WHERE id=?1",
+            params![project_id],
+            |r| r.get(0),
+        )
         .map_err(|e| e.to_string())?;
     let mut counts = std::collections::BTreeMap::new();
-    for table in ["substation_gim_entry", "substation_cbm_node", "substation_ifc_model",
-        "substation_file_dev_entry", "substation_fam_property", "substation_dev_property",
-        "substation_dev_solid_model", "substation_dev_sub_device", "substation_phm_solid_model"] {
-        counts.insert(table, count_rows(conn,table,project_id)?);
+    for table in [
+        "substation_gim_entry",
+        "substation_cbm_node",
+        "substation_ifc_model",
+        "substation_file_dev_entry",
+        "substation_fam_property",
+        "substation_dev_property",
+        "substation_dev_solid_model",
+        "substation_dev_sub_device",
+        "substation_phm_solid_model",
+    ] {
+        counts.insert(table, count_rows(conn, table, project_id)?);
     }
     if counts["substation_cbm_node"] == 0 || counts["substation_gim_entry"] == 0 {
         return Err("拒绝发布不完整变电语义索引".to_string().into());
     }
-    serde_json::to_string(&serde_json::json!({"sha256":sha,"version":SUBSTATION_PARSER_VERSION,"counts":counts}))
-        .map_err(|e| e.to_string()).map_err(NativeError::from)
+    serde_json::to_string(
+        &serde_json::json!({"sha256":sha,"version":SUBSTATION_PARSER_VERSION,"counts":counts}),
+    )
+    .map_err(|e| e.to_string())
+    .map_err(NativeError::from)
 }
 
 pub(super) fn substation_index_receipt_matches(conn: &Connection, project_id: i64) -> bool {
-    let stored: Option<String> = conn.query_row("SELECT substation_index_receipt_json FROM gim_project WHERE id=?1",params![project_id],|r|r.get(0)).ok().flatten();
-    stored.is_some() && substation_index_receipt(conn,project_id).ok() == stored
+    let stored: Option<String> = conn
+        .query_row(
+            "SELECT substation_index_receipt_json FROM gim_project WHERE id=?1",
+            params![project_id],
+            |r| r.get(0),
+        )
+        .ok()
+        .flatten();
+    stored.is_some() && substation_index_receipt(conn, project_id).ok() == stored
 }
 
 /// Warm-open gate for the extracted-source completeness scan.
@@ -391,31 +427,60 @@ pub(super) fn substation_light_source_scan(
         && receipt_valid
 }
 
-pub(super) fn missing_substation_sources(conn: &Connection, app: &tauri::AppHandle, project_id: i64) -> Result<Vec<String>, NativeError> {
+pub(super) fn missing_substation_sources(
+    conn: &Connection,
+    app: &tauri::AppHandle,
+    project_id: i64,
+) -> Result<Vec<String>, NativeError> {
     let context = CacheValidationContext::for_project(app, project_id).ok();
     missing_substation_sources_with_context(conn, project_id, context.as_ref())
 }
 
-pub(super) fn missing_substation_sources_with_context(conn: &Connection, project_id: i64, context: Option<&CacheValidationContext>) -> Result<Vec<String>, NativeError> {
+pub(super) fn missing_substation_sources_with_context(
+    conn: &Connection,
+    project_id: i64,
+    context: Option<&CacheValidationContext>,
+) -> Result<Vec<String>, NativeError> {
     let _timing = ValidationSpan::new("source_scan_path_files");
     let mut stmt = conn.prepare("SELECT entry_path, local_cache_path, file_size FROM substation_gim_entry WHERE project_id=?1").map_err(|e|e.to_string())?;
-    let rows = stmt.query_map(params![project_id],|r|Ok((r.get::<_,String>(0)?,r.get::<_,Option<String>>(1)?,r.get::<_,i64>(2)?))).map_err(|e|e.to_string())?;
+    let rows = stmt
+        .query_map(params![project_id], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, Option<String>>(1)?,
+                r.get::<_, i64>(2)?,
+            ))
+        })
+        .map_err(|e| e.to_string())?;
     let mut missing = Vec::new();
     for row in rows {
-        let (entry, local, size) = row.map_err(|e|e.to_string())?;
+        let (entry, local, size) = row.map_err(|e| e.to_string())?;
         let ext = entry.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
-        if !matches!(ext.as_str(),"cbm"|"fam"|"dev"|"phm"|"mod"|"gl"|"stl"|"sch"|"std"|"sld") { continue; }
+        if !matches!(
+            ext.as_str(),
+            "cbm" | "fam" | "dev" | "phm" | "mod" | "gl" | "stl" | "sch" | "std" | "sld"
+        ) {
+            continue;
+        }
         let packed_ok = local.is_none()
             && size >= 0
             && context
                 .map(|c| substation_pack_contains(&c.canonical_root, &entry, size as u64))
                 .unwrap_or(false);
-        let valid = packed_ok || local.as_deref().map(|p| {
-            let path = std::path::Path::new(p);
-            context.map(|c| c.contains(project_id, &entry, path).unwrap_or(false)).unwrap_or(false)
-                && readable_source_of_size(path,size)
-        }).unwrap_or(false);
-        if !valid { missing.push(format!("{} (语义/原始几何源缓存不可读)",entry)); }
+        let valid = packed_ok
+            || local
+                .as_deref()
+                .map(|p| {
+                    let path = std::path::Path::new(p);
+                    context
+                        .map(|c| c.contains(project_id, &entry, path).unwrap_or(false))
+                        .unwrap_or(false)
+                        && readable_source_of_size(path, size)
+                })
+                .unwrap_or(false);
+        if !valid {
+            missing.push(format!("{} (语义/原始几何源缓存不可读)", entry));
+        }
     }
     Ok(missing)
 }
@@ -456,16 +521,13 @@ fn row_to_cbm_node(row: &rusqlite::Row<'_>) -> rusqlite::Result<CbmNodeRecord> {
 
 /// substation_gim_entry 表完整记录
 
-
 /// substation_file_dev_entry 表完整记录
-
 
 /// substation_fam_property 表完整记录
 
 /// substation_dev_property 表完整记录
 
 /// get_gim_index 返回结构
-
 
 fn row_to_gim_entry(row: &rusqlite::Row<'_>) -> rusqlite::Result<GimEntryRecord> {
     Ok(GimEntryRecord {
@@ -530,9 +592,13 @@ pub async fn get_gim_index(
 ) -> Result<GetGimIndexResult, NativeError> {
     crate::native_command::blocking("get_gim_index", move || {
         let state = app_handle.state::<DbState>();
-        let conn = state.0.lock().map_err(|e| format!("获取数据库锁失败: {}", e))?;
+        let conn = state
+            .0
+            .lock()
+            .map_err(|e| format!("获取数据库锁失败: {}", e))?;
         get_gim_index_connection(&conn, project_id, include_fam_properties.unwrap_or(true))
-    }).await
+    })
+    .await
 }
 
 const MAX_FAM_PATHS_PER_QUERY: usize = 128;
@@ -546,9 +612,18 @@ pub async fn get_gim_fam_properties(
 ) -> Result<Vec<FamPropertyRecord>, NativeError> {
     crate::native_command::blocking("get_gim_fam_properties", move || {
         let state = app_handle.state::<DbState>();
-        let conn = state.0.lock().map_err(|e| format!("获取数据库锁失败: {}", e))?;
-        get_gim_fam_properties_connection(&conn, project_id, source_sha256.as_deref(), &source_paths)
-    }).await
+        let conn = state
+            .0
+            .lock()
+            .map_err(|e| format!("获取数据库锁失败: {}", e))?;
+        get_gim_fam_properties_connection(
+            &conn,
+            project_id,
+            source_sha256.as_deref(),
+            &source_paths,
+        )
+    })
+    .await
 }
 
 fn get_gim_fam_properties_connection(
@@ -558,7 +633,10 @@ fn get_gim_fam_properties_connection(
     source_paths: &[String],
 ) -> Result<Vec<FamPropertyRecord>, NativeError> {
     if source_paths.len() > MAX_FAM_PATHS_PER_QUERY {
-        return Err(NativeError::new(NativeErrorCode::ResourceLimit, "FAM 查询路径数超过上限"));
+        return Err(NativeError::new(
+            NativeErrorCode::ResourceLimit,
+            "FAM 查询路径数超过上限",
+        ));
     }
     ensure_project_exists(conn, project_id)?;
     ensure_project_source_sha(conn, project_id, source_sha256)?;
@@ -572,8 +650,11 @@ fn get_gim_fam_properties_connection(
     let mut seen = std::collections::HashSet::new();
     for path in source_paths {
         validate_entry_path(path)?;
-        if !seen.insert(path) { continue }
-        let rows = stmt.query_map(params![project_id, path], row_to_fam_property)
+        if !seen.insert(path) {
+            continue;
+        }
+        let rows = stmt
+            .query_map(params![project_id, path], row_to_fam_property)
             .map_err(|e| format!("查询 FAM 来源属性失败: {}", e))?;
         for row in rows {
             result.push(row.map_err(|e| format!("读取 FAM 来源属性失败: {}", e))?);
@@ -675,7 +756,8 @@ pub(super) fn get_gim_index_connection(
             .query_map(params![project_id], row_to_fam_property)
             .map_err(|e| format!("查询 substation_fam_property 失败: {}", e))?;
         for r in rows {
-            fam_properties.push(r.map_err(|e| format!("读取 substation_fam_property 失败: {}", e))?);
+            fam_properties
+                .push(r.map_err(|e| format!("读取 substation_fam_property 失败: {}", e))?);
         }
     }
 
@@ -696,10 +778,13 @@ pub(super) fn get_gim_index_connection(
         dev_properties.push(r.map_err(|e| format!("读取 substation_dev_property 失败: {}", e))?);
     }
 
-    let capability_summary_json = conn.query_row(
-        "SELECT substation_capability_summary_json FROM gim_project WHERE id = ?1",
-        params![project_id], |row| row.get::<_, Option<String>>(0),
-    ).map_err(|e| format!("读取 capability summary 失败: {}", e))?;
+    let capability_summary_json = conn
+        .query_row(
+            "SELECT substation_capability_summary_json FROM gim_project WHERE id = ?1",
+            params![project_id],
+            |row| row.get::<_, Option<String>>(0),
+        )
+        .map_err(|e| format!("读取 capability summary 失败: {}", e))?;
     Ok(GetGimIndexResult {
         capability_summary_json,
         entries,
@@ -715,15 +800,11 @@ pub(super) fn get_gim_index_connection(
 
 /// DEV SOLIDMODEL 批量写入 payload
 
-
 /// DEV SUBDEVICE 批量写入 payload
-
 
 /// PHM SOLIDMODEL 批量写入 payload
 
-
 /// 几何引用链完整 payload（一次事务写入三张表）
-
 
 fn validate_geometry_refs_payload(payload: &GeometryRefsPayload) -> Result<(), NativeError> {
     ensure_cache_project_id(payload.project_id)?;
@@ -733,10 +814,7 @@ fn validate_geometry_refs_payload(payload: &GeometryRefsPayload) -> Result<(), N
         if !p.solid_model_path.to_ascii_lowercase().ends_with(".phm")
             && !p.solid_model_path.to_ascii_lowercase().ends_with(".dev")
         {
-            return Err(format!(
-                "DEV solid_model_path 类型无效: {}",
-                p.solid_model_path
-            ).into());
+            return Err(format!("DEV solid_model_path 类型无效: {}", p.solid_model_path).into());
         }
     }
     for p in &payload.dev_sub_devices {
@@ -750,11 +828,12 @@ fn validate_geometry_refs_payload(payload: &GeometryRefsPayload) -> Result<(), N
         validate_entry_path(&p.phm_path)?;
         validate_entry_path(&p.solid_model_path)?;
         let lower = p.solid_model_path.to_ascii_lowercase();
-        if !lower.ends_with(".mod") && !lower.ends_with(".gl") && !lower.ends_with(".stl") && !lower.ends_with(".phm") {
-            return Err(format!(
-                "PHM solid_model_path 类型无效: {}",
-                p.solid_model_path
-            ).into());
+        if !lower.ends_with(".mod")
+            && !lower.ends_with(".gl")
+            && !lower.ends_with(".stl")
+            && !lower.ends_with(".phm")
+        {
+            return Err(format!("PHM solid_model_path 类型无效: {}", p.solid_model_path).into());
         }
     }
     Ok(())
@@ -772,13 +851,25 @@ pub async fn save_geometry_refs(
 ) -> Result<(), NativeError> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app_handle.state::<DbState>();
-        let mut conn = state.0.lock().map_err(|e| format!("获取数据库锁失败: {}", e))?;
+        let mut conn = state
+            .0
+            .lock()
+            .map_err(|e| format!("获取数据库锁失败: {}", e))?;
         save_geometry_refs_connection(&mut conn, payload)
-    }).await.map_err(|e| NativeError::new(NativeErrorCode::Internal,format!("几何引用后台任务失败: {}", e)))?
+    })
+    .await
+    .map_err(|e| {
+        NativeError::new(
+            NativeErrorCode::Internal,
+            format!("几何引用后台任务失败: {}", e),
+        )
+    })?
 }
 
-pub(super) fn save_geometry_refs_connection(conn: &mut Connection, payload: GeometryRefsPayload) -> Result<(), NativeError> {
-
+pub(super) fn save_geometry_refs_connection(
+    conn: &mut Connection,
+    payload: GeometryRefsPayload,
+) -> Result<(), NativeError> {
     validate_geometry_refs_payload(&payload)?;
     ensure_project_exists(&conn, payload.project_id)?;
     ensure_project_source_sha(&conn, payload.project_id, payload.source_sha256.as_deref())?;
@@ -792,7 +883,7 @@ pub(super) fn save_geometry_refs_connection(conn: &mut Connection, payload: Geom
 
     // 几何引用链写入成功后才提交变电缓存 ready 状态；任何前置索引或
     // 引用链失败都保持 parser_version=NULL，下次打开会完整重建。
-    let receipt = substation_index_receipt(&tx,pid)?;
+    let receipt = substation_index_receipt(&tx, pid)?;
     tx.execute(
         "UPDATE gim_project SET parser_version = ?1, substation_parser_version = ?2, project_type = 'substation', updated_at_ms = ?3, substation_index_receipt_json = ?5 WHERE id = ?4",
         params![PARSER_VERSION, SUBSTATION_PARSER_VERSION, now, pid, receipt],
@@ -807,7 +898,6 @@ pub(super) fn save_geometry_refs_connection(conn: &mut Connection, payload: Geom
 pub use gim_native_core::PropertyWriteMode;
 
 /// 两阶段发布的第二阶段负载：几何引用 + FAM/DEV 属性。
-
 
 /// Tauri command：补写变电索引的几何引用与 FAM/DEV 属性。
 ///
@@ -829,7 +919,12 @@ pub async fn save_substation_semantic_rest(
         save_substation_semantic_rest_connection(&mut conn, payload)
     })
     .await
-    .map_err(|e| NativeError::new(NativeErrorCode::Internal,format!("索引补写后台任务失败: {}", e)))?
+    .map_err(|e| {
+        NativeError::new(
+            NativeErrorCode::Internal,
+            format!("索引补写后台任务失败: {}", e),
+        )
+    })?
 }
 
 fn save_substation_semantic_rest_connection(
@@ -840,12 +935,22 @@ fn save_substation_semantic_rest_connection(
         return Err("索引补写与引用链的工程标识不一致".to_string().into());
     }
     validate_geometry_refs_payload(&payload.refs)?;
-    validate_substation_properties(&payload.fam_properties,&payload.dev_properties)?;
-    if payload.properties_mode==PropertyWriteMode::Preserve && (!payload.fam_properties.is_empty() || !payload.dev_properties.is_empty()) {
-        return Err(NativeError::new(NativeErrorCode::InvalidInput,"preserve 属性模式不接受属性快照"));
+    validate_substation_properties(&payload.fam_properties, &payload.dev_properties)?;
+    if payload.properties_mode == PropertyWriteMode::Preserve
+        && (!payload.fam_properties.is_empty() || !payload.dev_properties.is_empty())
+    {
+        return Err(NativeError::new(
+            NativeErrorCode::InvalidInput,
+            "preserve 属性模式不接受属性快照",
+        ));
     }
-    if let (Some(outer),Some(inner))=(&payload.source_sha256,&payload.refs.source_sha256) {
-        if outer!=inner {return Err(NativeError::new(NativeErrorCode::SourceChanged,"属性补写与引用链的源身份不一致"));}
+    if let (Some(outer), Some(inner)) = (&payload.source_sha256, &payload.refs.source_sha256) {
+        if outer != inner {
+            return Err(NativeError::new(
+                NativeErrorCode::SourceChanged,
+                "属性补写与引用链的源身份不一致",
+            ));
+        }
     }
     ensure_project_exists(conn, payload.project_id)?;
     ensure_project_source_sha(
@@ -872,44 +977,48 @@ fn save_substation_semantic_rest_connection(
     let now = now_ms();
     let pid = payload.project_id;
     replace_geometry_refs(&tx, &payload.refs, now)?;
-    if payload.properties_mode==PropertyWriteMode::Replace {
-    for table in ["substation_fam_property", "substation_dev_property"] {
-        tx.execute(&format!("DELETE FROM {table} WHERE project_id=?1"), params![pid]).map_err(|e|e.to_string())?;
-    }
-    {
-        let mut stmt = tx
+    if payload.properties_mode == PropertyWriteMode::Replace {
+        for table in ["substation_fam_property", "substation_dev_property"] {
+            tx.execute(
+                &format!("DELETE FROM {table} WHERE project_id=?1"),
+                params![pid],
+            )
+            .map_err(|e| e.to_string())?;
+        }
+        {
+            let mut stmt = tx
             .prepare(
                 "INSERT INTO substation_fam_property (project_id, source_path, section_name, prop_key, prop_value, sort_order, created_at_ms, raw_property_json, source_line)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             )
             .map_err(|e| format!("预处理 substation_fam_property 失败: {}", e))?;
-        for fp in &payload.fam_properties {
-            stmt.execute(params![
-                pid,
-                fp.source_path,
-                fp.section_name,
-                fp.prop_key,
-                fp.prop_value,
-                fp.sort_order,
-                now,
-                fp.raw_property_json,
-                fp.source_line.unwrap_or(fp.sort_order + 1)
-            ])
-            .map_err(|e| format!("插入 substation_fam_property 失败: {}", e))?;
+            for fp in &payload.fam_properties {
+                stmt.execute(params![
+                    pid,
+                    fp.source_path,
+                    fp.section_name,
+                    fp.prop_key,
+                    fp.prop_value,
+                    fp.sort_order,
+                    now,
+                    fp.raw_property_json,
+                    fp.source_line.unwrap_or(fp.sort_order + 1)
+                ])
+                .map_err(|e| format!("插入 substation_fam_property 失败: {}", e))?;
+            }
         }
-    }
-    {
-        let mut stmt = tx
+        {
+            let mut stmt = tx
             .prepare(
                 "INSERT INTO substation_dev_property (project_id, dev_path, prop_key, prop_value, created_at_ms)
                  VALUES (?1, ?2, ?3, ?4, ?5)",
             )
             .map_err(|e| format!("预处理 substation_dev_property 失败: {}", e))?;
-        for dp in &payload.dev_properties {
-            stmt.execute(params![pid, dp.dev_path, dp.prop_key, dp.prop_value, now])
-                .map_err(|e| format!("插入 substation_dev_property 失败: {}", e))?;
+            for dp in &payload.dev_properties {
+                stmt.execute(params![pid, dp.dev_path, dp.prop_key, dp.prop_value, now])
+                    .map_err(|e| format!("插入 substation_dev_property 失败: {}", e))?;
+            }
         }
-    }
     }
     let receipt = substation_index_receipt(&tx, pid)?;
     tx.execute(
@@ -922,7 +1031,11 @@ fn save_substation_semantic_rest_connection(
     Ok(())
 }
 
-fn replace_geometry_refs(tx: &Connection, payload: &GeometryRefsPayload, now: u64) -> Result<(), NativeError> {
+fn replace_geometry_refs(
+    tx: &Connection,
+    payload: &GeometryRefsPayload,
+    now: u64,
+) -> Result<(), NativeError> {
     let pid = payload.project_id;
     // 1. 清空旧数据
     tx.execute(
@@ -1005,14 +1118,16 @@ fn replace_geometry_refs(tx: &Connection, payload: &GeometryRefsPayload, now: u6
 #[cfg(test)]
 mod property_publication_tests {
     use super::*;
-    fn connection()->Connection {
-        let conn=Connection::open_in_memory().unwrap();super::super::initialize_schema(&conn).unwrap();
+    fn connection() -> Connection {
+        let conn = Connection::open_in_memory().unwrap();
+        super::super::initialize_schema(&conn).unwrap();
         conn.execute("INSERT INTO gim_project(id,path,name,size,modified_ms,sha256,created_at_ms,updated_at_ms,last_opened_at_ms,substation_parser_version) VALUES(1,'fixture','fixture',0,0,'source-a',0,0,0,?1)",[SUBSTATION_PARSER_VERSION]).unwrap();
         conn.execute("INSERT INTO substation_gim_entry(project_id,entry_path,file_name,entry_type,file_size,created_at_ms) VALUES(1,'project.cbm','project.cbm','CBM',0,0)",[]).unwrap();
         conn.execute("INSERT INTO substation_cbm_node(project_id,node_key,path,name,sort_order,created_at_ms) VALUES(1,'project.cbm','project.cbm','project',0,0)",[]).unwrap();
-        conn.execute("INSERT INTO substation_fam_property(project_id,source_path,section_name,prop_key,prop_value,sort_order,created_at_ms,source_line) VALUES(1,'source.fam','design','name','original',0,0,1)",[]).unwrap();conn
+        conn.execute("INSERT INTO substation_fam_property(project_id,source_path,section_name,prop_key,prop_value,sort_order,created_at_ms,source_line) VALUES(1,'source.fam','design','name','original',0,0,1)",[]).unwrap();
+        conn
     }
-    fn payload(mode:&str)->serde_json::Value {
+    fn payload(mode: &str) -> serde_json::Value {
         serde_json::json!({"project_id":1,"source_sha256":"source-a","properties_mode":mode,
             "refs":{"project_id":1,"source_sha256":"source-a","dev_solid_models":[],"dev_sub_devices":[],"phm_solid_models":[]},"fam_properties":[],"dev_properties":[]})
     }
@@ -1031,39 +1146,118 @@ mod property_publication_tests {
         assert!(warm.fam_properties.is_empty());
         assert_eq!(warm.cbm_nodes.len(), full.cbm_nodes.len());
 
-        let paths = ["empty.fam".to_string(), "source.fam".to_string(), "source.fam".to_string()];
+        let paths = [
+            "empty.fam".to_string(),
+            "source.fam".to_string(),
+            "source.fam".to_string(),
+        ];
         let only = get_gim_fam_properties_connection(&conn, 1, Some("source-a"), &paths).unwrap();
-        assert_eq!(only.iter().map(|row| row.source_line).collect::<Vec<_>>(), vec![1, 2]);
-        assert_eq!(only[1].raw_property_json.as_deref(), Some("{\"value\":\"second\"}"));
         assert_eq!(
-            get_gim_fam_properties_connection(&conn, 1, Some("source-b"), &paths).unwrap_err().code,
+            only.iter().map(|row| row.source_line).collect::<Vec<_>>(),
+            vec![1, 2]
+        );
+        assert_eq!(
+            only[1].raw_property_json.as_deref(),
+            Some("{\"value\":\"second\"}")
+        );
+        assert_eq!(
+            get_gim_fam_properties_connection(&conn, 1, Some("source-b"), &paths)
+                .unwrap_err()
+                .code,
             NativeErrorCode::SourceChanged,
         );
     }
     #[test]
     fn property_publication_requires_explicit_empty_snapshot_semantics() {
-        let mut conn=connection();let mut implicit=payload("replace");implicit.as_object_mut().unwrap().remove("properties_mode");
+        let mut conn = connection();
+        let mut implicit = payload("replace");
+        implicit.as_object_mut().unwrap().remove("properties_mode");
         assert!(serde_json::from_value::<SubstationSemanticRestPayload>(implicit).is_err());
-        save_substation_semantic_rest_connection(&mut conn,serde_json::from_value(payload("preserve")).unwrap()).unwrap();
-        assert_eq!(conn.query_row("SELECT prop_value FROM substation_fam_property",[],|r|r.get::<_,String>(0)).unwrap(),"original");
-        assert_eq!(conn.query_row("SELECT substation_properties_complete FROM gim_project",[],|r|r.get::<_,i64>(0)).unwrap(),0);
-        save_substation_semantic_rest_connection(&mut conn,serde_json::from_value(payload("replace")).unwrap()).unwrap();
-        assert_eq!(conn.query_row("SELECT COUNT(*) FROM substation_fam_property",[],|r|r.get::<_,i64>(0)).unwrap(),0);
-        assert_eq!(conn.query_row("SELECT substation_properties_complete FROM gim_project",[],|r|r.get::<_,i64>(0)).unwrap(),1);
+        save_substation_semantic_rest_connection(
+            &mut conn,
+            serde_json::from_value(payload("preserve")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            conn.query_row("SELECT prop_value FROM substation_fam_property", [], |r| {
+                r.get::<_, String>(0)
+            })
+            .unwrap(),
+            "original"
+        );
+        assert_eq!(
+            conn.query_row(
+                "SELECT substation_properties_complete FROM gim_project",
+                [],
+                |r| r.get::<_, i64>(0)
+            )
+            .unwrap(),
+            0
+        );
+        save_substation_semantic_rest_connection(
+            &mut conn,
+            serde_json::from_value(payload("replace")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            conn.query_row("SELECT COUNT(*) FROM substation_fam_property", [], |r| r
+                .get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
+        assert_eq!(
+            conn.query_row(
+                "SELECT substation_properties_complete FROM gim_project",
+                [],
+                |r| r.get::<_, i64>(0)
+            )
+            .unwrap(),
+            1
+        );
     }
     #[test]
     fn invalid_properties_and_mixed_sources_leave_the_prior_snapshot_intact() {
-        let mut conn=connection();
-        for property in [serde_json::json!({"source_path":"../escape.fam","section_name":"s","prop_key":"k","sort_order":0,"prop_value":"v"}),
-                         serde_json::json!({"source_path":"valid.fam","section_name":"s","prop_key":"","sort_order":0,"prop_value":"v"}),
-                         serde_json::json!({"source_path":"valid.fam","section_name":"s","prop_key":"k","sort_order":-1,"prop_value":"v"}),
-                         serde_json::json!({"source_path":"valid.fam","section_name":"s","prop_key":"k","sort_order":0,"source_line":0,"prop_value":"v"})] {
-            let mut invalid=payload("replace");invalid["fam_properties"]=serde_json::json!([property]);
-            assert!(save_substation_semantic_rest_connection(&mut conn,serde_json::from_value(invalid).unwrap()).is_err());
+        let mut conn = connection();
+        for property in [
+            serde_json::json!({"source_path":"../escape.fam","section_name":"s","prop_key":"k","sort_order":0,"prop_value":"v"}),
+            serde_json::json!({"source_path":"valid.fam","section_name":"s","prop_key":"","sort_order":0,"prop_value":"v"}),
+            serde_json::json!({"source_path":"valid.fam","section_name":"s","prop_key":"k","sort_order":-1,"prop_value":"v"}),
+            serde_json::json!({"source_path":"valid.fam","section_name":"s","prop_key":"k","sort_order":0,"source_line":0,"prop_value":"v"}),
+        ] {
+            let mut invalid = payload("replace");
+            invalid["fam_properties"] = serde_json::json!([property]);
+            assert!(save_substation_semantic_rest_connection(
+                &mut conn,
+                serde_json::from_value(invalid).unwrap()
+            )
+            .is_err());
         }
-        let mut mixed=payload("replace");mixed["refs"]["source_sha256"]=serde_json::json!("another-source");
-        assert_eq!(save_substation_semantic_rest_connection(&mut conn,serde_json::from_value(mixed).unwrap()).unwrap_err().code,NativeErrorCode::SourceChanged);
-        assert_eq!(conn.query_row("SELECT prop_value FROM substation_fam_property",[],|r|r.get::<_,String>(0)).unwrap(),"original");
-        assert_eq!(conn.query_row("SELECT substation_properties_complete FROM gim_project",[],|r|r.get::<_,i64>(0)).unwrap(),0);
+        let mut mixed = payload("replace");
+        mixed["refs"]["source_sha256"] = serde_json::json!("another-source");
+        assert_eq!(
+            save_substation_semantic_rest_connection(
+                &mut conn,
+                serde_json::from_value(mixed).unwrap()
+            )
+            .unwrap_err()
+            .code,
+            NativeErrorCode::SourceChanged
+        );
+        assert_eq!(
+            conn.query_row("SELECT prop_value FROM substation_fam_property", [], |r| {
+                r.get::<_, String>(0)
+            })
+            .unwrap(),
+            "original"
+        );
+        assert_eq!(
+            conn.query_row(
+                "SELECT substation_properties_complete FROM gim_project",
+                [],
+                |r| r.get::<_, i64>(0)
+            )
+            .unwrap(),
+            0
+        );
     }
 }

@@ -12,6 +12,7 @@
 - [选择与可见性](#选择与可见性)
 - [缓存与失败](#缓存与失败)
 - [相关文档](#相关文档)
+- [空间索引的代码归属](#空间索引的代码归属)
 
 ## 文件发现与坐标锚点
 
@@ -102,6 +103,10 @@
 - IFC 浏览 LOD 是近似表示，不能用 `allIfcReady` 证明完整开洞几何或加工精度。
 - 大 IFC 单对象精化仍需打开完整源模型；局部实验耗时不等于任意对象即时可用。
 
+## 空间索引的代码归属
+
+`ifcSpatialParser.ts` 管理 Builder 和跨模型索引。STEP 两遍扫描与 IFC 关系提取位于 `ifcModelScan.ts`，单值解析位于 `ifcStepValues.ts`，单位及坐标变换位于 `ifcPlacement.ts`。CBM 放置分桶和来源引用索引归 `spatialAssetIndex.ts`。宿主与 Worker 共用的 DTO 在 `ifcSpatialTypes.ts`。
+
 ## 相关文档
 
 - [语义模型](../schema/semantic-model.md)
@@ -120,7 +125,3 @@
 区域目录沿用源坐标 Y-up 米制盒。索引收集器在已有几何流上按几何 ID 读取一次局部盒，通过 SDK 的仿射盒合并得到对象盒。区域查询与精确框选可以从此索引换算中立范围，命中时无需模型句柄。区域实例拾取保留源对象、部件序号与几何 ID，连接预览的分块沿用同一部件地址。Fragments 缓存负责远景显示，远景与连接预览记录实际 L0 质量。
 
 web-ifc 未返回三角面时保留求值状态。已确认源对象没有表示可记作空；有表示或缺少来源依据时记录为未知并保留浏览回退。
-
-## 空间索引的代码归属
-
-`ifcSpatialParser.ts` 管理 Builder 和跨模型索引。STEP 两遍扫描与 IFC 关系提取位于 `ifcModelScan.ts`，单值解析位于 `ifcStepValues.ts`，单位及坐标变换位于 `ifcPlacement.ts`。CBM 放置分桶和来源引用索引归 `spatialAssetIndex.ts`。宿主与 Worker 共用的 DTO 在 `ifcSpatialTypes.ts`。

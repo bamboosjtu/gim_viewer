@@ -1,0 +1,29 @@
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: monthly
+  - package-ecosystem: npm
+    directories:
+      - /desktop
+      - /app
+      - /packages/gim-sdk
+      - /packages/validate-core
+      - /packages/validate-cli
+    schedule:
+      interval: monthly
+    groups:
+      compatible:
+        update-types: [minor, patch]
+  - package-ecosystem: cargo
+    directories:
+      - /desktop/src-tauri
+      - /app/src-tauri
+      - /crates/gim-native-core
+      - /crates/gim-archive-reader
+    schedule:
+      interval: monthly
+    groups:
+      compatible:
+        update-types: [minor, patch]

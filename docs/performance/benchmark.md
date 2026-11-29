@@ -19,6 +19,7 @@ Benchmark 使用固定 WebView2 的原生 Release 应用，每次运行启动独
 - [比较与基线](#比较与基线)
 - [详细 Trace 与 Profile](#详细-trace-与-profile)
 - [相关文档](#相关文档)
+- [性能决策原则](#性能决策原则)
 
 ## 范围与证据边界
 
@@ -55,6 +56,10 @@ L0/L1 的逐文件 SHA 注册表与 L2 目录清单见[性能样本登记](../..
 Windows 也可在 `desktop/` 手动执行 `powershell -ExecutionPolicy Bypass -File .\run-bench-survey.ps1`：构建一次后依次运行变电、线路和通用设计批次，分别保存输出。已完成批次中的 FAIL、PARTIAL、INPUT_ERROR 或 INCONCLUSIVE 保留在报告中，不中断后续批次；构建失败、未正常完成或缺少完成凭据才报执行异常。全部执行后输出总体状态数量，以及按工程类型、变电电压等级和冷暖状态分组的时间最短/最长值。包装脚本退出 0 表示执行及汇总完成，不表示全部样本通过；直接调用 `bench batch` 的退出码契约保持下表定义。此脚本不进入远程 CI。脚本使用带 BOM 的 UTF-8，兼容 Windows PowerShell 5.1 的中文目录解析，修改时须保留该编码。
 
 该脚本三组批次显式使用 `--anonymize false`，公开通用设计标准方案号/文件名及已匿名的 `substation01–04`、`line01–06` 验证样本名，便于跨轮识别基准；工程 `.gim` 文件不随仓库发布。非匿名派生报告只保留文件名，源 SHA、源路径、原始 Profile 与批准记录仍留在私有目录。直接调用 CLI 的默认报告继续匿名。一次批次导出的 Profile、JSON 和 CSV 共用一组临时别名，阶段标签、Worker 堆采样状态和数值统计按受控契约保留，未知原因用省略代码表示，不能把公开派生结果用于 gate 或批准。
+
+内存列分别记录打开至产品结算的进程树峰值（`processPrivatePeakBytes`）和整次运行的峰值（`wholeRunPrivatePeakBytes`），单位为字节。缺少完整采样时两列留空。报告记录随构建冻结的应用版本和 CDP 实际返回的 WebView 版本。公开报告中的 DEV 内容摘要只用于同一导出内分组。
+
+`baselineEligible` 表示按冻结配置取得了规定轮数的可比较证据。`repetitionEvidence` 对单次冷暖对标记 `single-pair`，多轮标记 `replicated`。单轮批准记录保留轮数、策略 `single-round-reference` 及无法估计轮间波动的限制；复核范围和最终批准由开发者确定。`--approver` 是本地批准记录的署名。需要核验批准人身份时，应在有身份认证的发布评审中核对同一候选摘要和提交 SHA。
 
 每批次的 `exportId` 只用于把公开输出映射回本地私有结果，不是样本身份或授权凭据。复用同一输出路径时优先查当前 controller；完成后的重复恢复按 exportId 查询该批次，历史结果不覆盖当前结果。PARTIAL 的原因类别和计数单独导出，缺陷集合签名继续用别名保留分组差异；不能仅凭相同计数合并覆盖不同的样本。
 

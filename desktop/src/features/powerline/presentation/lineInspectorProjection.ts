@@ -2,7 +2,7 @@
 import type { GimGraphNode } from '@gim/powerline-core/gimGraphTypes.js';
 import { formatNumber, renderHNumPreview } from './lineTowerProjection.js';
 export { formatNumber } from './lineTowerProjection.js';
-import { escHtml } from '../../../shared/html.js';
+import { escapeHtml } from '../../../shared/html.js';
 import { getFileNameLower, normalizeGimPath } from '@gim/powerline-core/linePathNormalize.js';
 import {
   fileReferenceValue,
@@ -334,7 +334,7 @@ export function renderLineModSource(
   if (!entry.source) {
     const label = (entry.dependencyKind ?? 'mod').toUpperCase();
     return appendLineModSource(
-      `<div class="props-section"><div class="props-section-title">线路 ${label}</div><div class="props-note warning">${escHtml(entry.error || 'MOD 解析失败')}</div></div>`,
+      `<div class="props-section"><div class="props-section-title">线路 ${label}</div><div class="props-note warning">${escapeHtml(entry.error || 'MOD 解析失败')}</div></div>`,
       entry,
       options,
     );
@@ -381,7 +381,7 @@ export function renderLineModSource(
       const rows = visibleBolts
         .map(
           (item) =>
-            `<tr><td class="prop-key">${item.index}</td><td>${escHtml(item.spec || '—')}</td><td>${escHtml(formatNumber(item.length))} mm</td><td>${escHtml(item.restFields[0] || '—')}</td><td>${escHtml(String(item.position.code))}</td><td>${escHtml(formatNumber(item.position.x))} mm</td><td>${escHtml(formatNumber(item.position.y))} mm</td><td>${escHtml(formatNumber(item.position.z))} mm</td></tr>`,
+            `<tr><td class="prop-key">${item.index}</td><td>${escapeHtml(item.spec || '—')}</td><td>${escapeHtml(formatNumber(item.length))} mm</td><td>${escapeHtml(item.restFields[0] || '—')}</td><td>${escapeHtml(String(item.position.code))}</td><td>${escapeHtml(formatNumber(item.position.x))} mm</td><td>${escapeHtml(formatNumber(item.position.y))} mm</td><td>${escapeHtml(formatNumber(item.position.z))} mm</td></tr>`,
         )
         .join('');
       html += `<div class="props-section"><div class="props-section-title">螺栓明细（表格）</div><table class="props-table props-bolt-table"><thead><tr><th>序号</th><th>规格</th><th>长度</th><th>材质/等级</th><th>方位码</th><th>X</th><th>Y</th><th>Z</th></tr></thead><tbody>${rows}</tbody></table></div>`;
@@ -702,7 +702,7 @@ export function renderLineSourceRefs(
       includeTechnical: true,
     });
     if (group.length > visible.length) {
-      html += `<div class="props-note">${escHtml(label)} 其余 ${group.length - visible.length} 个来源未在此处展开，请选择更具体的业务对象继续查看。</div>`;
+      html += `<div class="props-note">${escapeHtml(label)} 其余 ${group.length - visible.length} 个来源未在此处展开，请选择更具体的业务对象继续查看。</div>`;
     }
   }
   return html;

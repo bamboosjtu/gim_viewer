@@ -1,7 +1,4 @@
-import {
-  IFC_DETAIL_MODE_KEY,
-  isIfcNearDetailEnabled,
-} from '../config/features.js';
+import { IFC_DETAIL_MODE_KEY, isIfcNearDetailEnabled } from '../config/features.js';
 /** Product LOD control; source identity is independent of representation. */
 export function setupIfcDetailModeControl(): void {
   const button = document.getElementById('btn-ifc-opening-policy');
@@ -13,10 +10,7 @@ export function setupIfcDetailModeControl(): void {
   };
   button.addEventListener('click', () => {
     try {
-      localStorage.setItem(
-        IFC_DETAIL_MODE_KEY,
-        isIfcNearDetailEnabled() ? 'far' : 'auto'
-      );
+      localStorage.setItem(IFC_DETAIL_MODE_KEY, isIfcNearDetailEnabled() ? 'far' : 'auto');
       refresh();
       window.dispatchEvent(new Event('gim-ifc-detail-mode'));
     } catch {

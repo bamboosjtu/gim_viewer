@@ -7,6 +7,3 @@ export function escapeHtml(s: string): string {
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 }
-
-/** 兼容既有调用方的短名称。 */
-export const escHtml = escapeHtml;

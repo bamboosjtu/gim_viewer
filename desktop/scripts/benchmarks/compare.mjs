@@ -471,10 +471,20 @@ export function approveBaseline(input, approver) {
   }
   const approval = {
     approver: approver.trim(),
+    ...(candidate.version === 'gim-batch-results-v1'
+      ? {
+          repetitionPolicy: candidate.repetitions === 1 ? 'single-round-reference' : 'replicated',
+          repetitionCount: candidate.repetitions,
+          ...(candidate.repetitions === 1
+            ? { limitation: 'One cold/warm pair per input; between-run variance unavailable' }
+            : {}),
+        }
+      : {}),
     at: new Date().toISOString(),
     candidateDigest: digest(candidate),
     performancePolicyVersion: PERFORMANCE_POLICY.version,
     decisionAuthority: 'explicit-human-approval',
+    identityVerification: 'local-declaration',
   };
   return { ...candidate, approval: { ...approval, approvalDigest: digest(approval) } };
 }

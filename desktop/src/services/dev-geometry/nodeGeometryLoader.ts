@@ -13,7 +13,7 @@ import {
   setGeometryDiagnostic,
 } from '../../gim/geometry/geometryDiagnostics.js';
 import { InvalidDevGeometryError } from '../../gim/geometry/sourceGeometryError.js';
-import { hasRenderableGeometry } from '../../viewer/geometryBounds.js';
+import { hasRenderableGeometry } from '../../geometry-compiler/geometryBounds.js';
 import { applyProjectSourceToViewer } from '../project/coordinateAlignmentService.js';
 import { getLoadedDevOccurrenceKind } from './devGlbTemplateRuntime.js';
 import { ensureGeometryLayer } from './modGeometryScene.js';
@@ -24,7 +24,7 @@ import type {
   DiscoveredModGeometry,
   DiscoveredStlGeometry,
 } from './modGeometryDiscovery.js';
-import type { XmlModGeometryDiagnostics } from '../../viewer/xmlModLoader.js';
+import type { XmlModGeometryDiagnostics } from '../../geometry-compiler/xmlModLoader.js';
 
 const pendingOccurrenceLoads = new WeakMap<AppState, Map<string, Promise<void>>>();
 
@@ -113,7 +113,8 @@ async function loadModOccurrences(
   rootPath: string,
   failures: Map<string, string>,
 ): Promise<void> {
-  const { applyPlacementTransformToSceneUnits } = await import('../../viewer/xmlModLoader.js');
+  const { applyPlacementTransformToSceneUnits } =
+    await import('../../geometry-compiler/xmlModLoader.js');
   const { prepareBrowserMod, placeBrowserMod } = await import('./rawModOccurrence.js');
   const sources = new Map<string, ReturnType<typeof prepareBrowserMod>>();
   const sourceVersion =
@@ -200,9 +201,9 @@ async function loadStlOccurrences(
 ): Promise<void> {
   if (!stls.length) return;
   const { compileGeometrySource, placeGeometrySource } = await import('@gim/gim-sdk/geometry');
-  const { geometryBatchToGroup } = await import('../../viewer/geometryBatch.js');
-  const { stlMaterial } = await import('../../viewer/stlLoader.js');
-  const { applyPhmColorOverride } = await import('../../viewer/xmlModGeometry.js');
+  const { geometryBatchToGroup } = await import('../../geometry-compiler/geometryBatch.js');
+  const { stlMaterial } = await import('../../geometry-compiler/stlLoader.js');
+  const { applyPhmColorOverride } = await import('../../geometry-compiler/xmlModGeometry.js');
   if (!current()) return;
   const sourceVersion = session.sourceSha256 ?? `session:${session.generation}`;
   for (const geo of stls) {
@@ -317,7 +318,8 @@ async function publishRawGeometryDiagnostic(
     }
     return;
   }
-  const { XML_MOD_GEOMETRY_DIAGNOSTICS_KEY } = await import('../../viewer/xmlModLoader.js');
+  const { XML_MOD_GEOMETRY_DIAGNOSTICS_KEY } =
+    await import('../../geometry-compiler/xmlModLoader.js');
   if (!current()) return;
   const groups = [
     ...mods.map((geo) => state.loadedXmlModGroups.get(geo.instanceKey)),

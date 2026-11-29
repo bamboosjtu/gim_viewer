@@ -13,15 +13,35 @@ export async function readIfcCoordinateAnchor(model: CoordinateModel): Promise<T
     pending = (async () => {
       if (!model.getCoordinates) return (await model.getCoordinationMatrix()).clone();
       const values = await model.getCoordinates();
-      if (values.length !== 9 || !values.every(Number.isFinite)) throw Error('Invalid IFC coordinates');
+      if (values.length !== 9 || !values.every(Number.isFinite))
+        throw Error('Invalid IFC coordinates');
       const [x, y, z, xx, xy, xz, yx, yy, yz] = values;
       const zDir = new THREE.Vector3(xx, xy, xz).cross(new THREE.Vector3(yx, yy, yz));
-      const matrix = new THREE.Matrix4().set(xx, yx, zDir.x, x, xy, yy, zDir.y, y, xz, yz, zDir.z, z, 0, 0, 0, 1);
+      const matrix = new THREE.Matrix4().set(
+        xx,
+        yx,
+        zDir.x,
+        x,
+        xy,
+        yy,
+        zDir.y,
+        y,
+        xz,
+        yz,
+        zDir.z,
+        z,
+        0,
+        0,
+        0,
+        1,
+      );
       if (Math.abs(matrix.determinant()) < 1e-12) throw Error('Singular IFC coordinate anchor');
       return matrix;
     })();
     anchors.set(model, pending);
-    void pending.catch(() => { if (anchors.get(model) === pending) anchors.delete(model); });
+    void pending.catch(() => {
+      if (anchors.get(model) === pending) anchors.delete(model);
+    });
   }
   return (await pending).clone();
 }

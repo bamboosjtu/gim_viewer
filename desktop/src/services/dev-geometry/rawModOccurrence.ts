@@ -10,12 +10,12 @@ import {
   type XmlModDocument,
 } from '../../gim/geometry/xmlModParser.js';
 import { projectXmlMod } from '../../gim/geometry/xmlModDocument.js';
-import { geometryBatchToGroup } from '../../viewer/geometryBatch.js';
-import { applyPhmColorOverride, colorToMaterial } from '../../viewer/xmlModGeometry.js';
+import { geometryBatchToGroup } from '../../geometry-compiler/geometryBatch.js';
+import { applyPhmColorOverride, colorToMaterial } from '../../geometry-compiler/xmlModGeometry.js';
 import {
   loadXmlModFromFiles,
   XML_MOD_GEOMETRY_DIAGNOSTICS_KEY,
-} from '../../viewer/xmlModLoader.js';
+} from '../../geometry-compiler/xmlModLoader.js';
 import type { DiscoveredModGeometry } from './modGeometryDiscovery.js';
 
 /** Raw inspection uses local SDK buffers for standard solids. Composite/compatibility documents keep their browser evaluator. */

@@ -16,7 +16,7 @@ function fixture() {
     ...['engineering','gim','viewer','ui','services','app'].map(name=>`desktop/src/${name}`),
     ...['engineering','semantic','source','geometry','projection','adapters','shared'].map(name=>`packages/gim-sdk/src/${name}`),
     'desktop/scripts','desktop/node_modules'])mkdirSync(join(folder,dir),{recursive:true});
-  for(const layer of ['engineering','gim','viewer','ui','services','features','app','infrastructure','shared','utils','config','measurement'])
+  for(const layer of ['engineering','gim','viewer','ui','services','features','app','infrastructure','shared','utils','config','measurement','geometry-compiler'])
     files('desktop/src/'+layer+'/fixture/unit.ts','export {};');
   for(const layer of ['engineering','semantic','source','geometry','projection','adapters','shared','parser'])
     files('packages/gim-sdk/src/'+layer+'/fixture.ts','export {};');
@@ -305,4 +305,13 @@ test('rejects unknown desktop layers and inline type imports across protected la
  files('desktop/src/newLayer/model.ts','export {};');
  files('desktop/src/gim/wrong.ts',"export type Forbidden=import('../ui/render.js').Result;");
  const result=run();assert.equal(result.status,1);assert.match(result.stderr,/unregistered source layer/);assert.match(result.stderr,/forbidden import.*ui/);
+});
+
+test('geometry compilers cannot grow rendering entry points and SDK facades cannot gain behavior', () => {
+ const {files,run}=fixture();
+ files('desktop/src/geometry-compiler/compiler.ts',"import {WebGLRenderer} from 'three';export const make=()=>new WebGLRenderer();");
+ files('desktop/src/engineering/catalogLabels.ts','export const label = () => 1;');
+ const result=run();assert.equal(result.status,1);
+ assert.match(result.stderr,/geometry compilation cannot initialize a renderer/);
+ assert.match(result.stderr,/SDK facades only forward exports/);
 });

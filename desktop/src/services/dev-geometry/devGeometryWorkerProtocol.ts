@@ -1,6 +1,6 @@
 import type { GeometryFailureKind } from '../../gim/geometry/sourceGeometryError.js';
 import type { TraceContext } from '../../measurement/core.js';
-import type { DeviceLod } from '../../viewer/xmlModGeometry.js';
+import type { DeviceLod } from '../../geometry-compiler/xmlModGeometry.js';
 import type { DevSourceBounds } from './devSpatialCatalog.js';
 import type { DevGlbSerializationResult } from './glbCacheService.js';
 import type { DiscoveredGeometries } from './modGeometryDiscovery.js';

@@ -133,6 +133,7 @@ const metrics = [
   'settledMs',
   'writeDrainMs',
   'processPrivatePeakBytes',
+  'wholeRunPrivatePeakBytes',
   ...geometryTrackTimingKeys,
 ];
 export function summarize(rows) {
@@ -226,6 +227,8 @@ export function writeBatchReports(out, state, options = {}) {
     'partialFailedOccurrences',
     'partialFailedSources',
     'partialUnresolvedReferences',
+    'appVersion',
+    'webviewVersion',
     ...metrics,
     ...Object.keys(geometryTrackSources),
     'cacheWriteBytes',

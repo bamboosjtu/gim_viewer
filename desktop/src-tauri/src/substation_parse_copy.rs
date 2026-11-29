@@ -1,17 +1,13 @@
 //! Optional cold-parse acceleration copy. Independent extracted files remain authoritative.
-pub use gim_native_core::{CopyReceipt, ParseCopyEntry as Entry};
-use gim_native_core::NativeError;
-use tauri::Manager;
 use crate::db::{cache_file_path, ensure_project_exists, DbState};
+use gim_native_core::NativeError;
+pub use gim_native_core::{CopyReceipt, ParseCopyEntry as Entry};
 use sha2::{Digest, Sha256};
 use std::{io::Write, path::Path};
+use tauri::Manager;
 
 pub const COPY_PATH: &str = "_substation-parse-copy.bin";
 pub const MAX_COPY_BYTES: usize = 16 * 1024 * 1024;
-
-
-
-
 
 #[derive(Default)]
 pub struct ParseCopy {
@@ -94,5 +90,6 @@ pub async fn read_substation_parse_copy(
             return Err("parse copy changed while reading".into());
         }
         Ok(tauri::ipc::Response::new(bytes))
-    }).await
+    })
+    .await
 }

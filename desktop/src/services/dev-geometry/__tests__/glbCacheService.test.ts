@@ -5,7 +5,7 @@ import { serializeDevToGlbDetailed, parseDevGlbAsset, analyzeDevCompilation, bui
 import type { DiscoveredGeometries, DiscoveredModGeometry } from '../modGeometryDiscovery.js';
 import { collectDeviceGroups } from '../../selection/nodeGeometrySelection.js';
 import { AppState } from '../../../app/state.js';
-import { invalidGeometryExtent, invalidGeometryBounds } from '../../../viewer/geometryBounds.js';
+import { invalidGeometryExtent, invalidGeometryBounds } from '../../../geometry-compiler/geometryBounds.js';
 import { DevGlbTemplate } from '../devGlbTemplateRuntime.js';
 
 function file(text: string, name: string): File {

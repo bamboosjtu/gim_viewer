@@ -1,18 +1,16 @@
 //! Project identity registration, source guards and project records.
 
+use super::cache_paths::ensure_cache_project_id;
+use super::{now_ms, DbState};
 pub use gim_native_core::{FileInfoInput, GimProjectRecord};
 use gim_native_core::{NativeError, NativeErrorCode};
 use rusqlite::{params, Connection, OptionalExtension};
-use std::path::Path;
 use std::io::Write;
-use super::cache_paths::{ensure_cache_project_id};
-use super::{DbState, now_ms};
+use std::path::Path;
 
 /// GIM 文件元信息（从前端传入，需 Deserialize）
 
-
 /// 数据库中的完整项目记录
-
 
 pub(crate) fn ensure_project_exists(conn: &Connection, project_id: i64) -> Result<(), NativeError> {
     ensure_cache_project_id(project_id)?;
@@ -38,10 +36,21 @@ pub(crate) fn ensure_project_exists(conn: &Connection, project_id: i64) -> Resul
 ///   不删除旧索引表数据；save_gim_index / save_line_gim_graph 会覆盖旧索引。
 /// - 若三者完全一致：仅更新访问时间，不碰 parser_version / project_type。
 #[tauri::command]
-pub async fn upsert_gim_project(app: tauri::AppHandle, info: FileInfoInput) -> Result<GimProjectRecord, NativeError> {
+pub async fn upsert_gim_project(
+    app: tauri::AppHandle,
+    info: FileInfoInput,
+) -> Result<GimProjectRecord, NativeError> {
     use tauri::Manager;
-    tauri::async_runtime::spawn_blocking(move || upsert_gim_project_inner(&app.state::<DbState>(), info))
-        .await.map_err(|e| NativeError::new(NativeErrorCode::Internal,format!("项目登记任务失败: {}", e)))?
+    tauri::async_runtime::spawn_blocking(move || {
+        upsert_gim_project_inner(&app.state::<DbState>(), info)
+    })
+    .await
+    .map_err(|e| {
+        NativeError::new(
+            NativeErrorCode::Internal,
+            format!("项目登记任务失败: {}", e),
+        )
+    })?
 }
 
 pub(super) fn upsert_gim_project_inner(
@@ -69,11 +78,14 @@ pub(super) fn upsert_gim_project_inner(
     let now = now_ms();
 
     // Current records always use the canonical identity computed above.
-    let existing: Option<(i64, u64, u64, String)> = conn.query_row(
-        "SELECT id, size, modified_ms, sha256 FROM gim_project WHERE path = ?1 LIMIT 1",
-        params![path_identity],
-        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
-    ).optional().map_err(|e| format!("查询项目记录失败: {}", e))?;
+    let existing: Option<(i64, u64, u64, String)> = conn
+        .query_row(
+            "SELECT id, size, modified_ms, sha256 FROM gim_project WHERE path = ?1 LIMIT 1",
+            params![path_identity],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+        )
+        .optional()
+        .map_err(|e| format!("查询项目记录失败: {}", e))?;
     let check_ms = started.elapsed().as_millis();
     let mut source_event = None;
 
@@ -114,15 +126,24 @@ pub(super) fn upsert_gim_project_inner(
     // inherit a closed/broken output handle; println! would panic and poison it.
     drop(conn);
     let mut stdout = std::io::stdout().lock();
-    write_project_diagnostic(&mut stdout, format_args!(
-        "[GIM project check] canonical_ms={} lock_ms={} total_ms={}",
-        canonical_ms, lock_ms, check_ms));
+    write_project_diagnostic(
+        &mut stdout,
+        format_args!(
+            "[GIM project check] canonical_ms={} lock_ms={} total_ms={}",
+            canonical_ms, lock_ms, check_ms
+        ),
+    );
     if let Some(event) = source_event {
         write_project_diagnostic(&mut stdout, format_args!("[GIM project source] {}", event));
     }
-    write_project_diagnostic(&mut stdout, format_args!(
-        "[GIM project result] total_ms={:.3} success={}",
-        started.elapsed().as_secs_f64()*1000.0, result.is_ok()));
+    write_project_diagnostic(
+        &mut stdout,
+        format_args!(
+            "[GIM project result] total_ms={:.3} success={}",
+            started.elapsed().as_secs_f64() * 1000.0,
+            result.is_ok()
+        ),
+    );
     result
 }
 
@@ -180,7 +201,10 @@ pub(super) fn ensure_project_source_sha(
         )
         .map_err(|e| format!("读取项目源 SHA-256 失败: {}", e))?;
     if actual != expected {
-        return Err(NativeError::new(NativeErrorCode::SourceChanged,"项目源 GIM 已变化，拒绝提交旧缓存"));
+        return Err(NativeError::new(
+            NativeErrorCode::SourceChanged,
+            "项目源 GIM 已变化，拒绝提交旧缓存",
+        ));
     }
     Ok(())
 }

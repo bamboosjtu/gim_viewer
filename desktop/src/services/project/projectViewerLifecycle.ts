@@ -78,8 +78,8 @@ async function disposeGeometryLayers(
     disposeOwnedXmlModMaterials,
     disposeSharedXmlModMaterials,
     disposeSharedXmlModGeometries,
-  } = await import('../../viewer/xmlModLoader.js');
-  const { disposeStlGroup } = await import('../../viewer/stlLoader.js');
+  } = await import('../../geometry-compiler/xmlModLoader.js');
+  const { disposeStlGroup } = await import('../../geometry-compiler/stlLoader.js');
   const {
     disposeDevGlbTemplatePool,
     DEV_GLB_TEMPLATE_PLACEMENT_USER_DATA_KEY,

@@ -17,7 +17,7 @@ import {
   type DevGeometryCompilePlan,
   type DevGlbSerializationResult,
 } from './glbCacheService.js';
-import type { DeviceLod } from '../../viewer/xmlModGeometry.js';
+import type { DeviceLod } from '../../geometry-compiler/xmlModGeometry.js';
 import type { DevSourceBounds } from './devSpatialCatalog.js';
 import {
   isDevGeometryMessage,

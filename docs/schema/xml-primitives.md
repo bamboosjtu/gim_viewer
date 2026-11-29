@@ -2,7 +2,7 @@
 
 本文只回答一个问题：当前 parser 认到的 primitive，在浏览视图中变成了什么。字段解释来自
 [xmlModParser](../../desktop/src/gim/geometry/xmlModParser.ts)，几何生成来自
-[xmlModGeometry](../../desktop/src/viewer/xmlModGeometry.ts)，类型契约见
+[xmlModGeometry](../../desktop/src/geometry-compiler/xmlModGeometry.ts)，类型契约见
 [ir.ts](../../packages/gim-primitives/src/geometry/ir.ts)。它不是 GIM/IFC 格式标准；解析成功不等于精确重建，也不等于源形状、尺寸或安装关系已被验证。
 
 文件 grammar、Entity 字段回退、Boolean 求值规则和状态计数的完整说明见 [substation-mod](substation-mod.md)；矩阵、单位与颜色契约见 [geometry-model](geometry-model.md)。本文只补充 primitive 粒度的字段映射、LOD 与上限。
@@ -20,6 +20,7 @@
 - [分段、上限与超限行为](#分段上限与超限行为)
 - [源码入口与验证边界](#源码入口与验证边界)
 - [相关文档](#相关文档)
+- [逐项能力与证据](#逐项能力与证据)
 
 ## 公共约定
 
@@ -100,7 +101,7 @@ Desktop 首先解释标准字段。工程列主序下的归档相对路径 `MOD/
 
 ## 源码入口与验证边界
 
-字段、编译和范围查询见 [Geometry SDK](../../packages/gim-sdk/src/geometry/geometry.ts)。[Desktop 适配](../../desktop/src/gim/geometry/xmlModDocument.ts) 负责来源路由，[Viewer](../../desktop/src/viewer/xmlModGeometry.ts) 负责渲染对象和组合求值。真实样本、合成不变量及尚待核证的标准分支分别验收。
+字段、编译和范围查询见 [Geometry SDK](../../packages/gim-sdk/src/geometry/geometry.ts)。[Desktop 适配](../../desktop/src/gim/geometry/xmlModDocument.ts) 负责来源路由，[Viewer](../../desktop/src/geometry-compiler/xmlModGeometry.ts) 负责渲染对象和组合求值。真实样本、合成不变量及尚待核证的标准分支分别验收。
 
 ## 逐项能力与证据
 

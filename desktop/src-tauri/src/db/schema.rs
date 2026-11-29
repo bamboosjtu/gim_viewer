@@ -282,28 +282,57 @@ fn create_schema(conn: &Connection) -> Result<(), NativeError> {
 
 /// Unreleased physical schema. Remove the development database after structural changes.
 pub(super) fn initialize_schema(conn: &Connection) -> Result<(), NativeError> {
-    let version:i64=conn.pragma_query_value(None,"user_version",|row|row.get(0)).map_err(|e|NativeError::from(e.to_string()))?;
+    let version: i64 = conn
+        .pragma_query_value(None, "user_version", |row| row.get(0))
+        .map_err(|e| NativeError::from(e.to_string()))?;
     let populated:bool=conn.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%')",[],|row|row.get(0)).map_err(|e|NativeError::from(e.to_string()))?;
-    if version!=i64::from(gim_native_core::DATABASE_SCHEMA_VERSION) && (version!=0 || populated) {
-        return Err(NativeError::new(gim_native_core::NativeErrorCode::SchemaUnsupported,
-            format!("不支持的数据库 schema 版本 {version}，当前固定为 v1；请删除旧开发数据库后重建")));
+    if version != i64::from(gim_native_core::DATABASE_SCHEMA_VERSION) && (version != 0 || populated)
+    {
+        return Err(NativeError::new(
+            gim_native_core::NativeErrorCode::SchemaUnsupported,
+            format!(
+                "不支持的数据库 schema 版本 {version}，当前固定为 v1；请删除旧开发数据库后重建"
+            ),
+        ));
     }
-    let tx=conn.unchecked_transaction().map_err(|e|NativeError::from(e.to_string()))?;
+    let tx = conn
+        .unchecked_transaction()
+        .map_err(|e| NativeError::from(e.to_string()))?;
     create_schema(&tx)?;
-    tx.pragma_update(None,"user_version",gim_native_core::DATABASE_SCHEMA_VERSION).map_err(|e|NativeError::from(e.to_string()))?;
-    tx.commit().map_err(|e|NativeError::from(e.to_string()))
+    tx.pragma_update(
+        None,
+        "user_version",
+        gim_native_core::DATABASE_SCHEMA_VERSION,
+    )
+    .map_err(|e| NativeError::from(e.to_string()))?;
+    tx.commit().map_err(|e| NativeError::from(e.to_string()))
 }
 
 pub(super) const PER_PROJECT_TABLES: &[&str] = &[
-    "substation_gim_entry", "substation_cbm_node", "substation_ifc_model",
-    "substation_file_dev_entry", "substation_fam_property", "substation_dev_property",
-    "substation_dev_solid_model", "substation_dev_sub_device", "substation_phm_solid_model",
-    "powerline_cbm_node", "powerline_cbm_child", "powerline_cbm_ref", "powerline_file_stat",
-    "powerline_fam_property", "powerline_dev_property", "powerline_cache_session",
+    "substation_gim_entry",
+    "substation_cbm_node",
+    "substation_ifc_model",
+    "substation_file_dev_entry",
+    "substation_fam_property",
+    "substation_dev_property",
+    "substation_dev_solid_model",
+    "substation_dev_sub_device",
+    "substation_phm_solid_model",
+    "powerline_cbm_node",
+    "powerline_cbm_child",
+    "powerline_cbm_ref",
+    "powerline_file_stat",
+    "powerline_fam_property",
+    "powerline_dev_property",
+    "powerline_cache_session",
 ];
 pub(super) fn clear_project_tables(conn: &Connection, project_id: i64) -> Result<(), NativeError> {
     for table in PER_PROJECT_TABLES {
-        conn.execute(&format!("DELETE FROM {table} WHERE project_id=?1"), [project_id]).map_err(|e|e.to_string())?;
+        conn.execute(
+            &format!("DELETE FROM {table} WHERE project_id=?1"),
+            [project_id],
+        )
+        .map_err(|e| e.to_string())?;
     }
     Ok(())
 }

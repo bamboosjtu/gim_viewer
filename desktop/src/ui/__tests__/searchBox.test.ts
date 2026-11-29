@@ -33,7 +33,7 @@ describe('renderSearchBox', () => {
   }
 
   function rows(): HTMLElement[] {
-    return Array.from(host.querySelectorAll('div[style*="cursor"]'));
+    return Array.from(host.querySelectorAll('[role="option"]'));
   }
 
   it('初始不显示下拉', () => {

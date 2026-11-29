@@ -16,7 +16,7 @@ import {
   resolveWireLanes,
 } from '@gim/powerline-core';
 import type { GimGraphNode } from '@gim/powerline-core/gimGraphTypes.js';
-import type { LineModRuntimeEntry } from '../presentation/lineModSourcePort.js';
+import type { LineModRuntimeEntry } from './lineModSourcePort.js';
 
 function survey(value: string | undefined) {
   const fields = value?.split(',');

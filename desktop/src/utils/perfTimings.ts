@@ -541,6 +541,7 @@ export function perfRecordTaskPhase(
     typeof bytes === 'number' && Number.isFinite(bytes) && bytes >= 0 ? bytes : undefined;
   total.bytes += safeBytes ?? 0;
   taskPhaseTotals.set(key, total);
+  if (!detailedTaskTrace && durationMs < 50 && status !== 'failed') return;
   const sample: TaskPhaseSample = {
     ...identity,
     phase,

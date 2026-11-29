@@ -13,7 +13,7 @@ import {
   geometryDiagnosticSummary,
   getGeometryDiagnostic,
 } from '../../gim/geometry/geometryDiagnostics.js';
-import { hasRenderableGeometry } from '../../viewer/geometryBounds.js';
+import { hasRenderableGeometry } from '../../geometry-compiler/geometryBounds.js';
 import { perfMarkProductMoment } from '../../utils/perfTimings.js';
 import { resolveGeometryLoadNode } from '../dev-geometry/nodeGeometrySources.js';
 import { selectionMessage } from './nodeSelectionFeedback.js';

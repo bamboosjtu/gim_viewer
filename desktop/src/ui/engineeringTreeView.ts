@@ -228,7 +228,7 @@ export function renderEngineeringTree(state: AppState): void {
   const feedback = document.createElement('span');
   feedback.id = 'engineering-tree-feedback';
   feedback.setAttribute('role', 'status');
-  feedback.style.cssText = 'flex-basis:100%;font-size:11px;color:var(--text-3)';
+  feedback.classList.add('engineering-tree-feedback');
   const message = (text: string) => {
     if (state.projectGeneration === generationForExport) {
       const target = cbmTreePanel.querySelector<HTMLElement>('#engineering-tree-feedback');
@@ -242,8 +242,7 @@ export function renderEngineeringTree(state: AppState): void {
     button.textContent = copy ? '复制 JSON' : '导出 JSON';
     button.setAttribute('aria-label', copy ? '复制当前模型树为 JSON' : '导出当前模型树为 JSON');
     button.disabled = !data;
-    button.style.cssText =
-      'padding:3px 7px;font-size:12px;background:var(--surface-2);color:var(--text-1);border:1px solid var(--border);border-radius:4px';
+    button.classList.add('engineering-tree-export');
     button.addEventListener('click', () => {
       if (!data) return;
       button.disabled = true;

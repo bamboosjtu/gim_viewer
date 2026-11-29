@@ -164,7 +164,7 @@ const linePresentationReads = new Set(
   ].map((name) => `features/powerline/presentation/${name}`),
 );
 // This optional UI export consumes read-only graph and map projections.
-linePresentationReads.add('features/powerline/presentation/lineModelDialog.js');
+
 linePresentationReads.add('features/powerline/diagnostics/lineCatenaryAuditExportService.js');
 // Views may use explicit presentation selectors/formatters, never parsers or business classifiers.
 const uiPresentationValues = new Map([
@@ -236,6 +236,7 @@ const adapterSemanticPorts = new Map([
   ['semantic/recognition/neutralAssemblyResolver', new Set(['completeNeutralAssemblies'])],
 ]);
 const desktopLayers = [
+  'geometry-compiler',
   'engineering',
   'gim',
   'viewer',
@@ -821,6 +822,17 @@ let typeEdges = 0,
   dynamicEdges = 0;
 for (const path of all) {
   const ast = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true);
+  const facade = relative(root, path).split(sep).join('/');
+  if (
+    /^(?:engineering|gim\/engineering)\/[^/]+\.ts$/.test(facade) &&
+    !ast.statements.every(
+      (statement) =>
+        ts.isExportDeclaration(statement) ||
+        (ts.isImportDeclaration(statement) && erasedImport(statement)),
+    )
+  ) {
+    failures.push(facade + ': SDK facades only forward exports');
+  }
   const scan = (node) => {
     const dynamic =
       ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword;
@@ -872,6 +884,18 @@ for (const path of all) {
     ts.forEachChild(node, scan);
   };
   scan(ast);
+  const localPath = relative(root, path).split(sep).join('/');
+  if (localPath.startsWith('geometry-compiler/')) {
+    for (const target of graph.get(path) ?? []) {
+      const destination = relative(root, target).split(sep)[0];
+      if (['app', 'services', 'ui', 'viewer', 'features', 'infrastructure'].includes(destination))
+        failures.push(localPath + ': geometry compiler cannot depend on ' + destination);
+    }
+    if (/\b(?:WebGLRenderer|WebGPURenderer|OrbitControls|EffectComposer)\b/.test(ast.text))
+      failures.push(
+        localPath + ': geometry compilation cannot initialize a renderer or camera controls',
+      );
+  }
 }
 for (const entry of [
   'main.ts',

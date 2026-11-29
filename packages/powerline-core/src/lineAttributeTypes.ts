@@ -13,7 +13,7 @@
 import type {
   LineFamPropertyRecord,
   LineDevPropertyRecord,
-} from './attributeRecords.js';
+} from "./attributeRecords.js";
 
 /** 线路属性查找索引（供 M3-4 地图数据提取使用） */
 export interface LineAttributeIndex {

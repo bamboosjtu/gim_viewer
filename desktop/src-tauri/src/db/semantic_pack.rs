@@ -1,25 +1,18 @@
 //! Bounded line/substation source packs and their binary indexes.
 
+use super::cache_paths::{
+    cache_project_root_for_batch, reject_link, validate_entry_path, CacheWriteTiming,
+};
+use super::cache_protocol::{encode_batch_cache_response, BatchCacheFileResult};
+use super::projects::ensure_project_exists;
+use super::DbState;
 use gim_native_core::{NativeError, NativeErrorCode};
 use std::collections::{HashMap, HashSet};
 use std::fs as stdfs;
-use std::path::{Path, PathBuf};
 use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 use tauri::Manager;
-use super::cache_paths::{
-    CacheWriteTiming,
-    cache_project_root_for_batch,
-    reject_link,
-    validate_entry_path,
-};
-use super::cache_protocol::{
-    BatchCacheFileResult,
-
-    encode_batch_cache_response,
-};
-use super::projects::{ensure_project_exists};
-use super::{DbState};
 
 /// 线路首屏语义文本的连续磁盘包。原生解压时，CBM/DEV/FAM/PHM 以及小型
 /// MOD 不再各自落盘；它们被追加到一个连续文件，随后由一次 IPC 读取给
@@ -189,7 +182,7 @@ impl LineSemanticPackWriter {
         // One entry previously performed five tiny Win32 writes. Keep the
         // identical wire format and explicit error-checked flush, but coalesce
         // those writes into bounded blocks before committing the staging dir.
-        let mut index_file=std::io::BufWriter::with_capacity(64*1024,index_file);
+        let mut index_file = std::io::BufWriter::with_capacity(64 * 1024, index_file);
         index_file
             .write_all(LINE_SEMANTIC_INDEX_MAGIC)
             .map_err(|e| format!("写入{} pack 索引失败: {}", self.label, e))?;
@@ -210,10 +203,16 @@ impl LineSemanticPackWriter {
                 .and_then(|_| index_file.write_all(path))
                 .and_then(|_| index_file.write_all(&entry.offset.to_le_bytes()))
                 .and_then(|_| index_file.write_all(&entry.size.to_le_bytes()))
-                .and_then(|_| index_file.write_all(&[
-                    if entry.packed { LINE_SEMANTIC_INDEX_FLAG_PACKED } else { 0 },
-                ]))
-                .map_err(|e| format!("写入{} pack 索引项失败: {} — {}", self.label, entry.path, e))?;
+                .and_then(|_| {
+                    index_file.write_all(&[if entry.packed {
+                        LINE_SEMANTIC_INDEX_FLAG_PACKED
+                    } else {
+                        0
+                    }])
+                })
+                .map_err(|e| {
+                    format!("写入{} pack 索引项失败: {} — {}", self.label, entry.path, e)
+                })?;
         }
         index_file
             .flush()
@@ -235,8 +234,7 @@ pub(super) fn read_pack_index(
 ) -> Result<HashMap<String, LineSemanticPackEntry>, NativeError> {
     let index_path = root.join(index_file);
     reject_link(&index_path, label)?;
-    let bytes = stdfs::read(&index_path)
-        .map_err(|e| format!("读取{label}索引失败: {e}"))?;
+    let bytes = stdfs::read(&index_path).map_err(|e| format!("读取{label}索引失败: {e}"))?;
     if bytes.len() < LINE_SEMANTIC_INDEX_HEADER
         || &bytes[..4] != LINE_SEMANTIC_INDEX_MAGIC
         || bytes[4] != LINE_SEMANTIC_INDEX_VERSION
@@ -279,7 +277,9 @@ pub(super) fn read_pack_index(
         offset = entry_size_end;
         let flags = bytes[offset];
         offset += 1;
-        if flags & !LINE_SEMANTIC_INDEX_FLAG_PACKED != 0 { return Err("pack index flags invalid".to_string().into()); }
+        if flags & !LINE_SEMANTIC_INDEX_FLAG_PACKED != 0 {
+            return Err("pack index flags invalid".to_string().into());
+        }
         let packed = flags & LINE_SEMANTIC_INDEX_FLAG_PACKED != 0;
         let entry = LineSemanticPackEntry {
             path: path.clone(),
@@ -298,7 +298,10 @@ pub(super) fn read_pack_index(
     Ok(result)
 }
 
-pub(super) fn semantic_error(code: NativeErrorCode, message: impl std::fmt::Display) -> NativeError {
+pub(super) fn semantic_error(
+    code: NativeErrorCode,
+    message: impl std::fmt::Display,
+) -> NativeError {
     NativeError::new(code, message.to_string())
 }
 
@@ -366,10 +369,7 @@ fn validate_line_semantic_pack_ranges(
         if pair[1].0 < pair[0].1 {
             return Err(semantic_error(
                 NativeErrorCode::IndexInvalid,
-                format!(
-                    "线路语义 pack 条目区间重叠: {} / {}",
-                    pair[0].2, pair[1].2
-                ),
+                format!("线路语义 pack 条目区间重叠: {} / {}", pair[0].2, pair[1].2),
             ));
         }
         if pair[1].0 > pair[0].1 {
@@ -423,7 +423,10 @@ fn cache_file_path_from_root(root: &Path, entry_path: &str) -> Result<PathBuf, N
         .map_err(|e| semantic_error(NativeErrorCode::PackInvalid, e))?;
     let full = root.join(relative);
     if !full.starts_with(root) {
-        return Err(semantic_error(NativeErrorCode::PackInvalid, "线路语义 pack metadata 路径越界"));
+        return Err(semantic_error(
+            NativeErrorCode::PackInvalid,
+            "线路语义 pack metadata 路径越界",
+        ));
     }
     reject_link(&full, "线路语义 pack metadata 文件")
         .map_err(|e| semantic_error(NativeErrorCode::PackInvalid, e))?;
@@ -445,9 +448,7 @@ pub(super) fn read_line_semantic_pack_files(
     // valid line pack must contain at least the project CBM (case-insensitive;
     // The index may additionally contain metadata-only geometry entries).
     let has_packed_cbm = index.values().any(|entry| {
-        entry.packed
-            && entry.size > 0
-            && normalize_cache_lookup_path(&entry.path).ends_with(".cbm")
+        entry.packed && entry.size > 0 && normalize_cache_lookup_path(&entry.path).ends_with(".cbm")
     });
     if !has_packed_cbm {
         return Err(semantic_error(
@@ -474,17 +475,25 @@ pub(super) fn read_line_semantic_pack_files(
 }
 
 #[cfg(test)]
-pub(super) fn validate_line_semantic_pack_files(root: &Path, validate_metadata: bool) -> Result<(), NativeError> {
+pub(super) fn validate_line_semantic_pack_files(
+    root: &Path,
+    validate_metadata: bool,
+) -> Result<(), NativeError> {
     let _ = read_line_semantic_pack_files(root, validate_metadata)?;
     Ok(())
 }
 
 /// 从线路语义 pack 读取单个条目；供 DiskBackedFile 的普通 source/geometry
 /// 读取路径使用。按需只读取指定区间，不把整个 pack 复制到 JS。
-pub(super) fn read_line_semantic_pack_entry(root: &Path, entry_path: &str) -> Result<Option<Vec<u8>>, NativeError> {
+pub(super) fn read_line_semantic_pack_entry(
+    root: &Path,
+    entry_path: &str,
+) -> Result<Option<Vec<u8>>, NativeError> {
     let (index, _pack_len) = read_line_semantic_pack_files(root, false)?;
     let key = normalize_cache_lookup_path(entry_path);
-    let Some(entry) = index.get(&key) else { return Ok(None); };
+    let Some(entry) = index.get(&key) else {
+        return Ok(None);
+    };
     if !entry.packed {
         // 该路径是 metadata-only（通常为大 MOD/STL），不是 semantic
         // entry；调用方可以按普通独立文件路径继续读取。
@@ -501,31 +510,41 @@ pub(super) fn read_line_semantic_pack_entry(root: &Path, entry_path: &str) -> Re
             )
         })?
         .len();
-    let end = entry
-        .offset
-        .checked_add(entry.size)
-        .ok_or_else(|| semantic_error(NativeErrorCode::PackTruncated, "线路语义 pack 条目偏移溢出"))?;
+    let end = entry.offset.checked_add(entry.size).ok_or_else(|| {
+        semantic_error(NativeErrorCode::PackTruncated, "线路语义 pack 条目偏移溢出")
+    })?;
     if end > pack_len {
         return Err(semantic_error(
             NativeErrorCode::PackTruncated,
             format!("线路语义 pack 条目越界: {}", entry.path),
         ));
     }
-    let mut file = stdfs::File::open(&pack_path)
-        .map_err(|e| semantic_error(NativeErrorCode::PackInvalid, format!("打开线路语义 pack 失败: {}", e)))?;
+    let mut file = stdfs::File::open(&pack_path).map_err(|e| {
+        semantic_error(
+            NativeErrorCode::PackInvalid,
+            format!("打开线路语义 pack 失败: {}", e),
+        )
+    })?;
     use std::io::{Read, Seek, SeekFrom};
-    file.seek(SeekFrom::Start(entry.offset))
-        .map_err(|e| semantic_error(NativeErrorCode::PackInvalid, format!("定位线路语义 pack 失败: {}", e)))?;
-    let size = usize::try_from(entry.size)
-        .map_err(|_| semantic_error(NativeErrorCode::PackTruncated, "线路语义 pack 条目大小超过平台限制"))?;
+    file.seek(SeekFrom::Start(entry.offset)).map_err(|e| {
+        semantic_error(
+            NativeErrorCode::PackInvalid,
+            format!("定位线路语义 pack 失败: {}", e),
+        )
+    })?;
+    let size = usize::try_from(entry.size).map_err(|_| {
+        semantic_error(
+            NativeErrorCode::PackTruncated,
+            "线路语义 pack 条目大小超过平台限制",
+        )
+    })?;
     let mut data = vec![0u8; size];
-    file.read_exact(&mut data)
-        .map_err(|e| {
-            semantic_error(
-                NativeErrorCode::PackTruncated,
-                format!("读取线路语义 pack 条目失败: {}", e),
-            )
-        })?;
+    file.read_exact(&mut data).map_err(|e| {
+        semantic_error(
+            NativeErrorCode::PackTruncated,
+            format!("读取线路语义 pack 条目失败: {}", e),
+        )
+    })?;
     Ok(Some(data))
 }
 
@@ -547,12 +566,11 @@ pub(super) fn substation_pack_index(
     root: &Path,
 ) -> Result<std::sync::Arc<HashMap<String, LineSemanticPackEntry>>, NativeError> {
     let index_path = root.join(SUBSTATION_PACK_INDEX_FILE);
-    let meta = stdfs::metadata(&index_path)
-        .map_err(|e| format!("读取变电源 pack 索引失败: {e}"))?;
+    let meta =
+        stdfs::metadata(&index_path).map_err(|e| format!("读取变电源 pack 索引失败: {e}"))?;
     let len = meta.len();
     let modified = meta.modified().ok();
-    let cache = SUBSTATION_PACK_INDEX_CACHE
-        .get_or_init(|| std::sync::Mutex::new(HashMap::new()));
+    let cache = SUBSTATION_PACK_INDEX_CACHE.get_or_init(|| std::sync::Mutex::new(HashMap::new()));
     if let Ok(guard) = cache.lock() {
         if let Some(entry) = guard.get(&index_path) {
             if entry.len == len && entry.modified == modified {
@@ -568,7 +586,11 @@ pub(super) fn substation_pack_index(
     if let Ok(mut guard) = cache.lock() {
         guard.insert(
             index_path,
-            CachedSubstationPackIndex { modified, len, index: index.clone() },
+            CachedSubstationPackIndex {
+                modified,
+                len,
+                index: index.clone(),
+            },
         );
     }
     Ok(index)
@@ -621,7 +643,9 @@ pub(super) fn read_substation_pack_entry(root: &Path, entry_path: &str) -> Optio
 
 /// 缓存校验用：条目是否存在于 pack 且声明的原始大小一致（不解码数据）。
 pub(super) fn substation_pack_contains(root: &Path, entry_path: &str, size: u64) -> bool {
-    let Ok(index) = substation_pack_index(root) else { return false };
+    let Ok(index) = substation_pack_index(root) else {
+        return false;
+    };
     match index.get(&normalize_cache_lookup_path(entry_path)) {
         Some(entry) => entry.packed && entry.size == size,
         None => false,
@@ -641,7 +665,6 @@ pub async fn read_line_semantic_pack(
 ) -> Result<tauri::ipc::Response, NativeError> {
     let total_started = Instant::now();
     crate::native_command::blocking("read_line_semantic_pack", move || {
-
         {
             let conn = app_handle.state::<DbState>();
             let guard = conn
@@ -659,8 +682,8 @@ pub async fn read_line_semantic_pack(
         // 只打开一次 pack，并按索引区间读取请求项；不要把整个 pack 复制到
         // Rust 堆再切片。正常请求按 manifest 顺序到达，读取仍接近顺序 IO；
         // 即使请求顺序被调用方改变，也只产生 seek，不会增加 IPC 次数或峰值内存。
-        let mut pack_file = stdfs::File::open(&pack_path)
-            .map_err(|e| format!("打开线路语义 pack 失败: {}", e))?;
+        let mut pack_file =
+            stdfs::File::open(&pack_path).map_err(|e| format!("打开线路语义 pack 失败: {}", e))?;
 
         let mut results = Vec::with_capacity(entry_paths.len());
         let mut total_bytes: u64 = 0;
@@ -674,34 +697,45 @@ pub async fn read_line_semantic_pack(
                 .and_then(|_| index.get(&normalize_cache_lookup_path(requested_path)));
             resolve_ms += resolve_started.elapsed().as_secs_f64() * 1000.0;
             let bytes = if let Some(entry) = resolved.filter(|entry| entry.packed) {
-                let end = entry
-                    .offset
-                    .checked_add(entry.size)
-                    .ok_or_else(|| {
-                        semantic_error(
-                            NativeErrorCode::PackTruncated,
-                            format!("线路语义 pack 条目偏移溢出: {}", requested_path),
-                        )
-                    })?;
+                let end = entry.offset.checked_add(entry.size).ok_or_else(|| {
+                    semantic_error(
+                        NativeErrorCode::PackTruncated,
+                        format!("线路语义 pack 条目偏移溢出: {}", requested_path),
+                    )
+                })?;
                 if end > pack_len {
                     return Err(semantic_error(
                         NativeErrorCode::PackTruncated,
                         format!("线路语义 pack 条目越界: {}", requested_path),
                     ));
                 }
-                let start = usize::try_from(entry.offset)
-                    .map_err(|_| semantic_error(NativeErrorCode::PackTruncated, "线路语义 pack 条目偏移超过平台限制"))?;
-                let end = usize::try_from(end)
-                    .map_err(|_| semantic_error(NativeErrorCode::PackTruncated, "线路语义 pack 条目末端超过平台限制"))?;
+                let start = usize::try_from(entry.offset).map_err(|_| {
+                    semantic_error(
+                        NativeErrorCode::PackTruncated,
+                        "线路语义 pack 条目偏移超过平台限制",
+                    )
+                })?;
+                let end = usize::try_from(end).map_err(|_| {
+                    semantic_error(
+                        NativeErrorCode::PackTruncated,
+                        "线路语义 pack 条目末端超过平台限制",
+                    )
+                })?;
                 let mut data = vec![0u8; end - start];
                 use std::io::{Read, Seek, SeekFrom};
                 let read_started = Instant::now();
-                pack_file
-                    .seek(SeekFrom::Start(entry.offset))
-                    .map_err(|e| semantic_error(NativeErrorCode::PackInvalid, format!("定位线路语义 pack 失败: {} — {}", requested_path, e)))?;
-                pack_file
-                    .read_exact(&mut data)
-                    .map_err(|e| semantic_error(NativeErrorCode::PackTruncated, format!("读取线路语义 pack 条目失败: {} — {}", requested_path, e)))?;
+                pack_file.seek(SeekFrom::Start(entry.offset)).map_err(|e| {
+                    semantic_error(
+                        NativeErrorCode::PackInvalid,
+                        format!("定位线路语义 pack 失败: {} — {}", requested_path, e),
+                    )
+                })?;
+                pack_file.read_exact(&mut data).map_err(|e| {
+                    semantic_error(
+                        NativeErrorCode::PackTruncated,
+                        format!("读取线路语义 pack 条目失败: {} — {}", requested_path, e),
+                    )
+                })?;
                 read_ms += read_started.elapsed().as_secs_f64() * 1000.0;
                 hit_count = hit_count.saturating_add(1);
                 total_bytes = total_bytes
@@ -728,7 +762,8 @@ pub async fn read_line_semantic_pack(
             total_started,
         )?;
         Ok(tauri::ipc::Response::new(out))
-    }).await
+    })
+    .await
 }
 
 /// semantic pack full-read 的二进制 envelope。
@@ -746,8 +781,7 @@ const LINE_SEMANTIC_FULL_HEADER: usize = 61;
 
 const LINE_SEMANTIC_FULL_FLAG_PACKED: u8 = 0x01;
 
-const MAX_LINE_SEMANTIC_FULL_RESPONSE_BYTES: u64 =
-    MAX_LINE_SEMANTIC_PACK_BYTES + 64 * 1024 * 1024;
+const MAX_LINE_SEMANTIC_FULL_RESPONSE_BYTES: u64 = MAX_LINE_SEMANTIC_PACK_BYTES + 64 * 1024 * 1024;
 
 fn encode_line_semantic_pack_full_header(
     count: u32,
@@ -785,7 +819,6 @@ pub async fn read_line_semantic_pack_all(
 ) -> Result<tauri::ipc::Response, NativeError> {
     let total_started = Instant::now();
     crate::native_command::blocking("read_line_semantic_pack_all", move || {
-
         {
             let conn = app_handle.state::<DbState>();
             let guard = conn
@@ -807,36 +840,59 @@ pub async fn read_line_semantic_pack_all(
         let mut entries: Vec<LineSemanticPackEntry> = index.into_values().collect();
         // HashMap 只用于大小写不敏感查找；full-read 使用稳定排序，避免不同
         // Rust 进程的随机 hash seed 改变 Worker 输入/导航顺序。
-        entries.sort_by(|a, b| normalize_cache_lookup_path(&a.path).cmp(&normalize_cache_lookup_path(&b.path)));
-        let count = u32::try_from(entries.len())
-            .map_err(|_| semantic_error(NativeErrorCode::IndexInvalid, "线路语义 pack 条目数溢出"))?;
+        entries.sort_by(|a, b| {
+            normalize_cache_lookup_path(&a.path).cmp(&normalize_cache_lookup_path(&b.path))
+        });
+        let count = u32::try_from(entries.len()).map_err(|_| {
+            semantic_error(NativeErrorCode::IndexInvalid, "线路语义 pack 条目数溢出")
+        })?;
         let packed_count = entries.iter().filter(|entry| entry.packed).count();
-        let packed_count = u32::try_from(packed_count)
-            .map_err(|_| semantic_error(NativeErrorCode::IndexInvalid, "线路语义 pack packed 条目数溢出"))?;
+        let packed_count = u32::try_from(packed_count).map_err(|_| {
+            semantic_error(
+                NativeErrorCode::IndexInvalid,
+                "线路语义 pack packed 条目数溢出",
+            )
+        })?;
         let packed_bytes = entries
             .iter()
             .filter(|entry| entry.packed)
             .try_fold(0u64, |sum, entry| sum.checked_add(entry.size))
-            .ok_or_else(|| semantic_error(NativeErrorCode::PackTruncated, "线路语义 pack 总大小溢出"))?;
-        let response_overhead = entries.iter().try_fold(0u64, |sum, entry| {
-            let path_len = u64::try_from(entry.path.as_bytes().len()).ok()?;
-            sum.checked_add(4 + path_len + 1 + 8 + 8)
-        }).ok_or_else(|| semantic_error(NativeErrorCode::IndexInvalid, "线路语义 pack 响应大小溢出"))?;
+            .ok_or_else(|| {
+                semantic_error(NativeErrorCode::PackTruncated, "线路语义 pack 总大小溢出")
+            })?;
+        let response_overhead = entries
+            .iter()
+            .try_fold(0u64, |sum, entry| {
+                let path_len = u64::try_from(entry.path.as_bytes().len()).ok()?;
+                sum.checked_add(4 + path_len + 1 + 8 + 8)
+            })
+            .ok_or_else(|| {
+                semantic_error(NativeErrorCode::IndexInvalid, "线路语义 pack 响应大小溢出")
+            })?;
         let expected_response = u64::try_from(LINE_SEMANTIC_FULL_HEADER)
             .ok()
             .and_then(|v| v.checked_add(response_overhead))
             .and_then(|v| v.checked_add(packed_bytes))
-            .ok_or_else(|| semantic_error(NativeErrorCode::PackInvalid, "线路语义 pack 响应大小溢出"))?;
+            .ok_or_else(|| {
+                semantic_error(NativeErrorCode::PackInvalid, "线路语义 pack 响应大小溢出")
+            })?;
         if expected_response > MAX_LINE_SEMANTIC_FULL_RESPONSE_BYTES {
             return Err(semantic_error(
                 NativeErrorCode::PackInvalid,
-                format!("线路语义 pack full response 超过安全上限（>{} bytes）", MAX_LINE_SEMANTIC_FULL_RESPONSE_BYTES),
+                format!(
+                    "线路语义 pack full response 超过安全上限（>{} bytes）",
+                    MAX_LINE_SEMANTIC_FULL_RESPONSE_BYTES
+                ),
             ));
         }
         let resolve_ms = resolve_started.elapsed().as_secs_f64() * 1000.0;
         let pack_path = root.join(LINE_SEMANTIC_PACK_FILE);
-        let mut pack_file = stdfs::File::open(&pack_path)
-            .map_err(|e| semantic_error(NativeErrorCode::PackInvalid, format!("打开线路语义 pack 失败: {}", e)))?;
+        let mut pack_file = stdfs::File::open(&pack_path).map_err(|e| {
+            semantic_error(
+                NativeErrorCode::PackInvalid,
+                format!("打开线路语义 pack 失败: {}", e),
+            )
+        })?;
         use std::io::{Read, Seek, SeekFrom};
         let mut out = encode_line_semantic_pack_full_header(
             count,
@@ -850,19 +906,33 @@ pub async fn read_line_semantic_pack_all(
         let mut encode_ms = 0.0_f64;
         for entry in entries {
             let path = entry.path.as_bytes();
-            let path_len = u32::try_from(path.len())
-                .map_err(|_| semantic_error(NativeErrorCode::IndexInvalid, format!("线路语义 pack 路径过长: {}", entry.path)))?;
+            let path_len = u32::try_from(path.len()).map_err(|_| {
+                semantic_error(
+                    NativeErrorCode::IndexInvalid,
+                    format!("线路语义 pack 路径过长: {}", entry.path),
+                )
+            })?;
             let data = if entry.packed {
-                let size = usize::try_from(entry.size)
-                    .map_err(|_| semantic_error(NativeErrorCode::PackTruncated, format!("线路语义 pack 条目大小超过平台限制: {}", entry.path)))?;
+                let size = usize::try_from(entry.size).map_err(|_| {
+                    semantic_error(
+                        NativeErrorCode::PackTruncated,
+                        format!("线路语义 pack 条目大小超过平台限制: {}", entry.path),
+                    )
+                })?;
                 let mut data = vec![0u8; size];
                 let read_started = Instant::now();
-                pack_file
-                    .seek(SeekFrom::Start(entry.offset))
-                    .map_err(|e| semantic_error(NativeErrorCode::PackInvalid, format!("定位线路语义 pack 失败: {} — {}", entry.path, e)))?;
-                pack_file
-                    .read_exact(&mut data)
-                    .map_err(|e| semantic_error(NativeErrorCode::PackTruncated, format!("读取线路语义 pack 条目失败: {} — {}", entry.path, e)))?;
+                pack_file.seek(SeekFrom::Start(entry.offset)).map_err(|e| {
+                    semantic_error(
+                        NativeErrorCode::PackInvalid,
+                        format!("定位线路语义 pack 失败: {} — {}", entry.path, e),
+                    )
+                })?;
+                pack_file.read_exact(&mut data).map_err(|e| {
+                    semantic_error(
+                        NativeErrorCode::PackTruncated,
+                        format!("读取线路语义 pack 条目失败: {} — {}", entry.path, e),
+                    )
+                })?;
                 read_ms += read_started.elapsed().as_secs_f64() * 1000.0;
                 Some(data)
             } else {
@@ -873,7 +943,11 @@ pub async fn read_line_semantic_pack_all(
             let encode_item_started = Instant::now();
             out.extend_from_slice(&path_len.to_le_bytes());
             out.extend_from_slice(path);
-            out.push(if entry.packed { LINE_SEMANTIC_FULL_FLAG_PACKED } else { 0 });
+            out.push(if entry.packed {
+                LINE_SEMANTIC_FULL_FLAG_PACKED
+            } else {
+                0
+            });
             out.extend_from_slice(&entry.size.to_le_bytes());
             if let Some(data) = data {
                 out.extend_from_slice(&(data.len() as u64).to_le_bytes());
@@ -884,7 +958,10 @@ pub async fn read_line_semantic_pack_all(
             encode_ms += encode_item_started.elapsed().as_secs_f64() * 1000.0;
             let response_bytes = u64::try_from(out.len()).unwrap_or(u64::MAX);
             if response_bytes > MAX_LINE_SEMANTIC_FULL_RESPONSE_BYTES {
-                return Err(semantic_error(NativeErrorCode::PackInvalid, "线路语义 pack full response 超过安全上限"));
+                return Err(semantic_error(
+                    NativeErrorCode::PackInvalid,
+                    "线路语义 pack full response 超过安全上限",
+                ));
             }
         }
         let total_ms = total_started.elapsed().as_secs_f64() * 1000.0;
@@ -893,5 +970,6 @@ pub async fn read_line_semantic_pack_all(
         out[41..49].copy_from_slice(&total_ms.to_le_bytes());
         let _ = pack_len;
         Ok(tauri::ipc::Response::new(out))
-    }).await
+    })
+    .await
 }

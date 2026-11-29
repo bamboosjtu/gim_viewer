@@ -7,9 +7,11 @@ on:
       - 'app/**'
       - 'packages/**'
       - 'tools/gim_element/*.json'
+      - 'tools/**/*.py'
+      - 'tools/**/*.spec'
       - 'crates/**'
       - 'contracts/**'
-      - 'scripts/with-workspace-temp.mjs'
+      - 'scripts/**'
       - '.gitignore'
       - '.gitattributes'
       - '.editorconfig'
@@ -27,9 +29,11 @@ on:
       - 'app/**'
       - 'packages/**'
       - 'tools/gim_element/*.json'
+      - 'tools/**/*.py'
+      - 'tools/**/*.spec'
       - 'crates/**'
       - 'contracts/**'
-      - 'scripts/with-workspace-temp.mjs'
+      - 'scripts/**'
       - '.gitignore'
       - '.gitattributes'
       - '.editorconfig'
@@ -234,6 +238,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo test --manifest-path ../app/src-tauri/Cargo.toml -p tauri-plugin-gim-import --locked
 
+      - name: Check standalone tool source and packaging boundaries
+        working-directory: .
+        run: python scripts/check-tool-boundaries.py
+
       - name: Run frontend unit tests with pure-layer coverage gates
         run: npm run test:coverage
 
@@ -242,7 +250,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: coverage
-          path: output/coverage/**/coverage-summary.json
+          path: |
+            output/coverage/**/coverage-summary.json
+            output/test-results/*.xml
           if-no-files-found: warn
 
       - name: Run SQLite integration tests
@@ -340,8 +350,15 @@ jobs:
             }
           } finally { $archive.Dispose() }
 
+          pwsh -NoProfile -File ./scripts/smoke-portable.ps1 -PackageDirectory $packageDir
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $manifest | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $PWD 'benchmark-build-manifest.json') -Encoding utf8
           Write-Host "Validated portable benchmark artifact: $($zip.Name)"
+
+      - name: Generate release dependency inventory
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: .
+        run: python scripts/release-inventory.py desktop output/release/desktop-sbom.json
 
       - name: Upload Windows portable benchmark artifact
         if: github.event_name == 'workflow_dispatch'
@@ -354,3 +371,4 @@ jobs:
             desktop/src-tauri/target/release/bundle/portable/*.zip
             desktop/src-tauri/target/release/bundle/portable/*.zip.sha256
             desktop/benchmark-build-manifest.json
+            output/release/desktop-sbom.json

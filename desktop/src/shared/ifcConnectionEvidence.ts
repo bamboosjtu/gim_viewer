@@ -26,9 +26,15 @@ export const CONNECTION_IFC_TYPES = new Set([
 // IFC file name is only a scheduling hint and must not classify geometry.
 const CONNECTION_PROXY_NAME = /导线|软导体|电缆|母线|cable|wire|conductor|busbar/i;
 
-export function isRegionalConnectionObject(object: { ifcType: string; name: string; role?: 'connection' }): boolean {
+export function isRegionalConnectionObject(object: {
+  ifcType: string;
+  name: string;
+  role?: 'connection';
+}): boolean {
   if (object.role === 'connection') return true;
   const type = String(object.ifcType).trim().toUpperCase();
-  return CONNECTION_IFC_TYPES.has(type)
-    || (type === 'IFCBUILDINGELEMENTPROXY' && CONNECTION_PROXY_NAME.test(object.name));
+  return (
+    CONNECTION_IFC_TYPES.has(type) ||
+    (type === 'IFCBUILDINGELEMENTPROXY' && CONNECTION_PROXY_NAME.test(object.name))
+  );
 }

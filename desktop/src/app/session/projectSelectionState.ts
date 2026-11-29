@@ -112,6 +112,11 @@ export class ProjectSelectionState implements ViewerSelectionState {
     this.host.selectionChanged?.();
     return request;
   }
+  setGeometry(request: SelectionRequest, geometry: SelectionGeometryState): boolean {
+    if (!this.isCurrentSelection(request)) return false;
+    this.selectionGeometry = geometry;
+    return true;
+  }
   isCurrentSelection(request: SelectionRequest): boolean {
     return (
       this.selectionRequest?.id === request.id &&

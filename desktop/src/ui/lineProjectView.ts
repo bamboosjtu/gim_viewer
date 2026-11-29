@@ -34,7 +34,7 @@ import { reportBackgroundError } from '../utils/backgroundErrors.js';
 import type { AppState } from '../app/state.js';
 import type { GimGraph, GimGraphNode } from '@gim/powerline-core/gimGraphTypes.js';
 import type { LineMapData, WireSegment } from '../gim/lineMapData.js';
-import { escHtml } from '../shared/html.js';
+import { escapeHtml } from '../shared/html.js';
 import {
   cbmTreePanel,
   fileDevPanel,
@@ -71,7 +71,7 @@ import {
   resetBasemapStatus,
 } from '../services/presentation/basemapStatusService.js';
 import type { BasemapStatus } from '../services/presentation/basemapStatusService.js';
-import { debugLog, debugWarn, logger } from '../utils/logger.js';
+import { debugLog, logger } from '../utils/logger.js';
 import { renderSearchBox } from './searchBox.js';
 import { setStatusRight } from './shell/statusBar.js';
 import { resolveLineNavigationTarget } from '../features/powerline/presentation/lineNavigationTargets.js';
@@ -79,7 +79,11 @@ import type {
   LineNavigationIndex,
   LineNavigationNode,
 } from '../features/powerline/presentation/lineNavigationProjection.js';
-import { renderLineNavigationTree, revealLineNavigationTarget } from './lineNavigationTreeView.js';
+import {
+  renderLineNavigationTree,
+  revealLineNavigationTarget,
+  selectNavigationRow,
+} from './lineNavigationTreeView.js';
 import type { LineNavigationTreeHandle } from './lineNavigationTreeView.js';
 import {
   renderPropertySection,
@@ -115,6 +119,29 @@ function basemapStatusFromMode(mode: LineBasemapMode): BasemapStatus {
 }
 
 /** 节点显示名称：classifyName 优先，回退 entityName，再回退文件名 */
+class LineViewResources {
+  closeLineModel: (() => void) | undefined;
+  currentLineState: AppState | null = null;
+  currentLineInspectorNode: GimGraphNode | null = null;
+  currentLineInspectorSourcePaths = new Set<string>();
+  mapCreationController: AbortController | null = null;
+  lineMapHandle: LineMapViewHandle | null = null;
+  lineNavigationHandle: LineNavigationTreeHandle | null = null;
+  lineSearchHandle: ReturnType<typeof renderSearchBox> | null = null;
+  lineMapData: LineMapData | null = null;
+  lineNavigationIndex: LineNavigationIndex | null = null;
+  currentLineCatenaryEnabled = ENABLE_CATENARY;
+  latestCatenaryAuditPayload: LineCatenaryAuditExportPayload | null = null;
+  latestCatenaryAuditContext: { graph: GimGraph; mapData: LineMapData } | null = null;
+  maplibreProbeHandle: LineMapBaseLayerHandle | null = null;
+  mapFrameObserver: ((map: LineMapEventTarget) => void) | undefined;
+  maplibreInteractionCleanup: Array<() => void> = [];
+  currentShowMessage: ((text: string) => void) | null = null;
+  basemapLayerContext: { layerPanel: HTMLElement; mapData: LineMapData } | null = null;
+  removeBasemapSettingsListener: (() => void) | null = null;
+}
+let view = new LineViewResources();
+
 function renderLineFileSummary(graph: GimGraph): void {
   fileDevPanel.innerHTML = '';
   const stats = graph.stats;
@@ -224,7 +251,6 @@ function renderMapStats(mapData: LineMapData): void {
   fileDevPanel.appendChild(wrap);
 }
 
-let closeLineModel: (() => void) | undefined;
 function attachLineModelButton(
   node: GimGraphNode,
   entries: LineModRuntimeEntry[],
@@ -244,21 +270,21 @@ function attachLineModelButton(
   button.textContent = '查看三维模型';
   propsDrawerBody.querySelector('.props-header')?.append(button);
   button.onclick = () => {
-    void import('../features/powerline/presentation/lineModelDialog.js')
+    void import('./lineModelDialog.js')
       .then(({ showLineModel }) => {
-        if (generation !== lineInspectorGeneration || currentLineState !== state) return;
-        closeLineModel?.();
+        if (generation !== lineInspectorGeneration || view.currentLineState !== state) return;
+        view.closeLineModel?.();
         const spacing = entries.some((e) => e.source && 'OUTSIDEDIAMETER' in e.source.records)
           ? lineBundleSpacing(buildLineAttributeIndex(state), node.refs.famFiles, node.path)
           : undefined;
-        closeLineModel = showLineModel(
+        view.closeLineModel = showLineModel(
           node,
           entries,
           state.captureProjectSession().sourceSha256 ?? String(state.projectGeneration),
           spacing,
         );
       })
-      .catch((e) => currentShowMessage?.(String(e)));
+      .catch((e) => view.currentShowMessage?.(String(e)));
   };
 }
 function showLineInspector(
@@ -266,7 +292,7 @@ function showLineInspector(
   buckets: { overview: string; params: string; relations: string; source: string },
   activeTab = 'overview',
 ): void {
-  renderInspectorTabs(`<div class="props-header">${escHtml(title)}</div>`, buckets, activeTab);
+  renderInspectorTabs(`<div class="props-header">${escapeHtml(title)}</div>`, buckets, activeTab);
   propsDrawer.classList.remove('collapsed');
 }
 
@@ -277,15 +303,12 @@ function activeInspectorTab(): string {
   );
 }
 
-let currentLineState: AppState | null = null;
 let lineInspectorGeneration = 0;
 
 /** 当前检查器对应的业务节点及其异步解析出的来源路径。 */
-let currentLineInspectorNode: GimGraphNode | null = null;
-let currentLineInspectorSourcePaths = new Set<string>();
 
 /** 销毁线路地图及 MapLibre 资源。 */
-let mapCreationController: AbortController | null = null;
+
 function setStationCanvasVisible(visible: boolean): void {
   if (!container) return;
   for (const canvas of container.querySelectorAll<HTMLCanvasElement>('canvas')) {
@@ -310,33 +333,33 @@ function removeStaleLineDom(): void {
   }
 }
 function destroyLineMapResources(): void {
-  mapFrameObserver = undefined;
-  mapCreationController?.abort();
-  mapCreationController = null;
+  view.mapFrameObserver = undefined;
+  view.mapCreationController?.abort();
+  view.mapCreationController = null;
   maplibreProbeGeneration++;
-  for (const fn of maplibreInteractionCleanup) {
+  for (const fn of view.maplibreInteractionCleanup) {
     try {
       fn();
     } catch {
       /* ignore */
     }
   }
-  maplibreInteractionCleanup = [];
-  if (lineMapHandle) {
+  view.maplibreInteractionCleanup = [];
+  if (view.lineMapHandle) {
     try {
-      lineMapHandle.destroy();
+      view.lineMapHandle.destroy();
     } catch (error) {
       logger.warn('[Cleanup] line map destroy failed:', error);
     }
-    lineMapHandle = null;
+    view.lineMapHandle = null;
   }
-  if (maplibreProbeHandle) {
+  if (view.maplibreProbeHandle) {
     try {
-      maplibreProbeHandle.destroy();
+      view.maplibreProbeHandle.destroy();
     } catch (error) {
       logger.warn('[Cleanup] MapLibre destroy failed:', error);
     }
-    maplibreProbeHandle = null;
+    view.maplibreProbeHandle = null;
   }
   removeStaleLineDom();
   setStationCanvasVisible(true);
@@ -344,19 +367,19 @@ function destroyLineMapResources(): void {
 
 /** 属性面板来源按钮的线路路由：定位到可见业务树节点，不把 GUID 路径写进正文。 */
 export function selectLineReportSource(sourcePath: string | undefined): boolean {
-  const graph = currentLineState?.currentGimGraph;
-  if (!sourcePath || !graph || !lineNavigationIndex) return false;
+  const graph = view.currentLineState?.currentGimGraph;
+  if (!sourcePath || !graph || !view.lineNavigationIndex) return false;
   const node = graph.nodesByPath.get(sourcePath);
   if (!node) return false;
-  const target = resolveLineNavigationTarget(lineNavigationIndex, node.path);
+  const target = resolveLineNavigationTarget(view.lineNavigationIndex, node.path);
   if (!target) return false;
-  const key = revealLineNavigationTarget(lineNavigationIndex, target.key);
+  const key = revealLineNavigationTarget(view.lineNavigationIndex, target.key);
   if (key) selectTreeRow(key);
   handleLineNavigationNode(target);
   return true;
 }
 export function handleLinePropertyReference(detail: PropertyReferenceDetail): boolean {
-  const state = currentLineState;
+  const state = view.currentLineState;
   const graph = state?.currentGimGraph;
   if (!state || state.currentProjectType !== 'transmission_line' || !graph) return false;
   let sourceNode: GimGraphNode | null = null;
@@ -384,31 +407,31 @@ export function handleLinePropertyReference(detail: PropertyReferenceDetail): bo
         ) || null;
     }
   }
-  if (!sourceNode || !lineNavigationIndex) {
+  if (!sourceNode || !view.lineNavigationIndex) {
     // MOD/PHM/STL 可能只在 DEV→PHM→几何链中出现，未作为 CBM 节点的
     // 直接 refs 持久化。它们的按钮是在当前检查器异步解析后生成的，
     // 因而可安全回到当前业务节点；仍要求路径命中当前检查器来源集合，
     // 避免旧面板按钮误跳到新节点。
     if (
-      currentLineInspectorNode &&
-      currentLineInspectorSourcePaths.size > 0 &&
-      Array.from(currentLineInspectorSourcePaths).some((path) =>
+      view.currentLineInspectorNode &&
+      view.currentLineInspectorSourcePaths.size > 0 &&
+      Array.from(view.currentLineInspectorSourcePaths).some((path) =>
         pathMatchesReference(path, detail.path),
       )
     ) {
-      sourceNode = currentLineInspectorNode;
+      sourceNode = view.currentLineInspectorNode;
     }
   }
-  if (!sourceNode || !lineNavigationIndex) {
-    currentShowMessage?.('该来源文件未映射到可见线路节点');
+  if (!sourceNode || !view.lineNavigationIndex) {
+    view.currentShowMessage?.('该来源文件未映射到可见线路节点');
     return true;
   }
-  const target = resolveLineNavigationTarget(lineNavigationIndex, sourceNode.path);
+  const target = resolveLineNavigationTarget(view.lineNavigationIndex, sourceNode.path);
   if (!target) {
-    currentShowMessage?.('该来源文件未映射到可见线路节点');
+    view.currentShowMessage?.('该来源文件未映射到可见线路节点');
     return true;
   }
-  const targetKey = revealLineNavigationTarget(lineNavigationIndex, target.key);
+  const targetKey = revealLineNavigationTarget(view.lineNavigationIndex, target.key);
   if (targetKey) selectTreeRow(targetKey);
   handleLineNavigationNode(target);
   return true;
@@ -417,12 +440,12 @@ export function handleLinePropertyReference(detail: PropertyReferenceDetail): bo
 /** 显示线路节点属性；MOD 解析异步补到“参数”页签，避免阻塞树交互。 */
 export function showLineNodeProperties(
   node: GimGraphNode,
-  state: AppState | null = currentLineState,
+  state: AppState | null = view.currentLineState,
   displayLabel?: string,
 ): void {
   const generation = ++lineInspectorGeneration;
-  currentLineInspectorNode = node;
-  currentLineInspectorSourcePaths = new Set([
+  view.currentLineInspectorNode = node;
+  view.currentLineInspectorSourcePaths = new Set([
     node.path,
     ...node.refs.cbmFiles,
     ...node.refs.devFiles,
@@ -439,26 +462,29 @@ export function showLineNodeProperties(
   if (!state) return;
   void loadLineModSourcesForNode(state, node)
     .then((entries) => {
-      if (generation !== lineInspectorGeneration || currentLineState !== state) return;
-      for (const entry of entries) currentLineInspectorSourcePaths.add(entry.path);
+      if (generation !== lineInspectorGeneration || view.currentLineState !== state) return;
+      for (const entry of entries) view.currentLineInspectorSourcePaths.add(entry.path);
       const buckets = buildLineNodeBuckets(node, buildLineAttributeIndex(state), entries);
       showLineInspector(title, buckets, activeInspectorTab());
       attachLineModelButton(node, entries, state, generation);
     })
     .catch((error) => {
-      if (generation !== lineInspectorGeneration || currentLineState !== state) return;
+      if (generation !== lineInspectorGeneration || view.currentLineState !== state) return;
       const buckets = buildLineNodeBuckets(node, buildLineAttributeIndex(state), []);
-      buckets.params += `<div class="props-note warning">读取线路 MOD 失败：${escHtml(error instanceof Error ? error.message : String(error))}</div>`;
+      buckets.params += `<div class="props-note warning">读取线路 MOD 失败：${escapeHtml(error instanceof Error ? error.message : String(error))}</div>`;
       showLineInspector(title, buckets, activeInspectorTab());
     });
 }
 
 /** 显示地图导线属性；保持同样的四页签结构和来源按钮约定。 */
-function showWireProperties(wire: WireSegment, state: AppState | null = currentLineState): void {
+function showWireProperties(
+  wire: WireSegment,
+  state: AppState | null = view.currentLineState,
+): void {
   const info: WireSemanticInfo = buildWireSemanticInfo({ wire });
   const node = wire.nodeRef;
-  currentLineInspectorNode = node;
-  currentLineInspectorSourcePaths = new Set([
+  view.currentLineInspectorNode = node;
+  view.currentLineInspectorSourcePaths = new Set([
     node.path,
     ...node.refs.cbmFiles,
     ...node.refs.devFiles,
@@ -518,8 +544,8 @@ function showWireProperties(wire: WireSegment, state: AppState | null = currentL
   if (state && node) {
     void loadLineModSourcesForNode(state, node)
       .then((entries) => {
-        if (generation !== lineInspectorGeneration || currentLineState !== state) return;
-        for (const entry of entries) currentLineInspectorSourcePaths.add(entry.path);
+        if (generation !== lineInspectorGeneration || view.currentLineState !== state) return;
+        for (const entry of entries) view.currentLineInspectorSourcePaths.add(entry.path);
         showLineInspector(
           nodeDisplayName(node),
           {
@@ -545,13 +571,13 @@ function showWireProperties(wire: WireSegment, state: AppState | null = currentL
  * 左侧选中的是该 WIRE 所属的档距行，而不是把原始 WIRE 节点铺到树根。
  */
 function handleMapWireClick(wire: WireSegment): void {
-  showWireProperties(wire, currentLineState);
+  showWireProperties(wire, view.currentLineState);
   propsDrawer.classList.remove('collapsed');
-  const target = lineNavigationIndex
-    ? resolveLineNavigationTarget(lineNavigationIndex, wire.nodeRef.path)
+  const target = view.lineNavigationIndex
+    ? resolveLineNavigationTarget(view.lineNavigationIndex, wire.nodeRef.path)
     : null;
-  if (target && lineNavigationIndex) {
-    const targetKey = revealLineNavigationTarget(lineNavigationIndex, target.key);
+  if (target && view.lineNavigationIndex) {
+    const targetKey = revealLineNavigationTarget(view.lineNavigationIndex, target.key);
     if (targetKey) selectTreeRow(targetKey);
   }
 }
@@ -560,46 +586,21 @@ function handleMapWireClick(wire: WireSegment): void {
 // 地图视图生命周期管理
 // ---------------------------------------------------------------------------
 
-/** 当前地图视图 handle（模块级，避免重复打开 GIM 后残留） */
-let lineMapHandle: LineMapViewHandle | null = null;
-let lineNavigationHandle: LineNavigationTreeHandle | null = null;
-let lineSearchHandle: ReturnType<typeof renderSearchBox> | null = null;
-
 /** 当前地图数据（供左侧树点击定位地图时反查 TowerMarker nodePath 用） */
-let lineMapData: LineMapData | null = null;
-
-/** 当前线路业务导航投影（地图/搜索/树联动共用，变电工程不触碰）。 */
-let lineNavigationIndex: LineNavigationIndex | null = null;
-
-/** 当前线路地图的悬链线模式；底图 overlay/fallback 重建时必须沿用 A/B 选择。 */
-let currentLineCatenaryEnabled = ENABLE_CATENARY;
 
 /** 线路面板渲染选项；默认值保持现有生产行为，额外字段仅供性能 A/B。 */
 
-/**
- * M4-B3A：最新悬链线参数审计导出 payload（模块级，供 Ctrl+Shift+C 复制使用）。
- *
- * 仅线路工程成功渲染后有值；变电工程 / 清空场景时为 null。
- * 在 renderLineProjectPanels 完成后保存上下文；真正的审计 payload 在用户
- * 按 Ctrl+Shift+C 或显式导出时才构建，避免把完整报告放进首屏关键路径。
- */
-let latestCatenaryAuditPayload: LineCatenaryAuditExportPayload | null = null;
-let latestCatenaryAuditContext: { graph: GimGraph; mapData: LineMapData } | null = null;
-
 /** M4-B3A：读取最新悬链线审计 payload（供快捷键 Ctrl+Shift+C 调用） */
 export async function getLatestCatenaryAuditPayload(): Promise<LineCatenaryAuditExportPayload | null> {
-  const context = latestCatenaryAuditContext;
-  if (!context || latestCatenaryAuditPayload) return latestCatenaryAuditPayload;
+  const context = view.latestCatenaryAuditContext;
+  if (!context || view.latestCatenaryAuditPayload) return view.latestCatenaryAuditPayload;
 
   const { buildLineCatenaryAuditExportPayload } =
     await import('../features/powerline/diagnostics/lineCatenaryAuditExportService.js');
-  if (context !== latestCatenaryAuditContext) return null;
-  latestCatenaryAuditPayload ??= buildLineCatenaryAuditExportPayload(context);
-  return latestCatenaryAuditPayload;
+  if (context !== view.latestCatenaryAuditContext) return null;
+  view.latestCatenaryAuditPayload ??= buildLineCatenaryAuditExportPayload(context);
+  return view.latestCatenaryAuditPayload;
 }
-
-/** 当前线路地图的可选在线底图句柄；Canvas 首帧始终先就绪。 */
-let maplibreProbeHandle: LineMapBaseLayerHandle | null = null;
 
 /**
  * M4-A2：probe 创建代次，用于取消过期的异步 probe 创建。
@@ -608,25 +609,12 @@ let maplibreProbeHandle: LineMapBaseLayerHandle | null = null;
  * 异步 probe 完成后检查代次是否匹配，不匹配则销毁新建的 probe。
  */
 let maplibreProbeGeneration = 0;
-/** Injected by services; ui must not import measurement directly. */
-let mapFrameObserver: ((map: LineMapEventTarget) => void) | undefined;
-
-/**
- * M4-A2：MapLibre pointer 事件取消函数列表。
- *
- * overlay 模式下注册的 onPointerMove / onPointerClick / onPointerLeave 回调，
- * 在销毁时统一调用以防止残留。
- */
-let maplibreInteractionCleanup: Array<() => void> = [];
-
 /**
  * 底图切换：showMessage 回调（用于在切换成功/失败时给用户提示）。
  *
  * renderLineProjectPanels 时保存，destroyLineMapView 时清空。
  */
-let currentShowMessage: ((text: string) => void) | null = null;
-let basemapLayerContext: { layerPanel: HTMLElement; mapData: LineMapData } | null = null;
-let removeBasemapSettingsListener: (() => void) | null = null;
+
 let lineViewGeneration = 0;
 
 /**
@@ -640,33 +628,34 @@ let lineViewGeneration = 0;
  * 幂等：handle 为空时直接返回。
  */
 export function destroyLineMapView(): void {
-  lineSearchHandle?.destroy();
-  lineSearchHandle = null;
+  view.lineSearchHandle?.destroy();
+  view.lineSearchHandle = null;
   lineViewGeneration++;
-  removeBasemapSettingsListener?.();
-  removeBasemapSettingsListener = null;
-  basemapLayerContext = null;
-  currentLineInspectorNode = null;
-  currentLineInspectorSourcePaths.clear();
-  lineNavigationHandle?.destroy();
-  lineNavigationHandle = null;
+  view.removeBasemapSettingsListener?.();
+  view.removeBasemapSettingsListener = null;
+  view.basemapLayerContext = null;
+  view.currentLineInspectorNode = null;
+  view.currentLineInspectorSourcePaths.clear();
+  view.lineNavigationHandle?.destroy();
+  view.lineNavigationHandle = null;
   // 使仍在读取线路 MOD 的异步检查器结果失效，避免旧工程覆盖新工程面板。
   lineInspectorGeneration++;
-  closeLineModel?.();
-  closeLineModel = undefined;
-  currentLineState = null;
+  view.closeLineModel?.();
+  view.closeLineModel = undefined;
+  view.currentLineState = null;
   destroyLineMapResources();
-  lineMapData = null;
-  lineNavigationIndex = null;
+  view.lineMapData = null;
+  view.lineNavigationIndex = null;
   // 底图切换：清空引用 + 重置运行时底图模式
-  currentShowMessage = null;
+  view.currentShowMessage = null;
   resetRuntimeBasemapMode();
   // M4-B3A：清空悬链线审计 payload（避免变电工程 / 清空场景残留旧线路数据）
-  latestCatenaryAuditPayload = null;
-  latestCatenaryAuditContext = null;
-  currentLineCatenaryEnabled = ENABLE_CATENARY;
+  view.latestCatenaryAuditPayload = null;
+  view.latestCatenaryAuditContext = null;
+  view.currentLineCatenaryEnabled = ENABLE_CATENARY;
   // M4-A2 Finalization：重置底图运行状态（避免下次打开工程时残留旧状态）
   resetBasemapStatus();
+  view = new LineViewResources();
 }
 
 // ---------------------------------------------------------------------------
@@ -681,8 +670,7 @@ function selectTreeRow(key: string): void {
   );
   if (!row) return;
   // 清除旧的 selected
-  document.querySelectorAll('.tree-row.selected').forEach((r) => r.classList.remove('selected'));
-  row.classList.add('selected');
+  selectNavigationRow(row);
   // 滚动到可见区域（smooth，避免突兀跳动）
   row.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
@@ -711,24 +699,24 @@ function nearestNavigationAncestor(
   node: LineNavigationNode,
   kind: LineNavigationNode['kind'],
 ): LineNavigationNode | null {
-  if (!lineNavigationIndex) return null;
+  if (!view.lineNavigationIndex) return null;
   let key: string | undefined = node.key;
   const seen = new Set<string>();
   while (key && !seen.has(key)) {
     seen.add(key);
-    const current = lineNavigationIndex.nodesByKey.get(key);
+    const current = view.lineNavigationIndex.nodesByKey.get(key);
     if (!current) return null;
     if (current.kind === kind) return current;
-    key = lineNavigationIndex.parentByKey.get(key);
+    key = view.lineNavigationIndex.parentByKey.get(key);
   }
   return null;
 }
 
 function focusNavigationNode(node: LineNavigationNode): void {
-  if (!lineMapHandle || !lineMapData) return;
+  if (!view.lineMapHandle || !view.lineMapData) return;
 
   if (node.kind === 'tower' && node.tower?.nodeRef?.path) {
-    lineMapHandle.focusTowerByNodePath(node.tower.nodeRef.path);
+    view.lineMapHandle.focusTowerByNodePath(node.tower.nodeRef.path);
     return;
   }
 
@@ -739,28 +727,28 @@ function focusNavigationNode(node: LineNavigationNode): void {
       span.span.startTower?.nodeRef?.path,
       span.span.endTower?.nodeRef?.path,
     ].filter((path): path is string => Boolean(path));
-    if (endpointPaths.length > 0 && lineMapHandle.focusBboxByNodePaths(endpointPaths)) return;
+    if (endpointPaths.length > 0 && view.lineMapHandle.focusBboxByNodePaths(endpointPaths)) return;
   }
   const samePointTower = nearestNavigationAncestor(node, 'tower');
   if (samePointTower?.tower?.nodeRef?.path) {
-    lineMapHandle.focusTowerByNodePath(samePointTower.tower.nodeRef.path);
+    view.lineMapHandle.focusTowerByNodePath(samePointTower.tower.nodeRef.path);
     return;
   }
 
   const towerPaths = collectNavigationTowerPaths(node);
-  if (towerPaths.length > 0) lineMapHandle.focusBboxByNodePaths(towerPaths);
+  if (towerPaths.length > 0) view.lineMapHandle.focusBboxByNodePaths(towerPaths);
 }
 
 /** 左侧业务树点击：显示来源属性/导线语义，并按业务层级定位地图。 */
 function handleLineNavigationNode(node: LineNavigationNode): void {
   if (node.kind === 'wire' && node.wire) {
-    showWireProperties(node.wire, currentLineState);
+    showWireProperties(node.wire, view.currentLineState);
   } else if (node.node) {
     // 右侧标题使用业务投影行（如“杆塔 01”），分类 TOWER/F4System
     // 仅在概览/副信息中展示，避免原始实体名抢占实例名称。
-    showLineNodeProperties(node.node, currentLineState, node.label);
+    showLineNodeProperties(node.node, view.currentLineState, node.label);
   } else {
-    propsDrawerBody.innerHTML = `<div class="props-empty">${escHtml(node.label)}</div>`;
+    propsDrawerBody.innerHTML = `<div class="props-empty">${escapeHtml(node.label)}</div>`;
   }
   propsDrawer.classList.remove('collapsed');
   focusNavigationNode(node);
@@ -776,14 +764,14 @@ function handleLineNavigationNode(node: LineNavigationNode): void {
  */
 function handleMapTowerClick(node: GimGraphNode): void {
   const target =
-    lineNavigationIndex && node.path
-      ? resolveLineNavigationTarget(lineNavigationIndex, node.path)
+    view.lineNavigationIndex && node.path
+      ? resolveLineNavigationTarget(view.lineNavigationIndex, node.path)
       : null;
-  showLineNodeProperties(node, currentLineState, target?.label);
+  showLineNodeProperties(node, view.currentLineState, target?.label);
   propsDrawer.classList.remove('collapsed');
-  if (lineNavigationIndex && node.path) {
+  if (view.lineNavigationIndex && node.path) {
     if (target) {
-      const targetKey = revealLineNavigationTarget(lineNavigationIndex, target.key);
+      const targetKey = revealLineNavigationTarget(view.lineNavigationIndex, target.key);
       if (targetKey) selectTreeRow(targetKey);
     }
   }
@@ -812,8 +800,8 @@ export function renderLineProjectPanels(
 
   // 清理旧地图及其监听，再接收本次线路的投影与展示回调。
   destroyLineMapView();
-  currentLineCatenaryEnabled = catenaryEnabled;
-  mapFrameObserver = options.observeMapFrames;
+  view.currentLineCatenaryEnabled = catenaryEnabled;
+  view.mapFrameObserver = options.observeMapFrames;
   const ownedGeneration = lineViewGeneration;
   const handle = {
     destroy() {
@@ -823,25 +811,25 @@ export function renderLineProjectPanels(
 
   // destroyLineMapView 会使上一工程的状态失效；此处在清理完成后重新
   // 绑定当前线路，保证属性来源按钮和异步 MOD 解析能拿到当前 graph。
-  currentLineState = state;
+  view.currentLineState = state;
   const { mapData } = mapProjection;
-  lineMapData = mapData;
-  lineNavigationIndex = navigation;
+  view.lineMapData = mapData;
+  view.lineNavigationIndex = navigation;
 
   // 2. 左侧树只渲染线路业务投影，不再把 F1/F2/F3/F4 和设备原始节点直接铺开。
   const endNavigationDom = perfBegin('线路导航树 DOM 渲染', undefined, perfSession);
   cbmTreePanel.innerHTML = '';
-  if (!lineNavigationIndex) {
+  if (!view.lineNavigationIndex) {
     cbmTreePanel.innerHTML = '<div class="props-empty">线路工程未找到 CBM 层级树</div>';
   } else {
-    lineNavigationHandle = renderLineNavigationTree(
-      lineNavigationIndex,
+    view.lineNavigationHandle = renderLineNavigationTree(
+      view.lineNavigationIndex,
       cbmTreePanel,
       handleLineNavigationNode,
     );
   }
   endNavigationDom(undefined, {
-    nodes: lineNavigationIndex?.nodesByKey.size ?? 0,
+    nodes: view.lineNavigationIndex?.nodesByKey.size ?? 0,
   });
 
   // 3. 文件设备面板摘要（tab 已隐藏，但内容仍渲染以备后续展示）
@@ -861,12 +849,12 @@ export function renderLineProjectPanels(
 
   // 搜索框：索引只包含线路/区段/耐张段/塔位/档距/导线/跨越物业务行，
   // 命中后展开祖先链并复用树点击的属性和地图联动。
-  if (lineNavigationIndex) {
-    lineSearchHandle = renderSearchBox(cbmTreePanel, searchItems, (key) => {
-      if (!lineNavigationIndex) return;
-      const target = resolveLineNavigationTarget(lineNavigationIndex, key);
+  if (view.lineNavigationIndex) {
+    view.lineSearchHandle = renderSearchBox(cbmTreePanel, searchItems, (key) => {
+      if (!view.lineNavigationIndex) return;
+      const target = resolveLineNavigationTarget(view.lineNavigationIndex, key);
       if (!target) return;
-      const targetKey = revealLineNavigationTarget(lineNavigationIndex, target.key);
+      const targetKey = revealLineNavigationTarget(view.lineNavigationIndex, target.key);
       if (!targetKey) return;
       selectTreeRow(targetKey);
       handleLineNavigationNode(target);
@@ -876,12 +864,12 @@ export function renderLineProjectPanels(
     searchItems: searchItems.length,
   });
   // 底图切换：保存 showMessage 引用，切换底图时给用户提示
-  currentShowMessage = showMessage;
+  view.currentShowMessage = showMessage;
 
   // M4-B3A：只保存审计上下文；完整 report/sample 在 Ctrl+Shift+C 或显式
   // 导出时按需构建，避免首屏渲染关键路径执行全量审计。
-  latestCatenaryAuditPayload = null;
-  latestCatenaryAuditContext = { graph, mapData };
+  view.latestCatenaryAuditPayload = null;
+  view.latestCatenaryAuditContext = { graph, mapData };
   debugLog(DEBUG_LINE_MAP, '[M4-B3] catenary renderer config', {
     enabled: catenaryEnabled,
     wireCount: mapData.wires.length,
@@ -894,7 +882,7 @@ export function renderLineProjectPanels(
   if (mapProjection.renderable) {
     // 地图点击塔位走 handleMapTowerClick：显示属性 + 选中左侧树行
     // M4-B2：onWireClick 处理导线点击（命中导线且未命中塔位时触发）
-    lineMapHandle = renderLineMap(mapData, container, handleMapTowerClick, {
+    view.lineMapHandle = renderLineMap(mapData, container, handleMapTowerClick, {
       onWireClick: handleMapWireClick,
       enableCatenary: catenaryEnabled,
       perfSession,
@@ -913,7 +901,7 @@ export function renderLineProjectPanels(
     tip.textContent = `未提取到可定位塔位（塔位 ${mapData.stats.towerTotal}，有坐标 ${mapData.stats.towerWithBlha}）`;
     container.appendChild(tip);
     // 临时 handle：destroy 时移除该提示节点
-    lineMapHandle = {
+    view.lineMapHandle = {
       fit() {
         /* 无地图可 fit */
       },
@@ -941,7 +929,7 @@ export function renderLineProjectPanels(
   // - 在线 raster 失败回退时状态会被更新为 '*-unavailable-fallback'
   setBasemapStatus('canvas-only', {
     mode: runtimeBasemapMode,
-    maplibreEnabled: true,
+    maplibreEnabled: false,
   });
 
   // 5. 隐藏空提示（线路工程使用地图视口，不需要 3D 空提示）
@@ -950,7 +938,7 @@ export function renderLineProjectPanels(
   // 6. 状态提示
   showMessage('线路工程已加载，当前为地图浏览模式');
   // 工程已可交互后，底图切换/瓦片提示不再拉起中央加载遮罩，只写底部状态栏。
-  currentShowMessage = (text) => {
+  view.currentShowMessage = (text) => {
     void Promise.resolve(
       import('./shell/statusBar.js').then(({ setStatus }) => {
         if (ownedGeneration === lineViewGeneration) setStatus(text);
@@ -996,144 +984,27 @@ export function renderLineProjectPanels(
       debugLog(DEBUG_LINE_MAP, '[MapLibre overlay] using Tianditu vector raster tiles');
     }
     // 先销毁旧 probe + 旧 interaction listeners（避免残留）
-    if (maplibreProbeHandle) {
-      maplibreProbeHandle.destroy();
-      maplibreProbeHandle = null;
+    if (view.maplibreProbeHandle) {
+      view.maplibreProbeHandle.destroy();
+      view.maplibreProbeHandle = null;
     }
-    for (const fn of maplibreInteractionCleanup) {
+    for (const fn of view.maplibreInteractionCleanup) {
       try {
         fn();
       } catch {
         /* ignore */
       }
     }
-    maplibreInteractionCleanup = [];
+    view.maplibreInteractionCleanup = [];
     const myGen = ++maplibreProbeGeneration;
-    const creation = (mapCreationController = new AbortController());
-    // 在线 raster 不可用时回退 Canvas-only
-    //  - 只触发一次（fallbackToCanvasOnlyCalled 守卫）
-    //  - 可能在 probe 创建期间（await 中）或之后触发
-    //  - 创建期间触发时，IIFE 在 await 返回后检查 flag 并放弃 overlay 切换
-    let fallbackToCanvasOnlyCalled = false;
-    function fallbackToCanvasOnly(reason: unknown): void {
-      if (fallbackToCanvasOnlyCalled) return;
-      fallbackToCanvasOnlyCalled = true;
-      // Tile failures are non-fatal: keep MapLibre alive so already loaded tiles
-      // remain visible and a later pan/zoom/retry can recover. Destroying the
-      // map here was why OSM/Tianditu stayed unavailable after a project switch.
-      if (myGen !== maplibreProbeGeneration) return;
-      const modeLabel = basemapModeLabel(runtimeBasemapMode);
-      debugWarn(DEBUG_LINE_MAP, `[MapLibre overlay] ${modeLabel} tile errors`, reason);
-      setBasemapStatus(
-        isTiandituMode(runtimeBasemapMode)
-          ? 'tianditu-unavailable-fallback'
-          : 'osm-unavailable-fallback',
-        {
-          mode: runtimeBasemapMode,
-          maplibreEnabled: true,
-          fallbackReason: reason instanceof Error ? reason.message : String(reason),
-        },
-      );
-      try {
-        showMessage(`${modeLabel}部分瓦片加载失败，地图仍可平移/缩放重试`);
-      } catch {
-        /* ignore */
-      }
-    }
-    void Promise.resolve(
-      (async () => {
-        try {
-          const { createMapLibreProbe } = await import('./lineMapBaseLayer.js');
-          // 传入初始 bbox，让 MapLibre 加载后自动 fitBounds（duration:0）
-          const initialBounds: [number, number, number, number] = [
-            mapData.bbox.minLng,
-            mapData.bbox.minLat,
-            mapData.bbox.maxLng,
-            mapData.bbox.maxLat,
-          ];
-          if (creation.signal.aborted) return;
-          const probe = await createMapLibreProbe(container, {
-            signal: creation.signal,
-            initialBounds,
-            basemapMode: runtimeBasemapMode,
-            onBasemapUnavailable: fallbackToCanvasOnly,
-            onMapCreated: mapFrameObserver,
-          });
-          // 检查代次：若已过期（用户切换工程/清空场景），销毁并放弃
-          if (myGen !== maplibreProbeGeneration) {
-            probe.destroy();
-            return;
-          }
-          maplibreProbeHandle = probe;
-          const map = probe.getMap();
-          if (!map) throw new Error('MapLibre map 实例为 null');
-          // 构建 projection：project/unproject 来自 map，fitBounds 委托给 probe
-          const baseProjection = createMapLibreProjection(map);
-          const projection: LineMapProjection = {
-            ...baseProjection,
-            fitBounds(bbox: GeoBBox) {
-              probe.fitBounds([bbox.minLng, bbox.minLat, bbox.maxLng, bbox.maxLat]);
-            },
-          };
-          // 销毁 Canvas-only handle，用 overlay 模式重新渲染
-          // （Canvas 透明背景 + pointer-events:none，MapLibre 管理视图 + 交互）
-          if (lineMapHandle) {
-            lineMapHandle.destroy();
-            lineMapHandle = null;
-          }
-          let redrawFn: ((phase?: LineMapRenderPhase) => void) | null = null;
-          lineMapHandle = renderLineMap(mapData, container, handleMapTowerClick, {
-            projection,
-            onRequestRedraw: (draw) => {
-              redrawFn = draw;
-            },
-            // M4-B2：overlay 模式下也支持导线点击
-            onWireClick: handleMapWireClick,
-            enableCatenary: currentLineCatenaryEnabled,
-            perfSession: perfCurrentSession(),
-          });
-          // MapLibre 相机变化期间只请求 interactive frame；moveend/zoomend
-          // 才启动完整 settled progressive pass，避免拖动时等待旧 pass 或
-          // 每个 move 都重新开始完整渐进绘制。
-          const offView = probe.onViewChange((kind) => {
-            redrawFn?.('interactive');
-            // Resize 没有对应的 resizeend 事件；在尺寸变化完成后安排
-            // 一次 settled pass，保证标签/悬链线不会停留在轻量层。
-            if (kind === 'resize') redrawFn?.('settled');
-          });
-          const offSettled = probe.onViewSettled(() => {
-            redrawFn?.('settled');
-          });
-          // M4-A2：pointer 事件桥接（MapLibre → Canvas overlay）
-          // Canvas pointer-events:none，MapLibre 接收鼠标事件并转发给 Canvas handle
-          const offMove = probe.onPointerMove((p) => {
-            lineMapHandle?.handlePointerMove?.(p.x, p.y);
-          });
-          const offClick = probe.onPointerClick((p) => {
-            lineMapHandle?.handlePointerClick?.(p.x, p.y);
-          });
-          const offLeave = probe.onPointerLeave(() => {
-            lineMapHandle?.handlePointerLeave?.();
-          });
-          maplibreInteractionCleanup.push(offView, offSettled, offMove, offClick, offLeave);
-          // overlay handle 创建后，重新附加底图切换控件到新的图层面板
-          attachBasemapSwitcher(mapData);
-          // M4-A2 Finalization：MapLibre overlay 初始化成功，按当前底图模式上报状态
-          setBasemapStatus(basemapStatusFromMode(runtimeBasemapMode), {
-            mode: runtimeBasemapMode,
-            maplibreEnabled: true,
-          });
-          debugLog(
-            DEBUG_LINE_MAP,
-            '[MapLibre overlay] M4-A2：底图 + Canvas overlay + 交互桥接 初始化成功',
-          );
-        } catch (err) {
-          if (creation.signal.aborted) return;
-          debugWarn(DEBUG_LINE_MAP, '[MapLibre overlay] M4-A2：初始化失败，保持 Canvas-only', err);
-          // M4-A2 Finalization：初始化失败时状态保持为 Canvas-only（已在外层渲染时设置）
-          // 此处不显式 setBasemapStatus，避免覆盖外层的 'canvas-only' 状态
-        }
-      })(),
+    const creation = (view.mapCreationController = new AbortController());
+    void attachOnlineMap(
+      container,
+      mapData,
+      runtimeBasemapMode,
+      myGen,
+      creation,
+      showMessage,
     ).catch(reportBackgroundError);
   }
   return handle;
@@ -1164,39 +1035,39 @@ function basemapModeLabel(mode: LineBasemapMode): string {
 }
 
 /**
- * 从 lineMapHandle 获取图层面板，并附加底图切换控件。
+ * 从 view.lineMapHandle 获取图层面板，并附加底图切换控件。
  *
  * 在以下时机调用：
- * - renderLineProjectPanels 创建 lineMapHandle 后（Canvas-only）
+ * - renderLineProjectPanels 创建 view.lineMapHandle 后（Canvas-only）
  * - MapLibre overlay 切换成功后（overlay handle 创建后）
  * - switchBasemap 中每次 handle 重建后
  *
  * 底图切换控件渲染为图层面板的子区域（"底图" 标题 + 按钮组），
- * 随 lineMapHandle.destroy() 自动移除（图层面板被 remove）。
+ * 随 view.lineMapHandle.destroy() 自动移除（图层面板被 remove）。
  */
 function attachBasemapSwitcher(mapData: LineMapData): void {
-  if (!lineMapHandle?.getLayerPanel) return;
-  const layerPanel = lineMapHandle.getLayerPanel();
+  if (!view.lineMapHandle?.getLayerPanel) return;
+  const layerPanel = view.lineMapHandle.getLayerPanel();
   if (!layerPanel) return;
-  basemapLayerContext = { layerPanel, mapData };
+  view.basemapLayerContext = { layerPanel, mapData };
   renderBasemapSwitcherIntoLayerPanel(layerPanel, mapData);
-  if (!removeBasemapSettingsListener) {
+  if (!view.removeBasemapSettingsListener) {
     // 设置面板保存天地图 Key 后，当前线路工程立即刷新底图按钮可用性；
     // 若当前正使用天地图模式，下一次切换会带上新 Key（无需重新打开工程）。
     const onSettingsChanged = () => {
-      if (!basemapLayerContext) return;
+      if (!view.basemapLayerContext) return;
       renderBasemapSwitcherIntoLayerPanel(
-        basemapLayerContext.layerPanel,
-        basemapLayerContext.mapData,
+        view.basemapLayerContext.layerPanel,
+        view.basemapLayerContext.mapData,
       );
-      currentShowMessage?.(
+      view.currentShowMessage?.(
         isTiandituKeyAvailable()
           ? '天地图 API Key 已生效，卫星/地形/矢量图层可用'
           : '天地图 API Key 已清除',
       );
     };
     window.addEventListener('gim:settings-changed', onSettingsChanged);
-    removeBasemapSettingsListener = () =>
+    view.removeBasemapSettingsListener = () =>
       window.removeEventListener('gim:settings-changed', onSettingsChanged);
   }
 }
@@ -1240,151 +1111,131 @@ function switchBasemap(
 
   // 销毁旧 probe + 旧 overlay（图层面板 + 底图切换控件随之移除）
   maplibreProbeGeneration++;
-  for (const fn of maplibreInteractionCleanup) {
+  for (const fn of view.maplibreInteractionCleanup) {
     try {
       fn();
     } catch {
       /* ignore */
     }
   }
-  maplibreInteractionCleanup = [];
-  if (lineMapHandle) {
-    lineMapHandle.destroy();
-    lineMapHandle = null;
+  view.maplibreInteractionCleanup = [];
+  if (view.lineMapHandle) {
+    view.lineMapHandle.destroy();
+    view.lineMapHandle = null;
   }
-  if (maplibreProbeHandle) {
-    maplibreProbeHandle.destroy();
-    maplibreProbeHandle = null;
+  if (view.maplibreProbeHandle) {
+    view.maplibreProbeHandle.destroy();
+    view.maplibreProbeHandle = null;
   }
 
   // 重新渲染 Canvas-only（先恢复交互，再异步切换到 overlay）
-  lineMapHandle = renderLineMap(mapData, container, handleMapTowerClick, {
+  view.lineMapHandle = renderLineMap(mapData, container, handleMapTowerClick, {
     onWireClick: handleMapWireClick,
-    enableCatenary: currentLineCatenaryEnabled,
+    enableCatenary: view.currentLineCatenaryEnabled,
     perfSession: perfCurrentSession(),
   });
   // Canvas-only handle 创建后，附加底图切换控件到新的图层面板
   attachBasemapSwitcher(mapData);
   setBasemapStatus('canvas-only', {
     mode: runtimeBasemapMode,
-    maplibreEnabled: true,
+    maplibreEnabled: false,
   });
 
   const myGen = maplibreProbeGeneration;
-  const creation = (mapCreationController = new AbortController());
-  let fallbackCalled = false;
-  function fallback(reason: unknown): void {
-    if (fallbackCalled) return;
-    fallbackCalled = true;
-    if (myGen !== maplibreProbeGeneration) return;
-    const label = basemapModeLabel(newMode);
-    debugWarn(
-      DEBUG_LINE_MAP,
-      `[MapLibre overlay] ${label} unavailable, fallback to Canvas-only`,
-      reason,
-    );
+  const creation = (view.mapCreationController = new AbortController());
+  void attachOnlineMap(container, mapData, newMode, myGen, creation, view.currentShowMessage).catch(
+    reportBackgroundError,
+  );
+}
+
+async function attachOnlineMap(
+  container: HTMLElement,
+  mapData: LineMapData,
+  mode: LineBasemapMode,
+  generation: number,
+  creation: AbortController,
+  notify: ((message: string) => void) | null,
+) {
+  const current = () => !creation.signal.aborted && generation === maplibreProbeGeneration;
+  let tileError = false;
+  const unavailable = (reason: unknown, enabled: boolean) => {
+    if (!current()) return;
     setBasemapStatus(
-      isTiandituMode(newMode) ? 'tianditu-unavailable-fallback' : 'osm-unavailable-fallback',
+      isTiandituMode(mode) ? 'tianditu-unavailable-fallback' : 'osm-unavailable-fallback',
       {
-        mode: newMode,
-        maplibreEnabled: false,
+        mode,
+        maplibreEnabled: enabled,
         fallbackReason: reason instanceof Error ? reason.message : String(reason),
       },
     );
-    try {
-      currentShowMessage?.(`${label}不可用，已切换为 Canvas 地图模式`);
-    } catch {
-      /* ignore */
+    notify?.(
+      basemapModeLabel(mode) +
+        (enabled ? '部分瓦片加载失败，地图仍可平移/缩放重试' : '不可用，已使用 Canvas 地图'),
+    );
+  };
+  try {
+    const { createMapLibreProbe } = await import('./lineMapBaseLayer.js');
+    if (!current()) return;
+    const { minLng, minLat, maxLng, maxLat } = mapData.bbox;
+    const probe = await createMapLibreProbe(container, {
+      signal: creation.signal,
+      initialBounds: [minLng, minLat, maxLng, maxLat],
+      basemapMode: mode,
+      onBasemapUnavailable: (reason) => {
+        if (!tileError) {
+          tileError = true;
+          unavailable(reason, true);
+        }
+      },
+      onMapCreated: view.mapFrameObserver,
+    });
+    if (!current()) {
+      probe.destroy();
+      return;
     }
+    view.maplibreProbeHandle = probe;
+    const map = probe.getMap();
+    if (!map) throw Error('MapLibre map 实例为 null');
+    const projection: LineMapProjection = {
+      ...createMapLibreProjection(map),
+      fitBounds(bbox: GeoBBox) {
+        probe.fitBounds([bbox.minLng, bbox.minLat, bbox.maxLng, bbox.maxLat]);
+      },
+    };
+    view.lineMapHandle?.destroy();
+    let redraw: ((phase?: LineMapRenderPhase) => void) | undefined;
+    view.lineMapHandle = renderLineMap(mapData, container, handleMapTowerClick, {
+      projection,
+      onRequestRedraw: (draw) => {
+        redraw = draw;
+      },
+      onWireClick: handleMapWireClick,
+      enableCatenary: view.currentLineCatenaryEnabled,
+      perfSession: perfCurrentSession(),
+    });
+    view.maplibreInteractionCleanup.push(
+      probe.onViewChange((kind) => {
+        redraw?.('interactive');
+        if (kind === 'resize') redraw?.('settled');
+      }),
+      probe.onViewSettled(() => redraw?.('settled')),
+      probe.onPointerMove((p) => view.lineMapHandle?.handlePointerMove?.(p.x, p.y)),
+      probe.onPointerClick((p) => view.lineMapHandle?.handlePointerClick?.(p.x, p.y)),
+      probe.onPointerLeave(() => view.lineMapHandle?.handlePointerLeave?.()),
+    );
+    attachBasemapSwitcher(mapData);
+    if (!tileError) setBasemapStatus(basemapStatusFromMode(mode), { mode, maplibreEnabled: true });
+  } catch (error) {
+    if (!current()) return;
+    view.maplibreProbeHandle?.destroy();
+    view.maplibreProbeHandle = null;
+    view.lineMapHandle?.destroy();
+    view.lineMapHandle = renderLineMap(mapData, container, handleMapTowerClick, {
+      onWireClick: handleMapWireClick,
+      enableCatenary: view.currentLineCatenaryEnabled,
+      perfSession: perfCurrentSession(),
+    });
+    attachBasemapSwitcher(mapData);
+    unavailable(error, false);
   }
-
-  void Promise.resolve(
-    (async () => {
-      try {
-        const { createMapLibreProbe } = await import('./lineMapBaseLayer.js');
-        if (myGen !== maplibreProbeGeneration) return;
-        const initialBounds: [number, number, number, number] = [
-          mapData.bbox.minLng,
-          mapData.bbox.minLat,
-          mapData.bbox.maxLng,
-          mapData.bbox.maxLat,
-        ];
-        const probe = await createMapLibreProbe(container, {
-          signal: creation.signal,
-          initialBounds,
-          basemapMode: newMode,
-          onBasemapUnavailable: fallback,
-          onMapCreated: mapFrameObserver,
-        });
-        if (myGen !== maplibreProbeGeneration) {
-          try {
-            probe.destroy();
-          } catch {
-            /* ignore */
-          }
-          return;
-        }
-        maplibreProbeHandle = probe;
-        const map = probe.getMap();
-        if (!map) throw new Error('MapLibre map 实例为 null');
-        const baseProjection = createMapLibreProjection(map);
-        const projection: LineMapProjection = {
-          ...baseProjection,
-          fitBounds(bbox: GeoBBox) {
-            probe.fitBounds([bbox.minLng, bbox.minLat, bbox.maxLng, bbox.maxLat]);
-          },
-        };
-        if (lineMapHandle) {
-          lineMapHandle.destroy();
-          lineMapHandle = null;
-        }
-        let redrawFn: ((phase?: LineMapRenderPhase) => void) | null = null;
-        lineMapHandle = renderLineMap(mapData, container, handleMapTowerClick, {
-          projection,
-          onRequestRedraw: (draw) => {
-            redrawFn = draw;
-          },
-          onWireClick: handleMapWireClick,
-          enableCatenary: currentLineCatenaryEnabled,
-          perfSession: perfCurrentSession(),
-        });
-        const offView = probe.onViewChange((kind) => {
-          redrawFn?.('interactive');
-          if (kind === 'resize') redrawFn?.('settled');
-        });
-        const offSettled = probe.onViewSettled(() => {
-          redrawFn?.('settled');
-        });
-        const offMove = probe.onPointerMove((p) => {
-          lineMapHandle?.handlePointerMove?.(p.x, p.y);
-        });
-        const offClick = probe.onPointerClick((p) => {
-          lineMapHandle?.handlePointerClick?.(p.x, p.y);
-        });
-        const offLeave = probe.onPointerLeave(() => {
-          lineMapHandle?.handlePointerLeave?.();
-        });
-        maplibreInteractionCleanup.push(offView, offSettled, offMove, offClick, offLeave);
-        // overlay handle 创建后，重新附加底图切换控件到新的图层面板
-        attachBasemapSwitcher(mapData);
-        setBasemapStatus(basemapStatusFromMode(newMode), {
-          mode: newMode,
-          maplibreEnabled: true,
-        });
-        try {
-          currentShowMessage?.(`已切换到${basemapModeLabel(newMode)}`);
-        } catch {
-          /* ignore */
-        }
-      } catch (err) {
-        if (creation.signal.aborted) return;
-        debugWarn(DEBUG_LINE_MAP, '[MapLibre overlay] 切换底图失败，保持 Canvas-only', err);
-        try {
-          currentShowMessage?.(`切换到${basemapModeLabel(newMode)}失败`);
-        } catch {
-          /* ignore */
-        }
-      }
-    })(),
-  ).catch(reportBackgroundError);
 }

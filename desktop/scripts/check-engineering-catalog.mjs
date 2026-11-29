@@ -106,6 +106,7 @@ for (const id of Object.values(policy.componentTermDefaults))
 const path = 'docs/engineering/catalogs/catalog-index.md';
 const doc =
   '# 实体目录参考索引\n\n维护源为独立 JSON 目录配置；[`变电三维设计建模规范_实体索引表.xlsx`](变电三维设计建模规范_实体索引表.xlsx) 仅作参考。下列单元格与摘要保留所记录的参考版本的来源位置，不要求当前工作簿参与配置、构建或检查。目录代码稳定维护，内部用途/归属角色不参与目录排序。\n\n' +
+  '## 目录\n\n- [设备](#设备)\n- [材料](#材料)\n- [构件](#构件)\n- [设备部件](#设备部件)\n\n' +
   ['equipment', 'material', 'construction']
     .map((kind) => {
       const title = { equipment: '设备', material: '材料', construction: '构件' }[kind];

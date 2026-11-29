@@ -45,7 +45,7 @@ export interface CbmNode {
 
 /** FileDevRelation 条目 */
 export interface FileDevEntry {
-  sourceDiagnostics?:import('./sourceDocument.js').SourceDiagnostic[];
+  sourceDiagnostics?: import('./sourceDocument.js').SourceDiagnostic[];
   /** Original design-document NAME, independent from IFC model discovery. */
   sourceDesignFile?: string;
   ifcName: string;

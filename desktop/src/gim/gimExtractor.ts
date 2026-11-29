@@ -44,7 +44,15 @@ export function findArchiveOffset(buffer: ArrayBuffer): number {
   const limit = Math.min(v.length, ARCHIVE_SIGNATURE_SEARCH_LIMIT);
   // 搜索 7z 签名
   for (let i = GIM_PACKAGE_MAGIC.length; i < limit - 5; i++) {
-    if (v[i] === 0x37 && v[i + 1] === 0x7a && v[i + 2] === 0xbc && v[i + 3] === 0xaf && v[i + 4] === 0x27 && v[i + 5] === 0x1c) return i;
+    if (
+      v[i] === 0x37 &&
+      v[i + 1] === 0x7a &&
+      v[i + 2] === 0xbc &&
+      v[i + 3] === 0xaf &&
+      v[i + 4] === 0x27 &&
+      v[i + 5] === 0x1c
+    )
+      return i;
   }
   // 搜索 ZIP 签名
   for (let i = GIM_PACKAGE_MAGIC.length; i < limit - 3; i++) {
@@ -160,8 +168,11 @@ function flattenExtractedFiles(
     if (UTF8_ENCODER.encode(normalized).byteLength > EXTRACTION_LIMITS.maxPathBytes) {
       throw new Error(`解压条目路径过长（>${EXTRACTION_LIMITS.maxPathBytes} 字节）`);
     }
-    if (normalized.startsWith('/') || /^[A-Za-z]:\//.test(normalized)
-      || normalized.split('/').some((part) => part === '..' || part === '.' || part === '')) {
+    if (
+      normalized.startsWith('/') ||
+      /^[A-Za-z]:\//.test(normalized) ||
+      normalized.split('/').some((part) => part === '..' || part === '.' || part === '')
+    ) {
       throw new Error(`解压条目路径不安全: ${path}`);
     }
     if (value instanceof File) {
@@ -172,14 +183,18 @@ function flattenExtractedFiles(
         throw new Error(`解压单文件超过 ${EXTRACTION_LIMITS.maxFileBytes} 字节: ${normalized}`);
       }
       const nextTotal = stats.totalBytes + value.size;
-      if (!Number.isSafeInteger(nextTotal) || nextTotal > EXTRACTION_LIMITS.maxTotalUncompressedBytes) {
+      if (
+        !Number.isSafeInteger(nextTotal) ||
+        nextTotal > EXTRACTION_LIMITS.maxTotalUncompressedBytes
+      ) {
         throw new Error(`解压总大小超过 ${EXTRACTION_LIMITS.maxTotalUncompressedBytes} 字节`);
       }
       stats.entries++;
       stats.totalBytes = nextTotal;
       result.set(normalized, value);
     } else if (value && typeof value === 'object') {
-      for (const [sp, sf] of flattenExtractedFiles(value, normalized, depth + 1, stats)) result.set(sp, sf);
+      for (const [sp, sf] of flattenExtractedFiles(value, normalized, depth + 1, stats))
+        result.set(sp, sf);
     }
   }
   return result;
@@ -203,7 +218,10 @@ export async function extractGimFile(arrayBuffer: ArrayBuffer): Promise<Map<stri
     let totalBytes = 0;
     for (const file of files.values()) {
       totalBytes += file.size;
-      if (!Number.isSafeInteger(totalBytes) || totalBytes > EXTRACTION_LIMITS.maxTotalUncompressedBytes) {
+      if (
+        !Number.isSafeInteger(totalBytes) ||
+        totalBytes > EXTRACTION_LIMITS.maxTotalUncompressedBytes
+      ) {
         throw new Error(`解压总大小超过 ${EXTRACTION_LIMITS.maxTotalUncompressedBytes} 字节`);
       }
       if (totalBytes > compressedBytes * EXTRACTION_LIMITS.maxCompressionRatio) {

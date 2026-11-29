@@ -2,7 +2,7 @@ import {afterEach,expect,it,vi} from 'vitest';
 const mock=vi.hoisted(()=>({serialize:vi.fn(),analyze:vi.fn(),merge:vi.fn(),bounds:vi.fn(),trim:vi.fn(),dispose:vi.fn()}));
 vi.mock('../glbCacheService.js',()=>({serializeDevToGlbDetailed:mock.serialize,analyzeDevCompilation:mock.analyze,mergeDevGlbParts:mock.merge}));
 vi.mock('../devSpatialCatalog.js',()=>({buildDevSourceBounds:mock.bounds}));
-vi.mock('../../../viewer/xmlModGeometry.js',()=>({trimSharedXmlModGeometries:mock.trim,disposeSharedXmlModMaterials:mock.dispose}));
+vi.mock('../../../geometry-compiler/xmlModGeometry.js',()=>({trimSharedXmlModGeometries:mock.trim,disposeSharedXmlModMaterials:mock.dispose}));
 afterEach(()=>{vi.unstubAllGlobals();vi.restoreAllMocks();vi.resetAllMocks();});
 it('accepts a source upgrade while a task is waiting for RPC and uses the immutable source for later reads', async()=>{
   vi.resetModules();const post=vi.fn(),scope={postMessage:post,onmessage:null as any};vi.stubGlobal('self',scope);

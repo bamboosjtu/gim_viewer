@@ -1,7 +1,7 @@
 //! Shared binary cache request/response envelopes and transfer quotas.
 
-pub use gim_native_core::{BinaryCacheWriteMeta, BatchCacheFileResult};
 use gim_native_core::NativeError;
+pub use gim_native_core::{BatchCacheFileResult, BinaryCacheWriteMeta};
 use std::time::Instant;
 
 // ===== 缓存文件落盘 =====
@@ -17,18 +17,14 @@ const BINARY_CACHE_REQUEST_HEADER: usize = 9;
 
 const MAX_BINARY_CACHE_METADATA_BYTES: usize = 16 * 1024;
 
-
-
-
-
-
-
 pub(super) fn decode_binary_cache_write_request(
     request: &tauri::ipc::Request<'_>,
 ) -> Result<(BinaryCacheWriteMeta, Vec<u8>), NativeError> {
     let body = match request.body() {
         tauri::ipc::InvokeBody::Raw(bytes) => bytes.as_slice(),
-        tauri::ipc::InvokeBody::Json(_) => return Err("缓存写入必须使用二进制 IPC".to_string().into()),
+        tauri::ipc::InvokeBody::Json(_) => {
+            return Err("缓存写入必须使用二进制 IPC".to_string().into())
+        }
     };
     if body.len() < BINARY_CACHE_REQUEST_HEADER
         || &body[..4] != BINARY_CACHE_REQUEST_MAGIC
@@ -56,7 +52,6 @@ pub(super) fn decode_binary_cache_write_request(
 }
 
 /// 批量读取缓存文件的返回项
-
 
 /// 将批量读取结果编码为 GIMR v1 envelope。线路 semantic pack 与普通批量
 /// 文件读取共享此编码器，确保 WebView 端只需维护一套 transferable 解析器。

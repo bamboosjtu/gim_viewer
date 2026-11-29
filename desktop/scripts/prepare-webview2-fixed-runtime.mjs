@@ -9,7 +9,15 @@
  *
  * 运行时是构建输入但不提交仓库；下载的 CAB 缓存在 .tmp/webview2/。
  */
-import { existsSync, mkdirSync, readdirSync, rmSync, cpSync, renameSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+  cpSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -79,9 +87,15 @@ async function resolveOfficialCabUrl() {
     .replaceAll('\\u002F', '/')
     .replaceAll('\\u003A', ':')
     .replaceAll('\\u002E', '.');
-  const matches = [...html.matchAll(/https:\/\/[^"'\\\s]+\/Microsoft\.WebView2\.FixedVersionRuntime\.([0-9.]+)\.x64\.cab/g)];
+  const matches = [
+    ...html.matchAll(
+      /https:\/\/[^"'\\\s]+\/Microsoft\.WebView2\.FixedVersionRuntime\.([0-9.]+)\.x64\.cab/g,
+    ),
+  ];
   if (matches.length === 0) {
-    throw new Error(`微软下载页未返回 x64 Fixed Runtime。请手动下载 CAB 并设置 WEBVIEW2_FIXED_RUNTIME_CAB。\n${downloadPage}`);
+    throw new Error(
+      `微软下载页未返回 x64 Fixed Runtime。请手动下载 CAB 并设置 WEBVIEW2_FIXED_RUNTIME_CAB。\n${downloadPage}`,
+    );
   }
   matches.sort((a, b) => compareVersions(b[1], a[1]));
   return matches[0][0];
@@ -109,18 +123,26 @@ async function downloadCab(url) {
   const partialPath = `${cabPath}.partial`;
   assertInsideWorkspace(partialPath);
   console.log(`[WebView2] 下载 ${fileName}（约 250-300MB，仅首次构建需要）...`);
-  const download = spawnSync('curl.exe', [
-    '--fail',
-    '--location',
-    '--retry', '3',
-    '--retry-delay', '2',
-    '--continue-at', '-',
-    '--output', partialPath,
-    url,
-  ], {
-    stdio: 'inherit',
-    windowsHide: true,
-  });
+  const download = spawnSync(
+    'curl.exe',
+    [
+      '--fail',
+      '--location',
+      '--retry',
+      '3',
+      '--retry-delay',
+      '2',
+      '--continue-at',
+      '-',
+      '--output',
+      partialPath,
+      url,
+    ],
+    {
+      stdio: 'inherit',
+      windowsHide: true,
+    },
+  );
   if (download.status !== 0) {
     throw new Error(`WebView2 CAB 下载失败，curl 退出码 ${download.status}`);
   }
@@ -162,15 +184,23 @@ async function main() {
     extractCab(cabPath);
   }
 
-  if (!validateRuntime(runtimeDir)) throw new Error(`WebView2 Fixed Runtime 准备失败: ${runtimeDir}`);
+  if (!validateRuntime(runtimeDir))
+    throw new Error(`WebView2 Fixed Runtime 准备失败: ${runtimeDir}`);
   const versionMatch = /FixedVersionRuntime\.([0-9.]+)\./.exec(
     process.env.WEBVIEW2_FIXED_RUNTIME_CAB ?? process.env.WEBVIEW2_FIXED_RUNTIME_URL ?? '',
   );
-  writeFileSync(join(runtimeDir, '.gim-viewer-runtime.json'), JSON.stringify({
-    preparedAt: new Date().toISOString(),
-    version: versionMatch?.[1] ?? null,
-    architecture: 'x64',
-  }, null, 2));
+  writeFileSync(
+    join(runtimeDir, '.gim-viewer-runtime.json'),
+    JSON.stringify(
+      {
+        preparedAt: new Date().toISOString(),
+        version: versionMatch?.[1] ?? null,
+        architecture: 'x64',
+      },
+      null,
+      2,
+    ),
+  );
   console.log(`[WebView2] Fixed Runtime 准备完成: ${runtimeDir}`);
 }
 

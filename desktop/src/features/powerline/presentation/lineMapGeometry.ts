@@ -1,3 +1,4 @@
+import { formatCoordinate } from '../../../shared/formatEngineering.js';
 /** Pure geographic preparation shared by Canvas and overlay rendering. */
 import type { LineMapData, TowerMarker, WireSegment } from '../../../gim/lineMapData.js';
 export interface RuntimeGeoPoint {
@@ -75,10 +76,10 @@ export function clamp(v: number, min: number, max: number): number {
 }
 
 export function formatLat(lat: number): string {
-  return lat.toFixed(4) + '°';
+  return formatCoordinate(lat, 'map-label') + '°';
 }
 export function formatLng(lng: number): string {
-  return lng.toFixed(4) + '°';
+  return formatCoordinate(lng, 'map-label') + '°';
 }
 
 /**

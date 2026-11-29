@@ -16,7 +16,7 @@ import { parsePhm } from '../../gim/geometry/phmParser.js';
 import {
   trimSharedXmlModGeometries,
   disposeSharedXmlModMaterials,
-} from '../../viewer/xmlModGeometry.js';
+} from '../../geometry-compiler/xmlModGeometry.js';
 import type {
   DevGeometryWorkerReply,
   DevGeometryWorkerRequest,

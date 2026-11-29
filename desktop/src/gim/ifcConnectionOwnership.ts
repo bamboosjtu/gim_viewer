@@ -18,8 +18,10 @@ export class IfcConnectionOwnershipIndex {
       if (node.ifcFile && node.ifcGuid) {
         const modelId = resolveIfcModelId(node.ifcFile, entries);
         if (modelId) {
-          const key = `${modelId}\0${node.ifcGuid.trim()}`, nodes = this.matches.get(key) ?? [];
-          nodes.push(node); this.matches.set(key, nodes);
+          const key = `${modelId}\0${node.ifcGuid.trim()}`,
+            nodes = this.matches.get(key) ?? [];
+          nodes.push(node);
+          this.matches.set(key, nodes);
         }
       }
       for (const child of node.children) walk(child, node);
@@ -33,17 +35,36 @@ export class IfcConnectionOwnershipIndex {
     const deviceNodes = new Map<string, CbmNode>();
     for (const semantic of semanticNodes) {
       for (let node: CbmNode | undefined = semantic; node; node = this.parent.get(node)) {
-        if (node.devPath && node.entityName.toUpperCase() !== 'PARTINDEX') { deviceNodes.set(node.path, node); break; }
+        if (node.devPath && node.entityName.toUpperCase() !== 'PARTINDEX') {
+          deviceNodes.set(node.path, node);
+          break;
+        }
       }
     }
-    return {status: semanticNodes.length === 1 ? 'confirmed' : semanticNodes.length ? 'ambiguous' : 'unresolved',
-      semanticNodes, deviceNodes: [...deviceNodes.values()]};
+    return {
+      status:
+        semanticNodes.length === 1
+          ? 'confirmed'
+          : semanticNodes.length
+            ? 'ambiguous'
+            : 'unresolved',
+      semanticNodes,
+      deviceNodes: [...deviceNodes.values()],
+    };
   }
 }
-const cache = new WeakMap<CbmNode, {entries: readonly IfcEntry[]; index: IfcConnectionOwnershipIndex}>();
-export function ifcConnectionOwnershipIndex(root: CbmNode | null, entries: readonly IfcEntry[]): IfcConnectionOwnershipIndex {
+const cache = new WeakMap<
+  CbmNode,
+  { entries: readonly IfcEntry[]; index: IfcConnectionOwnershipIndex }
+>();
+export function ifcConnectionOwnershipIndex(
+  root: CbmNode | null,
+  entries: readonly IfcEntry[],
+): IfcConnectionOwnershipIndex {
   if (!root) return new IfcConnectionOwnershipIndex(null, entries);
   const existing = cache.get(root);
   if (existing?.entries === entries) return existing.index;
-  const index = new IfcConnectionOwnershipIndex(root, entries); cache.set(root, {entries, index}); return index;
+  const index = new IfcConnectionOwnershipIndex(root, entries);
+  cache.set(root, { entries, index });
+  return index;
 }
