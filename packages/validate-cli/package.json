@@ -11,12 +11,15 @@
     "build": "node build.mjs",
     "test": "npm run build && node ../../desktop/scripts/with-workspace-temp.mjs --test"
   },
-  "dependencies": {
+  "devDependencies": {
+    "esbuild": "0.21.5",
     "@gim/validate-core": "file:../validate-core",
     "@gim/gim-sdk": "file:../gim-sdk",
-    "@gim/powerline-core": "file:../powerline-core"
+    "@gim/powerline-core": "file:../powerline-core",
+    "ajv": "8.17.1",
+    "csv-parse": "5.6.0"
   },
-  "devDependencies": {
-    "esbuild": "0.21.5"
+  "bin": {
+    "validateCLI": "./dist/command.js"
   }
 }

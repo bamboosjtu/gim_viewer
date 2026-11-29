@@ -1,5 +1,5 @@
 import { build } from "esbuild";
-import { copyFile, mkdir } from "node:fs/promises";
+import { copyFile, mkdir, readFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { resolve, join } from "node:path";
 const root = import.meta.dirname,
@@ -32,7 +32,14 @@ await copyFile(
 );
 await build({
   absWorkingDir: root,
-  entryPoints: ["src/index.js"],
+  entryPoints: ["src/index.js", "src/command.js"],
+  define: {
+    GIM_SDK_VERSION: JSON.stringify(
+      JSON.parse(
+        await readFile(resolve(root, "../gim-sdk/package.json"), "utf8"),
+      ).version,
+    ),
+  },
   outdir: "dist",
   bundle: true,
   platform: "node",

@@ -21,3 +21,6 @@ export async function readProjectSnapshot(path, context = {}, options = {}) {
 export { withArchive };
 export { archiveFiles } from "./readers/files.js";
 export { extractProcess } from "./readers/process.js";
+
+export { makeReport, exitStatus } from "./report.js";
+export { publishReport, csvLines, jsonChunks, columns } from "./output.js";

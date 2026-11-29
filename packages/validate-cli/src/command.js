@@ -1,0 +1,69 @@
+#!/usr/bin/env node
+import { validateCatalog } from "@gim/validate-core";
+import { readProjectSnapshot } from "./index.js";
+import { makeReport, exitStatus } from "./report.js";
+import { publishReport } from "./output.js";
+import { readProfile, commandOptions } from "./options.js";
+const controller = new AbortController();
+const cancel = () => controller.abort(new Error("校验已取消"));
+process.once("SIGINT", cancel);
+process.once("SIGTERM", cancel);
+try {
+  const args = commandOptions(process.argv.slice(2));
+  if (args.help)
+    console.log(
+      "validateCLI <工程.gim> [--stage preliminary|construction|as-built] [--model generic|product|assembly] [--scope ID|文件.json] [--dimension attribute|geometry] [--entity-type ID] [--format json|csv] [--out 路径]",
+    );
+  else if (args.version) console.log("validateCLI 0.1.0");
+  else {
+    validateCatalog();
+    const profile = await readProfile(args.scope);
+    const project = await readProjectSnapshot(
+      args.input,
+      { defaults: args.defaults },
+      { signal: controller.signal },
+    );
+    if (
+      profile?.input &&
+      (profile.input.sha256 !== project.input.sha256 ||
+        profile.input.magic !== project.input.magic)
+    )
+      throw new Error("交付配置与源工程不匹配");
+    const report = makeReport(project, {
+      scope: profile,
+      filters: args.filters,
+    });
+    await publishReport(report, {
+      ...args,
+      signal: controller.signal,
+      protectedPaths: [
+        args.input,
+        ...(/\.json$/i.test(args.scope ?? "") ? [args.scope] : []),
+      ],
+    });
+    for (const diagnostic of report.diagnostics)
+      console.error(JSON.stringify(diagnostic));
+    console.error(
+      JSON.stringify({
+        runId: report.runId,
+        runStatus: report.runStatus,
+        qualityStatus: report.summary.qualityStatus,
+        byStatus: report.summary.byStatus,
+        checkedTargets: report.coverage.checkedTargetIds.length,
+        unidentifiedSources: report.coverage.unidentifiedSourceIds.length,
+        unsupportedTypeDimensions:
+          report.coverage.unsupportedTypeDimensions.length,
+        incompleteScopes: report.coverage.incompleteScopeIds.length,
+        ...(report.results.length ? {} : { message: "当前选择范围无可检查项" }),
+        diagnostics: report.diagnostics.length,
+      }),
+    );
+    process.exitCode = exitStatus(report);
+  }
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 2;
+} finally {
+  process.off("SIGINT", cancel);
+  process.off("SIGTERM", cancel);
+}
