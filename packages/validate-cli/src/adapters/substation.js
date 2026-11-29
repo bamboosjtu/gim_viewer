@@ -44,7 +44,7 @@ export async function substationEvidence(reader, project, options = {}) {
   );
   addEntities(project, semantic);
   addRecords(b, project, graph, originals, docs, owners);
-  addReferences(b, graph);
+  addReferences(b, graph, owners);
   for (const path of graph.ifcPaths) {
     if (options.ifcModels?.some((m) => m.entryPath === path)) continue;
     const scope = b.scope(path, path, "ifc-identity", "not-read", "not-run");
@@ -151,10 +151,26 @@ function addRecords(b, project, graph, originals, docs, owners) {
     }
   }
 }
-function addReferences(b, graph) {
+function addReferences(b, graph, owners) {
+  const byPath = new Map(),
+    cbms = new Map(graph.cbmOccurrences.map((x) => [x.id, x.documentPath]));
+  for (const row of [...graph.records, ...(graph.attributeRecords ?? [])]) {
+    const owner = owners.get(row.id);
+    if (!owner) continue;
+    for (const path of [
+      row.source,
+      cbms.get(row.devOccurrence?.cbmOccurrenceId),
+    ]) {
+      if (!path) continue;
+      const set = byPath.get(path) ?? new Set();
+      set.add(owner);
+      byPath.set(path, set);
+    }
+  }
   for (const ref of graph.references) {
     if (!ref.owner) continue;
     const scope = b.scope(ref.owner, ref.owner, "references", "complete", "ok");
+    scope.entityIds = [...(byPath.get(ref.owner) ?? [])];
     b.reference(
       ref.owner,
       ref.owner,

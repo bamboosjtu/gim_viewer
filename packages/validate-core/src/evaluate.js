@@ -1,0 +1,278 @@
+import { catalog, types, validateCatalog } from "./catalog.js";
+import { evaluateObservation } from "./checks.js";
+import { applicability } from "./applicability.js";
+import { contextIndex, contextValues } from "./context.js";
+import { evidenceIndex, observations } from "./evidence.js";
+import { fingerprint, resultIdentity } from "./identity.js";
+
+const statuses = ["PASS", "FAIL", "NOT_APPLICABLE", "NEEDS_REVIEW"];
+const counts = () => Object.fromEntries(statuses.map((s) => [s, 0]));
+const unique = (list) => [...new Set(list)].sort();
+const grouping = (...parts) => JSON.stringify(parts);
+
+export function summarize(results) {
+  const byStatus = counts(),
+    groups = new Map();
+  for (const row of results) {
+    byStatus[row.status]++;
+    const key = grouping(row.entityTypeId, row.dimension);
+    const group = groups.get(key) ?? {
+      entityTypeId: row.entityTypeId,
+      dimension: row.dimension,
+      byStatus: counts(),
+    };
+    group.byStatus[row.status]++;
+    groups.set(key, group);
+  }
+  let qualityStatus = "NEEDS_REVIEW";
+  if (byStatus.FAIL) qualityStatus = "HAS_FAILURES";
+  else if (byStatus.PASS)
+    qualityStatus = byStatus.NEEDS_REVIEW ? "MIXED" : "PASS";
+  return { qualityStatus, byStatus, byTypeDimension: [...groups.values()] };
+}
+function targetContexts(entity, resolve) {
+  const groups = new Map();
+  const devices =
+    entity.level === "template" && entity.devices.length
+      ? entity.devices
+      : [undefined];
+  for (const device of devices) {
+    const context = resolve(entity, device?.id),
+      signature = JSON.stringify(contextValues(context));
+    const g = groups.get(signature) ?? {
+      context,
+      target: { ...entity, devices: device ? [] : entity.devices },
+    };
+    if (device) g.target.devices.push(device);
+    groups.set(signature, g);
+  }
+  return [...groups.values()];
+}
+function explain(status, obs, rule) {
+  if (obs.state === "ambiguous") return "来源值存在多个候选";
+  if (obs.state === "unavailable") return "缺少适用载体的完整证据";
+  if (status === "NEEDS_REVIEW") return rule.reviewNote || "当前证据不足";
+  if (status === "NOT_APPLICABLE") return "当前范围免检或未填写选填值";
+  if (status === "FAIL") return rule.expected + "，已观察到不满足要求";
+  return rule.expected + "，已有来源证据";
+}
+function recordDiagnostics(state, rule, target, obs, status, applicable) {
+  const diagnosticIds = [];
+  // Only link the failed reference actually required by this assertion.
+  const references = new Set(obs.referenceIds ?? []);
+  for (const scope of obs.scopes)
+    for (const id of scope.diagnosticIds) {
+      const d = state.diagnostics.get(id);
+      if (
+        status === "NEEDS_REVIEW" &&
+        d?.referenceIds.some((ref) => references.has(ref)) &&
+        !diagnosticIds.includes(id)
+      )
+        diagnosticIds.push(id);
+    }
+  if (
+    obs.state === "unavailable" ||
+    (applicable === "APPLICABLE" &&
+      obs.complete === false &&
+      status === "NEEDS_REVIEW")
+  ) {
+    state.partial = true;
+    for (const s of obs.scopes)
+      if (
+        s.readStatus !== "complete" ||
+        s.parseStatus !== "ok" ||
+        !s.referencesComplete
+      )
+        state.incomplete.add(s.scopeId);
+    if (!diagnosticIds.length) {
+      const diagnosticId = grouping(
+        "insufficient-evidence",
+        target.id,
+        rule.ruleId,
+      );
+      diagnosticIds.push(diagnosticId);
+      if (!state.diagnostics.has(diagnosticId))
+        state.diagnostics.set(diagnosticId, {
+          diagnosticId,
+          code: "insufficient-evidence",
+          severity: "warning",
+          message: "所需来源范围未完整取证",
+          scopeIds: unique(obs.scopes.map((s) => s.scopeId)),
+          locationIds: obs.evidence.map((e) => e.locationId),
+          referenceIds: obs.referenceIds ?? [],
+        });
+    }
+  }
+  return diagnosticIds;
+}
+function assess(state, rule, target, context) {
+  const raw = contextValues(context);
+  const applicable = applicability(
+    rule,
+    {
+      stage: context.stage.value,
+      modelType: context.modelType.value,
+      conditions: raw.conditions,
+    },
+    state.profile,
+  );
+  const resolved =
+    applicable === "APPLICABLE"
+      ? observations(state.index, target, rule)
+      : [{ state: "context", scopes: [], evidence: [], raw: null }];
+  const contextKey = fingerprint(raw);
+  for (const obs of resolved) {
+    const status =
+      applicable === "APPLICABLE" ? evaluateObservation(rule, obs) : applicable;
+    const resultId = resultIdentity(
+      state.environment,
+      rule,
+      target,
+      contextKey,
+      obs.recordAddress,
+    );
+    if (state.rows.has(resultId))
+      throw new Error("Duplicate validation target: " + resultId);
+    const diagnosticIds = recordDiagnostics(
+      state,
+      rule,
+      target,
+      obs,
+      status,
+      applicable,
+    );
+    const reason =
+      applicable === "APPLICABLE"
+        ? explain(status, obs, rule)
+        : applicable === "NOT_APPLICABLE"
+          ? "当前对象或交付范围不适用"
+          : "适用条件未知或冲突";
+    state.rows.set(resultId, {
+      resultId,
+      ruleId: rule.ruleId,
+      entityTypeId: target.entityTypeId,
+      target,
+      dimension: rule.dimension,
+      item: rule.item,
+      status,
+      severity:
+        status === "FAIL"
+          ? "error"
+          : status === "NEEDS_REVIEW"
+            ? "warning"
+            : "info",
+      effectiveContext: context,
+      expected: rule.expected,
+      actual: obs.raw ?? null,
+      reason,
+      sourceRef: rule.sourceRef,
+      evidence: obs.evidence,
+      scopeIds: unique(obs.scopes.map((s) => s.scopeId)),
+      diagnosticIds,
+      referenceIds: obs.referenceIds ?? [],
+    });
+  }
+}
+
+export function evaluateProject(project, options = {}) {
+  const bundle = options.catalog ?? catalog;
+  const { rules, profileIndex } = validateCatalog(bundle);
+  const profile =
+    typeof options.scope === "string"
+      ? profileIndex.get(options.scope)
+      : options.scope;
+  if (options.scope && !profile)
+    throw new Error("Unknown delivery profile: " + options.scope);
+  const filters = options.filters ?? {},
+    allowedTypes = new Set(filters.entityTypes ?? []),
+    dims = filters.dimensions ?? ["attribute", "geometry"];
+  const byTarget = new Map(),
+    catalogFingerprint = fingerprint(types),
+    ruleFingerprint = fingerprint(bundle);
+  const profileFingerprint = profile ? fingerprint(profile) : null;
+  const environment = [
+    project.input.sha256,
+    project.input.magic,
+    catalogFingerprint,
+    ruleFingerprint,
+    "1.0.0",
+    "gim-address-v1",
+    profileFingerprint,
+  ];
+  for (const rule of rules) {
+    const key = grouping(rule.discipline, rule.entityTypeId, rule.targetLevel);
+    const bucket = byTarget.get(key) ?? [];
+    bucket.push(rule);
+    byTarget.set(key, bucket);
+  }
+  const state = {
+    index: evidenceIndex(project),
+    rows: new Map(),
+    incomplete: new Set(),
+    diagnostics: new Map(project.diagnostics.map((d) => [d.diagnosticId, d])),
+    profile,
+    environment,
+    partial: false,
+  };
+  const { missing, checked } = runRules(
+    project,
+    byTarget,
+    allowedTypes,
+    dims,
+    state,
+  );
+  const results = [...state.rows.values()].sort((a, b) =>
+    a.resultId < b.resultId ? -1 : a.resultId > b.resultId ? 1 : 0,
+  );
+  return {
+    results,
+    summary: summarize(results),
+    runStatus: state.partial ? "PARTIAL" : "COMPLETE",
+    diagnostics: [...state.diagnostics.values()],
+    coverage: {
+      checkedTargetIds: unique(checked),
+      unidentifiedSourceIds: allowedTypes.size
+        ? []
+        : unique(project.unidentifiedSourceIds),
+      unsupportedTypeDimensions: [...missing.values()],
+      incompleteScopeIds: unique(state.incomplete),
+    },
+    catalogFingerprint,
+    ruleFingerprint,
+    profileFingerprint,
+    profile,
+    filters: { entityTypes: [...allowedTypes], dimensions: dims },
+  };
+}
+
+function runRules(project, byTarget, allowedTypes, dims, state) {
+  const resolve = contextIndex(project, state.profile),
+    missing = new Map(),
+    checked = new Set();
+  for (const entity of project.entities) {
+    if (
+      !entity.entityTypeId ||
+      (allowedTypes.size && !allowedTypes.has(entity.entityTypeId))
+    )
+      continue;
+    const candidates =
+      byTarget.get(
+        grouping(entity.discipline, entity.entityTypeId, entity.level),
+      ) ?? [];
+    for (const dim of dims) {
+      const selected = candidates.filter((r) => r.dimension === dim);
+      if (!selected.length) {
+        missing.set(grouping(entity.entityTypeId, entity.level, dim), {
+          entityTypeId: entity.entityTypeId,
+          level: entity.level,
+          dimension: dim,
+        });
+        continue;
+      }
+      checked.add(entity.id);
+      for (const { target, context } of targetContexts(entity, resolve))
+        for (const rule of selected) assess(state, rule, target, context);
+    }
+  }
+  return { missing, checked };
+}

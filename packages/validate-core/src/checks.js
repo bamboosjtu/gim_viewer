@@ -59,7 +59,10 @@ export function evaluateObservation(rule, observation) {
     !observation.value.trim();
   if (observation.state === "missing" || blank) {
     if (!observation.complete) return "NEEDS_REVIEW";
-    if (rule.check === "float" || rule.requirement === "optional")
+    if (
+      ["float", "endpoints"].includes(rule.check) ||
+      rule.requirement === "optional"
+    )
       return "NOT_APPLICABLE";
     return rule.requirement === "recommended" ? "NEEDS_REVIEW" : "FAIL";
   }

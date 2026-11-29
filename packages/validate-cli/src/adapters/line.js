@@ -111,8 +111,81 @@ function addTopology(builder, entityId, path, cache) {
   }
 }
 
-function addTemplate(builder, source, node, object, seen) {
-  const id = node.path;
+async function fileEdges(
+  reader,
+  builder,
+  entityId,
+  path,
+  keyPattern,
+  pathPattern,
+) {
+  const doc = await reader.readDocument(path),
+    out = new Set();
+  const scope = builder.scope(
+    path,
+    path,
+    "references",
+    "complete",
+    "ok",
+    entityId,
+  );
+  for (const field of doc.fields) {
+    const key = field.keys[0];
+    if (!keyPattern.test(key) || !pathPattern.test(field.value)) continue;
+    const candidates = reader.entryIndex.candidates(field.value, path);
+    builder.reference(
+      path,
+      path,
+      key,
+      field.value,
+      candidates,
+      field.line,
+      scope,
+    );
+    if (candidates.length === 1) out.add(candidates[0]);
+  }
+  return out;
+}
+async function collectTemplate(builder, reader, source, id, entity) {
+  const families = await fileEdges(
+    reader,
+    builder,
+    id,
+    id,
+    /^BASEFAMILY(?:POINTER|\d*)$/i,
+    /\.fam$/i,
+  );
+  for (const path of families)
+    addFamily(builder, id, path, source.cache, "模板技术属性");
+  const shapes = await fileEdges(
+    reader,
+    builder,
+    id,
+    id,
+    /^SOLIDMODEL\d*$/i,
+    /\.(?:mod|phm)$/i,
+  );
+  const seen = new Set();
+  async function shape(path) {
+    if (seen.has(path)) return;
+    seen.add(path);
+    if (/\.mod$/i.test(path))
+      addTopology(builder, entity.id, path, source.cache);
+    else
+      for (const dest of await fileEdges(
+        reader,
+        builder,
+        id,
+        path,
+        /^(?:SOLIDMODEL|OBJECTMODELPOINTER)\d*$/i,
+        /\.(?:mod|phm)$/i,
+      ))
+        await shape(dest);
+  }
+  for (const path of shapes) await shape(path);
+}
+
+async function addTemplate(builder, reader, source, id, node, object, seen) {
   let template = seen.get(id);
   if (!template) {
     template = {
@@ -126,12 +199,7 @@ function addTemplate(builder, source, node, object, seen) {
     };
     seen.set(id, template);
     builder.project.entities.push(template);
-    const refs = source.evidence(node);
-    for (const path of new Set(
-      refs.attrs.map((r) => r.source).filter((p) => /\.fam$/i.test(p)),
-    ))
-      addFamily(builder, id, path, source.cache, "模板技术属性");
-    for (const path of refs.mods) addTopology(builder, id, path, source.cache);
+    await collectTemplate(builder, reader, source, id, template);
   }
   if (!template.devices.some((d) => d.id === object.id))
     template.devices.push({
@@ -216,7 +284,35 @@ export async function lineEvidence(reader, project, options = {}) {
     }
     for (const path of linked) {
       const templateNode = source.resolveNode(path);
-      if (templateNode) addTemplate(b, source, templateNode, object, templates);
+      if (!templateNode) continue;
+      const instanceFamilies = await fileEdges(
+        reader,
+        b,
+        id,
+        path,
+        /^BASEFAMILY(?:POINTER|\d*)$/i,
+        /\.fam$/i,
+      );
+      for (const fam of instanceFamilies)
+        addFamily(b, id, fam, source.cache, "工程属性");
+      const devs = await fileEdges(
+        reader,
+        b,
+        id,
+        path,
+        /^OBJECTMODELPOINTER\d*$/i,
+        /\.dev$/i,
+      );
+      for (const dev of devs)
+        await addTemplate(
+          b,
+          reader,
+          source,
+          dev,
+          templateNode,
+          object,
+          templates,
+        );
     }
   }
   for (const finding of model.findings)
