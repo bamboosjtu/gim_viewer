@@ -64,11 +64,42 @@ export async function substationEvidence(reader, project, options = {}) {
   return project;
 }
 
+// These standard catalog types explicitly distinguish AC/DC equipment in table 1.
+const electricalSystem = new Map([
+  ...[
+    "acporcelaincircuitbreaker",
+    "actankbreaker",
+    "acisolatingswitch",
+    "acgroundswitch",
+    "lightningarrester",
+    "acpillarinsulator",
+    "acwallbushing",
+  ].map((type) => ["equipment:" + type, false]),
+  ...[
+    "voltagemeasuringdevice",
+    "dcbypassswitch",
+    "dcconversionswitch",
+    "dcisolatingswitch",
+    "dcgroundswitch",
+    "dccouplingcapacitor",
+    "dcarrester",
+    "filterarrester",
+    "dcpillarinsulator",
+    "dcwallbushing",
+  ].map((type) => ["equipment:" + type, true]),
+]);
+
 function addEntities(project, semantic) {
   for (const ent of semantic.entities) {
     const entityTypeId =
       ent.standardClass?.status === "confirmed" ? ent.standardClass.id : null;
     const device = { id: ent.id, name: ent.name, entityTypeId };
+    if (electricalSystem.has(entityTypeId))
+      project.context.objectContexts.push({
+        targetId: ent.id,
+        origin: "standard-class:" + entityTypeId,
+        conditions: { dcEquipment: electricalSystem.get(entityTypeId) },
+      });
     project.entities.push({
       ...device,
       level: "instance",

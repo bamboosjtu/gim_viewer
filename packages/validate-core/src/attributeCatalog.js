@@ -10,7 +10,9 @@ const examples = new Map([
   ["yes-no", ["是", "未知"]],
   ["equipment-polarity", ["+", "A"]],
   ["disc-insulator-material", ["2", "0"]],
+  ["pole-number", ["4", "5"]],
   ["minimum-maximum", ["-10,40", "40,-10"]],
+  ["wire-point-layout", ["0,0,1,2；1,2,3,4", "0,1,2,3;0,4,5,6"]],
   ["roof-type", ["1", "3"]],
   ["diameter-range", ["10.00-15.00", "15.00-10.00"]],
   ["diameter-range-or-zero", ["0", "15.00-10.00"]],
@@ -37,6 +39,7 @@ function scalarRule(row) {
     constraint,
     parentTypeId,
     conditions = [],
+    additionalTypes = [],
   ] = row;
   const axes =
     scalar === "float-dimensions" ? unit.split("×").length : undefined;
@@ -143,6 +146,12 @@ function scalarRule(row) {
     rule.expected = "直流设备的极性宜填写 +、- 或 0，其他设备留空";
     rule.examples = polarityExamples(conditions);
   }
+  if (additionalTypes.length) {
+    rule.bindings = additionalTypes.map((id) => ({
+      entityTypeId: id,
+      sourceRef: { sheet, row: number },
+    }));
+  }
   return rule;
 }
 
@@ -170,27 +179,48 @@ function exampleContext(conditions, value) {
   return conditions.length
     ? {
         context: {
-          conditions: Object.fromEntries(conditions.map((key) => [key, value])),
+          conditions: Object.fromEntries(
+            conditions.map((key) =>
+              key.startsWith("!") ? [key.slice(1), !value] : [key, value],
+            ),
+          ),
         },
       }
     : {};
 }
 
-export const attributeRules = coverage.rows.map(scalarRule);
+export const attributeRules = [
+  ...coverage.rows.map(scalarRule),
+  ...coverage.partialRows.map((row) => {
+    const rule = scalarRule(row);
+    return {
+      ...rule,
+      ruleId: rule.ruleId + "/layout",
+      expected: "每个接线点含非负整数编号及三个有限坐标，编号逐点递增",
+      reviewNote:
+        "本断言检查记录格式与相邻编号。首编号依表 B.18 的说明及示例另行复核。",
+    };
+  }),
+];
 
 export function addAttributeTypes(base) {
   const known = new Map(
     base.map((row) => [row.id, { ...row, levels: [...row.levels] }]),
   );
   for (const rule of attributeRules) {
-    const row = known.get(rule.entityTypeId) ?? {
-      id: rule.entityTypeId,
-      discipline: rule.discipline,
-      levels: [],
-    };
-    if (!row.levels.includes(rule.targetLevel))
-      row.levels.push(rule.targetLevel);
-    known.set(row.id, row);
+    for (const id of [
+      rule.entityTypeId,
+      ...(rule.bindings ?? []).map((binding) => binding.entityTypeId),
+    ]) {
+      const row = known.get(id) ?? {
+        id,
+        discipline: rule.discipline,
+        levels: [],
+      };
+      if (!row.levels.includes(rule.targetLevel))
+        row.levels.push(rule.targetLevel);
+      known.set(row.id, row);
+    }
   }
   return [...known.values()];
 }

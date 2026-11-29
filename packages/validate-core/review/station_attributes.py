@@ -9,18 +9,27 @@ CONSTRUCTION = {
     ("D.6", "stationinroadways", "道路"): (),
     ("D.8", "fences", "围墙"): (),
     ("D.10", "gate", "大门"): (),
+    ("D.12", "retainingwall", "挡土墙"): ("slopeOrRetainingWall", "retainingWall"),
+    ("D.12", "retainingwall", "边坡"): ("slopeOrRetainingWall", "!retainingWall"),
     ("D.14", "trench", "沟(隧）道"): (),
     ("D.14", "tunnel", "沟(隧）道"): (),
     ("D.18", "door", "门"): ("buildingContext",),
     ("D.18", "window", "窗"): ("buildingContext",),
     ("D.18", "stairs", "楼梯"): ("buildingContext",),
     ("D.18", "foundation", "基础"): ("buildingContext",),
+    ("D.18", "beam", "混凝土梁"): ("buildingContext", "steelOrConcreteMember", "!steelMember"),
+    ("D.18", "beam", "钢梁"): ("buildingContext", "steelOrConcreteMember", "steelMember"),
+    ("D.18", "column", "混凝土柱"): ("buildingContext", "steelOrConcreteMember", "!steelMember"),
+    ("D.18", "column", "钢柱"): ("buildingContext", "steelOrConcreteMember", "steelMember"),
     ("D.18", "steelbeam", "钢梁"): ("buildingContext",),
     ("D.18", "steelcolumn", "钢柱"): ("buildingContext",),
     ("D.18", "flooring", "楼板"): ("buildingContext", "floorSlab"),
     ("D.18", "wall", "墙体"): ("buildingContext", "buildingWall"),
     ("D.18", "steelstructure", "屋架"): ("buildingContext", "roofTruss"),
     ("D.18", "structuralmember", "支撑"): ("buildingContext", "structuralBrace"),
+    ("D.20", "gantriescomponents", "构架柱"): ("gantryBeamOrColumn", "!gantryBeam"),
+    ("D.20", "gantriescomponents", "构架梁"): ("gantryBeamOrColumn", "gantryBeam"),
+    ("D.22", "trussescomponents", "支架"): ("wholeSupportAssembly",),
     ("D.24", "equipmentfoundation", "设备基础/搬运轨道基础/水暖设备基础"): (),
     ("D.24", "hydraulicandhvacequipmentfoundation", "设备基础/搬运轨道基础/水暖设备基础"): (),
     ("D.26", "lightingrod", "避雷针/避雷线塔"): (),
@@ -47,6 +56,14 @@ def station_binding(type_id, table, item, note):
     if subtype and note == "标准合并条目；按实际型式和部件适用。 技术属性；" + subtype:
         if not sep:
             return item, "技术属性", []
+    if (table == "C.24" and type_id in {"material:powerbox", "material:lightingbox", "material:maintenancebox"}
+            and note == "标准合并条目；按实际型式和部件适用。 技术属性" and not sep):
+        return item, "技术属性", []
+    if (table == "B.52" and type_id in {"equipment:arcextinguishingcoil", "equipment:groundtransformer"}
+            and note == "标准合并条目；按实际型式和部件适用。整套装置要求不套到单独部件。 技术属性" and not sep):
+        return item, "技术属性", ["completeArcSuppressionAssembly"]
+    if table == "C.22" and type_id == "material:terminalbox" and note.startswith("技术属性 独立材料端子箱"):
+        return item, "技术属性", []
     if type_id.startswith("equipment:") and table == "3":
         independent = "须确认是独立设备实例且所引表适用" in note
         conditions = ["independentEquipment"] if independent else []

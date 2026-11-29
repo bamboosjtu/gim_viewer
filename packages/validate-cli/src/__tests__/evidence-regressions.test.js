@@ -76,6 +76,36 @@ const attachment = {
 };
 const filters = { dimensions: ["attribute"] };
 
+test("confirmed AC type and conflicting delivery declaration stay distinct for polarity", async () => {
+  const files = {
+    "CBM/project.cbm":
+      "ENTITYNAME=F4System\nOBJECTMODELPOINTER=ground.dev\nBASEFAMILYPOINTER=ground.fam",
+    "DEV/ground.dev": "TYPE=ACGroundSwitch\nSOLIDMODELS.NUM=0",
+    "CBM/ground.fam": "[工程属性]\n极性=polarity=+",
+  };
+  const project = await substationEvidence(
+    reader(files),
+    snapshot(identity, { stage: "construction", modelType: "product" }),
+    { filters },
+  );
+  const target = project.entities.find(
+    (e) => e.entityTypeId === "equipment:acgroundswitch",
+  );
+  const status = () =>
+    evaluateProject(project, {
+      scope: "substation-basic",
+      filters,
+    }).results.find((r) => r.item === "极性" && r.target.id === target.id)
+      .status;
+  assert.equal(status(), "FAIL");
+  project.context.objectContexts.push({
+    targetId: target.id,
+    origin: "delivery",
+    conditions: { dcEquipment: true },
+  });
+  assert.equal(status(), "NEEDS_REVIEW");
+});
+
 test("wire group role and DEV/CBM family edges keep technical and engineering checks on distinct targets", async () => {
   const files = {
     "project.cbm": "SUBSYSTEM=f1.cbm\nENTITYNAME=Project",

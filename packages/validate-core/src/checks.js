@@ -32,7 +32,34 @@ function diameterRange(value, allowZero) {
     : "FAIL";
 }
 
+function wirePointLayout(value) {
+  if (!fieldPresent(value)) return false;
+  let previous;
+  return value.split(/[；;]/).every((record) => {
+    const [ordinal, ...coordinates] = record
+      .split(/[,，]/)
+      .map((part) => part.trim());
+    const number = Number(ordinal);
+    if (
+      !/^\d+$/.test(ordinal) ||
+      !Number.isSafeInteger(number) ||
+      (previous !== undefined && number !== previous + 1) ||
+      coordinates.length !== 3 ||
+      !coordinates.every(finiteFloat)
+    )
+      return false;
+    previous = number;
+    return true;
+  });
+}
+
 function attributeValue(value, _complete, { valueContract }, observation) {
+  if (valueContract.constraint === "pole-number")
+    return integer(value) && Number(value) >= 1 && Number(value) <= 4
+      ? "PASS"
+      : "FAIL";
+  if (valueContract.scalar === "wire-point-layout")
+    return wirePointLayout(value) ? "PASS" : "FAIL";
   if (valueContract.constraint === "disc-insulator-material")
     return integer(value) && [1, 2, 3].includes(Number(value))
       ? "PASS"

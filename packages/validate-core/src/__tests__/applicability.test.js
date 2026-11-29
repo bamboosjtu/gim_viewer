@@ -48,3 +48,33 @@ test("a reviewed configuration predicate requires explicit object evidence", () 
     "APPLICABLE",
   );
 });
+
+test("identically named AC and DC current-transformer cells select disjoint source tables", () => {
+  const rows = validateCatalog()
+    .dispatchRules.filter(
+      (r) =>
+        r.entityTypeId === "equipment:electronicta" &&
+        r.key === "生产厂家" &&
+        ["B.15", "B.16"].includes(r.sourceRef.table),
+    )
+    .sort((a, b) => a.sourceRef.table.localeCompare(b.sourceRef.table));
+  const decisions = (dcEquipment) =>
+    rows.map((r) =>
+      applicability(
+        r,
+        {
+          stage: "construction",
+          modelType: "product",
+          conditions: { dcEquipment },
+        },
+        profiles[0],
+      ),
+    );
+  assert.deepEqual(decisions(true), ["NOT_APPLICABLE", "APPLICABLE"]);
+  assert.deepEqual(decisions(false), ["APPLICABLE", "NOT_APPLICABLE"]);
+  assert.deepEqual(decisions(undefined), ["NEEDS_REVIEW", "NEEDS_REVIEW"]);
+  assert.deepEqual(decisions({ conflict: [false, true] }), [
+    "NEEDS_REVIEW",
+    "NEEDS_REVIEW",
+  ]);
+});

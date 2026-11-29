@@ -1,7 +1,7 @@
 """Prepare scalar assertions and residual obligations from locally reconciled standard rows."""
 
 import argparse
-from collections import Counter
+from collections import defaultdict
 import hashlib
 import json
 from pathlib import Path
@@ -38,6 +38,12 @@ JOINED_LINE_COLUMNS = {
     ("B.18", "externalDiameterRange"),
     ("B.20", "externalDiameterRange"),
     ("B.20", "vibrationDamperWeight"),
+}
+LINE_CONDITIONS = {
+    ("line:TOWER", "B.27", "depth"): "reinforcedConcretePole",
+    ("line:TOWER", "B.27", "poleNumber"): "concreteOrTubularSteelPole",
+    ("line:TOWER", "B.27", "grounding"): "hasGroundingModel",
+    ("line:STRING", "B.10", "dischargeGap"): "hasDischargeGap",
 }
 SHARED_ENGINEERING_TABLES = {"3": "equipment:", "9": "material:"}
 # Object-scoped delivery facts for table B.49. The field under test cannot
@@ -136,11 +142,16 @@ def classify(entry, row, evidence, known_station, line_standard, components, sta
         ("B3", "防撞桩截面宽度"), ("B4", "防撞桩截面长度"),
         ("deep", "基脚埋深"), ("volume", "浆砌块石体积"),
     }
-    if (evidence["sourceMatch"] != "field-located" and not joined_columns and not facility_field) or not table or not scalar:
+    reviewed_cell = evidence["sourceMatch"] == "reviewed-grid-cell"
+    if (evidence["sourceMatch"] != "field-located" and not reviewed_cell and not joined_columns and not facility_field) or not table or not scalar:
         return None, "原文列或字段映射待复核"
+    if reviewed_cell and ("及持续时间" in item and marks.get("单位") == "kA/s" or item.endswith("—")
+                          or (scalar == "float" and marks.get("单位") == "kV/kA")):
+        return None, "原表单元格已核定，组合值或原始字段别名仍需确认"
     description = str(row[5] or "")
     detail = description.partition("说明：")[2]
     parent_type = None
+    additional_parts = []
     binding = station_binding(type_id, table, item, str(row[8] or "")) if station else None
     conditions = []
     bound_section = None
@@ -148,6 +159,10 @@ def classify(entry, row, evidence, known_station, line_standard, components, sta
         item, bound_section, conditions = binding
     if type_id in FOUNDATION_TYPES and table == "B.49" and machine in FOUNDATION_CONDITIONS:
         conditions = [FOUNDATION_CONDITIONS[machine]]
+    if (type_id, table, machine) in LINE_CONDITIONS:
+        conditions = [LINE_CONDITIONS[type_id, table, machine]]
+    if physical_template and table == "B.69" and machine == "heighTrange":
+        return None, "原表单元格已核定，组合值或原始字段别名仍需确认"
     if physical_template and table == "B.69":
         wall = type_id in {"line:BANK", "line:SLOPE_PROTECTION", "line:WATER_DAM"}
         if (machine in {"H1", "B1", "B2"} and not wall) or (machine in {"B3", "B4"} and type_id != "line:FENDER_PILE"):
@@ -156,12 +171,15 @@ def classify(entry, row, evidence, known_station, line_standard, components, sta
             conditions = ["hasMortaredRubble"]
     if station and type_id in known_station and str(row[8] or "").startswith("部件技术属性"):
         heading, separator, field = item.partition("／")
-        part_type = components.get(compact(heading))
+        part_type = components.get(compact(heading).removesuffix("(如有)"))
+        if (table in {"B.2", "B.6"} and type_id in {"equipment:oilimmersedtransformer", "equipment:convertertransformer"}
+                and heading == "高压套管/中压套管/低压套管/中性点套管"):
+            part_type, *additional_parts = [components[part] for part in heading.split("/")]
         if separator and part_type and type_id.startswith("equipment:"):
             parent_type, type_id, item = type_id, part_type, field.strip()
     literal_slash = (station and (item == "通用/标准设备编号" or re.search(r"(?:8/20|30/60)us", item, re.I)) and
-                     any(compact(item) in compact(text) for page, text in station_standard.tables[table]
-                         if page in evidence["pdfPages"]))
+                     (reviewed_cell or any(compact(item) in compact(text) for page, text in station_standard.tables[table]
+                         if page in evidence["pdfPages"])))
     if (not item or (not literal_slash and any(x in item for x in ("／", "/", "…", "~", "～"))) or
             (not binding and not conditions and not facility_field and SPECIAL.search(detail + str(row[8] or "") + str(row[9] or "")))):
         return None, "需要对象条件、组合字段或独立来源"
@@ -189,6 +207,10 @@ def classify(entry, row, evidence, known_station, line_standard, components, sta
             conditions.append("includeOptionalTechnicalAttributes")
         if not models:
             return None, "模型列未给出适用证据"
+        if entry["attribute"]["splitKey"] == "equipment:electronicta" and table in {"B.15", "B.16"}:
+            conditions.append("!dcEquipment" if table == "B.15" else "dcEquipment")
+        if entry["attribute"]["splitKey"] == "equipment:electromagneticta" and table == "B.13":
+            conditions.append("zeroFluxCT")
         requirement = "recommended" if marks.get("是否必填") == "√" else "optional"
         key = item
     else:
@@ -203,7 +225,7 @@ def classify(entry, row, evidence, known_station, line_standard, components, sta
         # The right-hand Y is wrapped within this physical row in PDF 27/42.
         if (table, machine) in {("B.27", "towerHeight"), ("B.48", "steelGrade")}:
             mark = re.compile(r"\b" + machine + r"\b[^\n]*\n[ \t]+Y\b")
-        if not any(mark.search(text) for page, text in line_standard.tables[table] if page in evidence["pdfPages"]):
+        if not reviewed_cell and not any(mark.search(text) for page, text in line_standard.tables[table] if page in evidence["pdfPages"]):
             return None, "原表同行的线路标识与必填标记待复核"
         level, section = target
         models = ["generic", "product"]
@@ -212,7 +234,7 @@ def classify(entry, row, evidence, known_station, line_standard, components, sta
             requirement = "optional"
         key = machine
         if type_id in WIRE_ACCESSORIES and machine == "wirePoint":
-            return None, "表 B.18 的编号说明与示例需分别核定"
+            scalar = "wire-point-layout"
     unit = marks.get("单位", "")
     if scalar in {"float", "integer"} and ("×" in unit or "×" in item):
         axes = unit.split("×")
@@ -236,10 +258,14 @@ def classify(entry, row, evidence, known_station, line_standard, components, sta
         constraint = "disc-insulator-material"
     if table == "B.54" and key == "monitoringScope":
         constraint = "minimum-maximum"
+    if table == "B.27" and key == "poleNumber":
+        constraint = "pole-number"
     assertion = [type_id, level, section, item, key, scalar, requirement, models, table,
                  evidence["pdfPages"][0], unit, str(row[4] or ""), constraint, parent_type]
-    if conditions:
+    if conditions or additional_parts:
         assertion.append(conditions)
+    if additional_parts:
+        assertion.append(additional_parts)
     return assertion, None
 
 
@@ -293,6 +319,14 @@ def build(workbooks, reference, cache):
     standard = Standard(next(reference.glob("*建模规范第2部分*.pdf")), cache)
     station_standard = Standard(next(reference.glob("*11810.1*.pdf")), cache)
     assert station_standard.sha == ledger["sourceSha256"]["substation"], "变电标准发生变化，请先重做原文核对"
+    reviewed_cells = {}
+    for domain, pdf in (("station", station_standard), ("line", standard)):
+        register = read_json(ROOT / f"review/{domain}-attribute-cells-v1.json")
+        assert register["pdfSha256"] == pdf.sha and register["workbookSha256"] == ledger["sourceSha256"]["属性"]
+        for cell in register["cells"]:
+            coordinate = (cell[0], cell[1])
+            assert coordinate not in reviewed_cells, coordinate
+            reviewed_cells[coordinate] = cell
     assert standard.sha == ledger["sourceSha256"]["line"], "线路标准发生变化，请先重做原文核对"
     book = load_workbook(path, read_only=True, data_only=True)
     authored = authored_rule_keys(read_json(ROOT / "catalog/v1/rules.json"))
@@ -302,6 +336,7 @@ def build(workbooks, reference, cache):
     components = {"油枕": "component:expansion_tank"}
     components.update({compact(part["label"]): "component:" + part["id"] for part in parts})
     candidates, unresolved, combined = [], [], []
+    partial = []
     sources = {}
     for entry in ledger["entries"]:
         sheet = entry["sheet"]
@@ -310,29 +345,52 @@ def build(workbooks, reference, cache):
         if entry["discipline"] == "substation":
             combined.append(SheetRows(sheet, lines))
         for n, evidence, values in lines:
+            cell = reviewed_cells.pop((sheet, n), None)
+            if cell:
+                assert (cell[2] == short_table(evidence["sourceRef"]) and cell[3] in evidence["pdfPages"]
+                        and cell[6:8] == [values[2], values[4]]
+                        and (len(cell) == 8 or cell[8] == values[3])), (sheet, n)
+                evidence = {**evidence, "sourceMatch": "reviewed-grid-cell", "pdfPages": [cell[3]]}
             sources[sheet, n] = (entry, values, evidence)
             if (sheet, n) in authored:
                 continue
             rule, reason = classify(entry, values, evidence, known_station, standard, components, station_standard)
-            if rule:
+            if rule and rule[5] == "wire-point-layout":
+                partial.append([sheet, n, entry["discipline"], *rule])
+                unresolved.append([rule[0], sheet, n, "表 B.18 的编号说明与示例需分别核定"])
+            elif rule:
                 candidates.append([sheet, n, entry["discipline"], *rule])
             else:
                 unresolved.append([entry["attribute"]["splitKey"], sheet, n, reason])
     book.close()
+    assert not reviewed_cells, "存在未登记的分册坐标"
     assert len(authored) + len(candidates) + len(unresolved) == 4374
-    counts = Counter(tuple(row[i] for i in (3, 4, 5, 7, 16)) for row in candidates)
+    groups = defaultdict(list)
+    for row in candidates:
+        groups[tuple(row[i] for i in (3, 4, 5, 7, 16))].append(row)
     # Multiple rows for the same field and owner can carry different meanings.
     rules = []
     for row in candidates:
-        if counts[tuple(row[i] for i in (3, 4, 5, 7, 16))] > 1:
+        group = groups[tuple(row[i] for i in (3, 4, 5, 7, 16))]
+        if any(other is not row and not disjoint_conditions(row, other) for other in group):
             unresolved.append([row[3], row[0], row[1], "同一类型和载体有重复字段定义"])
         else:
             rules.append(row)
     unresolved, references = reconcile(unresolved, sources, short_table)
     deferred = [row + [deferred_proof(*sources[row[1], row[2]], row[3], known_station, components)] for row in sorted(unresolved)]
+    partial_ids = {(r[0], r[1]): f"attribute.v1/{r[0]}/{r[1]}/layout" for r in partial}
+    for _, sheet, number, _, proof in deferred:
+        if (sheet, number) in partial_ids:
+            proof["partialRuleIds"] = [partial_ids[sheet, number]]
     crosswalk = review_crosswalk(reference, combined)
     return {"version": 1, "sourceFingerprint": sha(path), "rows": sorted(rules), "deferred": deferred,
-            "referenceRows": references, "supportingWorkbooks":crosswalk}
+            "partialRows": partial, "referenceRows": references, "supportingWorkbooks":crosswalk}
+
+
+def disjoint_conditions(first, second):
+    left = first[17] if len(first) > 17 else []
+    right = second[17] if len(second) > 17 else []
+    return any((key[1:] if key.startswith("!") else "!" + key) in right for key in left)
 
 def write_data(path, data):
     def render(value, indent=0):

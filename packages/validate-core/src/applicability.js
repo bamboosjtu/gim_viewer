@@ -15,10 +15,12 @@ export function applicability(rule, context, profile) {
       return "NOT_APPLICABLE";
     }
   }
-  for (const key of conditions) {
+  for (const condition of conditions) {
+    const expected = !condition.startsWith("!");
+    const key = expected ? condition : condition.slice(1);
     const value = context.conditions?.[key];
-    if (value === false) return "NOT_APPLICABLE";
-    if (value !== true) unknown = true;
+    if (typeof value !== "boolean") unknown = true;
+    else if (value !== expected) return "NOT_APPLICABLE";
   }
   return unknown ? "NEEDS_REVIEW" : "APPLICABLE";
 }

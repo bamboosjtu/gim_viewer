@@ -38,6 +38,8 @@ def _source_need(reason, label, key, marks, source_match):
         return _require("source", f"核对 {field} 原文同行的必填列（分册标记 {marks}），为原表空白或跨行值取得权威释义。")
     if reason.startswith("原文列"):
         return _require("source", f"在已登记原文位置核定 {field} 的表段、原始字段名、数据类型和适用列（当前定位 {source_match}）。")
+    if reason.startswith("原表单元格已核定"):
+        return _require("value-contract", f"核对 {field} 的载体原始键和单位 {marks} 所指的分量，提供真实取值及其拆分约定。")
     return None
 
 
@@ -74,6 +76,14 @@ def deferred_proof(entry, row, source, reason, known_station, components):
         required.append(_require("type-binding", f"分册索引 {type_id} 缺少可分派的 SDK 标准类型。核定「{entry['entity']}」对应的原始 DEV 类型或 IFC 实体及区分同类子型的来源属性，再绑定工程对象。"))
     if section == "部件技术属性" and heading and heading not in components:
         required.append(_require("component-binding", f"为「{heading}」核定部件类型或同类设备的标准类型，提供该 occurrence 到父对象 {type_id} 的装配边和部件自己的「{field}」。"))
+    elif section != "部件技术属性" and heading and entry["discipline"] == "substation":
+        required.append(_require("subtype-binding", f"提供独立分类或设计记录，证明 {type_id} 的具体实例属于原表「{heading}」分组，并将「{field}」绑定到该实例。"))
+    clause = description.partition("说明：")[2]
+    if clause and re.search(r"若|如果|如有|条件|自动计算|根据|仅当", clause):
+        required.append(_require("field-condition", f"提供用于选择「{field}」取值或填写条件的对象事实，核对原表说明「{clause}」。"))
+    if reason.startswith("线路模板、实例"):
+        kind = "实例 CBM 的工程属性" if "工程信息" in owner or "表 B.65" in workbook_ref else "经实际引用的 DEV 模板属性"
+        required.append(_require("carrier-binding", f"为 {entry['entity']} 的 {field_id} 提供{kind}、唯一的安装或模板身份，以及该引用范围的读取状态。"))
     if not marks or "类型=" not in marks:
         required.append(_require("rule-split", "先核定该行是否是对象范围或共用条款说明，再定位适用子表和有独立字段的原始数据行。"))
     else:
@@ -91,5 +101,19 @@ def deferred_proof(entry, row, source, reason, known_station, components):
         "fieldContract": marks,
         "description": description,
         "scopeNote": note,
+        "primaryBlocker": primary_blocker(reason, required),
         "requiredEvidence": required,
     }
+
+
+def primary_blocker(reason, evidence):
+    kinds = {e["kind"] for e in evidence}
+    if reason.startswith(("表 B.18", "同一类型")):
+        return "conflicting-definition"
+    if "source" in kinds:
+        return "standard-cell"
+    for kind in ("type-binding", "component-binding", "subtype-binding", "carrier-binding", "derived-origin", "field-condition",
+                 "value-contract", "applicability", "target", "field-layout", "rule-split"):
+        if kind in kinds:
+            return kind
+    return "model-source"

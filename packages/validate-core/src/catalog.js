@@ -54,7 +54,9 @@ function checkBinding(rule, typeIndex, deliveryItems) {
     return "applicability.conditions";
   if (
     rule.applicability.conditions.some(
-      (condition) => !/^[a-zA-Z][a-zA-Z0-9_.-]*$/.test(condition),
+      (condition) =>
+        !/^!?[a-zA-Z][a-zA-Z0-9_.-]*$/.test(condition) ||
+        rule.applicability.conditions.includes("!" + condition),
     )
   )
     return "applicability.conditions";

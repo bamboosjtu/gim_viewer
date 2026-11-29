@@ -40,7 +40,10 @@ test("all consolidated attribute rows have exactly one executable or deferred di
     assert.ok(reason);
     assert.ok(expected.delete(JSON.stringify([sheet, row])), sheet + ":" + row);
     assert.ok(
-      proof.field && proof.sourceRef && proof.sourceMatch,
+      proof.field &&
+        proof.sourceRef &&
+        proof.sourceMatch &&
+        proof.primaryBlocker,
       sheet + ":" + row,
     );
     assert.ok(
@@ -91,6 +94,9 @@ test("deferred requirements preserve distinct source, owner, and conditional evi
     )[4];
   const wirePoint = find("间隔棒_2", "wirePoint");
   assert.deepEqual(wirePoint.pdfPages, [23]);
+  assert.deepEqual(wirePoint.partialRuleIds, [
+    "attribute.v1/间隔棒_2/10/layout",
+  ]);
   assert.match(wirePoint.requiredEvidence[0].detail, /从 0.*从 1/);
   assert.match(
     wirePoint.requiredEvidence[1].detail,
@@ -99,6 +105,26 @@ test("deferred requirements preserve distinct source, owner, and conditional evi
   const wallSteel = find("基础_2", "wallSteelGrade");
   assert.match(wallSteel.requiredEvidence[0].detail, /实例 CBM\.BASEFAMILY/);
   assert.match(wallSteel.requiredEvidence[1].detail, /有护壁/);
+});
+
+test("spacer layout validates coordinates and adjacent numbering independently of the disputed origin", () => {
+  const { byRuleId } = validateCatalog();
+  const rule = byRuleId.get("attribute.v1/间隔棒_2/10/layout");
+  const status = (value) =>
+    evaluateObservation(rule, { state: "found", complete: true, value });
+  assert.equal(status("0,1,-2,3；1,4,5,6"), "PASS");
+  assert.equal(status("1,1,-2,3;2,4,5,6"), "PASS");
+  assert.equal(status("1,1,2x,3"), "FAIL");
+  assert.equal(status("1,1,2,3;3,1,2,3"), "FAIL");
+  assert.equal(status("1,1,2"), "FAIL");
+  assert.equal(
+    evaluateObservation(rule, { state: "missing", complete: false }),
+    "NEEDS_REVIEW",
+  );
+  for (const [sheet, row] of data.partialRows) {
+    assert.ok(data.deferred.some(([, s, n]) => s === sheet && n === row));
+    assert.ok(byRuleId.has("attribute.v1/" + sheet + "/" + row + "/layout"));
+  }
 });
 
 test("additional engineering rules run against their confirmed scope and keep deferred coverage visible", () => {
@@ -271,4 +297,23 @@ test("construction headings and arrester tables use the intended owner", () => {
     );
     assert.ok(!forType(id).some((r) => r.sourceRef.table === other));
   }
+});
+
+test("shared bushing cells bind all four typed components only under the cited transformer", () => {
+  const rules = validateCatalog().dispatchRules.filter(
+    (r) => r.ruleId === "attribute.v1/油浸式变压器/44",
+  );
+  assert.deepEqual(rules.map((r) => r.entityTypeId).sort(), [
+    "component:hv_bushing",
+    "component:lv_bushing",
+    "component:mv_bushing",
+    "component:neutral_bushing",
+  ]);
+  assert.ok(
+    rules.every(
+      (r) =>
+        r.targetLevel === "component" &&
+        r.parentTypeId === "equipment:oilimmersedtransformer",
+    ),
+  );
 });

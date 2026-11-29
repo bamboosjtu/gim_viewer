@@ -360,6 +360,7 @@
                   "integer",
                   "float-list",
                   "text-list",
+                  "wire-point-layout",
                   "integer-list",
                   "float-dimensions",
                   "diameter-range",
@@ -375,6 +376,7 @@
                   "roof-type",
                   "equipment-polarity",
                   "disc-insulator-material",
+                  "pole-number",
                   "minimum-maximum"
                 ]
               },
