@@ -18,3 +18,5 @@ export * from "./sch.js";
 export * from "./xml.js";
 export * from "./std.js";
 export * from "./sld.js";
+
+export { decodeIfcString } from "./ifcString.js";

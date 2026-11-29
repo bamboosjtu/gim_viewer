@@ -3,6 +3,7 @@ import {
   extractEngineeringSourceGraph,
 } from "@gim/gim-sdk/source";
 import { normalizeEngineeringSources } from "@gim/gim-sdk/source-adapter";
+import { collectIfcModels, bindIfcEvidence } from "./ifc/adapter.js";
 import { EvidenceBuilder } from "./snapshot.js";
 
 async function findRoot(reader) {
@@ -32,10 +33,12 @@ export async function substationEvidence(reader, project, options = {}) {
     rootPath: await findRoot(reader),
     signal: options.signal,
   });
+  const ifc = await collectIfcModels(reader, graph.ifcPaths, b, options);
   const originals = collectEngineeringSources(
     graph,
-    options.ifcObjects ?? [],
-    options.ifcModels ?? [],
+    ifc.objects,
+    ifc.models,
+    ifc.nodes,
   );
   const semantic = normalizeEngineeringSources(project.input.sha256, originals);
   const docs = new Map(graph.documents.map((doc) => [doc.path, doc]));
@@ -45,15 +48,7 @@ export async function substationEvidence(reader, project, options = {}) {
   addEntities(project, semantic);
   addRecords(b, project, graph, originals, docs, owners);
   addReferences(b, graph, owners);
-  for (const path of graph.ifcPaths) {
-    if (options.ifcModels?.some((m) => m.entryPath === path)) continue;
-    const scope = b.scope(path, path, "ifc-identity", "not-read", "not-run");
-    b.diagnostic(
-      "ifc-not-evaluated",
-      "Offline IFC provider has not evaluated this model",
-      scope,
-    );
-  }
+  await bindIfcEvidence(reader, b, ifc.models, owners, graph, options);
   project.unidentifiedSourceIds = [...new Set(project.unidentifiedSourceIds)];
   return project;
 }
@@ -121,7 +116,7 @@ function addRecords(b, project, graph, originals, docs, owners) {
       });
     }
     for (const prop of r.properties) {
-      if (!prop.path) continue;
+      if (!prop.path || r.ifcOccurrence) continue;
       const doc = docs.get(prop.path),
         section = prop.section ?? prop.rawContainerName ?? "";
       const scope = b.scope(

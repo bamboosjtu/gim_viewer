@@ -27,10 +27,15 @@ const ok = (s) =>
 const physicalSection = (s, rule) =>
   s?.selector.section === rule.evidenceRequired.section ||
   (rule.check === "endpoints" && s?.selector.section?.startsWith("P/R:"));
+const entityLevel = (rule) =>
+  rule.targetLevel === "template" ? "type" : "instance";
 function allowed(s, rule) {
   return (
     s &&
     rule.evidenceRequired.carriers.includes(s.carrier) &&
+    (rule.dimension !== "attribute" ||
+      s.carrier !== "IFC" ||
+      s.selector.applicability === entityLevel(rule)) &&
     physicalSection(s, rule)
   );
 }
@@ -80,6 +85,29 @@ export function observations(index, entity, rule) {
       },
     ];
   }
+  if (geom && !relevant.length && !closed) {
+    const evaluated = owned.filter(
+      (s) => s.selector.capability === "ifc-geometry",
+    );
+    if (evaluated.length) {
+      const shapes = index.geometries.get(bucket(entity.id, "源表示")) ?? [];
+      const complete = evaluated.every(ok) && !blockers.length;
+      return [
+        {
+          state: "unavailable",
+          complete,
+          collectionGap: !complete,
+          scopes: [...new Set([...evaluated, ...dependencies])],
+          referenceIds,
+          evidence: shapes.map((x) => ({ locationId: x.locationId })),
+          raw: null,
+          reason: complete
+            ? "已取得整体表示，但当前几何证据不能识别要求的部位"
+            : "IFC 几何求值未完成",
+        },
+      ];
+    }
+  }
   if (!relevant.length) {
     return [
       {
@@ -92,8 +120,8 @@ export function observations(index, entity, rule) {
       },
     ];
   }
-  const values = new Set(relevant.map((a) => a.raw));
-  const value = relevant[0].raw;
+  const values = new Set(relevant.map((a) => a.normalizedValue ?? a.raw));
+  const value = relevant[0].normalizedValue ?? relevant[0].raw;
   return [
     {
       state: values.size === 1 ? "found" : "ambiguous",
@@ -109,7 +137,11 @@ export function observations(index, entity, rule) {
       })),
       raw:
         values.size === 1
-          ? { raw: value, unit: relevant[0].unit }
+          ? {
+              raw: relevant[0].raw,
+              unit: relevant[0].unit,
+              normalized: relevant[0].normalizedValue,
+            }
           : Array.from(values).sort(),
     },
   ];

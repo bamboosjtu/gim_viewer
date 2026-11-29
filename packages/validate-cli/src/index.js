@@ -24,3 +24,6 @@ export { extractProcess } from "./readers/process.js";
 
 export { makeReport, exitStatus } from "./report.js";
 export { publishReport, csvLines, jsonChunks, columns } from "./output.js";
+
+export { readIfcMetadata } from "./adapters/ifc/step.js";
+export { withIfcEngine, evaluateIfcShape } from "./adapters/ifc/geometry.js";

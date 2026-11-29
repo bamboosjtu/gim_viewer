@@ -21,7 +21,7 @@ try {
     const project = await readProjectSnapshot(
       args.input,
       { defaults: args.defaults },
-      { signal: controller.signal },
+      { signal: controller.signal, filters: args.filters },
     );
     if (
       profile?.input &&

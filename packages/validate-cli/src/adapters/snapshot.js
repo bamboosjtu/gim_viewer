@@ -36,8 +36,10 @@ export class EvidenceBuilder {
     }
     return locationId;
   }
-  scope(sourceId, path, section, readStatus, parseStatus, entityId) {
-    const id = key(sourceId, path, section);
+  scope(sourceId, path, section, readStatus, parseStatus, entityId, selector) {
+    const id = selector
+      ? key(sourceId, path, section, selector)
+      : key(sourceId, path, section);
     let scope = this.scopes.get(id);
     if (!scope) {
       scope = {
@@ -45,7 +47,7 @@ export class EvidenceBuilder {
         sourceId,
         sourcePath: path,
         carrier: path.split(".").pop().toUpperCase(),
-        selector: { section },
+        selector: { section, ...selector },
         readStatus,
         parseStatus,
         referencesComplete: true,

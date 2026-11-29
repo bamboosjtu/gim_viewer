@@ -43,3 +43,6 @@ export * from "./ifcOutwardProduct.js";
 export * from "./ifcSpatialTypes.js";
 
 export * from "./sourceDocument.js";
+
+export * from "./ifcModelIdentity.js";
+export * from "./ifcProductTypes.js";

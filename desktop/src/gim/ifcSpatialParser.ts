@@ -1,3 +1,6 @@
+import { decodeIfcString } from '@gim/gim-sdk/parser';
+import { isIfcNavigationObjectType } from '@gim/gim-sdk/source';
+export { decodeIfcString } from '@gim/gim-sdk/parser';
 import type {
   SpatialKind,
   SpatialEvidence,
@@ -1783,131 +1786,6 @@ function shortenIfcLabel(value: string, maxLength = 180): string {
  * 空间关系兜底”的策略，避免把数万条资源记录刷进左树，同时保留
  * 没有空间容器的真实产品以便在“未落入空间”分组中检查。
  */
-const IFC_PRODUCT_TYPES = new Set([
-  'IFCPRODUCT',
-  'IFCELEMENT',
-  'IFCELEMENTASSEMBLY',
-  'IFCELEMENTCOMPONENT',
-  'IFCANNOTATION',
-  'IFCGRID',
-  'IFCPROXY',
-  'IFCDISCRETEACCESSORY',
-  'IFCFASTENER',
-  'IFCMECHANICALFASTENER',
-  'IFCOPENINGELEMENT',
-  'IFCOPENINGSTANDARDCASE',
-  'IFCFEATUREELEMENTSUBTRACTION',
-  'IFCPROJECTIONELEMENT',
-  'IFCFEATUREELEMENTADDITION',
-  'IFCFEATUREELEMENT',
-  'IFCBUILDINGELEMENTPART',
-  'IFCBUILDINGELEMENTCOMPONENT',
-  'IFCVIRTUALELEMENT',
-  'IFCEXTERNALSPATIALELEMENT',
-  'IFCEXTERNALSPATIALSTRUCTUREELEMENT',
-  'IFCCIVILELEMENT',
-  'IFCBEAM',
-  'IFCBEAMSTANDARDCASE',
-  'IFCWINDOW',
-  'IFCWINDOWSTANDARDCASE',
-  'IFCWALL',
-  'IFCWALLSTANDARDCASE',
-  'IFCWALLELEMENTEDCASE',
-  'IFCSTAIR',
-  'IFCSTAIRFLIGHT',
-  'IFCSLAB',
-  'IFCSLABSTANDARDCASE',
-  'IFCSLABELEMENTEDCASE',
-  'IFCROOF',
-  'IFCRAMP',
-  'IFCRAMPFLIGHT',
-  'IFCRAILING',
-  'IFCPLATE',
-  'IFCPLATESTANDARDCASE',
-  'IFCPILE',
-  'IFCMEMBER',
-  'IFCMEMBERSTANDARDCASE',
-  'IFCFOOTING',
-  'IFCDOOR',
-  'IFCDOORSTANDARDCASE',
-  'IFCCURTAINWALL',
-  'IFCCOVERING',
-  'IFCCOLUMN',
-  'IFCCOLUMNSTANDARDCASE',
-  'IFCCHIMNEY',
-  'IFCFURNITURE',
-  'IFCFURNISHINGELEMENT',
-  'IFCSYSTEMFURNITUREELEMENT',
-  'IFCTRANSPORTELEMENT',
-  'IFCGEOGRAPHICELEMENT',
-  'IFCSURFACEFEATURE',
-  'IFCVOIDINGFEATURE',
-  'IFCREINFORCINGBAR',
-  'IFCREINFORCINGMESH',
-  'IFCREINFORCINGELEMENT',
-  'IFCTENDON',
-  'IFCTENDONANCHOR',
-  'IFCDISTRIBUTIONPORT',
-  'IFCPORT',
-]);
-
-const IFC_PRODUCT_PREFIXES = [
-  'IFCBUILDINGELEMENT',
-  'IFCDISTRIBUTION',
-  'IFCFLOW',
-  'IFCELECTRIC',
-  'IFCENERGY',
-  'IFCFIRE',
-  'IFCMECHANICAL',
-  'IFCSTRUCTURAL',
-  'IFCPIPE',
-  'IFCDUCT',
-  'IFCCABLE',
-  'IFCFURNISH',
-  'IFCLIGHT',
-  'IFCSANITARY',
-  'IFCAIR',
-  'IFCOUTLET',
-  'IFCSENSOR',
-  'IFCALARM',
-  'IFCACTUATOR',
-  'IFCCONTROLLER',
-  'IFCSWITCH',
-  'IFCPUMP',
-  'IFCFAN',
-  'IFCTANK',
-  'IFCVALVE',
-  'IFCCHILLER',
-  'IFCBOILER',
-  'IFCCOMPRESSOR',
-  'IFCMOTOR',
-  'IFCGENERATOR',
-  'IFCFILTER',
-  'IFCDAMPER',
-  'IFCSPACEHEATER',
-  'IFCHEATEXCHANGER',
-  'IFCEVAPORATOR',
-  'IFCCOIL',
-  'IFCENGINE',
-  'IFCTUBEBUNDLE',
-  'IFCREINFORCING',
-  'IFCTENDON',
-  'IFCGEOGRAPHIC',
-  'IFCTRANSPORT',
-  'IFCANNOTATION',
-  'IFCPROTECTIVE',
-  'IFCTRANSFORMER',
-  'IFCUNITARY',
-  'IFCCOMMUNICATION',
-  'IFCWASTE',
-];
-
-function isIfcNavigationObjectType(ifcType: string): boolean {
-  if (!ifcType.startsWith('IFC') || isIfcInternalDefinitionType(ifcType)) return false;
-  if (IFC_PRODUCT_TYPES.has(ifcType)) return true;
-  return IFC_PRODUCT_PREFIXES.some((prefix) => ifcType.startsWith(prefix));
-}
-
 function isIfcRootLikeType(ifcType: string): boolean {
   return isIfcNavigationObjectType(ifcType);
 }
@@ -1917,36 +1795,6 @@ function toTopTypeCounts(counts: Map<string, number>): Record<string, number> | 
   return Object.fromEntries(
     [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 24),
   );
-}
-
-export function decodeIfcString(value: string): string {
-  const decodedUnicode = value
-    .replace(/\\X2\\([0-9a-fA-F]+)\\X0\\/g, (_match, hex: string) => {
-      let output = '';
-      for (let i = 0; i + 3 < hex.length; i += 4)
-        output += String.fromCharCode(parseInt(hex.slice(i, i + 4), 16));
-      return output;
-    })
-    .replace(/\\X4\\([0-9a-fA-F]+)\\X0\\/g, (_match, hex: string) => {
-      let output = '';
-      for (let i = 0; i + 7 < hex.length; i += 8)
-        output += String.fromCodePoint(parseInt(hex.slice(i, i + 8), 16));
-      return output;
-    });
-  // 部分 Bentley/BIMBase IFC 使用 STEP 的单字节 \X\HH 编码保存中文。
-  // 按连续字节段解码为 GB18030；浏览器不支持该编码时保留可读的 Latin-1 回退。
-  return decodedUnicode.replace(/(?:\\X\\[0-9a-fA-F]{2})+/g, (segment) => {
-    const bytes: number[] = [];
-    const bytePattern = /\\X\\([0-9a-fA-F]{2})/g;
-    let match: RegExpExecArray | null;
-    while ((match = bytePattern.exec(segment)) !== null) bytes.push(parseInt(match[1], 16));
-    if (bytes.length === 0) return segment;
-    try {
-      return new TextDecoder('gb18030').decode(new Uint8Array(bytes));
-    } catch {
-      return bytes.map((byte) => String.fromCharCode(byte)).join('');
-    }
-  });
 }
 
 function collectCbmNodes(root: CbmNode | null): CbmNode[] {

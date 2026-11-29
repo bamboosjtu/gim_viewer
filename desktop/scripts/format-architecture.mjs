@@ -3,6 +3,14 @@ import { fileURLToPath } from 'node:url';
 
 // The same bounded adoption scope drives Prettier and type-checked ESLint.
 export const architectureModules = [
+  '../packages/validate-cli/src/adapters/ifc/adapter.js',
+  '../packages/validate-cli/src/adapters/ifc/geometry.js',
+  '../packages/validate-cli/src/adapters/ifc/step.js',
+  '../packages/gim-sdk/src/source/ifcModelIdentity.ts',
+  '../packages/gim-sdk/src/source/ifcProductTypes.ts',
+  '../packages/gim-sdk/src/parser/ifcString.ts',
+  'src/gim/modelIdentity.ts',
+
   'src/ui/validationReportPanel.ts',
   'src/app/composition/validationReportBinding.ts',
   'src/app/composition/validationReportNavigation.ts',
@@ -23,6 +31,7 @@ export const architectureModules = [
   '../packages/validate-core/src/evaluate.js',
   '../packages/validate-core/src/identity.js',
   '../packages/validate-cli/build.mjs',
+  '../packages/validate-cli/local/ifc.mjs',
   '../packages/validate-cli/local/acceptance.mjs',
   '../packages/validate-cli/src/index.js',
   '../packages/validate-cli/src/readers/archive.js',

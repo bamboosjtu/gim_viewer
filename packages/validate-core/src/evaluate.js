@@ -49,6 +49,7 @@ function targetContexts(entity, resolve) {
   return [...groups.values()];
 }
 function explain(status, obs, rule) {
+  if (obs.reason) return obs.reason;
   if (obs.state === "ambiguous") return "来源值存在多个候选";
   if (obs.state === "unavailable") return "缺少适用载体的完整证据";
   if (status === "NEEDS_REVIEW") return rule.reviewNote || "当前证据不足";
@@ -71,7 +72,7 @@ function recordDiagnostics(state, rule, target, obs, status, applicable) {
         diagnosticIds.push(id);
     }
   if (
-    obs.state === "unavailable" ||
+    (obs.state === "unavailable" && obs.collectionGap !== false) ||
     (applicable === "APPLICABLE" &&
       obs.complete === false &&
       status === "NEEDS_REVIEW")
@@ -208,11 +209,15 @@ export function evaluateProject(project, options = {}) {
   const state = {
     index: evidenceIndex(project),
     rows: new Map(),
-    incomplete: new Set(),
+    incomplete: new Set(
+      project.scopeCoverage
+        .filter((s) => s.collectionRequired)
+        .map((s) => s.scopeId),
+    ),
     diagnostics: new Map(project.diagnostics.map((d) => [d.diagnosticId, d])),
     profile,
     environment,
-    partial: false,
+    partial: project.scopeCoverage.some((s) => s.collectionRequired),
   };
   const { missing, checked } = runRules(
     project,
