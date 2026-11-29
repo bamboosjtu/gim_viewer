@@ -9,7 +9,8 @@ use std::sync::{Mutex, OnceLock};
 use tauri::{Emitter, Manager};
 use tauri_plugin_dialog::DialogExt;
 
-const MAX_BYTES: u64 = 64 * 1024 * 1024;
+const MAX_MIB: u64 = 96;
+const MAX_BYTES: u64 = MAX_MIB * 1024 * 1024;
 #[derive(Default)]
 struct ReportSession {
     generation: u64,
@@ -196,12 +197,12 @@ fn read_report(path: &Path) -> Result<Vec<u8>, NativeError> {
         }
     }
     if !meta.is_file() || meta.len() > MAX_BYTES {
-        return Err("报告超过 64 MiB 或文件无效".into());
+        return Err(format!("报告超过 {MAX_MIB} MiB 或文件无效").into());
     }
     let mut buf = Vec::with_capacity(meta.len() as usize);
     file.take(MAX_BYTES + 1).read_to_end(&mut buf)?;
     if buf.len() as u64 > MAX_BYTES {
-        return Err("报告超过 64 MiB".into());
+        return Err(format!("报告超过 {MAX_MIB} MiB").into());
     }
     Ok(buf)
 }

@@ -50,14 +50,16 @@ test("the published ledger covers each original directory row and reconciles eve
   }
   assert.deepEqual(totals, { attribute: 4374, geometry: 1725 });
   const expected = new Set(
-    c.dispatchRules.map((r) =>
-      JSON.stringify([
-        r.ruleId,
-        r.sourceRef.sheet,
-        r.sourceRef.row,
-        r.dimension,
-      ]),
-    ),
+    c.dispatchRules
+      .filter((r) => r.check !== "attributeValue")
+      .map((r) =>
+        JSON.stringify([
+          r.ruleId,
+          r.sourceRef.sheet,
+          r.sourceRef.row,
+          r.dimension,
+        ]),
+      ),
   );
   assert.deepEqual(expected, recorded);
   const canonical = new Set([

@@ -4,6 +4,7 @@ import {
 } from "@gim/gim-sdk/source";
 import { normalizeEngineeringSources } from "@gim/gim-sdk/source-adapter";
 import { collectIfcModels, bindIfcEvidence } from "./ifc/adapter.js";
+import { resolveIfcReferences } from "./ifc/references.js";
 import { EvidenceBuilder } from "./snapshot.js";
 
 async function findRoot(reader) {
@@ -34,8 +35,18 @@ export async function substationEvidence(reader, project, options = {}) {
     signal: options.signal,
   });
   const ifc = await collectIfcModels(reader, graph.ifcPaths, b, options);
+  const ifcReferences = resolveIfcReferences(graph, ifc.models);
+  const semanticGraph = {
+    ...graph,
+    references: graph.references.map((ref) => {
+      const resolved = ifcReferences.get(ref);
+      return resolved?.status === "resolved" && resolved.candidates[0].object
+        ? { ...ref, status: "resolved", target: resolved.candidates[0].path }
+        : ref;
+    }),
+  };
   const originals = collectEngineeringSources(
-    graph,
+    semanticGraph,
     ifc.objects,
     ifc.models,
     ifc.nodes,
@@ -47,8 +58,8 @@ export async function substationEvidence(reader, project, options = {}) {
   );
   addEntities(project, semantic);
   addRecords(b, project, graph, originals, docs, owners);
-  addReferences(b, graph, owners);
-  await bindIfcEvidence(reader, b, ifc.models, owners, graph, options);
+  addReferences(b, graph, owners, ifcReferences);
+  await bindIfcEvidence(reader, b, ifc.models, owners, options);
   project.unidentifiedSourceIds = [...new Set(project.unidentifiedSourceIds)];
   return project;
 }
@@ -101,7 +112,7 @@ function addRecords(b, project, graph, originals, docs, owners) {
     if (!owner) project.unidentifiedSourceIds.push(r.id);
     const locationId = b.locate(
       r.id,
-      r.source,
+      r.ifcOccurrence ? r.sources[0] : r.source,
       r.ifcOccurrence
         ? { kind: "ifc", ...r.ifcOccurrence }
         : r.devOccurrence
@@ -149,7 +160,7 @@ function addRecords(b, project, graph, originals, docs, owners) {
     }
   }
 }
-function addReferences(b, graph, owners) {
+function addReferences(b, graph, owners, ifcReferences) {
   const byPath = new Map(),
     cbms = new Map(graph.cbmOccurrences.map((x) => [x.id, x.documentPath]));
   for (const row of [...graph.records, ...(graph.attributeRecords ?? [])]) {
@@ -177,6 +188,7 @@ function addReferences(b, graph, owners) {
       ref.candidates,
       ref.lines?.[0],
       scope,
+      ifcReferences.get(ref),
     );
   }
   for (const issue of graph.diagnostics) {

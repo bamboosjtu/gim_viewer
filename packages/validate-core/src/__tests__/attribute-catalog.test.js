@@ -1,0 +1,128 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import data from "../../catalog/v1/attribute-coverage.json" with { type: "json" };
+import authored from "../../catalog/v1/rules.json" with { type: "json" };
+import ledger from "../../review/entity-coverage-v1.json" with { type: "json" };
+import {
+  validateCatalog,
+  evaluateProject,
+  evaluateObservation,
+} from "../index.js";
+
+test("all consolidated attribute rows have exactly one executable or deferred disposition", () => {
+  const expected = new Set();
+  for (const entity of ledger.entries)
+    for (const group of entity.attribute.records)
+      for (const span of group.rows.split(",")) {
+        const [first, last] = span.split("-").map(Number);
+        for (let row = first; row <= (last ?? first); row++)
+          expected.add(JSON.stringify([entity.sheet, row]));
+      }
+  const authoredRows = new Set();
+  for (const rule of authored.rules.filter(
+    (r) => r.dimension === "attribute",
+  )) {
+    authoredRows.add(
+      JSON.stringify([rule.sourceRef.sheet, rule.sourceRef.row]),
+    );
+    for (const binding of rule.bindings ?? [])
+      authoredRows.add(
+        JSON.stringify([binding.sourceRef.sheet, binding.sourceRef.row]),
+      );
+  }
+  for (const row of authoredRows) assert.ok(expected.delete(row), row);
+  const { byRuleId } = validateCatalog();
+  for (const [sheet, row] of data.rows) {
+    assert.ok(expected.delete(JSON.stringify([sheet, row])), sheet + ":" + row);
+    assert.ok(byRuleId.has("attribute.v1/" + sheet + "/" + row));
+  }
+  for (const [, sheet, row, reason] of data.deferred) {
+    assert.ok(reason);
+    assert.ok(expected.delete(JSON.stringify([sheet, row])), sheet + ":" + row);
+  }
+  assert.equal(expected.size, 0);
+  assert.deepEqual(data.supportingWorkbooks.length, 2);
+  assert.ok(
+    data.supportingWorkbooks.every(
+      (b) => b.rows.length > 0 && b.rows.some((r) => r[4] === "mapped"),
+    ),
+  );
+});
+
+test("additional engineering rules run against their confirmed scope and keep deferred coverage visible", () => {
+  const entityTypeId = "line:annex:房屋";
+  const scope = {
+    scopeId: "s",
+    entityIds: ["house"],
+    carrier: "FAM",
+    selector: { section: "地物属性" },
+    readStatus: "complete",
+    parseStatus: "ok",
+    referencesComplete: true,
+    referenceIds: [],
+    diagnosticIds: [],
+  };
+  const project = {
+    input: { sha256: "a".repeat(64), magic: "GIMPKGT" },
+    context: { modelType: "product", stage: "construction" },
+    entities: [
+      {
+        id: "house",
+        level: "instance",
+        discipline: "line",
+        entityTypeId,
+        sourceIds: [],
+        devices: [],
+      },
+      {
+        id: "tower",
+        level: "instance",
+        discipline: "line",
+        entityTypeId: "line:TOWER",
+        sourceIds: [],
+        devices: [],
+      },
+    ],
+    scopeCoverage: [scope],
+    attributes: [
+      {
+        entityId: "house",
+        scopeId: "s",
+        keys: ["屋顶类型", "roofType"],
+        raw: "3",
+        locationId: "field",
+      },
+    ],
+    diagnostics: [],
+    references: [],
+    representations: [],
+    unidentifiedSourceIds: [],
+  };
+  const report = evaluateProject(project, {
+    scope: "line-basic",
+    filters: { dimensions: ["attribute"] },
+  });
+  assert.equal(
+    report.results.find((r) => r.ruleId === "attribute.v1/房屋/5").status,
+    "FAIL",
+  );
+  assert.ok(
+    report.coverage.deferredAttributeRequirements.some(
+      (x) => x.entityTypeId === "line:TOWER",
+    ),
+  );
+});
+
+test("optional scalar placeholders retain their sentinel and defer supplier-provided values", () => {
+  const rule = validateCatalog().dispatchRules.find(
+    (r) => r.ruleId === "attribute.v1/铁路/6",
+  );
+  assert.ok(rule);
+  const status = (value) =>
+    evaluateObservation(rule, { state: "found", complete: true, value });
+  assert.equal(status("0"), "PASS");
+  assert.equal(status("/"), "NOT_APPLICABLE");
+  assert.equal(status("—"), "NOT_APPLICABLE");
+  assert.equal(status("制造厂提供"), "NEEDS_REVIEW");
+  assert.equal(status("12x"), "FAIL");
+});

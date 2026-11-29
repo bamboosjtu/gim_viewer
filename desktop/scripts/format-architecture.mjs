@@ -6,6 +6,8 @@ export const architectureModules = [
   '../packages/validate-cli/src/adapters/lineDelivery.js',
   '../packages/validate-cli/src/adapters/lineEvidenceSources.js',
   '../packages/validate-cli/src/adapters/ifc/adapter.js',
+  '../packages/validate-cli/src/adapters/ifc/properties.js',
+  '../packages/validate-cli/src/adapters/ifc/references.js',
   '../packages/validate-cli/src/adapters/ifc/geometry.js',
   '../packages/validate-cli/src/adapters/ifc/step.js',
   '../packages/gim-sdk/src/source/ifcModelIdentity.ts',
@@ -29,6 +31,7 @@ export const architectureModules = [
   '../packages/validate-cli/src/report.js',
 
   '../packages/validate-core/src/context.js',
+  '../packages/validate-core/src/attributeCatalog.js',
   '../packages/validate-core/src/evidence.js',
   '../packages/validate-core/src/evaluate.js',
   '../packages/validate-core/src/identity.js',

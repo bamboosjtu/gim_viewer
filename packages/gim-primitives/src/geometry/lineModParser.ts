@@ -156,6 +156,12 @@ const RE_HLEG = /^HLeg(\d+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*$/i;
 export function parseHNumCommaRecord(
   text: string,
   modPath: string,
+  onRod?: (
+    section: number,
+    ordinal: number,
+    rawLine: string,
+    lineNumber: number,
+  ) => void,
 ): HNumModFile {
   const lines = splitLines(text);
   let hNum = 0;
@@ -173,7 +179,8 @@ export function parseHNumCommaRecord(
     }
   };
 
-  for (const rawLine of lines) {
+  for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+    const rawLine = lines[lineIndex];
     const line = rawLine.trim();
     if (line === "") continue;
 
@@ -286,6 +293,12 @@ export function parseHNumCommaRecord(
             groundPoints: [],
           };
         }
+        onRod?.(
+          bodySections.length,
+          currentBody.rods.length,
+          rawLine,
+          lineIndex + 1,
+        );
         currentBody.rods.push(r);
       }
       continue;

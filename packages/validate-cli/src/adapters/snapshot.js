@@ -86,21 +86,44 @@ export class EvidenceBuilder {
     });
     return diagnosticId;
   }
-  reference(sourceId, path, field, rawValue, candidates, line, scope) {
+  reference(
+    sourceId,
+    path,
+    field,
+    rawValue,
+    candidates,
+    line,
+    scope,
+    resolution,
+  ) {
     const fromLocationId = this.locate(sourceId, path, {
       kind: "record",
       field,
       ...(line ? { line } : {}),
     });
-    const toLocationIds = candidates.map((p) =>
-      this.locate(p, p, { kind: "file" }),
-    );
+    const toLocationIds = resolution
+      ? resolution.candidates.map(({ path, object }) =>
+          object
+            ? this.locate(
+                "ifc:" + JSON.stringify([object.modelId, object.expressId]),
+                path,
+                {
+                  kind: "ifc",
+                  modelId: object.modelId,
+                  expressId: object.expressId,
+                  globalId: object.globalId,
+                },
+              )
+            : this.locate(path, path, { kind: "file" }),
+        )
+      : candidates.map((p) => this.locate(p, p, { kind: "file" }));
     const status =
-      candidates.length === 1
+      resolution?.status ??
+      (candidates.length === 1
         ? "resolved"
         : candidates.length
           ? "ambiguous"
-          : "missing";
+          : "missing");
     const referenceId = key(fromLocationId, field, rawValue);
     if (!scope.referenceIds.includes(referenceId)) {
       this.project.references.push({

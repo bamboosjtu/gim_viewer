@@ -1,0 +1,138 @@
+import coverage from "../catalog/v1/attribute-coverage.json" with { type: "json" };
+
+const examples = new Map([
+  ["text", ["示例", 42]],
+  ["float", ["12.5", "1.2x"]],
+  ["integer", ["2", "2.5"]],
+  ["float-list", ["12.5, 3", "1.2, x"]],
+  ["integer-list", ["1, 2", "1, 2.5"]],
+  ["yes-no", ["是", "未知"]],
+  ["roof-type", ["1", "3"]],
+]);
+const nonempty = (value) => ({ state: "found", value, complete: true });
+
+function scalarRule(row) {
+  const [
+    sheet,
+    number,
+    discipline,
+    entityTypeId,
+    targetLevel,
+    section,
+    item,
+    key,
+    scalar,
+    requirement,
+    modelTypes,
+    table,
+    pdfPage,
+    unit,
+    marks,
+    constraint,
+  ] = row;
+  const [valid, invalid] = examples.get(constraint || scalar);
+  const sourceMarks = Object.fromEntries(
+    [
+      ["generic", "通用"],
+      ["product", "产品"],
+      ["frozen", "冻结"],
+      ["required", "是否必填"],
+    ].map(([key, label]) => [
+      key,
+      new RegExp("(?:^|；)" + label + "=([^；]+)").exec(marks)?.[1] ?? "无此列",
+    ]),
+  );
+  return {
+    ruleId: "attribute.v1/" + sheet + "/" + number,
+    edition: "2023",
+    discipline,
+    entityTypeId,
+    targetLevel,
+    dimension: "attribute",
+    item,
+    key,
+    check: "attributeValue",
+    valueContract: { scalar, unit, ...(constraint ? { constraint } : {}) },
+    requirement,
+    expected:
+      item +
+      (requirement === "required"
+        ? "应填写并符合字段类型"
+        : "填写时应符合字段类型") +
+      (constraint === "yes-no"
+        ? "（是／否）"
+        : constraint === "roof-type"
+          ? "（1／2）"
+          : ""),
+    sourceMarks: { ...sourceMarks, component: "无此列" },
+    applicability: {
+      stages: ["preliminary", "construction", "as-built"],
+      modelTypes,
+      deliveryItem: discipline + ".equipment",
+      conditions: [],
+    },
+    evidenceRequired: {
+      section,
+      carriers: discipline === "line" ? ["FAM"] : ["FAM", "IFC"],
+      fact: "attributeValue",
+    },
+    sourceRef: {
+      standard: "Q/GDW 11810." + (discipline === "line" ? "2" : "1") + "—2023",
+      table,
+      workbook: "GIM实体属性细度表.xlsx",
+      sheet,
+      row: number,
+      pdfPage,
+    },
+    reviewStatus: "verified",
+    reviewNote:
+      "本断言核对存在性与标量类型或登记的枚举。原始单位、组合关系与设计条件随出处另行复核。",
+    examples: [
+      { observation: nonempty(valid), expected: "PASS" },
+      { observation: nonempty(invalid), expected: "FAIL" },
+      {
+        observation: { state: "missing", complete: true },
+        expected:
+          requirement === "required"
+            ? "FAIL"
+            : requirement === "recommended"
+              ? "NEEDS_REVIEW"
+              : "NOT_APPLICABLE",
+      },
+    ],
+  };
+}
+
+export const attributeRules = coverage.rows.map(scalarRule);
+
+export function addAttributeTypes(base) {
+  const known = new Map(
+    base.map((row) => [row.id, { ...row, levels: [...row.levels] }]),
+  );
+  for (const rule of attributeRules) {
+    const row = known.get(rule.entityTypeId) ?? {
+      id: rule.entityTypeId,
+      discipline: rule.discipline,
+      levels: [],
+    };
+    if (!row.levels.includes(rule.targetLevel))
+      row.levels.push(rule.targetLevel);
+    known.set(row.id, row);
+  }
+  return [...known.values()];
+}
+
+const uncovered = new Map();
+for (const [entityTypeId, sheet, row, reason] of coverage.deferred) {
+  const list = uncovered.get(entityTypeId) ?? [];
+  list.push({ sheet, row, reason });
+  uncovered.set(entityTypeId, list);
+}
+export function deferredAttributes(entityTypeIds) {
+  return [...new Set(entityTypeIds)].sort().flatMap((entityTypeId) => {
+    const requirements = uncovered.get(entityTypeId);
+    return requirements
+      ? [{ entityTypeId, count: requirements.length, example: requirements[0] }]
+      : [];
+  });
+}

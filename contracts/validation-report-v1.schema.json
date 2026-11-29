@@ -333,6 +333,47 @@
               "count"
             ]
           }
+        },
+        "deferredAttributeRequirements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "entityTypeId",
+              "count",
+              "example"
+            ],
+            "properties": {
+              "entityTypeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "example": {
+                "type": "object",
+                "required": [
+                  "sheet",
+                  "row",
+                  "reason"
+                ],
+                "properties": {
+                  "sheet": {
+                    "type": "string"
+                  },
+                  "row": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
         }
       },
       "required": [

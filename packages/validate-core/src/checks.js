@@ -12,7 +12,53 @@ function finiteFloat(value) {
   );
 }
 
+function integer(value) {
+  return (
+    fieldPresent(value) &&
+    /^[+-]?\d+$/.test(value.trim()) &&
+    Number.isSafeInteger(Number(value))
+  );
+}
+
+function attributeValue(value, _complete, { valueContract }, observation) {
+  if (valueContract.constraint === "yes-no")
+    return ["是", "否"].includes(value?.trim?.()) ? "PASS" : "FAIL";
+  if (valueContract.constraint === "roof-type")
+    return ["1", "2"].includes(value?.trim?.()) ? "PASS" : "FAIL";
+  // Deferred manufacturer values and upper/lower limits do not supply a scalar.
+  if (
+    valueContract.scalar !== "text" &&
+    typeof value === "string" &&
+    /^(?:制造厂提供|厂家提供|[<>≤≥＜＞]\s*[+-]?\d+(?:\.\d+)?)$/.test(
+      value.trim(),
+    )
+  )
+    return "NEEDS_REVIEW";
+  if (
+    valueContract.scalar === "text" &&
+    observation.rawTypes?.some(
+      (type) =>
+        !/^(?:IFC(?:LABEL|TEXT|IDENTIFIER|URIREFERENCE)|IFCPROPERTYSINGLEVALUE)$/.test(
+          type,
+        ),
+    )
+  )
+    return "FAIL";
+  const check = valueContract.scalar.startsWith("float")
+    ? finiteFloat
+    : valueContract.scalar.startsWith("integer")
+      ? integer
+      : fieldPresent;
+  if (valueContract.scalar.endsWith("-list")) {
+    return typeof value === "string" && value.split(/[,，]/).every(check)
+      ? "PASS"
+      : "FAIL";
+  }
+  return check(value) ? "PASS" : "FAIL";
+}
+
 function endpoints(counts, complete) {
+  if (Array.isArray(counts?.invalidEndpoints)) return "FAIL";
   if (
     !Array.isArray(counts) ||
     counts.length !== 2 ||
@@ -66,6 +112,7 @@ function stepDimensions(value, complete) {
     : "FAIL";
 }
 export const checks = Object.freeze({
+  attributeValue: { dimension: "attribute", test: attributeValue },
   integer: {
     dimension: "attribute",
     test: (v) =>
@@ -109,7 +156,10 @@ export function evaluateObservation(rule, observation) {
   const blank =
     observation.state === "found" &&
     typeof observation.value === "string" &&
-    !observation.value.trim();
+    (!observation.value.trim() ||
+      (rule.check === "attributeValue" &&
+        rule.valueContract.scalar !== "text" &&
+        /^(?:\/|-|—|null)$/i.test(observation.value.trim())));
   if (observation.state === "missing" || blank) {
     if (!observation.complete) return "NEEDS_REVIEW";
     if (
@@ -120,5 +170,10 @@ export function evaluateObservation(rule, observation) {
     return rule.requirement === "recommended" ? "NEEDS_REVIEW" : "FAIL";
   }
   if (observation.state !== "found") return "NEEDS_REVIEW";
-  return checker.test(observation.value, observation.complete);
+  return checker.test(
+    observation.value,
+    observation.complete,
+    rule,
+    observation,
+  );
 }

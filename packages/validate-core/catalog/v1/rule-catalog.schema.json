@@ -344,6 +344,34 @@
                 }
               }
             }
+          },
+          "valueContract": {
+            "type": "object",
+            "required": [
+              "scalar",
+              "unit"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "scalar": {
+                "enum": [
+                  "text",
+                  "float",
+                  "integer",
+                  "float-list",
+                  "integer-list"
+                ]
+              },
+              "unit": {
+                "type": "string"
+              },
+              "constraint": {
+                "enum": [
+                  "yes-no",
+                  "roof-type"
+                ]
+              }
+            }
           }
         },
         "required": [
@@ -366,7 +394,23 @@
           "reviewNote",
           "examples"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "check": {
+                  "const": "attributeValue"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "valueContract"
+              ]
+            }
+          }
+        ]
       }
     }
   },

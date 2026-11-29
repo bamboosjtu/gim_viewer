@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { evaluateProject, profiles, summarize } from "../index.js";
+import { catalog, evaluateProject, profiles, summarize } from "../index.js";
 
 const type = "line:TOWER";
 function entity(id, level = "instance") {
@@ -39,7 +39,14 @@ function fixture() {
     ],
   };
 }
-const opts = { scope: "line-basic", filters: { dimensions: ["attribute"] } };
+const opts = {
+  catalog: {
+    ...catalog,
+    rules: catalog.rules.filter((r) => r.check !== "attributeValue"),
+  },
+  scope: "line-basic",
+  filters: { dimensions: ["attribute"] },
+};
 
 test("instance FAM and template FAM retain source keys and separate their owners", () => {
   const p = fixture();

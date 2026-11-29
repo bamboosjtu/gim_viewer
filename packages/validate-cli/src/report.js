@@ -1,4 +1,4 @@
-import { evaluateProject } from "@gim/validate-core";
+import { evaluateProject, evaluatorVersion } from "@gim/validate-core";
 import { protocolVersion, readerVersion } from "./readers/process.js";
 
 function scopeCounts(scopes) {
@@ -27,7 +27,7 @@ export function makeReport(project, options) {
     runId: project.runId,
     input: project.input,
     ruleSet: { edition: "2023", version: "v1", fingerprint: q.ruleFingerprint },
-    evaluatorVersion: "1.0.0",
+    evaluatorVersion,
     readerVersion,
     protocolVersion,
     catalogFingerprint: q.catalogFingerprint,
@@ -57,7 +57,8 @@ export function exitStatus(report) {
   const c = report.coverage;
   return c.unidentifiedSourceIds.length ||
     c.incompleteScopeIds.length ||
-    c.unsupportedTypeDimensions.length
+    c.unsupportedTypeDimensions.length ||
+    c.deferredAttributeRequirements?.length
     ? 3
     : 0;
 }

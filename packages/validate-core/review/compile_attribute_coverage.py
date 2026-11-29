@@ -1,0 +1,228 @@
+"""Prepare scalar assertions and residual obligations from locally reconciled standard rows."""
+
+import argparse
+from collections import Counter
+import hashlib
+import json
+from pathlib import Path
+import re
+import unicodedata
+
+from openpyxl import load_workbook
+from verify_sources import Standard
+
+ROOT = Path(__file__).resolve().parents[1]
+SCALAR = {"字符型": "text", "浮点型": "float", "整型": "integer", "整数型": "integer"}
+SUPPORTED_LINE = {
+    "line:TOWER", "line:STRING", "line:annex:台阶基础", "line:annex:铁路", "line:annex:房屋",
+}
+ELIGIBLE_LINE = {"必填候选", "选填"}
+SPECIAL = re.compile(r"条件|冲突|待确认|不单设|例外|组合|由程序|自动计算|按实际|如有|如果有|仅当|如果|根据|可不填|图纸|视情况")
+MARK = re.compile(r"(?:^|；)(通用|产品|冻结|是否必填|类型|单位)=([^；]+)")
+
+
+def compact(value):
+    return re.sub(r"\s+", "", unicodedata.normalize("NFKC", str(value or "")))
+
+
+def short_table(value):
+    matches = re.findall(r"表\s*([A-F]\s*\.\s*\d+|\d+)", value, re.I)
+    return compact(matches[-1]) if matches else ""
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf8"))
+
+
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def covered_rows(records):
+    for record in records:
+        for span in record["rows"].split(","):
+            a, _, b = span.partition("-")
+            for index in range(int(a), int(b or a) + 1):
+                yield index, record
+
+
+def authored_rule_keys(catalog):
+    keys = set()
+    for rule in catalog["rules"]:
+        source = rule["sourceRef"]
+        if rule["dimension"] != "attribute":
+            continue
+        keys.add((source["sheet"], source["row"]))
+        keys.update((b["sourceRef"]["sheet"], b["sourceRef"]["row"]) for b in rule.get("bindings", []))
+    return keys
+
+
+def station_section(row):
+    note = str(row[8] or "").split("；", 1)[0]
+    return {"技术属性": "技术属性", "工程属性": "工程属性"}.get(note)
+
+
+def line_section(entity_type, row):
+    context = str(row[1] or "").split("｜")[-1]
+    if entity_type == "line:TOWER":
+        return {"杆塔模板": ("template", "模板技术属性"), "塔位实例": ("instance", "工程属性")}.get(context)
+    if entity_type in {"line:STRING", "line:annex:台阶基础"}:
+        return {"属性信息": ("template", "模板技术属性"), "工程信息": ("instance", "工程属性")}.get(context)
+    return ("instance", "地物属性")
+
+
+def classify(entry, row, evidence, known_station, line_standard):
+    type_id = entry["attribute"]["splitKey"]
+    station = entry["discipline"] == "substation"
+    item, machine = str(row[2] or ""), str(row[3] or "")
+    marks = dict(MARK.findall(str(row[4] or "")))
+    table = short_table(str(row[6] or ""))
+    scalar = SCALAR.get(marks.get("类型"))
+    if evidence["sourceMatch"] != "field-located" or not table or not scalar:
+        return None, "原文列或字段映射待复核"
+    description = str(row[5] or "")
+    detail = description.partition("说明：")[2]
+    if not item or any(x in item for x in ("／", "/", "…", "~", "～")) or SPECIAL.search(detail + str(row[8] or "") + str(row[9] or "")):
+        return None, "需要对象条件、组合字段或独立来源"
+    if station:
+        section = station_section(row)
+        if (type_id not in known_station or not section
+                or "项目补充" in entry["mapping"] or "需核对象" in str(entry["appendix"])):
+            return None, "变电实体或属性区段待确认"
+        # The table 3 note describes its ticks as recommended. Other ticks alone
+        # establish model depth, never a mandatory missing-value violation.
+        level = "instance"
+        models = [model for mark, model in (("通用", "generic"), ("产品", "product")) if marks.get(mark) == "√"]
+        if not models:
+            return None, "模型列未给出适用证据"
+        requirement = "recommended" if marks.get("是否必填") == "√" else "optional"
+        key = item
+    else:
+        target = line_section(type_id, row)
+        if type_id not in SUPPORTED_LINE or not target or str(row[9] or "") not in ELIGIBLE_LINE:
+            return None, "线路模板、实例或适用条件待确认"
+        if not re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z_.]*", machine) or marks.get("是否必填") not in {"Y", "N"}:
+            return None, "线路字段标识或必填标记待确认"
+        mark = re.compile(r"(?<!\S)" + re.escape(machine) + r"\s+" + marks["是否必填"] + r"(?![A-Za-z])")
+        if not any(mark.search(text) for page, text in line_standard.tables[table] if page in evidence["pdfPages"]):
+            return None, "原表同行的线路标识与必填标记待复核"
+        level, section = target
+        models = ["generic", "product"]
+        requirement = "required" if marks["是否必填"] == "Y" else "optional"
+        key = machine
+    unit = marks.get("单位", "")
+    if scalar in {"float", "integer"} and ("×" in unit or "×" in item):
+        return None, "原表要求多轴尺寸，需按各轴和单位核对"
+    if scalar in {"float", "integer"} and re.search(r"分[隔割]", detail):
+        scalar += "-list"
+    constraint = "yes-no" if "填是或否" in detail or "填写是或否" in detail else ""
+    if table == "B.74" and key == "roofType":
+        constraint = "roof-type"
+    return [type_id, level, section, item, key, scalar, requirement, models, table, evidence["pdfPages"][0], unit, str(row[4] or ""), constraint], None
+
+
+def review_crosswalk(reference, combined):
+    rows = []
+    tables = {}
+    for entry in combined:
+        for row, _, values in entry:
+            table = short_table(str(values[6] or ""))
+            field = compact(str(values[2] or "").split("／")[-1])
+            if table and field:
+                tables.setdefault((table, field), []).append([entry.sheet, row])
+    for keyword in ("属性信息", "工程信息"):
+        path = next(reference.glob(f"*{keyword}细读*.xlsx"))
+        book = load_workbook(path, read_only=True, data_only=True)
+        source_rows = []
+        for sheet in book.worksheets[1:]:
+            header = re.match(r"表([A-F]?\s*\.?\s*\d+)", sheet.title)
+            if not header:
+                continue
+            table = compact(header[1])
+            for number, values in enumerate(sheet.values, 1):
+                if number <= 4 or not values[0]:
+                    continue
+                field = compact(values[0])
+                candidates = tables.get((table, field), [])
+                if values[1] in SCALAR and candidates:
+                    decision = "mapped"
+                elif values[1] in SCALAR:
+                    decision = "field-context"
+                else:
+                    decision = "note-or-layout"
+                source_rows.append([sheet.title, number, table, str(values[0]), decision, candidates[:1]])
+        rows.append({"workbook":path.name,"sha256":sha(path),"rows":source_rows})
+        book.close()
+    return rows
+
+
+class SheetRows(list):
+    def __init__(self, sheet, rows):
+        super().__init__(rows)
+        self.sheet = sheet
+
+
+def build(workbooks, reference, cache):
+    ledger = read_json(ROOT / "review/entity-coverage-v1.json")
+    path = workbooks / "GIM实体属性细度表.xlsx"
+    assert sha(path) == ledger["sourceSha256"]["属性"], "属性分册发生变化，请先重做原文核对"
+    cache.mkdir(parents=True, exist_ok=True)
+    standard = Standard(next(reference.glob("*建模规范第2部分*.pdf")), cache)
+    assert standard.sha == ledger["sourceSha256"]["line"], "线路标准发生变化，请先重做原文核对"
+    book = load_workbook(path, read_only=True, data_only=True)
+    authored = authored_rule_keys(read_json(ROOT / "catalog/v1/rules.json"))
+    sdk = ROOT.parent / "gim-sdk/src/semantic/catalog/standardCatalog.json"
+    known_station = {x["id"] for x in read_json(sdk)["items"]}
+    candidates, unresolved, combined = [], [], []
+    for entry in ledger["entries"]:
+        sheet = entry["sheet"]
+        data = list(book[sheet].values)
+        lines = [(n, evidence, data[n - 1]) for n, evidence in covered_rows(entry["attribute"]["records"])]
+        if entry["discipline"] == "substation":
+            combined.append(SheetRows(sheet, lines))
+        for n, evidence, values in lines:
+            if (sheet, n) in authored:
+                continue
+            rule, reason = classify(entry, values, evidence, known_station, standard)
+            if rule:
+                candidates.append([sheet, n, entry["discipline"], *rule])
+            else:
+                unresolved.append([entry["attribute"]["splitKey"], sheet, n, reason])
+    book.close()
+    assert len(authored) + len(candidates) + len(unresolved) == 4374
+    counts = Counter(tuple(row[i] for i in (3, 4, 5, 7)) for row in candidates)
+    # Multiple rows for the same field and owner can carry different meanings.
+    rules = []
+    for row in candidates:
+        if counts[tuple(row[i] for i in (3, 4, 5, 7))] > 1:
+            unresolved.append([row[3], row[0], row[1], "同一类型和载体有重复字段定义"])
+        else:
+            rules.append(row)
+    crosswalk = review_crosswalk(reference, combined)
+    return {"version": 1, "sourceFingerprint": sha(path), "rows": sorted(rules), "deferred": sorted(unresolved),
+            "supportingWorkbooks":crosswalk}
+
+def write_data(path, data):
+    def render(value, indent=0):
+        padding = " " * indent
+        if isinstance(value, dict):
+            lines = [padding + "  " + json.dumps(key) + ": " + render(item, indent+2)
+                     for key, item in value.items()]
+            return "{\n" + ",\n".join(lines) + "\n" + padding + "}"
+        if isinstance(value, list) and value and isinstance(value[0], (dict, list)):
+            lines = [padding + "  " + (render(item, indent+2) if isinstance(item, dict)
+                     else json.dumps(item, ensure_ascii=False)) for item in value]
+            return "[\n" + ",\n".join(lines) + "\n" + padding + "]"
+        return json.dumps(value, ensure_ascii=False)
+    path.write_text(render(data) + "\n", encoding="utf8")
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("workbooks", type=Path)
+    parser.add_argument("reference", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--cache", required=True, type=Path)
+    args = parser.parse_args()
+    data = build(args.workbooks, args.reference, args.cache)
+    write_data(args.output, data)
+    print(len(data["rows"]), "scalar rules;", len(data["deferred"]), "deferred requirements")

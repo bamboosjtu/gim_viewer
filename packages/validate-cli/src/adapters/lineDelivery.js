@@ -1,5 +1,6 @@
 import { parseLineMod } from "@gim/powerline-core";
 import { addFamily, fileEdges } from "./lineEvidenceSources.js";
+import { key } from "./snapshot.js";
 const ids = {
   railway: "line:annex:铁路",
   building: "line:annex:房屋",
@@ -173,8 +174,7 @@ async function templateFact(
   const existing = seen.get(dev);
   if (existing) {
     if (existing.entityTypeId !== (string ? ids.string : ids.steps)) return;
-    attachUse(builder, existing, tower, cbm, dev);
-    return;
+    return existing;
   }
   if (string) {
     const doc = await reader.readDocument(dev);
@@ -249,22 +249,51 @@ async function templateFact(
       );
   }
   if (target.entityTypeId !== entityTypeId) return;
-  attachUse(builder, target, tower, cbm, dev);
+  return target;
 }
-function attachUse(builder, target, tower, cbm, dev) {
+async function attachInstance(
+  builder,
+  reader,
+  source,
+  tower,
+  cbm,
+  field,
+  target,
+) {
+  const device = {
+    id: tower.id,
+    name: tower.name,
+    sourcePath: tower.sourcePath,
+    entityTypeId: "line:TOWER",
+  };
   if (!target.devices.some((d) => d.id === tower.id))
-    target.devices.push({
-      id: tower.id,
-      name: tower.name,
-      sourcePath: tower.sourcePath,
-      entityTypeId: "line:TOWER",
-    });
+    target.devices.push(device);
+  const id = key(tower.id, field, cbm.path, target.id);
+  builder.project.entities.push({
+    id,
+    name: cbm.name,
+    level: "instance",
+    entityTypeId: target.entityTypeId,
+    discipline: "line",
+    sourceIds: [cbm.path],
+    devices: [device],
+  });
   builder.project.relations.push({
-    kind: "uses-template",
-    from: tower.id,
-    to: dev,
+    kind: "instance-of",
+    from: id,
+    to: target.id,
     via: cbm.path,
   });
+  builder.locate(cbm.path, cbm.path, { kind: "file" });
+  for (const fam of await fileEdges(
+    reader,
+    builder,
+    id,
+    cbm.path,
+    /^BASEFAMILY(?:POINTER|\d*)$/i,
+    /\.fam$/i,
+  ))
+    addFamily(builder, id, fam, source.cache, "工程属性");
 }
 export async function addDeliveryObjects(builder, reader, source, model) {
   const seen = new Map(),
@@ -290,8 +319,20 @@ export async function addDeliveryObjects(builder, reader, source, model) {
         /^OBJECTMODELPOINTER\d*$/i,
         /\.dev$/i,
       );
-      for (const dev of devs)
-        await templateFact(builder, reader, source, o, cbm, dev, string, seen);
+      if (devs.size !== 1) continue;
+      const [dev] = devs;
+      const target = await templateFact(
+        builder,
+        reader,
+        source,
+        o,
+        cbm,
+        dev,
+        string,
+        seen,
+      );
+      if (target)
+        await attachInstance(builder, reader, source, o, cbm, field, target);
     }
   }
   builder.project.unidentifiedSourceIds =

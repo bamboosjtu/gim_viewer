@@ -4,6 +4,7 @@ import type { ReportFile } from '@desktop/validationReport.js';
 import { readValidationReport } from '../../infrastructure/workers/readValidationReport.js';
 import {
   canLocateReport,
+  reportMaxBytes,
   type LocalValidationReport,
   type ReportSource,
   type ReportLocation,
@@ -94,8 +95,8 @@ export function openValidationPanel(state: AppState) {
       input.onchange = () => {
         const f = input.files?.[0];
         if (!f) return;
-        if (f.size > 64 * 1024 * 1024) {
-          panel.message('报告超过 64 MiB');
+        if (f.size > reportMaxBytes) {
+          panel.message('报告超过 ' + reportMaxBytes / (1024 * 1024) + ' MiB');
           return;
         }
         void f

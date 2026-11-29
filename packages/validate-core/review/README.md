@@ -4,7 +4,15 @@
 
 `entries[].geometry.records` 与 `attribute.records` 将相同证据和结论的分册行合列。`rows` 是可回查的工作表行号，`pdfPages` 是从 1 开始的 PDF 物理页。`ruleIds` 可在发布目录中检索。非空列表只表示列出的具体断言已发布，例如材料外形存在性只覆盖该行的一部分建模要求。
 
-本次共有 25 个规则定义，展开为 76 个类型与断言绑定（已核实 72、条件规则 2、复核提示 2）。这些绑定对应 74 个不同的分册行、60 个页签。其余行的处理原因逐组保存在记录中。原文定位包含 5,214 行字段级匹配、518 行表级匹配、352 行条款级匹配，以及 15 行专项核对。
+手工规则目录有 25 个定义，展开为 76 个类型与断言绑定，涉及 74 个分册行。原文定位包含 5,214 行字段级匹配、518 行表级匹配、352 行条款级匹配，以及 15 行专项核对。
+
+补充目录 [attribute-coverage.json](../catalog/v1/attribute-coverage.json) 对 4,374 条属性与工程信息行逐项对账。66 行由手工目录覆盖，1,258 行新增存在性、类型、数值列表或明确枚举断言，3,050 行登记待复核原因。新增断言保留工作表、行号、原表及 PDF 页码，字段值通过只表示满足所列断言。单位、组合关系、设计条件和外部基准沿原出处复核。变电工程信息与技术属性按区段取证，线路绝缘子串和台阶基础分开使用 DEV 模板属性和塔位关联的 CBM 实例工程信息。报告在 `coverage.deferredAttributeRequirements` 登记本次涉及的待覆盖项数量与样例，存在覆盖缺口时按退出码 3 处理，确定违反仍优先返回 1。
+
+同一数据包的 `supportingWorkbooks` 保留独立的变电属性信息和工程信息工作簿的逐行交叉索引。原表列可辨认时按表号和字段关联分册，条件、文本断行和辅助行保留各自坐标。可重建这份数据，供复核输入版本和规则覆盖。
+
+```powershell
+python packages/validate-core/review/compile_attribute_coverage.py research/validateCLI research/reference output/attribute-coverage.json --cache tmp/pdfs
+```
 
 | 原文核对层次 | 可以复核的内容 |
 | --- | --- |

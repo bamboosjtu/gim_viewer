@@ -3,15 +3,27 @@ import { addFamily, fileEdges } from "./lineEvidenceSources.js";
 import {
   readProjectSources,
   projectPowerlineSources,
-  parseLineMod,
+  classifyLineMod,
+  parseHNumCommaRecord,
 } from "@gim/powerline-core";
 import { EvidenceBuilder } from "./snapshot.js";
 
 function addTopology(builder, entityId, path, cache) {
   const text = cache.getText(path);
+  const rawRods = [];
   let mod;
   try {
-    mod = parseLineMod(text ?? "", path);
+    const format = classifyLineMod(text ?? "");
+    if (!format) throw new Error("Unsupported MOD");
+    if (format !== "text-hnum-comma-record") return;
+    mod = parseHNumCommaRecord(
+      text,
+      path,
+      (section, ordinal, line, lineNumber) => {
+        rawRods[section] ??= [];
+        rawRods[section][ordinal] = { line, lineNumber };
+      },
+    );
   } catch {
     const scope = builder.scope(
       path,
@@ -24,17 +36,16 @@ function addTopology(builder, entityId, path, cache) {
     builder.diagnostic("mod-unsupported", "无法解析参数化杆塔记录", scope);
     return;
   }
-  if (!mod.records.bodySections) return;
   const rawPointCount = text
-    .split(/\r?\n/)
+    .split(/\r\n|[\r\n]/)
     .filter((line) => /^\s*P\s*,/i.test(line)).length;
   const allPointsRead =
     rawPointCount ===
-    mod.records.bodySections.reduce(
+    mod.bodySections.reduce(
       (count, section) => count + section.points.length,
       0,
     );
-  for (const [index, section] of mod.records.bodySections.entries()) {
+  for (const [index, section] of mod.bodySections.entries()) {
     const complete =
       allPointsRead && section.points.every((p) => Number.isSafeInteger(p.id));
     const scope = builder.scope(
@@ -48,25 +59,57 @@ function addTopology(builder, entityId, path, cache) {
     const counts = new Map();
     for (const p of section.points)
       counts.set(p.id, (counts.get(p.id) ?? 0) + 1);
-    for (const [ordinal, r] of section.rods.entries()) {
-      const locationId = builder.locate(path, path, {
-        kind: "mod",
-        format: "line-mod",
-        sectionIndex: index,
-        recordType: "R",
-        recordOrdinal: ordinal,
-      });
-      builder.project.representations.push({
+    for (const [ordinal, raw] of (rawRods[index] ?? []).entries())
+      addRod(
+        builder,
         entityId,
-        key: "R",
-        scopeId: scope.scopeId,
-        locationId,
-        recordAddress: [path, index, "R", ordinal],
-        value: [counts.get(r.id1) ?? 0, counts.get(r.id2) ?? 0],
-        complete: complete && Number.isFinite(r.id1) && Number.isFinite(r.id2),
-      });
-    }
+        path,
+        index,
+        ordinal,
+        raw,
+        scope,
+        counts,
+        complete,
+      );
   }
+}
+
+function addRod(
+  builder,
+  entityId,
+  path,
+  index,
+  ordinal,
+  raw,
+  scope,
+  counts,
+  complete,
+) {
+  const [, first = "", second = ""] = raw.line.split(",", 3);
+  const tokens = [first.trim(), second.trim()];
+  const valid = tokens.every(
+    (token) => /^\d+$/.test(token) && Number.isSafeInteger(Number(token)),
+  );
+  const locationId = builder.locate(path, path, {
+    kind: "mod",
+    format: "line-mod",
+    sectionIndex: index,
+    recordType: "R",
+    recordOrdinal: ordinal,
+    line: raw.lineNumber,
+  });
+  builder.project.representations.push({
+    entityId,
+    key: "R",
+    scopeId: scope.scopeId,
+    locationId,
+    recordAddress: [path, index, "R", ordinal],
+    value: valid
+      ? tokens.map((token) => counts.get(Number(token)) ?? 0)
+      : { invalidEndpoints: tokens },
+    raw: raw.line,
+    complete,
+  });
 }
 
 async function collectTemplate(builder, reader, source, id, entity) {

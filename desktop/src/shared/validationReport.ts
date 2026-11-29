@@ -1,4 +1,5 @@
 export type ResultStatus = 'PASS' | 'FAIL' | 'NOT_APPLICABLE' | 'NEEDS_REVIEW';
+export const reportMaxBytes = 96 * 1024 * 1024;
 export interface ReportLocation {
   locationId: string;
   sourceId: string;
@@ -80,6 +81,11 @@ export interface LocalValidationReport {
     unidentifiedSourceIds: string[];
     unsupportedTypeDimensions: unknown[];
     incompleteScopeIds: string[];
+    deferredAttributeRequirements?: Array<{
+      entityTypeId: string;
+      count: number;
+      example: { sheet: string; row: number; reason: string };
+    }>;
   };
   results: ValidationResult[];
   diagnostics: ReportDiagnostic[];

@@ -4,6 +4,9 @@ import { applicability } from "./applicability.js";
 import { contextIndex, contextValues } from "./context.js";
 import { evidenceIndex, observations } from "./evidence.js";
 import { fingerprint, resultIdentity } from "./identity.js";
+import { deferredAttributes } from "./attributeCatalog.js";
+
+export const evaluatorVersion = "1.0.1";
 
 const statuses = ["PASS", "FAIL", "NOT_APPLICABLE", "NEEDS_REVIEW"];
 const counts = () => Object.fromEntries(statuses.map((s) => [s, 0]));
@@ -196,7 +199,7 @@ export function evaluateProject(project, options = {}) {
     project.input.magic,
     catalogFingerprint,
     ruleFingerprint,
-    "1.0.0",
+    evaluatorVersion,
     "gim-address-v1",
     profileFingerprint,
   ];
@@ -241,6 +244,20 @@ export function evaluateProject(project, options = {}) {
         : unique(project.unidentifiedSourceIds),
       unsupportedTypeDimensions: [...missing.values()],
       incompleteScopeIds: unique(state.incomplete),
+      ...(dims.includes("attribute") && !options.catalog
+        ? {
+            deferredAttributeRequirements: deferredAttributes(
+              project.entities
+                .filter(
+                  (entity) =>
+                    entity.entityTypeId &&
+                    (!allowedTypes.size ||
+                      allowedTypes.has(entity.entityTypeId)),
+                )
+                .map((entity) => entity.entityTypeId),
+            ),
+          }
+        : {}),
     },
     catalogFingerprint,
     ruleFingerprint,

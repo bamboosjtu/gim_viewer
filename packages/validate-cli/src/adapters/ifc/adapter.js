@@ -1,6 +1,7 @@
 import { setImmediate as yieldToHost } from "node:timers/promises";
 import { catalog } from "@gim/validate-core";
-import { createIfcModelId, sourceScalar } from "@gim/gim-sdk/source";
+import { createIfcModelId } from "@gim/gim-sdk/source";
+import { emitIfcProperties } from "./properties.js";
 import { readIfcMetadata } from "./step.js";
 import { evaluateIfcShape, withIfcEngine } from "./geometry.js";
 
@@ -104,71 +105,6 @@ export async function collectIfcModels(reader, paths, b, options) {
   return { models, objects, nodes };
 }
 
-function emitProperties(b, o, owner, schema) {
-  const sid = sdkSource(o);
-  for (const g of o.propertySets) {
-    const info = {
-      capability: "ifc-properties",
-      schema,
-      modelId: o.modelId,
-      expressId: o.expressId,
-      propertySetId: g.id,
-      applicability: g.applicability,
-    };
-    const scope = b.scope(
-      sid,
-      o.sourcePath,
-      g.name,
-      "complete",
-      g.truncated || o.propertyDataDeferred ? "partial" : "ok",
-      owner,
-      info,
-    );
-    if (scope.parseStatus !== "ok")
-      b.diagnostic(
-        "ifc-properties-incomplete",
-        "属性集存在未解析的关系或值",
-        scope,
-      );
-    for (const v of g.values) {
-      const locationId = b.locate(sid, o.sourcePath, {
-        ...address(o),
-        propertySetId: g.id,
-        propertyId: v.id,
-        applicability: g.applicability,
-        field: v.name,
-      });
-      b.project.attributes.push({
-        entityId: owner,
-        scopeId: scope.scopeId,
-        locationId,
-        keys: [v.name],
-        raw: v.raw,
-        normalizedValue: v.value,
-        rawType: v.dataType,
-        unit: v.unit,
-        section: g.name,
-      });
-    }
-  }
-  if (o.propertyDataDeferred && !o.propertySets.length) {
-    const s = b.scope(
-      sid,
-      o.sourcePath,
-      "ifc-properties",
-      "complete",
-      "partial",
-      owner,
-      {
-        capability: "ifc-properties",
-        schema,
-        modelId: o.modelId,
-        expressId: o.expressId,
-      },
-    );
-    b.diagnostic("ifc-properties-incomplete", "无法枚举对象的全部属性集", s);
-  }
-}
 function requestedTargets(project, options, dimension) {
   if (
     options.filters?.dimensions &&
@@ -279,20 +215,11 @@ async function modelShapes(reader, b, model, objects, owners, options) {
       });
   }
 }
-export async function bindIfcEvidence(
-  reader,
-  b,
-  models,
-  owners,
-  graph,
-  options,
-) {
+export async function bindIfcEvidence(reader, b, models, owners, options) {
   const wanted = requestedTargets(b.project, options, "geometry"),
-    attributes = requestedTargets(b.project, options, "attribute"),
-    guids = new Map();
+    attributes = requestedTargets(b.project, options, "attribute");
   for (const m of models) {
-    const byGuid = new Map(),
-      geometry = [];
+    const geometry = [];
     const containers = new Map((m.nodes ?? []).map((node) => [node.key, node]));
     for (const o of m.objects) {
       const sid = sdkSource(o),
@@ -315,32 +242,11 @@ export async function bindIfcEvidence(
             origin: sid,
           });
       }
-      if (attributes.has(owner)) emitProperties(b, o, owner, m.schema);
-      const location = b.locate(sid, o.sourcePath, address(o));
-      if (o.globalId) {
-        const group = byGuid.get(o.globalId) ?? [];
-        group.push(location);
-        byGuid.set(o.globalId, group);
-      }
+      if (attributes.has(owner))
+        emitIfcProperties(b, o, owner, m.schema, sid, address(o));
       if (wanted.has(owner)) geometry.push(o);
     }
-    guids.set(m.entryPath, byGuid);
     if (geometry.length)
       await modelShapes(reader, b, m, geometry, owners, options);
-  }
-  const docs = new Map(graph.documents.map((doc) => [doc.path, doc]));
-  for (const ref of b.project.references) {
-    if (ref.field.toUpperCase() !== "IFCFILE") continue;
-    const doc = docs.get(b.locations.get(ref.fromLocationId)?.path);
-    const guid = doc && sourceScalar(doc, "IFCGUID");
-    if (!guid || guid.status !== "resolved") continue;
-    ref.toLocationIds = ref.toLocationIds.flatMap((id) => {
-      const hits = guids.get(b.locations.get(id)?.path);
-      return (
-        hits?.get(guid.value) ??
-        hits?.get(guid.value.replace(/\$$/, "")) ?? [id]
-      );
-    });
-    if (ref.toLocationIds.length > 1) ref.status = "ambiguous";
   }
 }

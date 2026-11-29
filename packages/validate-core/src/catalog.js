@@ -1,10 +1,17 @@
 import Ajv from "ajv";
 import schema from "../catalog/v1/rule-catalog.schema.json" with { type: "json" };
-import catalog from "../catalog/v1/rules.json" with { type: "json" };
-import types from "../catalog/v1/types.json" with { type: "json" };
+import authoredCatalog from "../catalog/v1/rules.json" with { type: "json" };
+import baseTypes from "../catalog/v1/types.json" with { type: "json" };
 import profiles from "../catalog/v1/profiles.json" with { type: "json" };
 import { checks, evaluateObservation } from "./checks.js";
 import { applicability } from "./applicability.js";
+import { addAttributeTypes, attributeRules } from "./attributeCatalog.js";
+
+const catalog = {
+  ...authoredCatalog,
+  rules: [...authoredCatalog.rules, ...attributeRules],
+};
+const types = addAttributeTypes(baseTypes);
 
 const validateShape = new Ajv({ allErrors: true }).compile(schema);
 

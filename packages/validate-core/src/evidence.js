@@ -7,36 +7,82 @@ const bucket = (target, key) => JSON.stringify([target, key]);
 
 export function evidenceIndex(snapshot) {
   const attributes = new Map(),
+    lineLabels = new Map(),
     geometries = new Map(),
     byOwner = new Map();
   const scopes = new Map(snapshot.scopeCoverage.map((s) => [s.scopeId, s]));
+  const lineOwners = new Set(
+    snapshot.entities
+      .filter((entity) => entity.discipline === "line")
+      .map((entity) => entity.id),
+  );
   for (const s of scopes.values())
     for (const id of s.entityIds ?? []) append(byOwner, id, s);
-  for (const a of snapshot.attributes)
+  for (const a of snapshot.attributes) {
     for (const key of new Set(a.keys))
       append(attributes, bucket(a.entityId, key), a);
+    if (lineOwners.has(a.entityId) && a.keys[0])
+      append(lineLabels, bucket(a.entityId, a.keys[0].replace(/\s+/g, "")), a);
+  }
   for (const g of snapshot.representations)
     append(geometries, bucket(g.entityId, g.key), g);
   const refs = new Map(
     (snapshot.references ?? []).map((r) => [r.referenceId, r]),
   );
-  return { attributes, geometries, byOwner, scopes, refs };
+  return { attributes, lineLabels, geometries, byOwner, scopes, refs };
 }
 const ok = (s) =>
   s.readStatus === "complete" && s.parseStatus === "ok" && s.referencesComplete;
-const physicalSection = (s, rule) =>
-  s?.selector.section === rule.evidenceRequired.section ||
-  (rule.check === "endpoints" && s?.selector.section?.startsWith("P/R:"));
+function physicalSection(scope, rule) {
+  const section = scope.selector.section;
+  const expected = rule.evidenceRequired.section;
+  if (
+    section === expected ||
+    (rule.check === "endpoints" && section?.startsWith("P/R:"))
+  )
+    return true;
+  if (
+    scope.carrier !== "FAM" ||
+    rule.discipline !== "substation" ||
+    rule.dimension !== "attribute"
+  )
+    return false;
+  if (section === "工程信息") return expected === "工程属性";
+  return (
+    section === "设计参数" &&
+    (expected === "技术属性" ||
+      (rule.targetLevel === "component" && expected === "部件技术属性"))
+  );
+}
 const entityLevel = (rule) =>
   rule.targetLevel === "template" ? "type" : "instance";
-function allowed(s, rule) {
+const ifcAttributeRoles = new Map([
+  ["工程属性", "engineering"],
+  ["工程信息", "engineering"],
+  ["技术属性", "technical"],
+  ["部件技术属性", "technical"],
+  ["模板技术属性", "technical"],
+  ["工程量", "quantity"],
+]);
+
+function matchesIfcLevel(scope, rule) {
   return (
-    s &&
-    rule.evidenceRequired.carriers.includes(s.carrier) &&
-    (rule.dimension !== "attribute" ||
-      s.carrier !== "IFC" ||
-      s.selector.applicability === entityLevel(rule)) &&
-    physicalSection(s, rule)
+    rule.dimension === "attribute" &&
+    scope.carrier === "IFC" &&
+    scope.selector.capability === "ifc-properties" &&
+    scope.selector.applicability === entityLevel(rule)
+  );
+}
+function allowed(s, rule) {
+  if (!s || !rule.evidenceRequired.carriers.includes(s.carrier)) return false;
+  if (rule.dimension !== "attribute" || s.carrier !== "IFC")
+    return physicalSection(s, rule);
+  if (!matchesIfcLevel(s, rule)) return false;
+  const propertyRole = ifcAttributeRoles.get(rule.evidenceRequired.section);
+  return (
+    propertyRole !== undefined &&
+    (s.selector.propertySetsEmpty === true ||
+      s.selector.propertyRole === propertyRole)
   );
 }
 
@@ -49,7 +95,11 @@ export function observations(index, entity, rule) {
   // when the original standard label independently identifies the same field.
   const labelMatches =
     !geom && entity.discipline === "line" && rule.key !== rule.item
-      ? (source.get(bucket(entity.id, rule.item)) ?? []).filter((a) =>
+      ? (
+          index.lineLabels.get(
+            bucket(entity.id, rule.item.replace(/\s+/g, "")),
+          ) ?? []
+        ).filter((a) =>
           a.keys.some((k) => k?.toLowerCase() === rule.key.toLowerCase()),
         )
       : [];
@@ -60,7 +110,15 @@ export function observations(index, entity, rule) {
     allowed(index.scopes.get(f.scopeId), rule),
   );
   const blockers = owned.filter((s) => blocksRequirement(index, s, rule));
-  const dependencies = [...new Set([...scopes, ...blockers])];
+  const unclassified = rule.evidenceRequired.carriers.includes("IFC")
+    ? owned.filter(
+        (s) =>
+          matchesIfcLevel(s, rule) &&
+          s.selector.propertyRole === "unknown" &&
+          !s.selector.propertySetsEmpty,
+      )
+    : [];
+  const dependencies = [...new Set([...scopes, ...blockers, ...unclassified])];
   const referenceIds = [
     ...new Set(
       blockers
@@ -68,7 +126,11 @@ export function observations(index, entity, rule) {
         .filter((id) => isBlockingRef(index.refs.get(id), rule)),
     ),
   ].sort();
-  const closed = scopes.length > 0 && !blockers.length && scopes.every(ok);
+  const closed =
+    scopes.length > 0 &&
+    !blockers.length &&
+    !unclassified.length &&
+    scopes.every(ok);
   if (geom && relevant.length) {
     if (rule.check !== "representation")
       return relevant.map((item) => recordObservation(index, item));
@@ -138,6 +200,7 @@ export function observations(index, entity, rule) {
       state: values.size === 1 ? "found" : "ambiguous",
       value,
       complete: closed,
+      rawTypes: [...new Set(relevant.map((a) => a.rawType).filter(Boolean))],
       scopes: dependencies,
       referenceIds,
       evidence: relevant.map((a) => ({
@@ -145,6 +208,13 @@ export function observations(index, entity, rule) {
         key: a.keys.at(-1),
         raw: a.raw,
         unit: a.unit,
+        ...(a.propertySetName === undefined
+          ? {}
+          : {
+              propertySetName: a.propertySetName,
+              propertyRole: a.propertyRole,
+              applicability: a.applicability,
+            }),
       })),
       raw:
         values.size === 1
@@ -182,8 +252,11 @@ function recordObservation(index, item) {
     value: item.value,
     complete: ok(scope) && item.complete !== false,
     scopes: [scope],
-    evidence: [{ locationId: item.locationId }],
+    evidence: [{ locationId: item.locationId, raw: item.raw }],
     recordAddress: item.recordAddress,
-    raw: item.value,
+    raw:
+      item.raw === undefined
+        ? item.value
+        : { raw: item.raw, parsed: item.value },
   };
 }

@@ -60,7 +60,11 @@ function relations(index) {
     )
       continue;
     const { args } = index.get(expressId);
-    if (args.length < 6) {
+    if (
+      args.length < 6 ||
+      (!refs(args[4]).length && ifcType.startsWith("IFCRELDEFINES")) ||
+      (!refs(args[5]).length && ifcType.startsWith("IFCRELDEFINES"))
+    ) {
       index.diagnostics.push({ code: "incomplete-relationship", expressId });
       continue;
     }
@@ -147,7 +151,11 @@ function groupsFor(index, assignments) {
       complete = false;
       continue;
     }
-    if (edge.kind === "type" && owner.args[5] === undefined) {
+    if (
+      edge.kind === "type" &&
+      owner.args[5] !== "$" &&
+      !owner.args[5]?.startsWith("(")
+    ) {
       complete = false;
       continue;
     }
@@ -254,6 +262,12 @@ export function readIfcMetadata(text, path) {
       identityComplete: !!globalId,
     });
   }
+  const terminated = /ENDSEC\s*;\s*END-ISO-10303-21\s*;\s*$/i.test(text);
+  const relationComplete =
+    terminated &&
+    !index.diagnostics.some((d) => d.code === "incomplete-relationship");
+  if (!relationComplete)
+    for (const object of objects) object.propertyDataDeferred = true;
   for (const o of objects)
     for (const g of o.propertySets)
       for (const v of g.values) {
@@ -269,6 +283,9 @@ export function readIfcMetadata(text, path) {
     objects,
     nodes,
     lengthUnit: projectUnits.get(".LENGTHUNIT."),
+    objectEnumerationComplete:
+      terminated &&
+      !index.diagnostics.some((d) => d.code === "incomplete-product"),
     diagnostics: index.diagnostics,
   };
 }

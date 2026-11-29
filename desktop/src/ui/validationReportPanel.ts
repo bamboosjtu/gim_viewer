@@ -100,6 +100,10 @@ export function mountValidationPanel(actions: ReportPanelActions) {
         report.coverage.unsupportedTypeDimensions.length +
         ' · 未完成范围 ' +
         report.coverage.incompleteScopeIds.length,
+      report.coverage.deferredAttributeRequirements?.length
+        ? '待覆盖属性要求 ' +
+          report.coverage.deferredAttributeRequirements.reduce((sum, row) => sum + row.count, 0)
+        : '',
       '规则 ' + report.ruleSet.version,
       '交付 ' + (report.context.deliveryProfile?.id ?? '未知'),
       report.addressContract.version === 'gim-address-v1' ? '' : '地址版本不支持',

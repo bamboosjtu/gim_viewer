@@ -1,10 +1,10 @@
 import { Validator, type Schema } from '@cfworker/json-schema';
 import schema from '../../../../contracts/validation-report-v1.schema.json';
 import { reportIndexes } from '../../../../contracts/validation-report-links.mjs';
-import type { LocalValidationReport } from '../../shared/validationReport.js';
+import { reportMaxBytes, type LocalValidationReport } from '../../shared/validationReport.js';
 
 export const reportLimits = {
-  bytes: 64 * 1024 * 1024,
+  bytes: reportMaxBytes,
   depth: 64,
   arrays: 262144,
   arrayItems: 100000,
