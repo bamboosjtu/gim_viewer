@@ -1,3 +1,4 @@
+import { UnsupportedPatrolSourceError } from '../../../shared/patrolSpatialAsset.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { DevLodRuntime, startDeviceLod } from '../devLodRuntime.js';
@@ -755,4 +756,79 @@ it('late view callbacks are harmless after renderer disposal and release cancels
   internal.cameraSchedule();
   expect(vi.getTimerCount()).toBe(0);
   await vi.advanceTimersByTimeAsync(1000);
+});
+
+it('admits a partially labelled L2 collision source only when empty siblings explain the whole gap', async () => {
+  const { runtime, internal } = fixture();
+  internal.worker = createDevWorkerMock();
+  const matrix = new THREE.Matrix4().toArray(),
+    signal = new AbortController().signal;
+  internal.rows.set('root', {
+    entry: {
+      devPath: 'a.dev',
+      rootOccurrence: 'root',
+      sourceBounds: [0, 0, 0, 1, 1, 1],
+      boundsQuality: 'conservative',
+      placementMatrix: matrix,
+    },
+  });
+  runtime.diagnostics.directoryCompleted = 1;
+  const geometry = new THREE.BoxGeometry(1, 1, 1),
+    material = new THREE.MeshBasicMaterial();
+  const scene = new THREE.Group();
+  scene.add(new THREE.Mesh(geometry, material));
+  const diagnostics = {
+    status: 'partial',
+    discoveredModCount: 9,
+    discoveredStlCount: 0,
+    renderableModCount: 7,
+    renderableStlCount: 0,
+    emptySourceCount: 2,
+    partialSourceCount: 0,
+    unsupportedSourceCount: 0,
+    previewShapes: ['PorcelainBushing:preview-only'],
+  };
+  const template = vi.spyOn(internal, 'template');
+  const row = (overrides = {}) => ({
+    status: 'partial',
+    template: { scene },
+    diagnostics: { ...diagnostics, ...overrides },
+  });
+  try {
+    const directory = await runtime.patrolDirectory(signal),
+      source = directory.sources[0];
+    template.mockResolvedValue(row());
+    const parts = await source.load(signal);
+    expect(parts).toHaveLength(1);
+    expect(parts[0].indices.length).toBe(36);
+    expect(parts[0].previewShapes).toEqual(diagnostics.previewShapes);
+    for (const gap of [
+      { emptySourceCount: 1 },
+      { partialSourceCount: 1 },
+      { unsupportedSourceCount: 1 },
+      { failedVisibleRootCount: 1 },
+      { reason: 'missing-dependency' },
+      { sourceDiagnostics: [{ kind: 'invalid-source-matrix' }] },
+      { omittedSmallParts: 1 },
+      { simplifiedBooleans: 1 },
+    ]) {
+      template.mockResolvedValue(row(gap));
+      await expect(source.load(signal)).rejects.toThrow();
+    }
+    const failedRoot = (reason: string) => ({
+      partialSourceCount: 1,
+      failedVisibleRootCount: 1,
+      unsupportedPrimitiveTypeCounts: { VendorCurve: 1 },
+      failedVisibleRoots: [{ modPath: 'a.mod', rootId: 2, dependencies: [{ id: 1, reason }] }],
+    });
+    template.mockResolvedValue(row(failedRoot('unsupported-or-invalid:Unsupported')));
+    await expect(source.load(signal)).rejects.toBeInstanceOf(UnsupportedPatrolSourceError);
+    template.mockResolvedValue(row(failedRoot('invalid-geometry')));
+    await expect(source.load(signal)).rejects.not.toBeInstanceOf(UnsupportedPatrolSourceError);
+    template.mockRejectedValue(Error('worker disconnected'));
+    await expect(source.load(signal)).rejects.toThrow('worker disconnected');
+  } finally {
+    geometry.dispose();
+    material.dispose();
+  }
 });

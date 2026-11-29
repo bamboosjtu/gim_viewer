@@ -342,10 +342,12 @@ describe('source coverage and navigation cache', () => {
           rt = fixture(id, sources);
         }
         await rt.prepareScene(signal);
+        expect(rt.metrics.fromCache).toBe(false); // This entry repaired a missing template.
         expect(rt.step(p(3, 3), p(3.1, 3))).toHaveProperty('feet');
         expect(rt.step(p(6, 6), p(6.1, 6))).toMatchObject({ reason: '附近缺失碰撞几何' });
         rt.leave();
         await rt.prepareScene(signal);
+        expect(rt.metrics.fromCache).toBe(kind !== 'no-storage'); // Memory reuse alone is not a manifest hit.
         expect(floorLoad).toHaveBeenCalledTimes(1);
         expect(stable.load).toHaveBeenCalledTimes(1);
         expect(load).toHaveBeenCalledTimes(2);

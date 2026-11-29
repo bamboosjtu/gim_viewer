@@ -62,6 +62,7 @@ import { DevLodArtifactWriter } from './devLodArtifactWriter.js';
 import { createDevLodDiagnostics } from './devLodDiagnostics.js';
 import { DevLodReadiness, contributionForRow } from './devLodReadiness.js';
 import { DevLodSourceWorkset } from './devLodSourceWorkset.js';
+import type { DevGlbSerializationDiagnostics } from './glbCacheService.js';
 import { DevLodTemplateStore } from './devLodTemplateStore.js';
 import type { CacheDecision, MemoryPressure, Occurrence } from './devLodTypes.js';
 import {
@@ -119,6 +120,35 @@ interface ViewEvaluation {
   geometryStatus: Occurrence['geometryStatus'];
   inView: boolean;
   catalogResolved: Occurrence['catalogResolved'];
+}
+
+function hasUnsupportedCollisionSource(d: DevGlbSerializationDiagnostics): boolean {
+  // An unsupported declaration only makes the collision template unusable when it affects
+  // a visible root. Hidden declarations alone and generic triangulation failures can coexist
+  // with otherwise usable geometry.
+  return (
+    d.unsupportedSourceCount > 0 ||
+    !!d.failedVisibleRoots?.some((root) =>
+      root.dependencies.some(
+        (dependency) => dependency.reason === 'unsupported-or-invalid:Unsupported',
+      ),
+    )
+  );
+}
+
+/** A mixed DEV stays partial for browsing even when every visible source was represented.
+ * Reuse its L2 triangles only when the source counters fully account for the partial status. */
+function partialOnlyFromEmptySources(d: DevGlbSerializationDiagnostics): boolean {
+  const rendered = d.renderableModCount + d.renderableStlCount;
+  return (
+    rendered > 0 &&
+    d.emptySourceCount > 0 &&
+    rendered + d.emptySourceCount === d.discoveredModCount + d.discoveredStlCount &&
+    d.partialSourceCount === 0 &&
+    d.unsupportedSourceCount === 0 &&
+    !d.failedVisibleRootCount &&
+    (!d.reason || d.reason === 'empty-device-xml')
+  );
 }
 
 /** Session owner for catalog, templates and camera-driven occurrence representations. */
@@ -282,11 +312,12 @@ export class DevLodRuntime {
       if (!this.current()) throw Error('DEV 来源已切换');
       const terminal = this.templateStore.nullResults.get(key);
       if (!result && terminal) throw new UnsupportedPatrolSourceError(dev + ': ' + terminal);
-      if (result?.status === 'partial' && result.diagnostics.unsupportedSourceCount > 0)
+      if (result?.status === 'partial' && hasUnsupportedCollisionSource(result.diagnostics))
         throw new UnsupportedPatrolSourceError(dev + ': unsupported collision source');
       if (
         !result ||
-        result.status !== 'complete' ||
+        (result.status !== 'complete' &&
+          !(result.status === 'partial' && partialOnlyFromEmptySources(result.diagnostics))) ||
         result.diagnostics.simplifiedBooleans ||
         result.diagnostics.omittedSmallParts ||
         result.diagnostics.sourceDiagnostics?.length
