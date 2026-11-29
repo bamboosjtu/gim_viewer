@@ -25,7 +25,9 @@ test("distinct insulator types and conflicted fields have their own dispatch", (
   const string = dispatchRules.filter((r) => r.entityTypeId === "line:STRING");
   assert.equal(
     string.filter(
-      (r) => r.key === "application" && r.reviewStatus === "review-required",
+      (r) =>
+        r.key === "application" &&
+        r.evidenceRequired.labelsForSharedKey?.includes(r.item),
     ).length,
     2,
   );

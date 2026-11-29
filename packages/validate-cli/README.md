@@ -34,6 +34,6 @@ node dist/command.js line.gim --model generic --scope line-basic --entity-type l
 
 ## 识别与取证
 
-共享的实体识别提供对象类型、模板或部件归属、来源文件和 occurrence 地址。线路识别结果由 [lineIdentities.js](src/adapters/lineIdentities.js) 收窄后传给校验器。变电按已确认的来源归属将 FAM、IFC 记录关联到实体。
+共享的实体识别提供对象类型、模板或部件归属、来源文件和 occurrence 地址。线路通过[实体识别入口](../powerline-core/src/entityIdentity.ts)取得塔位、导线与地物身份。变电按已确认的来源归属将 FAM、IFC 记录关联到实体。
 
 校验器从工程文件读取原始事实。FAM 按物理行及区段保留字段和值；线路 MOD 按声明的节点和连线核对拓扑；IFC 独立读取 STEP 字段、属性关系以及本地 web-ifc 返回的分件与放置。浏览器可自行采用默认值和预览几何。规则只使用本次离线取证结果。[FAM](src/adapters/familyEvidence.js) · [MOD](src/adapters/modEvidence.js) · [STEP](src/adapters/ifc/stepRecords.js) · [IFC 表示](src/adapters/ifc/shapeEvidence.js)

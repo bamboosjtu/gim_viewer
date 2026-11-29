@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { it, expect } from 'vitest';
-import { buildPowerlineProject, coordinateFromBlha, LineParserTextCache } from '../index.js';
+import { buildPowerlineProject, coordinateFromBlha, identifyLineSources, LineParserTextCache, readProjectSources } from '../index.js';
 import type { LineParserTextFile } from '../index.js';
 const identity = { id: 'test', name: 'test', sha256: 'abc', size: 10 };
 function corpus(): LineParserTextFile[] {
@@ -20,6 +20,11 @@ function corpus(): LineParserTextFile[] {
 }
 it('merges phase hang points by explicit tower identity, excludes jumpers and retains shared boundary occurrences', () => {
   const p = buildPowerlineProject(corpus(), identity);
+  const identities = identifyLineSources(readProjectSources(corpus()));
+  expect(identities.objects.map(o => [o.id, o.name]).sort()).toEqual(
+    p.objects.filter(o => o.kind === 'tower' || o.kind === 'cross').map(o => [o.id, o.name]).sort(),
+  );
+  expect(identities.rawWires.map(w => w.id)).toEqual(p.rawWires.map(w => w.id));
   expect(p.counts.tower).toBe(2); expect(p.counts.span).toBe(1); expect(p.counts.cross).toBe(0);
   expect(p.objects.find(o => o.kind === 'span')?.rawWireIds).toHaveLength(2);
   expect(p.objects.find(o => o.sourcePath === 'Cbm/a.cbm')?.strainIds).toHaveLength(2);

@@ -210,7 +210,6 @@ export const checks = Object.freeze({
           : "NEEDS_REVIEW",
   },
   endpoints: { dimension: "geometry", test: endpoints },
-  review: { dimension: "attribute", test: () => "NEEDS_REVIEW" },
 });
 
 function evaluatePolarity(rule, observation, dcEquipment) {
@@ -237,7 +236,6 @@ export function evaluateObservation(rule, observation, conditions = {}) {
     throw new Error("Unavailable check for " + rule.ruleId);
   if (!observation || ["unavailable", "ambiguous"].includes(observation.state))
     return "NEEDS_REVIEW";
-  if (rule.reviewStatus === "review-required") return "NEEDS_REVIEW";
   if (rule.valueContract?.constraint === "equipment-polarity")
     return evaluatePolarity(rule, observation, conditions.dcEquipment);
   const blank =

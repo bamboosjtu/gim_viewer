@@ -3,7 +3,7 @@ import { addDeliveryObjects } from "./lineDelivery.js";
 import { addWireAttributes } from "./lineWireAttributes.js";
 import { addPhysicalTemplates } from "./linePhysicalTemplates.js";
 import { addFamily, fileEdges } from "./lineEvidenceSources.js";
-import { lineIdentities } from "./lineIdentities.js";
+import { readProjectSources, identifyLineSources } from "@gim/powerline-core";
 import { EvidenceBuilder } from "./snapshot.js";
 
 function addTopology(builder, entityId, path, cache) {
@@ -174,11 +174,12 @@ export async function lineEvidence(reader, project, options = {}) {
       );
     }
   }
-  const model = lineIdentities(files, project.input);
+  const graph = readProjectSources(files);
+  const model = identifyLineSources(graph);
   const texts = new Map(files.map((file) => [file.path, file.text]));
   const source = {
-    nodes: model.nodes,
-    resolveNode: model.resolveNode,
+    nodes: graph.nodes,
+    resolveNode: graph.resolveNode,
     cache: { getText: (path) => texts.get(path) },
   };
   const templates = new Map();
@@ -252,7 +253,7 @@ export async function lineEvidence(reader, project, options = {}) {
         );
     }
   }
-  for (const finding of model.findings)
+  for (const finding of graph.findings)
     b.diagnostic(
       finding.code,
       finding.message,

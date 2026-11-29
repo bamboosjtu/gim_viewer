@@ -12,7 +12,12 @@ import {
   parsePointLine,
   classifyLineMod,
 } from "@gim/gim-primitives/geometry/lineModParser.js";
-import { classifyCrossing } from "./crossingClassification.js";
+import {
+  lineSourceId,
+  isTowerGroup,
+  identifyCrossing,
+  identifyTower,
+} from "./entityIdentity.js";
 
 export type ProjectObjects = ReturnType<typeof createProjectObjects>;
 export function createProjectObjects(
@@ -25,7 +30,7 @@ export function createProjectObjects(
   const make = (n: GimGraphNode, kind: ObjectKind): BusinessObject => {
     const ev = evidence(n);
     const obj: BusinessObject = {
-      id: `${kind}:${pathKey(n.path)}`,
+      id: lineSourceId(kind, n.path),
       kind,
       name: pick(ev.attrs, ["NAME", "名称"]) ?? n.name,
       sourcePath: n.path,
@@ -50,47 +55,20 @@ export function createProjectObjects(
   return { projectObj, objects, objectById, nodeObjects, make };
 }
 
-export function indexTowers(
-  { nodes, cache, resolveNode, evidence, findings }: ProjectSources,
-  { make }: ProjectObjects,
-) {
-  const towerNodes = nodes.filter(
-    (n) =>
-      entity(n) === "F4SYSTEM" &&
-      n.rawProps.GROUPTYPE?.toUpperCase() === "TOWER",
-  );
+export function indexTowers(sources: ProjectSources, { make }: ProjectObjects) {
+  const { nodes, cache, evidence, findings } = sources;
+  const towerNodes = nodes.filter(isTowerGroup);
   const stringTowers = new Map<string, Set<string>>();
   for (const n of towerNodes) {
     const obj = make(n, "tower");
-    const devices = n.children.filter((c) => entity(c) === "TOWER_DEVICE");
-    const towerRefs = new Set(
-      Object.entries(n.rawProps)
-        .filter(([key]) => /^TOWER\d+$/.test(key))
-        .map(([, ref]) => resolveNode(ref, n.path)?.path)
-        .filter(Boolean),
+    const { name, devices } = identifyTower(
+      n,
+      sources,
+      obj.attributes,
+      obj.sourceRefs,
     );
-    for (const c of devices) {
-      const ev = evidence(c);
-      obj.sourceRefs.push(...ev.refs);
-      const isTower = towerRefs.size
-        ? towerRefs.has(c.path)
-        : ev.attrs.some(
-            (a) => a.key === "DEVICETYPE" && a.value.toUpperCase() === "TOWER",
-          ) ||
-          ev.mods.some((p) =>
-            /^\uFEFF?\s*HNum\s*,/im.test(cache.getText(p) ?? ""),
-          );
-      if (isTower) obj.attributes.push(...ev.attrs);
-    }
+    obj.name = name;
     obj.sourceRefs = unique(obj.sourceRefs);
-    obj.name =
-      pick(obj.attributes, [
-        "TOWERNUMBER",
-        "TOWERNO",
-        "杆塔编号",
-        "塔号",
-        "NAME",
-      ]) ?? n.name;
     obj.type = pick(obj.attributes, ["TYPE", "杆塔型号", "塔型", "TOWERTYPE"]);
     obj.height = pick(obj.attributes, [
       "NOMINALHEIGHT",
@@ -183,10 +161,7 @@ export function projectCrossings(
     obj.lineIds = membership?.lines ?? [];
     obj.strainIds = membership?.strains ?? [];
     const ev = evidence(n);
-    const ownFamPaths = new Set(n.refs.famFiles.map(pathKey));
-    obj.crossing = classifyCrossing(
-      ev.attrs.filter((a) => ownFamPaths.has(pathKey(a.source))),
-    );
+    obj.crossing = identifyCrossing(n, ev.attrs);
     obj.type = obj.crossing.label;
     obj.businessCode = pick(ev.attrs, ["CODE"]);
     obj.name =

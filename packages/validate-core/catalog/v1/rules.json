@@ -1444,9 +1444,9 @@
       "dimension": "attribute",
       "item": "串用途",
       "key": "application",
-      "check": "review",
+      "check": "present",
       "requirement": "required",
-      "expected": "区分串用途与总质量",
+      "expected": "串用途已填写",
       "sourceMarks": {
         "generic": "无此列",
         "product": "无此列",
@@ -1472,34 +1472,41 @@
           "FAM"
         ],
         "section": "模板技术属性",
-        "fact": "review"
+        "fact": "present",
+        "labelsForSharedKey": [
+          "串用途",
+          "总质量"
+        ]
       },
       "sourceRef": {
         "workbook": "GIM实体属性细度表.xlsx",
         "sheet": "绝缘子串_2",
         "row": 8
       },
-      "reviewStatus": "review-required",
-      "reviewNote": "串用途与总质量共用 application，需确认字段映射。",
+      "reviewStatus": "verified",
+      "reviewNote": "独立字段标签可区分串用途与总质量。",
       "examples": [
         {
           "observation": {
             "state": "found",
-            "complete": true,
-            "value": "1"
+            "value": "导线串",
+            "complete": true
           },
-          "expected": "NEEDS_REVIEW"
+          "expected": "PASS"
         },
         {
           "observation": {
-            "state": "found",
-            "complete": true,
-            "value": "1"
+            "state": "missing",
+            "complete": true
           },
-          "expected": "NOT_APPLICABLE",
-          "context": {
-            "modelType": "assembly"
-          }
+          "expected": "FAIL"
+        },
+        {
+          "observation": {
+            "state": "ambiguous",
+            "complete": true
+          },
+          "expected": "NEEDS_REVIEW"
         }
       ]
     },
@@ -1512,9 +1519,9 @@
       "dimension": "attribute",
       "item": "总质量",
       "key": "application",
-      "check": "review",
+      "check": "present",
       "requirement": "required",
-      "expected": "区分串用途与总质量",
+      "expected": "总质量已填写",
       "sourceMarks": {
         "generic": "无此列",
         "product": "无此列",
@@ -1540,34 +1547,41 @@
           "FAM"
         ],
         "section": "模板技术属性",
-        "fact": "review"
+        "fact": "present",
+        "labelsForSharedKey": [
+          "串用途",
+          "总质量"
+        ]
       },
       "sourceRef": {
         "workbook": "GIM实体属性细度表.xlsx",
         "sheet": "绝缘子串_2",
         "row": 10
       },
-      "reviewStatus": "review-required",
-      "reviewNote": "串用途与总质量共用 application，需确认字段映射。",
+      "reviewStatus": "verified",
+      "reviewNote": "独立字段标签可区分串用途与总质量。",
       "examples": [
         {
           "observation": {
             "state": "found",
-            "complete": true,
-            "value": "1"
+            "value": "25",
+            "complete": true
           },
-          "expected": "NEEDS_REVIEW"
+          "expected": "PASS"
         },
         {
           "observation": {
-            "state": "found",
-            "complete": true,
-            "value": "1"
+            "state": "missing",
+            "complete": true
           },
-          "expected": "NOT_APPLICABLE",
-          "context": {
-            "modelType": "assembly"
-          }
+          "expected": "FAIL"
+        },
+        {
+          "observation": {
+            "state": "ambiguous",
+            "complete": true
+          },
+          "expected": "NEEDS_REVIEW"
         }
       ]
     },

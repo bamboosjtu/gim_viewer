@@ -7,7 +7,7 @@ export const architectureModules = [
   '../packages/validate-cli/src/readers/declarations.js',
   '../packages/validate-cli/src/adapters/familyEvidence.js',
   '../packages/validate-cli/src/adapters/modEvidence.js',
-  '../packages/validate-cli/src/adapters/lineIdentities.js',
+  '../packages/powerline-core/src/entityIdentity.ts',
   '../packages/validate-cli/src/adapters/ifc/stepRecords.js',
   '../packages/validate-cli/src/adapters/ifc/shapeEvidence.js',
   '../packages/validate-cli/src/adapters/lineDelivery.js',

@@ -171,6 +171,15 @@
                 },
                 "uniqueItems": true,
                 "minItems": 1
+              },
+              "labelsForSharedKey": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minItems": 2,
+                "uniqueItems": true
               }
             },
             "required": [
@@ -206,8 +215,7 @@
           "reviewStatus": {
             "enum": [
               "verified",
-              "conditional",
-              "review-required"
+              "conditional"
             ]
           },
           "reviewNote": {

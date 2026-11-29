@@ -106,9 +106,22 @@ export function observations(index, entity, rule) {
 
   const owned = index.byOwner.get(entity.id) ?? [];
   const scopes = owned.filter((s) => allowed(s, rule));
-  const relevant = [...new Set([...input, ...labelMatches])].filter((f) =>
-    allowed(index.scopes.get(f.scopeId), rule),
+  const labels = rule.evidenceRequired.labelsForSharedKey;
+  const named = labels
+    ? (index.attributes.get(bucket(entity.id, rule.item)) ?? [])
+    : [];
+  const candidates = [...new Set([...input, ...labelMatches, ...named])].filter(
+    (f) => allowed(index.scopes.get(f.scopeId), rule),
   );
+  const relevant = labels
+    ? candidates.filter(
+        (record) =>
+          record.keys.includes(rule.item) &&
+          !labels.some(
+            (label) => label !== rule.item && record.keys.includes(label),
+          ),
+      )
+    : candidates;
   const blockers = owned.filter((s) => blocksRequirement(index, s, rule));
   const unclassified = rule.evidenceRequired.carriers.includes("IFC")
     ? owned.filter(
@@ -131,6 +144,27 @@ export function observations(index, entity, rule) {
     !blockers.length &&
     !unclassified.length &&
     scopes.every(ok);
+  if (labels && !relevant.some((record) => String(record.raw ?? "").trim())) {
+    const unknown = candidates.filter(
+      (record) =>
+        labels.filter((label) => record.keys.includes(label)).length !== 1,
+    );
+    if (unknown.length)
+      return [
+        {
+          state: "ambiguous",
+          complete: closed,
+          reason: "共享字段键缺少可区分的属性标签",
+          scopes: dependencies,
+          referenceIds,
+          raw: unknown.map((record) => record.raw),
+          evidence: unknown.map((record) => ({
+            locationId: record.locationId,
+            raw: record.raw,
+          })),
+        },
+      ];
+  }
   if (geom && relevant.length) {
     if (rule.check !== "representation")
       return relevant.map((item) => recordObservation(index, item));

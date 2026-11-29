@@ -48,6 +48,53 @@ const opts = {
   filters: { dimensions: ["attribute"] },
 };
 
+test("a shared machine key only needs review when its field cannot be identified", () => {
+  const project = fixture();
+  project.entities = [
+    { ...entity("a", "template"), entityTypeId: "line:STRING" },
+  ];
+  project.scopeCoverage[0].selector.section = "模板技术属性";
+  const results = (fields) => {
+    project.attributes = fields.map(([keys, raw], i) => ({
+      entityId: "a",
+      scopeId: "scope-a",
+      locationId: "row" + i,
+      keys,
+      raw,
+    }));
+    const report = evaluateProject(project, {
+      scope: "line-basic",
+      filters: opts.filters,
+    });
+    return Object.fromEntries(
+      report.results
+        .filter((r) => r.ruleId.startsWith("line.string.application."))
+        .map((r) => [r.item, r.status]),
+    );
+  };
+  assert.deepEqual(
+    results([
+      [["串用途", "application"], "导线串"],
+      [["总质量", "application"], "25"],
+    ]),
+    { 串用途: "PASS", 总质量: "PASS" },
+  );
+  assert.deepEqual(results([[["application"], "25"]]), {
+    串用途: "NEEDS_REVIEW",
+    总质量: "NEEDS_REVIEW",
+  });
+  assert.deepEqual(results([[["串用途", "总质量"], "25"]]), {
+    串用途: "NEEDS_REVIEW",
+    总质量: "NEEDS_REVIEW",
+  });
+  assert.deepEqual(results([[["串用途"], "导线串"]]), {
+    串用途: "PASS",
+    总质量: "FAIL",
+  });
+  project.scopeCoverage[0].parseStatus = "partial";
+  assert.equal(results([])["总质量"], "NEEDS_REVIEW");
+});
+
 test("instance FAM and template FAM retain source keys and separate their owners", () => {
   const p = fixture();
   p.entities.push(entity("tower.dev", "template"));

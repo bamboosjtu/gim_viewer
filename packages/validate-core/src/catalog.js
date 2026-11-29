@@ -43,8 +43,11 @@ function checkBinding(rule, typeIndex, deliveryItems) {
     checks[rule.check].dimension !== rule.dimension
   )
     return "check";
-  if ((rule.reviewStatus === "review-required") !== (rule.check === "review"))
-    return "reviewStatus/check";
+  if (
+    rule.evidenceRequired.labelsForSharedKey &&
+    !rule.evidenceRequired.labelsForSharedKey.includes(rule.item)
+  )
+    return "evidenceRequired.labelsForSharedKey";
   if (rule.evidenceRequired.fact !== rule.check) return "evidenceRequired.fact";
   if (
     rule.reviewStatus === "conditional" &&
@@ -79,8 +82,6 @@ function checkExamples(rule, profile) {
     if (actual !== example.expected) return false;
     outcomes.add(example.expected);
   }
-  if (rule.reviewStatus === "review-required")
-    return outcomes.has("NEEDS_REVIEW") && outcomes.has("NOT_APPLICABLE");
   if (rule.reviewStatus === "conditional" && !outcomes.has("NEEDS_REVIEW"))
     return false;
   return outcomes.has("PASS") && outcomes.size >= 2;

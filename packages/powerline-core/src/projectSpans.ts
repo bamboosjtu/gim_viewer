@@ -1,3 +1,4 @@
+import { lineSourceId } from "./entityIdentity.js";
 import type { BusinessObject, Coordinate, RawWire, Finding } from "./domain.js";
 import type { GimGraphNode } from "./gimGraphTypes.js";
 import {
@@ -70,7 +71,7 @@ function resolveWire(
   const type =
     pick(ev.attrs, ["DEVICETYPE", "WIRETYPE"])?.toUpperCase() ?? "UNKNOWN";
   return {
-    id: `wire:${pathKey(n.path)}`,
+    id: lineSourceId("wire", n.path),
     sourcePath: n.path,
     start,
     end,

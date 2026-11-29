@@ -73,5 +73,5 @@ if __name__ == "__main__":
     released = released_rows()
     attributes = verify(BOOKS / "GIM实体属性细度表.xlsx", released)
     geometry = verify(BOOKS / "GIM实体几何细度表.xlsx", released)
-    if attributes != geometry or released:
+    if set(attributes) != set(geometry) or released:
         raise ValueError("实体页目录不一致，或发布规则缺少对应的工作簿行")
