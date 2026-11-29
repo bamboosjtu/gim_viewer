@@ -1,47 +1,19 @@
-import { parseFamPhysicalRecords } from "@gim/powerline-core";
+import { rawDocument } from "../readers/declarations.js";
+import { readFamily, recordFamily } from "./familyEvidence.js";
 export function addFamily(builder, entityId, path, cache, section) {
   const raw = cache.getText(path);
-  const rows =
-    raw == null
-      ? []
-      : parseFamPhysicalRecords(raw).filter((row) => row.kind === "property");
-  const complete =
-    raw != null &&
-    raw.trim() !== "" &&
-    rows.every((r) => r.segments.length >= 2 && r.segments[0].trim());
-  const scope = builder.scope(
+  const groups = [...readFamily(raw).values()];
+  recordFamily(
+    builder,
+    entityId,
     path,
     path,
     section,
-    raw == null ? "failed" : "complete",
-    complete ? "ok" : "partial",
-    entityId,
+    groups,
+    raw != null,
+    groups.length > 0 && groups.every((group) => group.complete),
   );
-  if (!complete)
-    builder.diagnostic("fam-incomplete", "FAM 属性区段读取不完整", scope);
-  for (const row of rows) {
-    if (row.segments.length < 2) continue;
-    const [label, machine, ...values] = row.segments;
-    const key = values.length ? machine.trim() : label.trim();
-    const value = values.length ? values.join("=") : machine;
-    const locationId = builder.locate(path, path, {
-      kind: "record",
-      field: key,
-      line: row.sourceLine,
-      section: row.section,
-    });
-    builder.project.attributes.push({
-      entityId,
-      scopeId: scope.scopeId,
-      locationId,
-      keys: [label.trim(), key],
-      raw: value,
-      rawLine: row.rawLine,
-      section,
-    });
-  }
 }
-
 export async function fileEdges(
   reader,
   builder,
@@ -50,7 +22,7 @@ export async function fileEdges(
   keyPattern,
   pathPattern,
 ) {
-  const doc = await reader.readDocument(path),
+  const doc = await rawDocument(reader, path),
     out = new Set();
   const scope = builder.scope(
     path,
@@ -60,20 +32,36 @@ export async function fileEdges(
     "ok",
     entityId,
   );
+  const slots = new Map();
   for (const field of doc.fields) {
     const key = field.keys[0];
-    if (!keyPattern.test(key) || !pathPattern.test(field.value)) continue;
-    const candidates = reader.entryIndex.candidates(field.value, path);
-    builder.reference(
-      path,
-      path,
-      key,
-      field.value,
-      candidates,
-      field.line,
-      scope,
-    );
-    if (candidates.length === 1) out.add(candidates[0]);
+    if (!keyPattern.test(key)) continue;
+    const values = slots.get(key) ?? new Map();
+    values.set(field.value, field.line);
+    slots.set(key, values);
+  }
+  for (const [key, values] of slots) {
+    for (const [raw, line] of values) {
+      if (!pathPattern.test(raw)) continue;
+      const candidates = reader.entryIndex.candidates(raw, path);
+      const conflict = values.size > 1;
+      builder.reference(
+        path,
+        path,
+        key,
+        raw,
+        candidates,
+        line,
+        scope,
+        conflict
+          ? {
+              status: "ambiguous",
+              candidates: candidates.map((path) => ({ path })),
+            }
+          : undefined,
+      );
+      if (!conflict && candidates.length === 1) out.add(candidates[0]);
+    }
   }
   return out;
 }

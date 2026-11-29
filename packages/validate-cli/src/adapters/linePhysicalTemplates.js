@@ -1,4 +1,4 @@
-import { sourceScalar } from "@gim/gim-sdk/source";
+import { declaredField, rawDocument } from "../readers/declarations.js";
 import { lineTemplateTypes } from "@gim/validate-core";
 import { addFamily, fileEdges } from "./lineEvidenceSources.js";
 import { key } from "./snapshot.js";
@@ -61,13 +61,7 @@ export async function addPhysicalTemplates(builder, reader, source, signal) {
   const unknown = new Set(builder.project.unidentifiedSourceIds);
   for (const node of source.nodes) {
     signal?.throwIfAborted();
-    if (
-      !Object.keys(node.rawProps).some((name) =>
-        /^OBJECTMODELPOINTER\d*$/i.test(name),
-      )
-    )
-      continue;
-    const doc = await reader.readDocument(node.path);
+    const doc = await rawDocument(reader, node.path);
     for (const path of linkedModels(
       doc,
       reader,
@@ -89,7 +83,7 @@ export async function addPhysicalTemplates(builder, reader, source, signal) {
       unknown.add(path);
       continue;
     }
-    const doc = await reader.readDocument(path);
+    const doc = await rawDocument(reader, path);
     for (const child of linkedModels(
       doc,
       reader,
@@ -98,7 +92,7 @@ export async function addPhysicalTemplates(builder, reader, source, signal) {
       unknown,
     ))
       pending.add(child);
-    const declaration = sourceScalar(doc, "DEVICETYPE");
+    const declaration = declaredField(doc, "DEVICETYPE");
     if (declaration.status === "ambiguous") {
       unknown.add(path);
       continue;

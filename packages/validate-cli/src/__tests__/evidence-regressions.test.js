@@ -76,6 +76,44 @@ const attachment = {
 };
 const filters = { dimensions: ["attribute"] };
 
+test("validation keeps original FAM values including embedded equals signs", async () => {
+  const files = {
+    "project.cbm": "ENTITYNAME=F4System\nOBJECTMODELPOINTER=device.dev",
+    "device.dev": "TYPE=OilImmersedTransformer\nBASEFAMILY=device.fam",
+    "device.fam": "[工程属性]\n工程中名称=label=主变=A\n[设计参数]\n无法解析",
+  };
+  const project = await substationEvidence(
+    reader(files),
+    snapshot(identity, { stage: "construction", modelType: "product" }),
+    { filters },
+  );
+  const field = project.attributes.find((v) => v.keys.includes("工程中名称"));
+  assert.equal(field.raw, "主变=A");
+  assert.equal(
+    project.scopeCoverage.find((s) => s.scopeId === field.scopeId).parseStatus,
+    "ok",
+  );
+  assert.ok(
+    project.scopeCoverage.some(
+      (s) => s.selector.section === "设计参数" && s.parseStatus === "partial",
+    ),
+  );
+});
+
+test("the offline STEP reader preserves punctuation within a quoted property", () => {
+  const source = step(
+    "GUID",
+    [
+      "/* a quoted delimiter ';' in a comment */",
+      "#2=IFCPROPERTYSINGLEVALUE('设备型号',$,IFCLABEL('A;B,''C''(#42)'),$);",
+      "#3=IFCPROPERTYSET('PS',$,'技术属性',$,(#2));",
+      "#4=IFCRELDEFINESBYPROPERTIES('REL',$,$,$,(#1),#3);",
+    ].join("\n"),
+  );
+  const m = readIfcMetadata(source, "source.ifc");
+  assert.equal(m.objects[0].propertySets[0].values[0].value, "A;B,'C'(#42)");
+});
+
 test("GIS current checks bind to each confirmed breaker part at its own occurrence", async () => {
   const files = {
     "project.cbm": "ENTITYNAME=F4System\nOBJECTMODELPOINTER=root.dev",

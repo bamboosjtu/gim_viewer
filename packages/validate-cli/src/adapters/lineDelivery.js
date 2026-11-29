@@ -1,4 +1,5 @@
-import { parseLineMod } from "@gim/powerline-core";
+import { declaredField, rawDocument } from "../readers/declarations.js";
+import { crossingRecords } from "./modEvidence.js";
 import { addFamily, fileEdges } from "./lineEvidenceSources.js";
 import { key } from "./snapshot.js";
 const ids = {
@@ -84,13 +85,8 @@ function geometry(
   });
 }
 function crossingTopology(builder, source, target, path, single) {
-  let d;
-  try {
-    d = parseLineMod(source.cache.getText(path) ?? "", path).records;
-  } catch {
-    d = undefined;
-  }
-  if (!Array.isArray(d?.points) || !Array.isArray(d?.lines)) {
+  const d = crossingRecords(source.cache.getText(path));
+  if (!d) {
     const s = builder.scope(
       path,
       path,
@@ -104,8 +100,7 @@ function crossingTopology(builder, source, target, path, single) {
   }
   const counts = new Map();
   for (const p of d.points) counts.set(p.id, (counts.get(p.id) ?? 0) + 1);
-  const complete =
-    d.pointNum === d.points.length && d.lineNum === d.lines.length;
+  const complete = d.complete;
   for (const [i, edge] of d.lines.entries())
     geometry(
       builder,
@@ -132,7 +127,7 @@ function crossingTopology(builder, source, target, path, single) {
         ),
     );
 }
-function crossing(builder, source, o, node) {
+async function crossing(builder, reader, source, o, node) {
   const entityTypeId =
     o.crossing?.status === "identified" ? ids[o.crossing.kind] : undefined;
   if (!entityTypeId) return false;
@@ -147,10 +142,32 @@ function crossing(builder, source, o, node) {
   };
   builder.project.entities.push(target);
   builder.locate(node.path, node.path, { kind: "line", objectId: o.id });
-  for (const fam of node.refs.famFiles)
+  for (const fam of await fileEdges(
+    reader,
+    builder,
+    o.id,
+    node.path,
+    /^BASEFAMILY(?:POINTER|\d*)$/i,
+    /\.fam$/i,
+  ))
     addFamily(builder, o.id, fam, source.cache, "地物属性");
   if (entityTypeId === ids.railway || entityTypeId === ids.building) {
-    const shapes = source.evidence(node).mods;
+    const pending = new Set([node.path]),
+      found = new Set();
+    for (const path of pending) {
+      for (const child of await fileEdges(
+        reader,
+        builder,
+        o.id,
+        path,
+        /^(?:OBJECTMODELPOINTER|SOLIDMODEL|SUBDEVICE)\d*$/i,
+        /\.(?:dev|phm|mod)$/i,
+      )) {
+        if (/\.mod$/i.test(child)) found.add(child);
+        else pending.add(child);
+      }
+    }
+    const shapes = [...found];
     for (const path of shapes)
       crossingTopology(builder, source, target, path, shapes.length === 1);
   }
@@ -219,7 +236,7 @@ async function templateFact(
     return existing;
   }
   if (string) {
-    const doc = await reader.readDocument(dev);
+    const doc = await rawDocument(reader, dev);
     const types = new Set(
       doc.fields
         .filter((f) => f.keys[0].toUpperCase() === "DEVICETYPE")
@@ -344,15 +361,21 @@ export async function addDeliveryObjects(builder, reader, source, model) {
   for (const o of model.objects) {
     const node = o.sourcePath && source.resolveNode(o.sourcePath);
     if (!node) continue;
-    if (o.kind === "cross" && crossing(builder, source, o, node)) {
+    if (
+      o.kind === "cross" &&
+      (await crossing(builder, reader, source, o, node))
+    ) {
       known.add(node.path);
       continue;
     }
     if (o.kind !== "tower") continue;
-    for (const [field, raw] of Object.entries(node.rawProps)) {
+    const towerDoc = await rawDocument(reader, node.path);
+    for (const field of new Set(towerDoc.fields.map((f) => f.keys[0]))) {
       const string = /^STRING\d+\.STRING$/i.test(field);
       if (!string && !/^BASE\d+(?:\.BASE)?$/i.test(field)) continue;
-      const cbm = source.resolveNode(raw, node.path);
+      const binding = declaredField(towerDoc, field);
+      if (binding.status !== "resolved") continue;
+      const cbm = source.resolveNode(binding.value, node.path);
       if (!cbm) continue;
       const devs = await fileEdges(
         reader,

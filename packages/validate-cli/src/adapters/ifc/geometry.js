@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
-import { compileIfcObject } from "@gim/gim-sdk/geometry";
+import { shapeEvidence } from "./shapeEvidence.js";
 const requireLocal = createRequire(import.meta.url);
 export async function withIfcEngine(bytes, options, consume) {
   const dir =
@@ -26,7 +26,7 @@ export async function withIfcEngine(bytes, options, consume) {
     }
   }
 }
-function part(api, model, placed) {
+function part(api, model, placed, ordinal) {
   const geom = api.GetGeometry(model, placed.geometryExpressID);
   try {
     const vertices = new Float32Array(
@@ -44,10 +44,10 @@ function part(api, model, placed) {
       throw Error("不完整的 IFC 分件缓冲");
     return {
       geometryId: placed.geometryExpressID,
+      ordinal,
       vertices,
       indices,
       matrix: [...placed.flatTransformation],
-      color: [placed.color.x, placed.color.y, placed.color.z, placed.color.w],
     };
   } finally {
     geom.delete();
@@ -63,7 +63,7 @@ export function evaluateIfcShape(api, model, object, sourceVersion, settings) {
   try {
     for (let i = 0; i < flat.geometries.size(); i++) {
       try {
-        parts.push(part(api, model, flat.geometries.get(i)));
+        parts.push(part(api, model, flat.geometries.get(i), i));
       } catch (error) {
         issues.push({ ordinal: i, message: error.message });
       }
@@ -82,32 +82,12 @@ export function evaluateIfcShape(api, model, object, sourceVersion, settings) {
     product.Representation === null && object.representationRef === "$"
       ? "no-source-representation"
       : undefined;
-  const batch = compileIfcObject({
-    ...object,
+  return shapeEvidence(
+    object,
     sourceVersion,
     frame,
-    emptyEvidence,
     parts,
-  });
-  const evaluated = batch.objects[0];
-  const diagnostics = [...issues, ...evaluated.diagnostics];
-  const availability =
-    diagnostics.length && evaluated.parts.length
-      ? "partial"
-      : issues.length
-        ? "unavailable"
-        : evaluated.availability;
-  return {
-    availability,
-    frame,
+    issues,
     emptyEvidence,
-    range: diagnostics.length ? { coverage: "unknown" } : evaluated.range,
-    diagnostics,
-    parts: evaluated.parts.map((p) => ({
-      address: p.address,
-      matrix: p.localToParent,
-      quality: p.quality,
-    })),
-    unit: "mm",
-  };
+  );
 }

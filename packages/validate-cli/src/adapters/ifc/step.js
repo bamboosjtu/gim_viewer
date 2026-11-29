@@ -1,8 +1,4 @@
-import {
-  scanIfcEntityBoundaries,
-  materializeIfcEntity,
-  decodeIfcString,
-} from "@gim/gim-sdk/parser";
+import { scanStep, decodeText } from "./stepRecords.js";
 import {
   createIfcModelId,
   isIfcNavigationObjectType,
@@ -11,7 +7,7 @@ import {
 
 export const textValue = (s) =>
   s && s.startsWith("'") && s.endsWith("'")
-    ? decodeIfcString(s.slice(1, -1).replaceAll("''", "'"))
+    ? decodeText(s.slice(1, -1).replaceAll("''", "'"))
     : "";
 const ref = (v) => (/^#\d+$/.test(v ?? "") ? Number(v.slice(1)) : null);
 const refs = (v) =>
@@ -22,24 +18,6 @@ function append(map, key, value) {
   const list = map.get(key) ?? [];
   list.push(value);
   map.set(key, list);
-}
-function scan(text) {
-  const rows = new Map(),
-    cache = new Map(),
-    diagnostics = [];
-  scanIfcEntityBoundaries(text, (expressId, ifcType, bodyStart, bodyEnd) => {
-    if (rows.has(expressId))
-      throw new Error("Duplicate IFC expressId #" + expressId);
-    rows.set(expressId, { expressId, ifcType, bodyStart, bodyEnd });
-  });
-  if (!rows.size)
-    throw new Error("IFC DATA section contains no readable entities");
-  function get(id) {
-    if (!rows.has(id)) return;
-    if (!cache.has(id)) cache.set(id, materializeIfcEntity(text, rows.get(id)));
-    return cache.get(id);
-  }
-  return { rows, get, diagnostics };
 }
 function relations(index) {
   const props = new Map(),
@@ -178,7 +156,7 @@ export function readIfcMetadata(text, path) {
   if (!["IFC4", "IFC2X3"].includes(schema))
     throw Error("未验证 IFC schema " + (schema ?? "unknown"));
   const modelId = createIfcModelId(path),
-    index = scan(text),
+    index = scanStep(text),
     rel = relations(index),
     objects = [],
     nodes = [];

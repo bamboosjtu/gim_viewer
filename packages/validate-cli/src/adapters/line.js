@@ -1,32 +1,21 @@
+import { towerSections } from "./modEvidence.js";
 import { addDeliveryObjects } from "./lineDelivery.js";
 import { addWireAttributes } from "./lineWireAttributes.js";
 import { addPhysicalTemplates } from "./linePhysicalTemplates.js";
 import { addFamily, fileEdges } from "./lineEvidenceSources.js";
-import {
-  readProjectSources,
-  projectPowerlineSources,
-  classifyLineMod,
-  parseHNumCommaRecord,
-} from "@gim/powerline-core";
+import { lineIdentities } from "./lineIdentities.js";
 import { EvidenceBuilder } from "./snapshot.js";
 
 function addTopology(builder, entityId, path, cache) {
   const text = cache.getText(path);
-  const rawRods = [];
-  let mod;
-  try {
-    const format = classifyLineMod(text ?? "");
-    if (!format) throw new Error("Unsupported MOD");
-    if (format !== "text-hnum-comma-record") return;
-    mod = parseHNumCommaRecord(
-      text,
-      path,
-      (section, ordinal, line, lineNumber) => {
-        rawRods[section] ??= [];
-        rawRods[section][ordinal] = { line, lineNumber };
-      },
-    );
-  } catch {
+  const groups = towerSections(text);
+  if (!groups) {
+    if (
+      text &&
+      !/^\s*HNum\s*,/im.test(text) &&
+      /^\s*(?:\w+\s*=|Bolt\s*$)/im.test(text)
+    )
+      return;
     const scope = builder.scope(
       path,
       path,
@@ -38,18 +27,7 @@ function addTopology(builder, entityId, path, cache) {
     builder.diagnostic("mod-unsupported", "无法解析参数化杆塔记录", scope);
     return;
   }
-  const rawPointCount = text
-    .split(/\r\n|[\r\n]/)
-    .filter((line) => /^\s*P\s*,/i.test(line)).length;
-  const allPointsRead =
-    rawPointCount ===
-    mod.bodySections.reduce(
-      (count, section) => count + section.points.length,
-      0,
-    );
-  for (const [index, section] of mod.bodySections.entries()) {
-    const complete =
-      allPointsRead && section.points.every((p) => Number.isSafeInteger(p.id));
+  for (const [index, { counts, complete, rods }] of groups.entries()) {
     const scope = builder.scope(
       path,
       path,
@@ -58,10 +36,7 @@ function addTopology(builder, entityId, path, cache) {
       complete ? "ok" : "partial",
       entityId,
     );
-    const counts = new Map();
-    for (const p of section.points)
-      counts.set(p.id, (counts.get(p.id) ?? 0) + 1);
-    for (const [ordinal, raw] of (rawRods[index] ?? []).entries())
+    for (const [ordinal, raw] of rods.entries())
       addRod(
         builder,
         entityId,
@@ -199,13 +174,13 @@ export async function lineEvidence(reader, project, options = {}) {
       );
     }
   }
-  const source = readProjectSources(files);
-  const model = projectPowerlineSources(source, {
-    id: project.input.sha256,
-    name: project.input.path,
-    sha256: project.input.sha256,
-    size: project.input.size,
-  });
+  const model = lineIdentities(files, project.input);
+  const texts = new Map(files.map((file) => [file.path, file.text]));
+  const source = {
+    nodes: model.nodes,
+    resolveNode: model.resolveNode,
+    cache: { getText: (path) => texts.get(path) },
+  };
   const templates = new Map();
   for (const object of model.objects) {
     const node = object.sourcePath && source.resolveNode(object.sourcePath);
@@ -227,31 +202,23 @@ export async function lineEvidence(reader, project, options = {}) {
       devices: [{ id, name, entityTypeId, sourcePath }],
     });
     b.locate(sourcePath, sourcePath, { kind: "line", objectId: id });
-    for (const path of node.refs.famFiles)
+    for (const path of await fileEdges(
+      reader,
+      b,
+      id,
+      sourcePath,
+      /^BASEFAMILY(?:POINTER|\d*)$/i,
+      /\.fam$/i,
+    ))
       addFamily(b, id, path, source.cache, "工程属性");
-    const linked = new Set();
-    for (const [field, raw] of Object.entries(node.rawProps)) {
-      if (!/^TOWER\d+$/i.test(field)) continue;
-      const candidates = reader.entryIndex.candidates(raw, sourcePath);
-      const scope = b.scope(
-        sourcePath,
-        sourcePath,
-        "references",
-        "complete",
-        "ok",
-        id,
-      );
-      b.reference(
-        sourcePath,
-        sourcePath,
-        field,
-        raw,
-        candidates,
-        undefined,
-        scope,
-      );
-      if (candidates.length === 1) linked.add(candidates[0]);
-    }
+    const linked = await fileEdges(
+      reader,
+      b,
+      id,
+      sourcePath,
+      /^TOWER\d+$/i,
+      /.+/,
+    );
     for (const path of linked) {
       const templateNode = source.resolveNode(path);
       if (!templateNode) continue;

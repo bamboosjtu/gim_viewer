@@ -4,6 +4,12 @@ import { fileURLToPath } from 'node:url';
 // The same bounded adoption scope drives Prettier and type-checked ESLint.
 export const architectureModules = [
   '../scripts/with-workspace-temp.mjs',
+  '../packages/validate-cli/src/readers/declarations.js',
+  '../packages/validate-cli/src/adapters/familyEvidence.js',
+  '../packages/validate-cli/src/adapters/modEvidence.js',
+  '../packages/validate-cli/src/adapters/lineIdentities.js',
+  '../packages/validate-cli/src/adapters/ifc/stepRecords.js',
+  '../packages/validate-cli/src/adapters/ifc/shapeEvidence.js',
   '../packages/validate-cli/src/adapters/lineDelivery.js',
   '../packages/validate-cli/src/adapters/lineWireAttributes.js',
   '../packages/validate-cli/src/adapters/linePhysicalTemplates.js',

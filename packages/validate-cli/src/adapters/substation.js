@@ -1,3 +1,4 @@
+import { readFamily, recordFamily } from "./familyEvidence.js";
 import {
   collectEngineeringSources,
   extractEngineeringSourceGraph,
@@ -52,12 +53,11 @@ export async function substationEvidence(reader, project, options = {}) {
     ifc.nodes,
   );
   const semantic = normalizeEngineeringSources(project.input.sha256, originals);
-  const docs = new Map(graph.documents.map((doc) => [doc.path, doc]));
   const owners = new Map(
     semantic.memberships.map((m) => [m.sourceId, m.ownerId]),
   );
   addEntities(project, semantic);
-  addRecords(b, project, graph, originals, docs, owners);
+  await addRecords(reader, b, project, graph, originals, owners);
   addReferences(b, graph, owners, ifcReferences);
   await bindIfcEvidence(reader, b, ifc.models, owners, options);
   project.unidentifiedSourceIds = [...new Set(project.unidentifiedSourceIds)];
@@ -156,7 +156,7 @@ function addEntities(project, semantic) {
     });
   }
 }
-function addRecords(b, project, graph, originals, docs, owners) {
+async function addRecords(reader, b, project, graph, originals, owners) {
   const components = new Set(
     project.entities.filter((e) => e.level === "component").map((e) => e.id),
   );
@@ -186,35 +186,34 @@ function addRecords(b, project, graph, originals, docs, owners) {
         availability: "not-requested",
       });
     }
-    for (const prop of r.properties) {
-      if (!prop.path || r.ifcOccurrence) continue;
-      const doc = docs.get(prop.path),
-        section = prop.section ?? prop.rawContainerName ?? "";
-      const scope = b.scope(
-        r.id,
-        prop.path,
-        section,
-        "complete",
-        doc?.attributeStatus === "complete" ? "ok" : "partial",
-        owner,
-      );
-      const address = {
-        kind: "record",
-        section,
-        field: prop.key ?? prop.keys?.[0],
-        line: prop.line,
-      };
-      project.attributes.push({
-        entityId: owner,
-        scopeId: scope.scopeId,
-        keys: prop.keys ?? [prop.key],
-        raw: prop.value,
-        unit: prop.rawUnit,
-        rawLine: prop.rawLine,
-        section,
-        locationId: b.locate(r.id, prop.path, address),
-      });
+  }
+  const families = new Map();
+  for (const { sourceId, path } of graph.familyAssignments ?? []) {
+    const owner = components.has(sourceId) ? sourceId : owners.get(sourceId);
+    if (!families.has(path)) {
+      let parsed;
+      try {
+        parsed = readFamily(await reader.readText(path), true);
+      } catch {
+        /* record read failure on this source */
+      }
+      families.set(path, parsed);
     }
+    const sections = families.get(path);
+    if (!sections?.size)
+      recordFamily(b, owner, path, sourceId, "FAM", [], !!sections, false);
+    else
+      for (const [section, group] of sections)
+        recordFamily(
+          b,
+          owner,
+          path,
+          sourceId,
+          section,
+          [group],
+          true,
+          group.complete,
+        );
   }
 }
 function addReferences(b, graph, owners, ifcReferences) {

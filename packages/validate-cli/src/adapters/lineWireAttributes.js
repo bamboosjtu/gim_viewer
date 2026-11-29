@@ -1,4 +1,4 @@
-import { sourceScalar } from "@gim/gim-sdk/source";
+import { declaredField, rawDocument } from "../readers/declarations.js";
 import { addFamily, fileEdges } from "./lineEvidenceSources.js";
 import { key } from "./snapshot.js";
 
@@ -7,7 +7,7 @@ const conductorTypes = new Set(["CONDUCTOR", "GROUNDWIRE", "OPGW", "ADSS"]);
 const baseFamily = /^BASEFAMILY(?:POINTER|\d*)$/i;
 
 function declaration(doc, field) {
-  const fact = sourceScalar(doc, field);
+  const fact = declaredField(doc, field);
   if (fact.status === "ambiguous") return null;
   return fact.value.trim().toUpperCase();
 }
@@ -21,7 +21,7 @@ async function wireGroupTypes(reader, source) {
       node.rawProps.GROUPTYPE?.toUpperCase() !== "WIRE"
     )
       continue;
-    const group = await reader.readDocument(node.path);
+    const group = await rawDocument(reader, node.path);
     if (declaration(group, "GROUPTYPE") !== "WIRE") continue;
     const declared = declaration(group, "WIRETYPE");
     for (const child of node.children) {
@@ -37,9 +37,9 @@ async function wireGroupTypes(reader, source) {
 }
 
 async function wireType(reader, wire, devPath, groupTypes) {
-  const cbm = await reader.readDocument(wire.sourcePath);
+  const cbm = await rawDocument(reader, wire.sourcePath);
   const local = declaration(cbm, "WIRETYPE");
-  const dev = devPath && (await reader.readDocument(devPath));
+  const dev = devPath && (await rawDocument(reader, devPath));
   const type = dev ? declaration(dev, "DEVICETYPE") : "";
   const values = new Set(groupTypes.get(wire.sourcePath) ?? []);
   if (local === null || local) values.add(local);
@@ -120,9 +120,9 @@ async function assetModel(builder, reader, id, path) {
     /^OBJECTMODELPOINTER$/i,
     /\.dev$/i,
   );
-  const cbm = await reader.readDocument(path);
+  const cbm = await rawDocument(reader, path);
   if (
-    sourceScalar(cbm, "OBJECTMODELPOINTER").status === "ambiguous" ||
+    declaredField(cbm, "OBJECTMODELPOINTER").status === "ambiguous" ||
     models.size > 1
   )
     return null;
@@ -158,7 +158,7 @@ export async function addWireAttributes(builder, reader, source, model) {
     seen.add(id);
     const devPath = await assetModel(builder, reader, id, child.path);
     const type =
-      devPath && declaration(await reader.readDocument(devPath), "DEVICETYPE");
+      devPath && declaration(await rawDocument(reader, devPath), "DEVICETYPE");
     if (!accessoryTypes.has(type)) {
       builder.project.unidentifiedSourceIds.push(child.path);
       continue;
