@@ -3,6 +3,8 @@ import { fileURLToPath } from 'node:url';
 
 // The same bounded adoption scope drives Prettier and type-checked ESLint.
 export const architectureModules = [
+  '../packages/validate-cli/src/adapters/lineDelivery.js',
+  '../packages/validate-cli/src/adapters/lineEvidenceSources.js',
   '../packages/validate-cli/src/adapters/ifc/adapter.js',
   '../packages/validate-cli/src/adapters/ifc/geometry.js',
   '../packages/validate-cli/src/adapters/ifc/step.js',

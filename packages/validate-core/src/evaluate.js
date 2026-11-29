@@ -177,7 +177,7 @@ function assess(state, rule, target, context) {
 
 export function evaluateProject(project, options = {}) {
   const bundle = options.catalog ?? catalog;
-  const { rules, profileIndex } = validateCatalog(bundle);
+  const { dispatchRules: rules, profileIndex } = validateCatalog(bundle);
   const profile =
     typeof options.scope === "string"
       ? profileIndex.get(options.scope)
@@ -265,7 +265,12 @@ function runRules(project, byTarget, allowedTypes, dims, state) {
         grouping(entity.discipline, entity.entityTypeId, entity.level),
       ) ?? [];
     for (const dim of dims) {
-      const selected = candidates.filter((r) => r.dimension === dim);
+      const selected = candidates.filter(
+        (r) =>
+          r.dimension === dim &&
+          (!r.parentTypeId ||
+            entity.devices.some((d) => d.entityTypeId === r.parentTypeId)),
+      );
       if (!selected.length) {
         missing.set(grouping(entity.entityTypeId, entity.level, dim), {
           entityTypeId: entity.entityTypeId,

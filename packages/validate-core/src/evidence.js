@@ -70,12 +70,23 @@ export function observations(index, entity, rule) {
   ].sort();
   const closed = scopes.length > 0 && !blockers.length && scopes.every(ok);
   if (geom && relevant.length) {
-    if (rule.check === "endpoints")
+    if (rule.check !== "representation")
       return relevant.map((item) => recordObservation(index, item));
     const present = relevant.filter((item) => item.value === true);
+    const absent =
+      closed &&
+      entity.sourceIds.length > 0 &&
+      entity.sourceIds.every((id) =>
+        scopes.some(
+          (s) =>
+            s.sourceId === id && s.emptyEvidence === "no-source-representation",
+        ),
+      );
+
     return [
       {
-        state: present.length ? "found" : closed ? "missing" : "unavailable",
+        state: present.length ? "found" : absent ? "missing" : "unavailable",
+        collectionGap: !closed,
         value: present.length > 0,
         complete: closed,
         scopes: dependencies,

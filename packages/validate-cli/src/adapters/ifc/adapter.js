@@ -293,9 +293,28 @@ export async function bindIfcEvidence(
   for (const m of models) {
     const byGuid = new Map(),
       geometry = [];
+    const containers = new Map((m.nodes ?? []).map((node) => [node.key, node]));
     for (const o of m.objects) {
       const sid = sdkSource(o),
         owner = owners.get(sid);
+      if (owner && /^IFCDOOR(?:STANDARDCASE)?$/.test(o.ifcType)) {
+        const building = o.spatialKeys.some((key) => {
+          const seen = new Set();
+          let n = containers.get(key);
+          while (n && !seen.has(n.key)) {
+            if (n.kind === "building") return true;
+            seen.add(n.key);
+            n = containers.get(n.parentKey);
+          }
+          return false;
+        });
+        if (building)
+          (b.project.context.objectContexts ??= []).push({
+            targetId: owner,
+            conditions: { buildingContext: true },
+            origin: sid,
+          });
+      }
       if (attributes.has(owner)) emitProperties(b, o, owner, m.schema);
       const location = b.locate(sid, o.sourcePath, address(o));
       if (o.globalId) {

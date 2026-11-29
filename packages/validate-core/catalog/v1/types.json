@@ -14,5 +14,425 @@
       "template",
       "instance"
     ]
+  },
+  {
+    "id": "equipment:drytypetransformer",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:convertertransformer",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:oilimmersedreactor",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:drytypereactor",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:electromagneticta",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:electronicta",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:electromagnetictv",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:capacitivetv",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:electronictv",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:couplingcapacitor",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:voltagemeasuringdevice",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:gis",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:hgis",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:acporcelaincircuitbreaker",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:actankbreaker",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:dcbypassswitch",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:dcconversionswitch",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:acisolatingswitch",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:acgroundswitch",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:dcisolatingswitch",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:dcgroundswitch",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:convertervalve",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:insulatedgatebipolartransistor",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:arcextinguishingcoil",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:groundtransformer",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:groundresistance",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:opengroundingequipment/neutralpointequipment",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:dcblockingdevice",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:framecapacitor",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:collectivecapacitor",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:seriescompensation",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:bucksvg",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:straighthangingsvg",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:svc",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:filtercapacitor",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:dccouplingcapacitor",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:resistor",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:hvswitchcabinet",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:lvswitchcabinet",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:fuse",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:lightningarrester",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:dcarrester",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:filterarrester",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:acpillarinsulator",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:dcpillarinsulator",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:acwallbushing",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:dcwallbushing",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:linewarningmeasuringdevice",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:groupbattery",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:prefabricatedcabin",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:securitysystem",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "equipment:firealarmsystem",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "material:insulatorssring",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "construction:door",
+    "discipline": "substation",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "component:expansion_tank",
+    "discipline": "substation",
+    "levels": [
+      "component"
+    ]
+  },
+  {
+    "id": "component:terminal_boards",
+    "discipline": "substation",
+    "levels": [
+      "component"
+    ]
+  },
+  {
+    "id": "line:STRING",
+    "discipline": "line",
+    "levels": [
+      "template"
+    ]
+  },
+  {
+    "id": "line:annex:台阶基础",
+    "discipline": "line",
+    "levels": [
+      "template"
+    ]
+  },
+  {
+    "id": "line:annex:铁路",
+    "discipline": "line",
+    "levels": [
+      "instance"
+    ]
+  },
+  {
+    "id": "line:annex:房屋",
+    "discipline": "line",
+    "levels": [
+      "instance"
+    ]
   }
 ]

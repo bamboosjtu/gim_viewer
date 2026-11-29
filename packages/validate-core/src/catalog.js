@@ -20,6 +20,11 @@ function indexById(rows) {
 function checkBinding(rule, typeIndex, deliveryItems) {
   const type = typeIndex.get(rule.entityTypeId);
   if (
+    rule.parentTypeId &&
+    (!typeIndex.has(rule.parentTypeId) || rule.targetLevel !== "component")
+  )
+    return "parentTypeId";
+  if (
     type?.discipline !== rule.discipline ||
     !type.levels.includes(rule.targetLevel)
   )
@@ -91,7 +96,8 @@ export function validateCatalog(
       items.add(item);
     deliveryItems.set(profile.discipline, items);
   }
-  const byRuleId = new Map();
+  const byRuleId = new Map(),
+    dispatchRules = [];
   for (const rule of bundle.rules) {
     if (byRuleId.has(rule.ruleId))
       throw new Error("Duplicate ruleId: " + rule.ruleId);
@@ -105,8 +111,32 @@ export function validateCatalog(
     if (!checkExamples(rule, profile))
       throw new Error(rule.ruleId + ": invalid examples");
     byRuleId.set(rule.ruleId, rule);
+    dispatchRules.push(rule);
+    const bound = new Set([rule.entityTypeId]);
+    for (const binding of rule.bindings ?? []) {
+      const projected = {
+        ...rule,
+        entityTypeId: binding.entityTypeId,
+        sourceRef: { ...rule.sourceRef, ...binding.sourceRef },
+      };
+      if (
+        bound.has(binding.entityTypeId) ||
+        checkBinding(projected, typeIndex, deliveryItems)
+      )
+        throw Error(
+          rule.ruleId + ": invalid type binding " + binding.entityTypeId,
+        );
+      bound.add(binding.entityTypeId);
+      dispatchRules.push(projected);
+    }
   }
-  return { rules: bundle.rules, byRuleId, typeIndex, profileIndex };
+  return {
+    rules: bundle.rules,
+    dispatchRules,
+    byRuleId,
+    typeIndex,
+    profileIndex,
+  };
 }
 
 export { catalog, profiles, types };

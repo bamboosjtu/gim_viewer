@@ -89,12 +89,15 @@ function addEntities(project, semantic) {
   }
 }
 function addRecords(b, project, graph, originals, docs, owners) {
+  const components = new Set(
+    project.entities.filter((e) => e.level === "component").map((e) => e.id),
+  );
   for (const r of [
     ...graph.records,
     ...(graph.attributeRecords ?? []),
     ...originals.ifcRecords,
   ]) {
-    const owner = owners.get(r.id);
+    const owner = components.has(r.id) ? r.id : owners.get(r.id);
     if (!owner) project.unidentifiedSourceIds.push(r.id);
     const locationId = b.locate(
       r.id,

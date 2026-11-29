@@ -510,6 +510,1705 @@
           "expected": "NEEDS_REVIEW"
         }
       ]
+    },
+    {
+      "ruleId": "substation.equipment.projectName.present",
+      "edition": "2023",
+      "discipline": "substation",
+      "entityTypeId": "equipment:drytypetransformer",
+      "targetLevel": "instance",
+      "dimension": "attribute",
+      "item": "工程中名称",
+      "key": "工程中名称",
+      "check": "present",
+      "requirement": "recommended",
+      "expected": "工程中名称宜填写",
+      "sourceMarks": {
+        "generic": "√",
+        "product": "√",
+        "frozen": "无此列",
+        "required": "√",
+        "component": "无此列"
+      },
+      "applicability": {
+        "stages": [
+          "preliminary",
+          "construction",
+          "as-built"
+        ],
+        "modelTypes": [
+          "generic",
+          "product"
+        ],
+        "deliveryItem": "substation.equipment",
+        "conditions": []
+      },
+      "evidenceRequired": {
+        "section": "工程属性",
+        "fact": "present",
+        "carriers": [
+          "FAM",
+          "IFC"
+        ]
+      },
+      "sourceRef": {
+        "standard": "Q/GDW 11810.1—2023",
+        "table": "3",
+        "workbook": "GIM实体属性细度表.xlsx",
+        "sheet": "干式变压器",
+        "row": 48,
+        "pdfPage": 10
+      },
+      "reviewStatus": "verified",
+      "reviewNote": "表3勾选列与表注“宜填写”同时保留，缺值提示复核。",
+      "examples": [
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": "示例主变"
+          },
+          "expected": "PASS"
+        },
+        {
+          "observation": {
+            "state": "missing",
+            "complete": true
+          },
+          "expected": "NEEDS_REVIEW"
+        }
+      ],
+      "bindings": [
+        {
+          "entityTypeId": "equipment:convertertransformer",
+          "sourceRef": {
+            "sheet": "换流变压器",
+            "row": 51
+          }
+        },
+        {
+          "entityTypeId": "equipment:oilimmersedreactor",
+          "sourceRef": {
+            "sheet": "油浸式电抗器",
+            "row": 48
+          }
+        },
+        {
+          "entityTypeId": "equipment:drytypereactor",
+          "sourceRef": {
+            "sheet": "干式电抗器",
+            "row": 48
+          }
+        },
+        {
+          "entityTypeId": "equipment:electromagneticta",
+          "sourceRef": {
+            "sheet": "电磁式电流互感器",
+            "row": 58
+          }
+        },
+        {
+          "entityTypeId": "equipment:electronicta",
+          "sourceRef": {
+            "sheet": "电子式电流互感器",
+            "row": 76
+          }
+        },
+        {
+          "entityTypeId": "equipment:electromagnetictv",
+          "sourceRef": {
+            "sheet": "电磁式电压互感器",
+            "row": 34
+          }
+        },
+        {
+          "entityTypeId": "equipment:capacitivetv",
+          "sourceRef": {
+            "sheet": "电容式电压互感器",
+            "row": 35
+          }
+        },
+        {
+          "entityTypeId": "equipment:electronictv",
+          "sourceRef": {
+            "sheet": "电子式电压互感器",
+            "row": 28
+          }
+        },
+        {
+          "entityTypeId": "equipment:couplingcapacitor",
+          "sourceRef": {
+            "sheet": "耦合电容器",
+            "row": 27
+          }
+        },
+        {
+          "entityTypeId": "equipment:voltagemeasuringdevice",
+          "sourceRef": {
+            "sheet": "直流电压测量装置",
+            "row": 20
+          }
+        },
+        {
+          "entityTypeId": "equipment:gis",
+          "sourceRef": {
+            "sheet": "组合电器 GIS",
+            "row": 120
+          }
+        },
+        {
+          "entityTypeId": "equipment:hgis",
+          "sourceRef": {
+            "sheet": "组合电器 HGIS",
+            "row": 104
+          }
+        },
+        {
+          "entityTypeId": "equipment:acporcelaincircuitbreaker",
+          "sourceRef": {
+            "sheet": "交流瓷柱式断路器",
+            "row": 47
+          }
+        },
+        {
+          "entityTypeId": "equipment:actankbreaker",
+          "sourceRef": {
+            "sheet": "交流罐式断路器",
+            "row": 62
+          }
+        },
+        {
+          "entityTypeId": "equipment:dcbypassswitch",
+          "sourceRef": {
+            "sheet": "直流旁路开关",
+            "row": 25
+          }
+        },
+        {
+          "entityTypeId": "equipment:dcconversionswitch",
+          "sourceRef": {
+            "sheet": "直流转换开关",
+            "row": 37
+          }
+        },
+        {
+          "entityTypeId": "equipment:acisolatingswitch",
+          "sourceRef": {
+            "sheet": "交流隔离开关",
+            "row": 49
+          }
+        },
+        {
+          "entityTypeId": "equipment:acgroundswitch",
+          "sourceRef": {
+            "sheet": "交流接地开关",
+            "row": 52
+          }
+        },
+        {
+          "entityTypeId": "equipment:dcisolatingswitch",
+          "sourceRef": {
+            "sheet": "直流隔离开关",
+            "row": 30
+          }
+        },
+        {
+          "entityTypeId": "equipment:dcgroundswitch",
+          "sourceRef": {
+            "sheet": "直流接地开关",
+            "row": 24
+          }
+        },
+        {
+          "entityTypeId": "equipment:convertervalve",
+          "sourceRef": {
+            "sheet": "换流阀",
+            "row": 24
+          }
+        },
+        {
+          "entityTypeId": "equipment:insulatedgatebipolartransistor",
+          "sourceRef": {
+            "sheet": "IGBT 阀",
+            "row": 22
+          }
+        },
+        {
+          "entityTypeId": "equipment:arcextinguishingcoil",
+          "sourceRef": {
+            "sheet": "消弧线圈",
+            "row": 57
+          }
+        },
+        {
+          "entityTypeId": "equipment:groundtransformer",
+          "sourceRef": {
+            "sheet": "接地变压器成套装置",
+            "row": 57
+          }
+        },
+        {
+          "entityTypeId": "equipment:groundresistance",
+          "sourceRef": {
+            "sheet": "接地电阻成套装置",
+            "row": 44
+          }
+        },
+        {
+          "entityTypeId": "equipment:opengroundingequipment/neutralpointequipment",
+          "sourceRef": {
+            "sheet": "中性点成套设备",
+            "row": 27
+          }
+        },
+        {
+          "entityTypeId": "equipment:dcblockingdevice",
+          "sourceRef": {
+            "sheet": "隔直装置",
+            "row": 48
+          }
+        },
+        {
+          "entityTypeId": "equipment:framecapacitor",
+          "sourceRef": {
+            "sheet": "电容器组",
+            "row": 66
+          }
+        },
+        {
+          "entityTypeId": "equipment:collectivecapacitor",
+          "sourceRef": {
+            "sheet": "集合式电容器组",
+            "row": 58
+          }
+        },
+        {
+          "entityTypeId": "equipment:seriescompensation",
+          "sourceRef": {
+            "sheet": "串补电容器成套装置",
+            "row": 23
+          }
+        },
+        {
+          "entityTypeId": "equipment:bucksvg",
+          "sourceRef": {
+            "sheet": "降压式 SVG",
+            "row": 16
+          }
+        },
+        {
+          "entityTypeId": "equipment:straighthangingsvg",
+          "sourceRef": {
+            "sheet": "直挂式 SVG",
+            "row": 27
+          }
+        },
+        {
+          "entityTypeId": "equipment:svc",
+          "sourceRef": {
+            "sheet": "SVC",
+            "row": 6
+          }
+        },
+        {
+          "entityTypeId": "equipment:filtercapacitor",
+          "sourceRef": {
+            "sheet": "滤波器电容器",
+            "row": 40
+          }
+        },
+        {
+          "entityTypeId": "equipment:dccouplingcapacitor",
+          "sourceRef": {
+            "sheet": "直流耦合电容器",
+            "row": 19
+          }
+        },
+        {
+          "entityTypeId": "equipment:resistor",
+          "sourceRef": {
+            "sheet": "电阻器",
+            "row": 37
+          }
+        },
+        {
+          "entityTypeId": "equipment:hvswitchcabinet",
+          "sourceRef": {
+            "sheet": "高压开关柜",
+            "row": 91
+          }
+        },
+        {
+          "entityTypeId": "equipment:lvswitchcabinet",
+          "sourceRef": {
+            "sheet": "低压开关柜",
+            "row": 20
+          }
+        },
+        {
+          "entityTypeId": "equipment:fuse",
+          "sourceRef": {
+            "sheet": "熔断器",
+            "row": 19
+          }
+        },
+        {
+          "entityTypeId": "equipment:lightningarrester",
+          "sourceRef": {
+            "sheet": "交流避雷器",
+            "row": 35
+          }
+        },
+        {
+          "entityTypeId": "equipment:dcarrester",
+          "sourceRef": {
+            "sheet": "直流避雷器",
+            "row": 50
+          }
+        },
+        {
+          "entityTypeId": "equipment:filterarrester",
+          "sourceRef": {
+            "sheet": "直流滤波避雷器",
+            "row": 50
+          }
+        },
+        {
+          "entityTypeId": "equipment:acpillarinsulator",
+          "sourceRef": {
+            "sheet": "交流支柱绝缘子",
+            "row": 25
+          }
+        },
+        {
+          "entityTypeId": "equipment:dcpillarinsulator",
+          "sourceRef": {
+            "sheet": "直流支柱绝缘子",
+            "row": 20
+          }
+        },
+        {
+          "entityTypeId": "equipment:acwallbushing",
+          "sourceRef": {
+            "sheet": "交流穿墙套管",
+            "row": 27
+          }
+        },
+        {
+          "entityTypeId": "equipment:dcwallbushing",
+          "sourceRef": {
+            "sheet": "直流穿墙套管",
+            "row": 21
+          }
+        },
+        {
+          "entityTypeId": "equipment:linewarningmeasuringdevice",
+          "sourceRef": {
+            "sheet": "线路故障测量装置",
+            "row": 16
+          }
+        },
+        {
+          "entityTypeId": "equipment:groupbattery",
+          "sourceRef": {
+            "sheet": "蓄电池组",
+            "row": 16
+          }
+        },
+        {
+          "entityTypeId": "equipment:prefabricatedcabin",
+          "sourceRef": {
+            "sheet": "预制舱体",
+            "row": 10
+          }
+        },
+        {
+          "entityTypeId": "equipment:securitysystem",
+          "sourceRef": {
+            "sheet": "安防设备",
+            "row": 11
+          }
+        },
+        {
+          "entityTypeId": "equipment:firealarmsystem",
+          "sourceRef": {
+            "sheet": "火灾报警设备",
+            "row": 11
+          }
+        }
+      ]
+    },
+    {
+      "ruleId": "substation.insulator.name",
+      "edition": "2023",
+      "discipline": "substation",
+      "entityTypeId": "material:insulatorssring",
+      "targetLevel": "instance",
+      "dimension": "attribute",
+      "item": "名称",
+      "key": "名称",
+      "check": "present",
+      "requirement": "optional",
+      "expected": "材料名称填写时为字符值",
+      "sourceMarks": {
+        "generic": "√",
+        "product": "√",
+        "frozen": "√",
+        "required": "无此列",
+        "component": "无此列"
+      },
+      "applicability": {
+        "stages": [
+          "preliminary",
+          "construction",
+          "as-built"
+        ],
+        "modelTypes": [
+          "generic",
+          "product"
+        ],
+        "deliveryItem": "substation.equipment",
+        "conditions": []
+      },
+      "evidenceRequired": {
+        "carriers": [
+          "FAM",
+          "IFC"
+        ],
+        "section": "技术属性",
+        "fact": "present"
+      },
+      "sourceRef": {
+        "standard": "Q/GDW 11810.1—2023",
+        "workbook": "GIM实体属性细度表.xlsx",
+        "sheet": "绝缘子串",
+        "row": 4,
+        "pdfPage": 98,
+        "table": "C.5"
+      },
+      "reviewStatus": "verified",
+      "reviewNote": "C.5 没有独立必填列，冻结不作为必填。",
+      "examples": [
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": "值"
+          },
+          "expected": "PASS"
+        },
+        {
+          "observation": {
+            "state": "missing",
+            "complete": true
+          },
+          "expected": "NOT_APPLICABLE"
+        }
+      ]
+    },
+    {
+      "ruleId": "substation.insulator.shape",
+      "edition": "2023",
+      "discipline": "substation",
+      "entityTypeId": "material:insulatorssring",
+      "targetLevel": "instance",
+      "dimension": "geometry",
+      "item": "材料物理模型有外形表示",
+      "key": "源表示",
+      "check": "representation",
+      "requirement": "required",
+      "expected": "材料物理模型有外形表示",
+      "sourceMarks": {
+        "generic": "无此列",
+        "product": "无此列",
+        "frozen": "无此列",
+        "required": "无此列",
+        "component": "无此列"
+      },
+      "applicability": {
+        "stages": [
+          "preliminary",
+          "construction",
+          "as-built"
+        ],
+        "modelTypes": [
+          "generic",
+          "product"
+        ],
+        "deliveryItem": "substation.equipment",
+        "conditions": []
+      },
+      "evidenceRequired": {
+        "carriers": [
+          "DEV",
+          "IFC"
+        ],
+        "section": "源表示",
+        "fact": "representation"
+      },
+      "sourceRef": {
+        "standard": "Q/GDW 11810.1—2023",
+        "workbook": "GIM实体几何细度表.xlsx",
+        "sheet": "绝缘子串",
+        "row": 4,
+        "pdfPage": 6,
+        "clause": "§4.5、§5.3 a)"
+      },
+      "reviewStatus": "verified",
+      "reviewNote": "只查可核实的表示存在性，关键部位尺寸另需设计基准。",
+      "examples": [
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": true
+          },
+          "expected": "PASS"
+        },
+        {
+          "observation": {
+            "state": "missing",
+            "complete": true
+          },
+          "expected": "FAIL"
+        }
+      ]
+    },
+    {
+      "ruleId": "substation.door.width",
+      "edition": "2023",
+      "discipline": "substation",
+      "entityTypeId": "construction:door",
+      "targetLevel": "instance",
+      "dimension": "attribute",
+      "item": "门／宽度",
+      "key": "宽度",
+      "check": "float",
+      "requirement": "optional",
+      "expected": "建筑门宽度填写时是浮点数",
+      "sourceMarks": {
+        "generic": "√",
+        "product": "√",
+        "frozen": "无此列",
+        "required": "无此列",
+        "component": "无此列"
+      },
+      "applicability": {
+        "stages": [
+          "preliminary",
+          "construction",
+          "as-built"
+        ],
+        "modelTypes": [
+          "generic",
+          "product"
+        ],
+        "deliveryItem": "substation.equipment",
+        "conditions": [
+          "buildingContext"
+        ]
+      },
+      "evidenceRequired": {
+        "carriers": [
+          "FAM",
+          "IFC"
+        ],
+        "section": "技术属性",
+        "fact": "float"
+      },
+      "sourceRef": {
+        "standard": "Q/GDW 11810.1—2023",
+        "workbook": "GIM实体属性细度表.xlsx",
+        "sheet": "门",
+        "row": 6,
+        "pdfPage": 114,
+        "table": "D.18"
+      },
+      "reviewStatus": "conditional",
+      "reviewNote": "仅建筑语境，来源单位须另行核对。",
+      "examples": [
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": "1.5"
+          },
+          "expected": "PASS",
+          "context": {
+            "conditions": {
+              "buildingContext": true
+            }
+          }
+        },
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": "NaN"
+          },
+          "expected": "FAIL",
+          "context": {
+            "conditions": {
+              "buildingContext": true
+            }
+          }
+        },
+        {
+          "observation": {
+            "state": "missing",
+            "complete": true
+          },
+          "expected": "NEEDS_REVIEW",
+          "context": {}
+        },
+        {
+          "observation": {
+            "state": "missing",
+            "complete": true
+          },
+          "expected": "NOT_APPLICABLE",
+          "context": {
+            "conditions": {
+              "buildingContext": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "ruleId": "substation.door.shape",
+      "edition": "2023",
+      "discipline": "substation",
+      "entityTypeId": "construction:door",
+      "targetLevel": "instance",
+      "dimension": "geometry",
+      "item": "建筑门有可追溯表示",
+      "key": "源表示",
+      "check": "representation",
+      "requirement": "required",
+      "expected": "建筑门有可追溯表示",
+      "sourceMarks": {
+        "generic": "√",
+        "product": "√",
+        "frozen": "无此列",
+        "required": "无此列",
+        "component": "无此列"
+      },
+      "applicability": {
+        "stages": [
+          "preliminary",
+          "construction",
+          "as-built"
+        ],
+        "modelTypes": [
+          "generic",
+          "product"
+        ],
+        "deliveryItem": "substation.equipment",
+        "conditions": [
+          "buildingContext"
+        ]
+      },
+      "evidenceRequired": {
+        "carriers": [
+          "DEV",
+          "IFC"
+        ],
+        "section": "源表示",
+        "fact": "representation"
+      },
+      "sourceRef": {
+        "standard": "Q/GDW 11810.1—2023",
+        "workbook": "GIM实体几何细度表.xlsx",
+        "sheet": "门",
+        "row": 4,
+        "pdfPage": 113,
+        "table": "D.17"
+      },
+      "reviewStatus": "conditional",
+      "reviewNote": "仅核实整门的外形表示。",
+      "examples": [
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": true
+          },
+          "expected": "PASS",
+          "context": {
+            "conditions": {
+              "buildingContext": true
+            }
+          }
+        },
+        {
+          "observation": {
+            "state": "missing",
+            "complete": true
+          },
+          "expected": "FAIL",
+          "context": {
+            "conditions": {
+              "buildingContext": true
+            }
+          }
+        },
+        {
+          "observation": {
+            "state": "missing",
+            "complete": true
+          },
+          "expected": "NEEDS_REVIEW",
+          "context": {}
+        },
+        {
+          "observation": {
+            "state": "missing",
+            "complete": true
+          },
+          "expected": "NOT_APPLICABLE",
+          "context": {
+            "conditions": {
+              "buildingContext": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "ruleId": "substation.transformer.oilTank.oilModel",
+      "edition": "2023",
+      "discipline": "substation",
+      "entityTypeId": "component:expansion_tank",
+      "targetLevel": "component",
+      "dimension": "attribute",
+      "item": "油枕／变压器油型号",
+      "key": "变压器油型号",
+      "check": "present",
+      "requirement": "optional",
+      "expected": "已填油型号为字符值",
+      "sourceMarks": {
+        "generic": "—",
+        "product": "—",
+        "frozen": "—",
+        "required": "无此列",
+        "component": "无此列"
+      },
+      "applicability": {
+        "stages": [
+          "preliminary",
+          "construction",
+          "as-built"
+        ],
+        "modelTypes": [
+          "generic",
+          "product"
+        ],
+        "deliveryItem": "substation.equipment",
+        "conditions": []
+      },
+      "evidenceRequired": {
+        "carriers": [
+          "FAM",
+          "IFC"
+        ],
+        "section": "部件技术属性",
+        "fact": "present"
+      },
+      "sourceRef": {
+        "standard": "Q/GDW 11810.1—2023",
+        "workbook": "GIM实体属性细度表.xlsx",
+        "sheet": "油浸式变压器",
+        "row": 52,
+        "pdfPage": 23,
+        "table": "B.2"
+      },
+      "reviewStatus": "verified",
+      "reviewNote": "仅属于已确认油浸式变压器的油枕，原表缺值可留空。",
+      "parentTypeId": "equipment:oilimmersedtransformer",
+      "examples": [
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": "值"
+          },
+          "expected": "PASS"
+        },
+        {
+          "observation": {
+            "state": "missing",
+            "complete": true
+          },
+          "expected": "NOT_APPLICABLE"
+        }
+      ]
+    },
+    {
+      "ruleId": "substation.transformer.terminal.length",
+      "edition": "2023",
+      "discipline": "substation",
+      "entityTypeId": "component:terminal_boards",
+      "targetLevel": "component",
+      "dimension": "attribute",
+      "item": "接线端子板／端子板长度（非导线连接边）",
+      "key": "端子板长度（非导线连接边）",
+      "check": "float",
+      "requirement": "optional",
+      "expected": "已填端子板长度为浮点数",
+      "sourceMarks": {
+        "generic": "—",
+        "product": "—",
+        "frozen": "—",
+        "required": "无此列",
+        "component": "无此列"
+      },
+      "applicability": {
+        "stages": [
+          "preliminary",
+          "construction",
+          "as-built"
+        ],
+        "modelTypes": [
+          "generic",
+          "product"
+        ],
+        "deliveryItem": "substation.equipment",
+        "conditions": []
+      },
+      "evidenceRequired": {
+        "carriers": [
+          "FAM",
+          "IFC"
+        ],
+        "section": "部件技术属性",
+        "fact": "float"
+      },
+      "sourceRef": {
+        "standard": "Q/GDW 11810.1—2023",
+        "workbook": "GIM实体属性细度表.xlsx",
+        "sheet": "油浸式变压器",
+        "row": 54,
+        "pdfPage": 23,
+        "table": "B.2"
+      },
+      "reviewStatus": "verified",
+      "reviewNote": "只查父属已确认的接线端子板，不以网格估算值代填。",
+      "parentTypeId": "equipment:oilimmersedtransformer",
+      "examples": [
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": "1.5"
+          },
+          "expected": "PASS"
+        },
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": "NaN"
+          },
+          "expected": "FAIL"
+        }
+      ]
+    },
+    {
+      "ruleId": "line.string.wirePoint.present",
+      "edition": "2023",
+      "discipline": "line",
+      "entityTypeId": "line:STRING",
+      "targetLevel": "template",
+      "dimension": "attribute",
+      "item": "接线点信息",
+      "key": "wirePoint",
+      "check": "present",
+      "requirement": "required",
+      "expected": "产品模型的接线点字段有值",
+      "sourceMarks": {
+        "generic": "无此列",
+        "product": "无此列",
+        "frozen": "无此列",
+        "required": "Y",
+        "component": "无此列"
+      },
+      "applicability": {
+        "stages": [
+          "preliminary",
+          "construction",
+          "as-built"
+        ],
+        "modelTypes": [
+          "product"
+        ],
+        "deliveryItem": "line.equipment",
+        "conditions": []
+      },
+      "evidenceRequired": {
+        "carriers": [
+          "FAM"
+        ],
+        "section": "模板技术属性",
+        "fact": "present"
+      },
+      "sourceRef": {
+        "standard": "Q/GDW 11810.2—2023",
+        "workbook": "GIM实体属性细度表.xlsx",
+        "sheet": "绝缘子串_2",
+        "row": 14,
+        "pdfPage": 21,
+        "table": "B.10"
+      },
+      "reviewStatus": "verified",
+      "reviewNote": "原表 Y，表注允许通用模型免填。",
+      "examples": [
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": "值"
+          },
+          "expected": "PASS"
+        },
+        {
+          "observation": {
+            "state": "missing",
+            "complete": true
+          },
+          "expected": "FAIL"
+        }
+      ]
+    },
+    {
+      "ruleId": "line.string.application.usage",
+      "edition": "2023",
+      "discipline": "line",
+      "entityTypeId": "line:STRING",
+      "targetLevel": "template",
+      "dimension": "attribute",
+      "item": "串用途",
+      "key": "application",
+      "check": "review",
+      "requirement": "required",
+      "expected": "区分串用途与总质量",
+      "sourceMarks": {
+        "generic": "无此列",
+        "product": "无此列",
+        "frozen": "无此列",
+        "required": "Y",
+        "component": "无此列"
+      },
+      "applicability": {
+        "stages": [
+          "preliminary",
+          "construction",
+          "as-built"
+        ],
+        "modelTypes": [
+          "generic",
+          "product"
+        ],
+        "deliveryItem": "line.equipment",
+        "conditions": []
+      },
+      "evidenceRequired": {
+        "carriers": [
+          "FAM"
+        ],
+        "section": "模板技术属性",
+        "fact": "review"
+      },
+      "sourceRef": {
+        "standard": "Q/GDW 11810.2—2023",
+        "workbook": "GIM实体属性细度表.xlsx",
+        "sheet": "绝缘子串_2",
+        "row": 8,
+        "pdfPage": 21,
+        "table": "B.10"
+      },
+      "reviewStatus": "review-required",
+      "reviewNote": "表 B.10 对两个语义使用相同机器键，需独立来源核实。",
+      "examples": [
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": "1"
+          },
+          "expected": "NEEDS_REVIEW"
+        },
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": "1"
+          },
+          "expected": "NOT_APPLICABLE",
+          "context": {
+            "modelType": "assembly"
+          }
+        }
+      ]
+    },
+    {
+      "ruleId": "line.string.application.mass",
+      "edition": "2023",
+      "discipline": "line",
+      "entityTypeId": "line:STRING",
+      "targetLevel": "template",
+      "dimension": "attribute",
+      "item": "总质量",
+      "key": "application",
+      "check": "review",
+      "requirement": "required",
+      "expected": "区分串用途与总质量",
+      "sourceMarks": {
+        "generic": "无此列",
+        "product": "无此列",
+        "frozen": "无此列",
+        "required": "Y",
+        "component": "无此列"
+      },
+      "applicability": {
+        "stages": [
+          "preliminary",
+          "construction",
+          "as-built"
+        ],
+        "modelTypes": [
+          "generic",
+          "product"
+        ],
+        "deliveryItem": "line.equipment",
+        "conditions": []
+      },
+      "evidenceRequired": {
+        "carriers": [
+          "FAM"
+        ],
+        "section": "模板技术属性",
+        "fact": "review"
+      },
+      "sourceRef": {
+        "standard": "Q/GDW 11810.2—2023",
+        "workbook": "GIM实体属性细度表.xlsx",
+        "sheet": "绝缘子串_2",
+        "row": 10,
+        "pdfPage": 21,
+        "table": "B.10"
+      },
+      "reviewStatus": "review-required",
+      "reviewNote": "表 B.10 对两个语义使用相同机器键，需独立来源核实。",
+      "examples": [
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": "1"
+          },
+          "expected": "NEEDS_REVIEW"
+        },
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": "1"
+          },
+          "expected": "NOT_APPLICABLE",
+          "context": {
+            "modelType": "assembly"
+          }
+        }
+      ]
+    },
+    {
+      "ruleId": "line.string.geometry.connectionIds",
+      "edition": "2023",
+      "discipline": "line",
+      "entityTypeId": "line:STRING",
+      "targetLevel": "template",
+      "dimension": "geometry",
+      "item": "接线点编号自零顺序排列",
+      "key": "G",
+      "check": "pointSequence",
+      "requirement": "required",
+      "expected": "接线点编号自零顺序排列",
+      "sourceMarks": {
+        "generic": "无此列",
+        "product": "无此列",
+        "frozen": "无此列",
+        "required": "无此列",
+        "component": "无此列"
+      },
+      "applicability": {
+        "stages": [
+          "preliminary",
+          "construction",
+          "as-built"
+        ],
+        "modelTypes": [
+          "generic",
+          "product"
+        ],
+        "deliveryItem": "line.equipment",
+        "conditions": []
+      },
+      "evidenceRequired": {
+        "carriers": [
+          "MOD"
+        ],
+        "section": "接线点",
+        "fact": "pointSequence"
+      },
+      "sourceRef": {
+        "standard": "Q/GDW 11810.2—2023",
+        "workbook": "GIM实体几何细度表.xlsx",
+        "sheet": "绝缘子串_2",
+        "row": 7,
+        "pdfPage": 20,
+        "table": "B.9"
+      },
+      "reviewStatus": "verified",
+      "reviewNote": "使用已解析 MOD G 行的整数编号及坐标，与 FAM 免填条件独立。",
+      "examples": [
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": [
+              0,
+              1
+            ]
+          },
+          "expected": "PASS"
+        },
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": [
+              0,
+              2
+            ]
+          },
+          "expected": "FAIL"
+        }
+      ]
+    },
+    {
+      "ruleId": "line.stepFoundation.grade",
+      "edition": "2023",
+      "discipline": "line",
+      "entityTypeId": "line:annex:台阶基础",
+      "targetLevel": "template",
+      "dimension": "attribute",
+      "item": "混凝土强度等级",
+      "key": "concreteGrade",
+      "check": "present",
+      "requirement": "required",
+      "expected": "基础混凝土强度等级有值",
+      "sourceMarks": {
+        "generic": "无此列",
+        "product": "无此列",
+        "frozen": "无此列",
+        "required": "Y",
+        "component": "无此列"
+      },
+      "applicability": {
+        "stages": [
+          "preliminary",
+          "construction",
+          "as-built"
+        ],
+        "modelTypes": [
+          "generic",
+          "product"
+        ],
+        "deliveryItem": "line.equipment",
+        "conditions": []
+      },
+      "evidenceRequired": {
+        "carriers": [
+          "FAM"
+        ],
+        "section": "模板技术属性",
+        "fact": "present"
+      },
+      "sourceRef": {
+        "standard": "Q/GDW 11810.2—2023",
+        "workbook": "GIM实体属性细度表.xlsx",
+        "sheet": "台阶基础",
+        "row": 5,
+        "pdfPage": 42,
+        "table": "B.48"
+      },
+      "reviewStatus": "verified",
+      "reviewNote": "已由参数 MOD 的 TYPE 确认台阶基础子型。",
+      "examples": [
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": "值"
+          },
+          "expected": "PASS"
+        },
+        {
+          "observation": {
+            "state": "missing",
+            "complete": true
+          },
+          "expected": "FAIL"
+        }
+      ]
+    },
+    {
+      "ruleId": "line.stepFoundation.dimensions",
+      "edition": "2023",
+      "discipline": "line",
+      "entityTypeId": "line:annex:台阶基础",
+      "targetLevel": "template",
+      "dimension": "geometry",
+      "item": "每阶具备对应的 H、B、L 参数",
+      "key": "stepDimensions",
+      "check": "stepDimensions",
+      "requirement": "required",
+      "expected": "每阶具备对应的 H、B、L 参数",
+      "sourceMarks": {
+        "generic": "无此列",
+        "product": "无此列",
+        "frozen": "无此列",
+        "required": "无此列",
+        "component": "无此列"
+      },
+      "applicability": {
+        "stages": [
+          "preliminary",
+          "construction",
+          "as-built"
+        ],
+        "modelTypes": [
+          "generic",
+          "product"
+        ],
+        "deliveryItem": "line.equipment",
+        "conditions": []
+      },
+      "evidenceRequired": {
+        "carriers": [
+          "MOD"
+        ],
+        "section": "台阶参数",
+        "fact": "stepDimensions"
+      },
+      "sourceRef": {
+        "standard": "Q/GDW 11810.2—2023",
+        "workbook": "GIM实体几何细度表.xlsx",
+        "sheet": "台阶基础",
+        "row": 4,
+        "pdfPage": 33,
+        "table": "B.35"
+      },
+      "reviewStatus": "verified",
+      "reviewNote": "限已确认的台阶基础型式，原点和实际尺寸另需基准。",
+      "examples": [
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": {
+              "count": 1,
+              "dimensions": {
+                "H1": "40",
+                "B1": "50",
+                "L1": "60"
+              }
+            }
+          },
+          "expected": "PASS"
+        },
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": {
+              "count": 1,
+              "dimensions": {
+                "H1": "40",
+                "L1": "60"
+              }
+            }
+          },
+          "expected": "FAIL"
+        }
+      ]
+    },
+    {
+      "ruleId": "line.railway.name",
+      "edition": "2023",
+      "discipline": "line",
+      "entityTypeId": "line:annex:铁路",
+      "targetLevel": "instance",
+      "dimension": "attribute",
+      "item": "铁路名称",
+      "key": "name",
+      "check": "present",
+      "requirement": "required",
+      "expected": "铁路名称有值",
+      "sourceMarks": {
+        "generic": "无此列",
+        "product": "无此列",
+        "frozen": "无此列",
+        "required": "Y",
+        "component": "无此列"
+      },
+      "applicability": {
+        "stages": [
+          "preliminary",
+          "construction",
+          "as-built"
+        ],
+        "modelTypes": [
+          "generic",
+          "product"
+        ],
+        "deliveryItem": "line.equipment",
+        "conditions": []
+      },
+      "evidenceRequired": {
+        "carriers": [
+          "FAM"
+        ],
+        "section": "地物属性",
+        "fact": "present"
+      },
+      "sourceRef": {
+        "standard": "Q/GDW 11810.2—2023",
+        "workbook": "GIM实体属性细度表.xlsx",
+        "sheet": "铁路",
+        "row": 4,
+        "pdfPage": 50,
+        "table": "B.74"
+      },
+      "reviewStatus": "verified",
+      "reviewNote": "铁路由自身 FAM 的特征键族确认。",
+      "examples": [
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": "值"
+          },
+          "expected": "PASS"
+        },
+        {
+          "observation": {
+            "state": "missing",
+            "complete": true
+          },
+          "expected": "FAIL"
+        }
+      ]
+    },
+    {
+      "ruleId": "line.railway.endpoints",
+      "edition": "2023",
+      "discipline": "line",
+      "entityTypeId": "line:annex:铁路",
+      "targetLevel": "instance",
+      "dimension": "geometry",
+      "item": "地物连线端点能唯一解析",
+      "key": "LINE",
+      "check": "endpoints",
+      "requirement": "required",
+      "expected": "地物连线端点能唯一解析",
+      "sourceMarks": {
+        "generic": "无此列",
+        "product": "无此列",
+        "frozen": "无此列",
+        "required": "无此列",
+        "component": "无此列"
+      },
+      "applicability": {
+        "stages": [
+          "preliminary",
+          "construction",
+          "as-built"
+        ],
+        "modelTypes": [
+          "generic",
+          "product"
+        ],
+        "deliveryItem": "line.equipment",
+        "conditions": []
+      },
+      "evidenceRequired": {
+        "carriers": [
+          "MOD"
+        ],
+        "section": "地物拓扑",
+        "fact": "endpoints"
+      },
+      "sourceRef": {
+        "standard": "Q/GDW 11810.2—2023",
+        "workbook": "GIM实体几何细度表.xlsx",
+        "sheet": "铁路",
+        "row": 8,
+        "pdfPage": 50,
+        "table": "B.73"
+      },
+      "reviewStatus": "verified",
+      "reviewNote": "不对铁路设置闭合义务。",
+      "examples": [
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": [
+              1,
+              1
+            ]
+          },
+          "expected": "PASS"
+        },
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": [
+              1,
+              0
+            ]
+          },
+          "expected": "FAIL"
+        }
+      ]
+    },
+    {
+      "ruleId": "line.building.floor.type",
+      "edition": "2023",
+      "discipline": "line",
+      "entityTypeId": "line:annex:房屋",
+      "targetLevel": "instance",
+      "dimension": "attribute",
+      "item": "层数",
+      "key": "floor",
+      "check": "integer",
+      "requirement": "required",
+      "expected": "已填层数为整数",
+      "sourceMarks": {
+        "generic": "无此列",
+        "product": "无此列",
+        "frozen": "无此列",
+        "required": "Y",
+        "component": "无此列"
+      },
+      "applicability": {
+        "stages": [
+          "preliminary",
+          "construction",
+          "as-built"
+        ],
+        "modelTypes": [
+          "generic",
+          "product"
+        ],
+        "deliveryItem": "line.equipment",
+        "conditions": []
+      },
+      "evidenceRequired": {
+        "carriers": [
+          "FAM"
+        ],
+        "section": "地物属性",
+        "fact": "integer"
+      },
+      "sourceRef": {
+        "standard": "Q/GDW 11810.2—2023",
+        "workbook": "GIM实体属性细度表.xlsx",
+        "sheet": "房屋",
+        "row": 6,
+        "pdfPage": 50,
+        "table": "B.74"
+      },
+      "reviewStatus": "verified",
+      "reviewNote": "缺值由单独存在性约束处理。",
+      "examples": [
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": "2"
+          },
+          "expected": "PASS"
+        },
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": "2.1"
+          },
+          "expected": "FAIL"
+        }
+      ]
+    },
+    {
+      "ruleId": "line.building.floor.present",
+      "edition": "2023",
+      "discipline": "line",
+      "entityTypeId": "line:annex:房屋",
+      "targetLevel": "instance",
+      "dimension": "attribute",
+      "item": "层数",
+      "key": "floor",
+      "check": "present",
+      "requirement": "required",
+      "expected": "层数有值",
+      "sourceMarks": {
+        "generic": "无此列",
+        "product": "无此列",
+        "frozen": "无此列",
+        "required": "Y",
+        "component": "无此列"
+      },
+      "applicability": {
+        "stages": [
+          "preliminary",
+          "construction",
+          "as-built"
+        ],
+        "modelTypes": [
+          "generic",
+          "product"
+        ],
+        "deliveryItem": "line.equipment",
+        "conditions": []
+      },
+      "evidenceRequired": {
+        "carriers": [
+          "FAM"
+        ],
+        "section": "地物属性",
+        "fact": "present"
+      },
+      "sourceRef": {
+        "standard": "Q/GDW 11810.2—2023",
+        "workbook": "GIM实体属性细度表.xlsx",
+        "sheet": "房屋",
+        "row": 6,
+        "pdfPage": 50,
+        "table": "B.74"
+      },
+      "reviewStatus": "verified",
+      "reviewNote": "原表标明 Y，须确认实际房屋子型。",
+      "examples": [
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": "值"
+          },
+          "expected": "PASS"
+        },
+        {
+          "observation": {
+            "state": "missing",
+            "complete": true
+          },
+          "expected": "FAIL"
+        }
+      ]
+    },
+    {
+      "ruleId": "line.building.geometry.closed",
+      "edition": "2023",
+      "discipline": "line",
+      "entityTypeId": "line:annex:房屋",
+      "targetLevel": "instance",
+      "dimension": "geometry",
+      "item": "房屋闭合区域边界无开放端点",
+      "key": "closure",
+      "check": "closedBoundary",
+      "requirement": "required",
+      "expected": "房屋闭合区域边界无开放端点",
+      "sourceMarks": {
+        "generic": "无此列",
+        "product": "无此列",
+        "frozen": "无此列",
+        "required": "无此列",
+        "component": "无此列"
+      },
+      "applicability": {
+        "stages": [
+          "preliminary",
+          "construction",
+          "as-built"
+        ],
+        "modelTypes": [
+          "generic",
+          "product"
+        ],
+        "deliveryItem": "line.equipment",
+        "conditions": []
+      },
+      "evidenceRequired": {
+        "carriers": [
+          "MOD"
+        ],
+        "section": "地物边界",
+        "fact": "closedBoundary"
+      },
+      "sourceRef": {
+        "standard": "Q/GDW 11810.2—2023",
+        "workbook": "GIM实体几何细度表.xlsx",
+        "sheet": "房屋",
+        "row": 8,
+        "pdfPage": 50,
+        "table": "B.73"
+      },
+      "reviewStatus": "verified",
+      "reviewNote": "对完整单个区域的原始点线检查，连接歧义留待确认。",
+      "examples": [
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": [
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ],
+              [
+                3,
+                1
+              ]
+            ]
+          },
+          "expected": "PASS"
+        },
+        {
+          "observation": {
+            "state": "found",
+            "complete": true,
+            "value": [
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ]
+            ]
+          },
+          "expected": "FAIL"
+        }
+      ]
     }
   ]
 }

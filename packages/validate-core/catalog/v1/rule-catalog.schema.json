@@ -206,17 +206,32 @@
               "pdfPage": {
                 "type": "integer",
                 "minimum": 1
+              },
+              "clause": {
+                "type": "string",
+                "minLength": 1
               }
             },
             "required": [
               "standard",
-              "table",
               "workbook",
               "sheet",
               "row",
               "pdfPage"
             ],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "anyOf": [
+              {
+                "required": [
+                  "table"
+                ]
+              },
+              {
+                "required": [
+                  "clause"
+                ]
+              }
+            ]
           },
           "reviewStatus": {
             "enum": [
@@ -289,6 +304,45 @@
                 "expected"
               ],
               "additionalProperties": false
+            }
+          },
+          "parentTypeId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "bindings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "entityTypeId",
+                "sourceRef"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "entityTypeId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceRef": {
+                  "type": "object",
+                  "properties": {
+                    "sheet": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "row": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "sheet",
+                    "row"
+                  ],
+                  "additionalProperties": false
+                }
+              }
             }
           }
         },

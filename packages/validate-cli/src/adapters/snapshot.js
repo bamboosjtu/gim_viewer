@@ -3,7 +3,10 @@ export function snapshot(input, context) {
   return {
     schemaVersion: 1,
     input,
-    context,
+    context: {
+      ...context,
+      objectContexts: [...(context.objectContexts ?? [])],
+    },
     entities: [],
     relations: [],
     attributes: [],

@@ -1,53 +1,11 @@
+import { addDeliveryObjects } from "./lineDelivery.js";
+import { addFamily, fileEdges } from "./lineEvidenceSources.js";
 import {
   readProjectSources,
   projectPowerlineSources,
-  parseFamPhysicalRecords,
   parseLineMod,
 } from "@gim/powerline-core";
 import { EvidenceBuilder } from "./snapshot.js";
-
-function addFamily(builder, entityId, path, cache, section) {
-  const raw = cache.getText(path);
-  const rows =
-    raw == null
-      ? []
-      : parseFamPhysicalRecords(raw).filter((row) => row.kind === "property");
-  const complete =
-    raw != null &&
-    raw.trim() !== "" &&
-    rows.every((r) => r.segments.length >= 2 && r.segments[0].trim());
-  const scope = builder.scope(
-    path,
-    path,
-    section,
-    raw == null ? "failed" : "complete",
-    complete ? "ok" : "partial",
-    entityId,
-  );
-  if (!complete)
-    builder.diagnostic("fam-incomplete", "FAM 属性区段读取不完整", scope);
-  for (const row of rows) {
-    if (row.segments.length < 2) continue;
-    const [label, machine, ...values] = row.segments;
-    const key = values.length ? machine.trim() : label.trim();
-    const value = values.length ? values.join("=") : machine;
-    const locationId = builder.locate(path, path, {
-      kind: "record",
-      field: key,
-      line: row.sourceLine,
-      section: row.section,
-    });
-    builder.project.attributes.push({
-      entityId,
-      scopeId: scope.scopeId,
-      locationId,
-      keys: [label.trim(), key],
-      raw: value,
-      rawLine: row.rawLine,
-      section,
-    });
-  }
-}
 
 function addTopology(builder, entityId, path, cache) {
   const text = cache.getText(path);
@@ -111,41 +69,6 @@ function addTopology(builder, entityId, path, cache) {
   }
 }
 
-async function fileEdges(
-  reader,
-  builder,
-  entityId,
-  path,
-  keyPattern,
-  pathPattern,
-) {
-  const doc = await reader.readDocument(path),
-    out = new Set();
-  const scope = builder.scope(
-    path,
-    path,
-    "references",
-    "complete",
-    "ok",
-    entityId,
-  );
-  for (const field of doc.fields) {
-    const key = field.keys[0];
-    if (!keyPattern.test(key) || !pathPattern.test(field.value)) continue;
-    const candidates = reader.entryIndex.candidates(field.value, path);
-    builder.reference(
-      path,
-      path,
-      key,
-      field.value,
-      candidates,
-      field.line,
-      scope,
-    );
-    if (candidates.length === 1) out.add(candidates[0]);
-  }
-  return out;
-}
 async function collectTemplate(builder, reader, source, id, entity) {
   const families = await fileEdges(
     reader,
@@ -244,7 +167,8 @@ export async function lineEvidence(reader, project, options = {}) {
     if (!node) continue;
     const entityTypeId = object.kind === "tower" ? "line:TOWER" : null;
     if (!entityTypeId) {
-      project.unidentifiedSourceIds.push(object.sourcePath);
+      if (!["project", "line", "strain"].includes(object.kind))
+        project.unidentifiedSourceIds.push(object.sourcePath);
       continue;
     }
     const { id, name, sourcePath } = object;
@@ -325,5 +249,6 @@ export async function lineEvidence(reader, project, options = {}) {
         ? [b.locate(finding.source, finding.source, { kind: "file" })]
         : [],
     );
+  await addDeliveryObjects(b, reader, source, model);
   return project;
 }
