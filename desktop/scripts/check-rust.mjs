@@ -25,6 +25,7 @@ function checkRust() {
     console.log('No added or modified Rust sources in the selected Git range.');
   }
   const targets = [
+    ['crates/gim-archive-reader/Cargo.toml', '--all-features'],
     ['crates/gim-native-core/Cargo.toml', '--all-features'],
     ['desktop/src-tauri/Cargo.toml', '--all-features'],
     ['app/src-tauri/Cargo.toml', '--all-features'],

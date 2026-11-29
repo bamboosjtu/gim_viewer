@@ -166,7 +166,18 @@ export function buildPowerlineProject(
   identity: ProjectIdentity,
   progress?: ProjectionProgress,
 ): PowerlineProject {
-  const sources = readProjectSources(files, progress);
+  return projectPowerlineSources(
+    readProjectSources(files, progress),
+    identity,
+    progress,
+  );
+}
+
+export function projectPowerlineSources(
+  sources: ReturnType<typeof readProjectSources>,
+  identity: ProjectIdentity,
+  progress?: ProjectionProgress,
+): PowerlineProject {
   const { nodes, findings } = sources;
   const index = createProjectObjects(sources, identity.name);
   const { objects, projectObj } = index;

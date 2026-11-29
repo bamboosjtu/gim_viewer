@@ -1,0 +1,22 @@
+{
+  "name": "@gim/validate-cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./dist/index.js",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "npm run build && node ../../desktop/scripts/with-workspace-temp.mjs --test"
+  },
+  "dependencies": {
+    "@gim/validate-core": "file:../validate-core",
+    "@gim/gim-sdk": "file:../gim-sdk",
+    "@gim/powerline-core": "file:../powerline-core"
+  },
+  "devDependencies": {
+    "esbuild": "0.21.5"
+  }
+}

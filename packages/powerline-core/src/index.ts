@@ -12,6 +12,7 @@ export {
   parseHNumCommaRecord,
   parsePointLine,
 } from "@gim/gim-primitives/geometry/lineModParser.js";
+export { readProjectSources } from "./projectSources.js";
 export * from "./domain.js";
 export * from "./preview.js";
 export * from "./towerTopology.js";

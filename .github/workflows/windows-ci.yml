@@ -208,6 +208,15 @@ jobs:
       - name: Check changed Rust formatting and Clippy
         run: npm run check:rust
 
+      - name: Build standalone archive reader and validate CLI package
+        working-directory: packages/validate-cli
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --locked --manifest-path ../../crates/gim-archive-reader/Cargo.toml
+
       - name: Run native library tests
         run: |
           cargo test --manifest-path src-tauri/Cargo.toml --lib --locked

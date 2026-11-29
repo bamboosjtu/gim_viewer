@@ -12,6 +12,9 @@
     "../packages/gim-sdk/*.cjs",
     "../packages/measurement-core",
     "../packages/validate-core/src",
+    "../packages/validate-cli/src",
+    "../packages/validate-cli/build.mjs",
+    "../packages/validate-cli/local",
     "../packages/powerline-core",
     "../packages/contracts-native",
     "../packages/gim-primitives"

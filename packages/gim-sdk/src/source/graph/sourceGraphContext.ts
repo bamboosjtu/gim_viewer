@@ -10,6 +10,8 @@ import { createSourceReferenceResolver } from "../sourceReferenceResolver.js";
 import { PhysicalScopeIndex } from "./physicalScopeIndex.js";
 
 export interface SourceGraphOptions {
+  /** Explicit archive entry identified by the host (for a standalone Device CBM). */
+  rootPath?: string;
   deferFamilies?: boolean;
   maxOccurrences?: number;
   maxDepth?: number;

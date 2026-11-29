@@ -3,6 +3,15 @@ import { fileURLToPath } from 'node:url';
 
 // The same bounded adoption scope drives Prettier and type-checked ESLint.
 export const architectureModules = [
+  '../packages/validate-cli/build.mjs',
+  '../packages/validate-cli/local/acceptance.mjs',
+  '../packages/validate-cli/src/index.js',
+  '../packages/validate-cli/src/readers/archive.js',
+  '../packages/validate-cli/src/readers/process.js',
+  '../packages/validate-cli/src/readers/files.js',
+  '../packages/validate-cli/src/adapters/line.js',
+  '../packages/validate-cli/src/adapters/substation.js',
+  '../packages/validate-cli/src/adapters/snapshot.js',
   '../packages/validate-core/src/index.js',
   '../packages/validate-core/src/catalog.js',
   '../packages/validate-core/src/checks.js',
@@ -590,6 +599,7 @@ const sourceRoots = [
   'packages/measurement-core',
   'packages/powerline-core',
   'packages/validate-core',
+  'packages/validate-cli',
   'contracts',
 ];
 const adoptedPaths = new Set(

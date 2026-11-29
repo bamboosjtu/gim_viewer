@@ -72,7 +72,11 @@ export async function extractEngineeringSourceGraph(
   };
   options.onProgress?.("source-index");
   const context = createSourceGraphContext(files, options, result);
-  const root = context.resolve("", "project-entry", "project.cbm");
+  const root = context.resolve(
+    "",
+    "project-entry",
+    options.rootPath ?? "project.cbm",
+  );
   if (!root)
     throw new Error("Engineering source graph requires a unique project.cbm");
   options.onProgress?.("source-traverse");
