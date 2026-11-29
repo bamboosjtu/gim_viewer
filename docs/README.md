@@ -111,7 +111,7 @@
 | 性能接受与基线批准 | 开发者本地 `tmp/gim-bench/` 报告；Agent 不自动批准 |
 | 命令与工作区约定 | [开发指南](development.md) |
 | 验证证据规则 | [验证](validation.md) |
-| 实体目录维护源与运行时配置 | [实体索引表](engineering/catalogs/变电三维设计建模规范_实体索引表.xlsx)；由维护导入器生成 JSON 配置 |
+| 实体目录维护源与运行时配置 | [实体目录](engineering/catalogs/README.md)的 JSON 配置；实体索引表留作参考 |
 | 术语定义 | [术语表](glossary.md) |
 
 ## 写作与维护
@@ -125,7 +125,7 @@
 7. **链接用相对路径。** 仓库内链接相对当前文件；外部资料用完整 URL 并注明用途。
 8. **同一事实只维护一处。** 架构变化更新对应 `architecture/` 页；目录变化更新 `engineering/catalogs/`；格式变化更新 `schema/`；性能口径更新 `performance/`。
 
-Markdown 文档不作为 CI 测试输入；事实正确性仍需对照源码与运行证据。机器目录索引在 `desktop/` 下执行：
+CI 检查已登记文档的链接，行为与验收结论由对应模块用例与运行记录验证。机器目录索引在 `desktop/` 下执行：
 
 ```powershell
 npm run check:engineering-catalog

@@ -16,9 +16,14 @@ function fixture() {
     ...['engineering','gim','viewer','ui','services','app'].map(name=>`desktop/src/${name}`),
     ...['engineering','semantic','source','geometry','projection','adapters','shared'].map(name=>`packages/gim-sdk/src/${name}`),
     'desktop/scripts','desktop/node_modules'])mkdirSync(join(folder,dir),{recursive:true});
+  for(const layer of ['engineering','gim','viewer','ui','services','features','app','infrastructure','shared','utils','config','measurement'])
+    files('desktop/src/'+layer+'/fixture/unit.ts','export {};');
+  for(const layer of ['engineering','semantic','source','geometry','projection','adapters','shared','parser'])
+    files('packages/gim-sdk/src/'+layer+'/fixture.ts','export {};');
+  files('packages/gim-primitives/package.json',readFileSync(resolve('../packages/gim-primitives/package.json'),'utf8'));
   symlinkSync(resolve('node_modules/typescript'),join(folder,'desktop/node_modules/typescript'),'junction');
   copyFileSync(resolve('package.json'),join(folder,'desktop/package.json'));
-  for(const name of ['check-engineering-boundaries','core-boundaries','package-boundaries','presentation-boundaries','native-contract-boundaries','app-state-boundaries'])
+  for(const name of ['import-edge','check-engineering-boundaries','core-boundaries','package-boundaries','presentation-boundaries','native-contract-boundaries','app-state-boundaries'])
     copyFileSync(resolve('scripts',`${name}.mjs`),join(folder,'desktop/scripts',`${name}.mjs`));
   copyFileSync(resolve('src/app/state.ts'),join(folder,'desktop/src/app/state.ts'));
   files('packages/gim-sdk/src/projection/projection.ts',"export {projectEngineeringComposition} from './composition.js';");
@@ -293,4 +298,11 @@ test('checker reports whitelisted viewer bridge imports that no source uses',()=
   const rejectedLive=run();
   assert.equal(rejectedLive.status,1);
   assert.match(rejectedLive.stderr,/stale entry with no matching import: viewer\/ifcBimLoader\.ts:@desktop\/ifcLodCache\.js/);
+});
+
+test('rejects unknown desktop layers and inline type imports across protected layers',()=>{
+ const {files,run}=fixture();
+ files('desktop/src/newLayer/model.ts','export {};');
+ files('desktop/src/gim/wrong.ts',"export type Forbidden=import('../ui/render.js').Result;");
+ const result=run();assert.equal(result.status,1);assert.match(result.stderr,/unregistered source layer/);assert.match(result.stderr,/forbidden import.*ui/);
 });

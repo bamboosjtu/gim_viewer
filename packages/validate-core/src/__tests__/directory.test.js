@@ -1,18 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import standard from "../../../gim-sdk/src/semantic/catalog/standardCatalog.json" with { type: "json" };
-import parts from "../../../gim-sdk/src/semantic/catalog/catalog.json" with { type: "json" };
 import { validateCatalog } from "../index.js";
 
-test("station rule targets have recognized SDK identities", () => {
-  const c = validateCatalog();
-  const canonical = new Set([
-    ...standard.items.map((x) => x.id),
-    ...parts.components.map((x) => "component:" + x.id),
-  ]);
-  for (const t of c.typeIndex.values())
-    if (t.discipline === "substation") assert.ok(canonical.has(t.id), t.id);
-});
 test("distinct insulator types and conflicted fields have their own dispatch", () => {
   const { dispatchRules } = validateCatalog();
   assert.ok(

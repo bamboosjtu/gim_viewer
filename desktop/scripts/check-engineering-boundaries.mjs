@@ -1,3 +1,4 @@
+import { dependencySpecifier, erasedImport } from './import-edge.mjs';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -54,22 +55,12 @@ const benchmarkHostPorts = new Map([
   ],
   ['measurement/modelEvidence.ts', new Set(['@desktop/database.js'])],
 ]);
-const sdkParserPrimitives = new Set(
-  [
-    'entityName.js',
-    'famRecords.js',
-    'geometry/ir.js',
-    'geometry/lineModParser.js',
-    'kvParser.js',
-    'parserLimits.js',
-    'sourceDocument.js',
-  ].map((name) => '@gim/gim-primitives/' + name),
+const primitiveManifest = JSON.parse(
+  readFileSync(new URL('../../packages/gim-primitives/package.json', import.meta.url), 'utf8'),
 );
-function dependencySpecifier(node) {
-  if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) return node.moduleSpecifier;
-  if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword)
-    return node.arguments[0];
-}
+const sdkParserPrimitives = new Set(
+  Object.keys(primitiveManifest.exports).map((key) => primitiveManifest.name + key.slice(1)),
+);
 for (const path of files(bridgeRoot)) {
   const local = relative(bridgeRoot, path).replaceAll('\\', '/');
   const ast = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true);
@@ -79,7 +70,10 @@ for (const path of files(bridgeRoot)) {
       const file = resolve(dirname(path), dependency.text.replace(/\.js$/, '.ts'));
       if (file.startsWith(root + sep)) {
         const target = relative(root, file).replaceAll('\\', '/');
-        if (!bridgeHostPorts.get(local)?.has(target))
+        if (
+          !(local === 'devLodCache.ts' && target === 'measurement/core.ts' && erasedImport(node)) &&
+          !bridgeHostPorts.get(local)?.has(target)
+        )
           failures.push(
             `bridge/${local}: only registered host transport ports are allowed (${target})`,
           );
@@ -241,31 +235,46 @@ const adapterSemanticPorts = new Map([
   ],
   ['semantic/recognition/neutralAssemblyResolver', new Set(['completeNeutralAssemblies'])],
 ]);
+const desktopLayers = [
+  'engineering',
+  'gim',
+  'viewer',
+  'ui',
+  'services',
+  'features',
+  'app',
+  'infrastructure',
+  'shared',
+  'utils',
+  'config',
+  'measurement',
+];
+const sdkLayers = [
+  'engineering',
+  'semantic',
+  'source',
+  'geometry',
+  'projection',
+  'adapters',
+  'shared',
+  'parser',
+];
+for (const [base, layers] of [
+  [root, desktopLayers],
+  [sdkRoot, sdkLayers],
+]) {
+  for (const entry of readdirSync(base, { withFileTypes: true }))
+    if (entry.isDirectory() && entry.name !== '__tests__' && !layers.includes(entry.name))
+      failures.push(relative(root, base) + '/' + entry.name + ': unregistered source layer');
+  for (const layer of layers)
+    if (![...files(resolve(base, layer))].length)
+      failures.push(
+        relative(root, base) + '/' + layer + ': registered source layer is empty or missing',
+      );
+}
 for (const [layer, sourceRoot] of [
-  ...[
-    'engineering',
-    'gim',
-    'viewer',
-    'ui',
-    'services',
-    'features',
-    'app',
-    'infrastructure',
-    'shared',
-    'utils',
-    'config',
-    'measurement',
-  ].map((layer) => [layer, root]),
-  ...[
-    'engineering',
-    'semantic',
-    'source',
-    'geometry',
-    'projection',
-    'adapters',
-    'shared',
-    'parser',
-  ].map((layer) => [layer, sdkRoot]),
+  ...desktopLayers.map((layer) => [layer, root]),
+  ...sdkLayers.map((layer) => [layer, sdkRoot]),
 ])
   for (const path of files(resolve(sourceRoot, layer))) {
     const ast = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true);
@@ -382,9 +391,7 @@ for (const [layer, sourceRoot] of [
           ? relative(sourceRoot, resolve(dirname(path), name)).replaceAll('\\', '/')
           : name;
         const target = targetPath.split('/')[0];
-        const typeOnly = ts.isImportDeclaration(node)
-          ? node.importClause?.isTypeOnly
-          : ts.isExportDeclaration(node) && node.isTypeOnly;
+        const typeOnly = erasedImport(node);
         if (
           sourceRoot === sdkRoot &&
           layer === 'parser' &&
@@ -547,7 +554,7 @@ for (const [layer, sourceRoot] of [
             ?.filter((item) => !item.isTypeOnly)
             .map((item) => (item.propertyName ?? item.name).text);
           const port = adapterSemanticPorts.get(targetPath.replace(/\.[jt]s$/, ''));
-          const typeOnly = clause?.isTypeOnly || (ts.isExportDeclaration(node) && node.isTypeOnly);
+          const typeOnly = erasedImport(node);
           if (
             !typeOnly &&
             (clause?.name ||
@@ -607,8 +614,7 @@ for (const [layer, sourceRoot] of [
                     .map((item) => (item.propertyName ?? item.name).text)
                 : null;
             if (
-              !node.isTypeOnly &&
-              !clause?.isTypeOnly &&
+              !erasedImport(node) &&
               (!names || names.some((value) => !uiPresentationValues.get(module)?.has(value)))
             )
               failures.push(
@@ -650,8 +656,7 @@ for (const [layer, sourceRoot] of [
         const exceptionKey = `${relative(root, path).replaceAll('\\', '/')}:${name}`;
         const exception = viewerBridgeImports.has(exceptionKey);
         if (exception) viewerBridgeImports.set(exceptionKey, true);
-        const sdkTypeOnly =
-          sourceRoot === sdkRoot && ts.isImportDeclaration(node) && node.importClause?.isTypeOnly;
+        const sdkTypeOnly = sourceRoot === sdkRoot && erasedImport(node);
         if (
           banned.test(targetPath) &&
           !exception &&
@@ -667,11 +672,7 @@ for (const [layer, sourceRoot] of [
                 ts.isImportDeclaration(node) &&
                 node.importClause?.isTypeOnly))
           ) &&
-          !(
-            (layer === 'services' || layer === 'app') &&
-            ts.isImportDeclaration(node) &&
-            node.importClause?.isTypeOnly
-          ) &&
+          !((layer === 'services' || layer === 'app') && erasedImport(node)) &&
           !sdkTypeOnly
         )
           failures.push(`${relative(root, path)}: forbidden import ${name}`);

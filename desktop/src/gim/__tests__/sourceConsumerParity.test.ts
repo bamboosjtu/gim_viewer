@@ -1,9 +1,9 @@
 import {describe,it,expect,vi} from 'vitest';
-import {buildCbmTree} from '../../../../../desktop/src/gim/cbmParser.js';
-import {extractEngineeringSourceGraph} from '../sourceGraph.js';
-import {SourceDocuments} from '../sourceDocuments.js';
-import {extractPhysicalOccurrences} from '../../geometry/physicalOccurrences.js';
-import {createEntryIndex} from '../entryResolver.js';
+import {buildCbmTree} from '../cbmParser.js';
+import {extractEngineeringSourceGraph} from '@gim/gim-sdk/source';
+import {SourceDocuments} from '@gim/gim-sdk/source';
+import {extractPhysicalOccurrences} from '@gim/gim-sdk/geometry';
+import {createEntryIndex} from '@gim/gim-sdk/source';
 
 describe('source spelling shared by navigation, semantics and physical placement',()=>{
   it('does not flag block-local matrices as conflicting scalars at a DEV-only entry',async()=>{

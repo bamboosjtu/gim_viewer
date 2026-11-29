@@ -7,7 +7,7 @@ on:
       - 'packages/**'
       - 'crates/**'
       - 'contracts/**'
-      - 'scripts/with-workspace-temp.mjs'
+      - 'scripts/**'
       - '.gitignore'
       - '.gitattributes'
       - '.github/workflows/android-ci.yml'
@@ -17,7 +17,7 @@ on:
       - 'packages/**'
       - 'crates/**'
       - 'contracts/**'
-      - 'scripts/with-workspace-temp.mjs'
+      - 'scripts/**'
       - '.gitignore'
       - '.gitattributes'
       - '.github/workflows/android-ci.yml'
@@ -100,30 +100,31 @@ jobs:
         working-directory: packages/powerline-core
         run: npm ci
 
+      - name: Check Android and package boundaries
+        run: node ../scripts/check-workspace-boundaries.mjs
+
       - name: Run frontend unit tests
         run: npm test
 
       - name: Build frontend
         run: npm run build
 
-      # The rest is intentionally manual-only: normal push/PR runs never
-      # install the native Android toolchain and never use signing secrets.
       - name: Set up Java
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name != 'push'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Android SDK
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name != 'push'
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
         with:
           # Google removed the legacy 'tools' SDK package requested by v3.
           packages: 'platform-tools'
 
       - name: Install Android SDK, Build Tools and NDK
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name != 'push'
         run: |
           set -euo pipefail
           sdkmanager --install \
@@ -136,11 +137,18 @@ jobs:
           test -f "$ANDROID_HOME/ndk/28.2.13676358/source.properties"
 
       - name: Set up Rust Android target
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name != 'push'
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: stable
           targets: aarch64-linux-android
+
+      - name: Check Android ARM64 and run native contracts on PRs
+        if: github.event_name == 'pull_request'
+        run: |
+          chmod +x src-tauri/gen/android/gradlew
+          npm run tauri -- android build --debug --target aarch64 --apk
+          src-tauri/gen/android/gradlew -p src-tauri/gen/android :tauri-plugin-gim-import:testDebugUnitTest
 
       - name: Build ARM64 release APK
         if: github.event_name == 'workflow_dispatch'

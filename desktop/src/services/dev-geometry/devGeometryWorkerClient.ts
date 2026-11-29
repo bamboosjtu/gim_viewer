@@ -1179,6 +1179,7 @@ export class DevGeometryPreprocessor {
       return;
     if (!isDevGeometryWorkerCompletion(data)) throw new Error('Invalid DEV worker result');
     const failed = data.error !== undefined;
+    if (!failed) this.replacements = 0;
     task.observation?.end(failed ? 'failed' : 'completed');
     owner.finished = true;
     this.active.delete(worker);

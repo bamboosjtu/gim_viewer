@@ -7,7 +7,7 @@
 - 平台基线：minSdk 29、targetSdk 36。
 - 构建方法：[App README](../../app/README.md)。
 - 验收条件：[验证](../validation.md#移动端验证)。
-- 未关闭缺陷：[问题与限制](../open-issues.md)；移动端遗留项见[移动端验收与遗留问题](../open-issues.md#移动端验收与遗留问题)。
+- 未关闭缺陷：[问题与限制](../open-issues.md)；移动端遗留项见[移动端验收与遗留问题](../open-issues.md#移动端验收与遗留问题本阶段范围外)。
 
 ## 目录
 
@@ -157,12 +157,12 @@ filesDir/projects/<sha256>/
 - 浏览器、Windows 原生测试和 Android 模拟器时间不能证明 X Fold5 冷/暖达标。
 - 模拟器分阶段冷/暖记录用于定位瓶颈；当前没有 X Fold5 多次运行、完整响应监测和内存验收结果。
 - Release APK 使用内部测试证书签名，不等于正式发布签名。
-- 具体测试方法见[验证](../validation.md#移动端验证)，剩余设备与错误路径见[问题与限制](../open-issues.md#移动端验收与遗留问题)。
+- 具体测试方法见[验证](../validation.md#移动端验证)，剩余设备与错误路径见[问题与限制](../open-issues.md#移动端验收与遗留问题本阶段范围外)。
 
 ## 相关文档
 
 - [验证](../validation.md)：移动端门禁、证据边界与记录规则。
-- [问题与限制](../open-issues.md#移动端验收与遗留问题)：移动端未完成验收项与已接受限制。
+- [问题与限制](../open-issues.md#移动端验收与遗留问题本阶段范围外)：移动端未完成验收项与已接受限制。
 - [线路与移动端](../architecture/line-mobile.md)：线路运行时、共享 core 与 Android 边界。
 - [App README](../../app/README.md)：开发、构建、签名与存储说明。
 - [缓存域](../architecture/caches.md)：缓存版本、失效与恢复规则。

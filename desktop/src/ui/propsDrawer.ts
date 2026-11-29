@@ -1,3 +1,4 @@
+import type { InspectorBuckets } from '../services/presentation/inspectorMarkup.js';
 import {
   readInspectorIfcProperties,
   type InspectorIfcProperties,
@@ -208,12 +209,6 @@ export function setupPropsDrawer(ctx: ViewerContext): () => void {
 }
 
 /** 检查器四页签内容桶 */
-export interface InspectorBuckets {
-  overview: string;
-  params: string;
-  relations: string;
-  source: string;
-}
 
 /**
  * 渲染四页签结构到检查器 body（共性 ObjectInspector 契约）。

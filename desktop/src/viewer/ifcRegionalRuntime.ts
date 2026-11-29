@@ -1,13 +1,8 @@
+import type { InspectorIfcProperties as RegionalProperties } from '../shared/inspectorIfcProperties.js';
 import { WorkerRequests } from '../shared/workerRequests.js';
 import { ifcProductAddress } from '../gim/geometry/ifcObject.js';
 import { logger } from '../utils/logger.js';
 import type { IfcVisibilityModel } from './ifcModelVisibility.js';
-interface RegionalProperties {
-  attributes: Record<string, unknown>;
-  propertySets: readonly unknown[];
-  typeProperties?: readonly unknown[];
-  materials?: readonly unknown[];
-}
 interface WorkerReplies {
   open: unknown;
   'patrol-catalog': import('./patrol/ifcNavigationSource.js').IfcNavigationCatalog;

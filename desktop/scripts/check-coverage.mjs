@@ -12,6 +12,7 @@ const desktop = fileURLToPath(new URL('..', import.meta.url)),
 const env = { ...process.env, TEMP: temp, TMP: temp, TMPDIR: temp };
 const domainThreshold = { statements: 90, lines: 90, functions: 90, branches: 80 };
 const mergedThresholds = {
+  parser: { statements: 80, lines: 80, functions: 75, branches: 65 },
   semantic: { statements: 95, lines: 95, functions: 95, branches: 90 },
   source: domainThreshold,
   geometry: domainThreshold,

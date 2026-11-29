@@ -65,7 +65,7 @@ interface ParseResult<T> {
 保留在各自所有者，后续按“纯函数先迁移”的顺序处理：
 
 - `desktop/src/gim/cbmParser.ts` 的 `buildCbmTree()` 仍是来源树构建器；CBM 词法/原始字段已由 `parser/cbm.ts` 提供。
-- `desktop/src/gim/ifcSpatialParser.ts` 的 STEP 字符扫描已由 `parser/ifcStep.ts` 提供；`parseIfcModel` 的空间语义和索引不迁入 Parser。
+- `desktop/src/gim/ifcModelScan.ts` 的 STEP 字符扫描已由 `parser/ifcStep.ts` 提供；`parseIfcModel` 的空间语义和索引不迁入 Parser。
 - STD/SLD 的 XML 适配器已完成：宿主只负责 DOMParser 和节点适配，语法/净化在 Parser。
 - IFC 的 STEP 词法已下沉；IFC 几何/语义的 web-ifc 适配属于宿主/adapters，不在 Parser 内直接绑定 WASM。
 

@@ -37,7 +37,7 @@ rustup target add aarch64-linux-android x86_64-linux-android
 
 已有 `src-tauri/gen/android/` 工程可直接构建，不需要重复 init。若重新生成，需保留 SDK、
 Gradle 版本、备份禁用和数据提取规则等项目配置。调试 APK 用于安装验证；正式签名和发布
-需完成 [未决验收](../docs/open-issues.md#移动端验收与遗留问题)。
+需完成 [未决验收](../docs/open-issues.md#移动端验收与遗留问题本阶段范围外)。
 Release 开启 R8，并加载 Android 默认优化规则及项目的 Jackson 枚举反射保留规则；
 不能仅凭 Debug 启动成功认定 Release 可用。发布 APK 需用正式 keystore 签名。
 本地内部测试包使用 Android 调试证书签署优化 Release，供安装验收，不作为正式发布签名。

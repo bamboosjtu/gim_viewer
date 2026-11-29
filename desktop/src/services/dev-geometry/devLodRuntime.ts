@@ -151,6 +151,8 @@ function partialOnlyFromEmptySources(d: DevGlbSerializationDiagnostics): boolean
   );
 }
 
+type CatalogSeeds = Awaited<ReturnType<typeof getSourceGeometryOccurrences>>;
+
 /** Session owner for catalog, templates and camera-driven occurrence representations. */
 export class DevLodRuntime {
   private catalogLookupReady = false;
@@ -661,7 +663,51 @@ export class DevLodRuntime {
     this.diagnostics.workerCount = this.worker.workerCount;
     this.worker.onActivity = () => this.requestReady();
     this.unsubscribeCamera = cameraPoseHub(this.ctx).subscribe(this.cameraSchedule);
-    const byDev = new Map<string, typeof seeds>();
+    const catalogEntries = this.indexOccurrences(seeds);
+    const catalogWriteAdmissions = new Map<string, Promise<void>>();
+    this.prefetchCatalog(catalogEntries);
+    const CATALOG_CONCURRENCY = Math.max(32, this.worker.workerCount * 8);
+    // Stream catalog bounds: a single slow DEV must not block the next batch.
+    // This was the substation02 1395/3326 stall: Promise.all(batch of 8) waited
+    // for one pathological bounds task while the other workers had no new rows.
+    let nextCatalog = 0;
+    const consumeCatalog = async (): Promise<void> => {
+      while (this.current()) {
+        const index = nextCatalog++;
+        if (index >= catalogEntries.length) return;
+        const [dev, instances] = catalogEntries[index];
+        let bounds: DevSourceBounds;
+        try {
+          bounds = await this.resolveCatalog(dev, catalogWriteAdmissions);
+        } catch (error) {
+          if (!this.current() && (error as Error)?.name === 'AbortError') return;
+          throw error;
+        }
+        if (!this.current()) return;
+        this.applyCatalog(dev, instances, bounds);
+        this.schedule();
+        // Rows are available before backpressure. A fixed number of catalog
+        // producers retain their small metadata until writer admission.
+        await catalogWriteAdmissions.get(dev);
+        catalogWriteAdmissions.delete(dev);
+      }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(CATALOG_CONCURRENCY, catalogEntries.length) }, () =>
+        consumeCatalog(),
+      ),
+    );
+    if (!this.current()) return;
+    this.catalogLookupReady = true;
+    this.diagnostics.catalogReady = true;
+    this.finishCatalog();
+    await projectPresentation().refreshDeviceBounds(this.state, () => this.current());
+    if (!this.current()) return;
+    perfMark('DEV directory ready', { ...this.diagnostics, fingerprints: undefined }, this.perf);
+    this.update();
+  }
+  private indexOccurrences(seeds: CatalogSeeds) {
+    const byDev = new Map<string, CatalogSeeds>();
     for (const seed of seeds) {
       if (/道路|地坪|场坪|楼板|踏步|台阶|楼梯|平台|坡道|路面/.test(seed.name))
         this.patrolGround.add(seed.id);
@@ -697,129 +743,130 @@ export class DevLodRuntime {
     const catalogEntries = [...byDev];
     // Main transformers / GIS / arresters are the visual anchors of a station;
     // their catalog bounds must not be left behind hundreds of small rows.
-    const importantDev = (instances: typeof seeds): number =>
+    const importantDev = (instances: CatalogSeeds): number =>
       instances.some((seed) => /主变|变压器|HGIS|GIS|避雷器|出线|母线/.test(seed.name ?? ''))
         ? 0
         : 1;
     catalogEntries.sort(
       (a, b) => importantDev(a[1]) - importantDev(b[1]) || b[1].length - a[1].length,
     );
-    const catalogWriteAdmissions = new Map<string, Promise<void>>();
-    const resolveCatalog = async (dev: string): Promise<DevSourceBounds> => {
-      const catalogRead = await this.catalogHint(dev);
-      if (!this.current())
-        throw new DOMException('DEV directory left the current view', 'AbortError');
-      let bounds = catalogRead.status === 'hit' ? (catalogRead.value ?? null) : null;
-      const validBounds =
-        bounds &&
-        bounds.devPath === dev &&
-        ['conservative', 'unknown', 'empty'].includes(bounds.boundsQuality) &&
-        (!bounds.sourceBounds ||
-          (bounds.sourceBounds.length === 6 &&
-            bounds.sourceBounds.every(Number.isFinite) &&
-            bounds.sourceBounds.slice(0, 3).every((v, i) => v <= bounds!.sourceBounds![i + 3])));
-      if (validBounds) {
-        this.catalogMissPaths.delete(dev);
-        this.diagnostics.catalogHits++;
-        this.diagnostics.cacheHits++;
-      } else {
-        this.catalogMissPaths.add(dev);
-        if (catalogRead.status === 'invalid') {
-          this.diagnostics.cacheInvalidCount++;
-          this.diagnostics.errors.push(`目录缓存无效 ${dev}: ${catalogRead.error ?? ''}`);
-          await deleteDevArtifact('catalog', this.catalogKey(dev), this.session);
-        } else if (catalogRead.status === 'read-error') {
-          this.diagnostics.cacheReadErrorCount++;
-          this.diagnostics.errors.push(`目录缓存读取失败 ${dev}: ${catalogRead.error ?? ''}`);
-        }
-        if (this.diagnostics.errors.length > 32) this.diagnostics.errors.shift();
-        try {
-          // Bounds traverse the same DEV/PHM/MOD sources as compilation.
-          // Feed both consumers one batched reachable workset on real misses.
-          await this.prepareMissingTemplateSources(dev);
-          if (!this.current())
-            throw new DOMException('DEV directory left the current view', 'AbortError');
-          bounds = await this.worker.bounds(dev);
-        } catch (error) {
-          if (!this.current())
-            throw new DOMException('DEV directory left the current view', 'AbortError');
-          bounds = {
-            devPath: dev,
-            sourceBounds: null,
-            boundsQuality: 'unknown',
-            primitiveCounts: {},
-            unsupportedTypes: [],
-            diagnostic: String(error),
-          };
-          this.diagnostics.errors.push(`目录 ${dev}: ${String(error)}`);
-          if (this.diagnostics.errors.length > 32) this.diagnostics.errors.shift();
-        }
+    return catalogEntries;
+  }
+  private async resolveCatalog(
+    dev: string,
+    catalogWriteAdmissions: Map<string, Promise<void>>,
+  ): Promise<DevSourceBounds> {
+    const catalogRead = await this.catalogHint(dev);
+    if (!this.current())
+      throw new DOMException('DEV directory left the current view', 'AbortError');
+    let bounds = catalogRead.status === 'hit' ? (catalogRead.value ?? null) : null;
+    const validBounds =
+      bounds &&
+      bounds.devPath === dev &&
+      ['conservative', 'unknown', 'empty'].includes(bounds.boundsQuality) &&
+      (!bounds.sourceBounds ||
+        (bounds.sourceBounds.length === 6 &&
+          bounds.sourceBounds.every(Number.isFinite) &&
+          bounds.sourceBounds.slice(0, 3).every((v, i) => v <= bounds!.sourceBounds![i + 3])));
+    if (validBounds) {
+      this.catalogMissPaths.delete(dev);
+      this.diagnostics.catalogHits++;
+      this.diagnostics.cacheHits++;
+    } else {
+      this.catalogMissPaths.add(dev);
+      if (catalogRead.status === 'invalid') {
+        this.diagnostics.cacheInvalidCount++;
+        this.diagnostics.errors.push(`目录缓存无效 ${dev}: ${catalogRead.error ?? ''}`);
+        await deleteDevArtifact('catalog', this.catalogKey(dev), this.session);
+      } else if (catalogRead.status === 'read-error') {
+        this.diagnostics.cacheReadErrorCount++;
+        this.diagnostics.errors.push(`目录缓存读取失败 ${dev}: ${catalogRead.error ?? ''}`);
+      }
+      if (this.diagnostics.errors.length > 32) this.diagnostics.errors.shift();
+      try {
+        // Bounds traverse the same DEV/PHM/MOD sources as compilation.
+        // Feed both consumers one batched reachable workset on real misses.
+        await this.prepareMissingTemplateSources(dev);
         if (!this.current())
           throw new DOMException('DEV directory left the current view', 'AbortError');
-        if (bounds && !bounds.diagnostic && this.session.sourceSha256) {
-          catalogWriteAdmissions.set(
-            dev,
-            this.persistArtifact('catalog', this.catalogKey(dev), bounds, undefined, dev),
-          );
-        }
-      }
-      return (
-        bounds ?? {
+        bounds = await this.worker.bounds(dev);
+      } catch (error) {
+        if (!this.current())
+          throw new DOMException('DEV directory left the current view', 'AbortError');
+        bounds = {
           devPath: dev,
           sourceBounds: null,
           boundsQuality: 'unknown',
           primitiveCounts: {},
           unsupportedTypes: [],
-          diagnostic: 'missing-catalog-bounds',
-        }
-      );
-    };
-    const applyCatalog = (dev: string, instances: typeof seeds, bounds: DevSourceBounds): void => {
-      this.catalogLookupReady = true;
-      this.diagnostics.absoluteConeCount += bounds.absoluteConeCount ?? 0;
-      const emptySource = !bounds.diagnostic && bounds.boundsQuality === 'empty';
-      for (const seed of instances) {
-        const matrix = seed.placementMatrix;
-        const entry: DevSpatialOccurrence = {
-          ...bounds,
-          instanceKey: `dev:${dev}#${seed.id}`,
-          rootOccurrence: seed.id,
-          placementMatrix: matrix,
-          templateStatus: 'unrequested',
+          diagnostic: String(error),
         };
-        const box =
-          bounds.boundsQuality === 'conservative' && bounds.sourceBounds
-            ? boxTuple(bounds.sourceBounds).applyMatrix4(
-                (this.anchor?.clone() ?? new THREE.Matrix4()).multiply(
-                  createSourcePlacementMatrix(matrix),
-                ),
-              )
-            : null;
-        const row = this.rows.get(seed.id)!;
-        row.entry = { ...entry, templateStatus: emptySource ? 'empty' : row.entry.templateStatus };
-        row.box = box;
-        row.catalogResolved = true;
-        this.viewIndex.set(seed.id, box);
-        this.updateReadiness(row);
-        if (emptySource) this.diagnostics.emptyOccurrences++;
-        if (bounds.boundsQuality === 'unknown') {
-          this.diagnostics.unknownBounds++;
-          this.state.deviceUnknownBounds.add(seed.id);
-        }
+        this.diagnostics.errors.push(`目录 ${dev}: ${String(error)}`);
+        if (this.diagnostics.errors.length > 32) this.diagnostics.errors.shift();
       }
-      if (emptySource) {
-        this.wanted.delete(this.key(dev, 0));
-        this.worker?.cancelQueued(this.wanted);
+      if (!this.current())
+        throw new DOMException('DEV directory left the current view', 'AbortError');
+      if (bounds && !bounds.diagnostic && this.session.sourceSha256) {
+        catalogWriteAdmissions.set(
+          dev,
+          this.persistArtifact('catalog', this.catalogKey(dev), bounds, undefined, dev),
+        );
       }
-      this.diagnostics.directoryCompleted += instances.length;
-      this.requestReady();
-      if (instances.some((seed) => seed.id === this.selected))
-        void this.select(this.selected).catch((error) => logger.warn('[DEV selected]', error));
-    };
-    const CATALOG_CONCURRENCY = Math.max(32, this.worker.workerCount * 8);
-    // Warm start: one bounded native batch per 64 DEV instead of one IPC per
-    // DEV. This removes the 285-round-trip catalog startup from the critical
-    // path; cold start benefits from the same batched lookup (misses cheap).
+    }
+    return (
+      bounds ?? {
+        devPath: dev,
+        sourceBounds: null,
+        boundsQuality: 'unknown',
+        primitiveCounts: {},
+        unsupportedTypes: [],
+        diagnostic: 'missing-catalog-bounds',
+      }
+    );
+  }
+  private applyCatalog(dev: string, instances: CatalogSeeds, bounds: DevSourceBounds): void {
+    this.catalogLookupReady = true;
+    this.diagnostics.absoluteConeCount += bounds.absoluteConeCount ?? 0;
+    const emptySource = !bounds.diagnostic && bounds.boundsQuality === 'empty';
+    for (const seed of instances) {
+      const matrix = seed.placementMatrix;
+      const entry: DevSpatialOccurrence = {
+        ...bounds,
+        instanceKey: `dev:${dev}#${seed.id}`,
+        rootOccurrence: seed.id,
+        placementMatrix: matrix,
+        templateStatus: 'unrequested',
+      };
+      const box =
+        bounds.boundsQuality === 'conservative' && bounds.sourceBounds
+          ? boxTuple(bounds.sourceBounds).applyMatrix4(
+              (this.anchor?.clone() ?? new THREE.Matrix4()).multiply(
+                createSourcePlacementMatrix(matrix),
+              ),
+            )
+          : null;
+      const row = this.rows.get(seed.id)!;
+      row.entry = { ...entry, templateStatus: emptySource ? 'empty' : row.entry.templateStatus };
+      row.box = box;
+      row.catalogResolved = true;
+      this.viewIndex.set(seed.id, box);
+      this.updateReadiness(row);
+      if (emptySource) this.diagnostics.emptyOccurrences++;
+      if (bounds.boundsQuality === 'unknown') {
+        this.diagnostics.unknownBounds++;
+        this.state.deviceUnknownBounds.add(seed.id);
+      }
+    }
+    if (emptySource) {
+      this.wanted.delete(this.key(dev, 0));
+      this.worker?.cancelQueued(this.wanted);
+    }
+    this.diagnostics.directoryCompleted += instances.length;
+    this.requestReady();
+    if (instances.some((seed) => seed.id === this.selected))
+      void this.select(this.selected).catch((error) => logger.warn('[DEV selected]', error));
+  }
+  private prefetchCatalog(catalogEntries: [string, CatalogSeeds][]): void {
     let catalogReadTail = Promise.resolve();
     for (let start = 0; start < catalogEntries.length; start += 64) {
       const devs = catalogEntries
@@ -870,44 +917,6 @@ export class DevLodRuntime {
         );
       }
     }
-    // Stream catalog bounds: a single slow DEV must not block the next batch.
-    // This was the substation02 1395/3326 stall: Promise.all(batch of 8) waited
-    // for one pathological bounds task while the other workers had no new rows.
-    let nextCatalog = 0;
-    const consumeCatalog = async (): Promise<void> => {
-      while (this.current()) {
-        const index = nextCatalog++;
-        if (index >= catalogEntries.length) return;
-        const [dev, instances] = catalogEntries[index];
-        let bounds: DevSourceBounds;
-        try {
-          bounds = await resolveCatalog(dev);
-        } catch (error) {
-          if (!this.current() && (error as Error)?.name === 'AbortError') return;
-          throw error;
-        }
-        if (!this.current()) return;
-        applyCatalog(dev, instances, bounds);
-        this.schedule();
-        // Rows are available before backpressure. A fixed number of catalog
-        // producers retain their small metadata until writer admission.
-        await catalogWriteAdmissions.get(dev);
-        catalogWriteAdmissions.delete(dev);
-      }
-    };
-    await Promise.all(
-      Array.from({ length: Math.min(CATALOG_CONCURRENCY, catalogEntries.length) }, () =>
-        consumeCatalog(),
-      ),
-    );
-    if (!this.current()) return;
-    this.catalogLookupReady = true;
-    this.diagnostics.catalogReady = true;
-    this.finishCatalog();
-    await projectPresentation().refreshDeviceBounds(this.state, () => this.current());
-    if (!this.current()) return;
-    perfMark('DEV directory ready', { ...this.diagnostics, fingerprints: undefined }, this.perf);
-    this.update();
   }
   belongsTo(session: ProjectLoadSession): boolean {
     return (

@@ -464,11 +464,13 @@ it('a crashed worker fails its task, preserves the healthy worker and bounds poo
     expect(healthy.terminate).not.toHaveBeenCalled();expect(client.workerCount).toBe(2);
     const replacement=ControlledWorker.instances[2];replacement.complete();healthy.complete();await Promise.all([b,c]);
     client.acknowledge('b');client.acknowledge('c');
-    // Only one replacement is permitted; repeated idle crashes exhaust the pool.
+    // Completed work restores one repair attempt. Consecutive crashes without progress exhaust it.
     replacement.onerror!({message:'crash again'});
-    healthy.onerror!({message:'pool unavailable'});expect(client.workerCount).toBe(0);
+    expect(client.workerCount).toBe(2);
+    healthy.onerror!({message:'pool unavailable'});expect(client.workerCount).toBe(1);
+    ControlledWorker.instances[3].onerror!({message:'pool unavailable'});expect(client.workerCount).toBe(0);
     await expect(client.compile('d',0,'d',1)).rejects.toThrow('pool unavailable');
-    expect(ControlledWorker.instances).toHaveLength(3);
+    expect(ControlledWorker.instances).toHaveLength(4);
   }finally{client.cancel();}
 });
 

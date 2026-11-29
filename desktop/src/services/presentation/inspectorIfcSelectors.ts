@@ -1,3 +1,4 @@
+import type { InspectorIfcProperties } from '../../shared/inspectorIfcProperties.js';
 import type { AppState } from '../../app/state.js';
 import type { CbmNode, IfcEntry } from '../../gim/types.js';
 import type { RegionalObject } from '../../viewer/ifcRegionalData.js';
@@ -13,13 +14,7 @@ export type IfcRefinementRuntime = {
   releaseFine(expressId: number): void;
 };
 
-export interface InspectorIfcProperties {
-  attributes: Record<string, unknown>;
-  propertySets: readonly unknown[];
-  typeProperties?: readonly unknown[];
-  materials?: readonly unknown[];
-}
-
+export type { InspectorIfcProperties } from '../../shared/inspectorIfcProperties.js';
 export async function readInspectorIfcProperties(
   runtime: Pick<IfcRegionalRuntime, 'properties'>,
   expressId: number,

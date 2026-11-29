@@ -3,6 +3,20 @@ import { fileURLToPath } from 'node:url';
 
 // The same bounded adoption scope drives Prettier and type-checked ESLint.
 export const architectureModules = [
+  '../scripts/check-workspace-boundaries.mjs',
+  'scripts/import-edge.mjs',
+  'scripts/check-engineering-catalog.mjs',
+  'scripts/core-boundaries.mjs',
+  'scripts/check-function-size.mjs',
+  'src/shared/inspectorIfcProperties.ts',
+  '../packages/gim-sdk/src/semantic/catalog/systemPurpose.ts',
+  'src/gim/ifcSpatialTypes.ts',
+  'src/gim/ifcModelScan.ts',
+  'src/gim/ifcStepValues.ts',
+  'src/gim/ifcPlacement.ts',
+  'src/gim/spatialAssetIndex.ts',
+  'src/gim/ifcSpatialKeys.ts',
+
   '../scripts/with-workspace-temp.mjs',
   '../packages/validate-cli/src/readers/declarations.js',
   '../packages/validate-cli/src/adapters/familyEvidence.js',

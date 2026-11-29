@@ -19,6 +19,40 @@ const files = execFileSync(
   .split("\0")
   .filter(Boolean);
 const errors = [];
+const anchors = new Map();
+function headings(file) {
+  if (anchors.has(file)) return anchors.get(file);
+  const ids = new Set(),
+    counts = new Map();
+  let fence;
+  for (const raw of readFileSync(file, "utf8").split(/\r?\n/)) {
+    const marker = /^\s*(`{3,}|~{3,})/.exec(raw)?.[1];
+    if (marker) {
+      if (!fence) fence = marker;
+      else if (marker[0] === fence[0] && marker.length >= fence.length)
+        fence = undefined;
+      continue;
+    }
+    if (fence) continue;
+    const heading = /^#{1,6}\s+(.+?)\s*#*\s*$/.exec(raw)?.[1];
+    if (heading) {
+      const slug = heading
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N} _-]/gu, "")
+        .replace(/ /g, "-");
+      let n = counts.get(slug) ?? 0,
+        id = n ? slug + "-" + n : slug;
+      while (ids.has(id)) id = slug + "-" + ++n;
+      counts.set(slug, n + 1);
+      ids.add(id);
+    }
+    for (const m of raw.matchAll(/<(?:a|span)\s+(?:id|name)=["']([^"']+)["']/g))
+      ids.add(m[1]);
+  }
+  anchors.set(file, ids);
+  return ids;
+}
 for (const file of files) {
   const lines = readFileSync(file, "utf8").split(/\r?\n/);
   let fence;
@@ -35,10 +69,21 @@ for (const file of files) {
     for (const match of line.matchAll(
       /\[[^\]]*\]\((?:<([^>]+)>|([^\s)]+))(?:\s+"[^"]*")?\)/g,
     )) {
-      const ref = (match[1] ?? match[2]).split("#")[0];
-      if (!ref || /^(?:[a-z]+:|\/\/)/i.test(ref)) continue;
-      if (!existsSync(resolve(dirname(file), decodeURIComponent(ref))))
-        errors.push(`${file}:${i + 1} missing ${ref}`);
+      const [ref, anchor] = (match[1] ?? match[2]).split("#");
+      if (/^(?:[a-z]+:|\/\/)/i.test(ref)) continue;
+      const target = ref
+        ? resolve(dirname(file), decodeURIComponent(ref))
+        : resolve(file);
+      if (!existsSync(target))
+        errors.push(file + ":" + (i + 1) + " missing " + ref);
+      else if (
+        anchor &&
+        target.endsWith(".md") &&
+        !headings(target).has(decodeURIComponent(anchor))
+      )
+        errors.push(
+          file + ":" + (i + 1) + " missing anchor " + ref + "#" + anchor,
+        );
     }
     if (
       line.startsWith("|") &&

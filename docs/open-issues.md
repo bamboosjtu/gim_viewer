@@ -21,7 +21,7 @@
 
 - [Open defects](#open-defects)
 - [已明确口径（不作为独立待办）](#已明确口径不作为独立待办)
-- [Known / accepted limitations](#known-accepted-limitations)
+- [Known / accepted limitations](#known--accepted-limitations)
 - [移动端验收与遗留问题（本阶段范围外）](#移动端验收与遗留问题本阶段范围外)
 - [维护规则](#维护规则)
 - [相关文档](#相关文档)

@@ -6,6 +6,7 @@ on:
       - 'desktop/**'
       - 'app/**'
       - 'packages/**'
+      - 'tools/gim_element/*.json'
       - 'crates/**'
       - 'contracts/**'
       - 'scripts/with-workspace-temp.mjs'
@@ -25,6 +26,7 @@ on:
       - 'desktop/**'
       - 'app/**'
       - 'packages/**'
+      - 'tools/gim_element/*.json'
       - 'crates/**'
       - 'contracts/**'
       - 'scripts/with-workspace-temp.mjs'
@@ -184,6 +186,9 @@ jobs:
       - name: Check browser Worker, IndexedDB and patrol UI contracts
         run: npm run test:engineering:worker -- "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" 14357 patrol
 
+      - name: Report changed function complexity
+        run: npm run check:complexity
+
       - name: Check frontend types
         run: npm run check:types
 
@@ -226,9 +231,19 @@ jobs:
           cargo test --manifest-path ../crates/gim-native-core/Cargo.toml --locked
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo test --manifest-path ../app/src-tauri/Cargo.toml --lib --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --manifest-path ../app/src-tauri/Cargo.toml -p tauri-plugin-gim-import --locked
 
       - name: Run frontend unit tests with pure-layer coverage gates
         run: npm run test:coverage
+
+      - name: Upload coverage summaries
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage
+          path: output/coverage/**/coverage-summary.json
+          if-no-files-found: warn
 
       - name: Run SQLite integration tests
         run: npm run test:sqlite

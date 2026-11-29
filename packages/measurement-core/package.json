@@ -8,10 +8,6 @@
     "./source": "./src/index.ts"
   },
   "files": [
-    "dist",
     "src"
-  ],
-  "scripts": {
-    "build": "node ../../desktop/node_modules/typescript/bin/tsc -p tsconfig.json"
-  }
+  ]
 }

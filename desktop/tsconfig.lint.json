@@ -4,6 +4,7 @@
   "include": [
     "scripts",
     "../app/scripts",
+    "../scripts/*.mjs",
     "../.github/scripts",
     "../contracts",
     "../packages/gim-sdk/scripts",
