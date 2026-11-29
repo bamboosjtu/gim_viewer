@@ -10,6 +10,7 @@ import unicodedata
 
 from openpyxl import load_workbook
 from attribute_obligations import deferred_proof
+from station_attributes import station_binding
 from verify_sources import Standard
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -115,7 +116,7 @@ def line_section(entity_type, row):
     return ("instance", "地物属性")
 
 
-def classify(entry, row, evidence, known_station, line_standard, components):
+def classify(entry, row, evidence, known_station, line_standard, components, station_standard):
     type_id = entry["attribute"]["splitKey"]
     station = entry["discipline"] == "substation"
     item, machine = str(row[2] or ""), str(row[3] or "")
@@ -128,25 +129,29 @@ def classify(entry, row, evidence, known_station, line_standard, components):
     description = str(row[5] or "")
     detail = description.partition("说明：")[2]
     parent_type = None
-    door = (type_id == "construction:door" and table == "D.18"
-            and item.startswith("门／") and evidence["sourceMatch"] == "field-located")
-    conditions = ["buildingContext"] if door else []
+    binding = station_binding(type_id, table, item, str(row[8] or "")) if station else None
+    conditions = []
+    bound_section = None
+    if binding:
+        item, bound_section, conditions = binding
     if type_id in FOUNDATION_TYPES and table == "B.49" and machine in FOUNDATION_CONDITIONS:
         conditions = [FOUNDATION_CONDITIONS[machine]]
-    if door:
-        item = item.split("／", 1)[1]
     if station and type_id in known_station and str(row[8] or "").startswith("部件技术属性"):
         heading, separator, field = item.partition("／")
         part_type = components.get(compact(heading))
         if separator and part_type and type_id.startswith("equipment:"):
             parent_type, type_id, item = type_id, part_type, field.strip()
-    if (not item or any(x in item for x in ("／", "/", "…", "~", "～")) or
-            (not conditions and SPECIAL.search(detail + str(row[8] or "") + str(row[9] or "")))):
+    literal_slash = (station and (item == "通用/标准设备编号" or re.search(r"(?:8/20|30/60)us", item, re.I)) and
+                     any(compact(item) in compact(text) for page, text in station_standard.tables[table]
+                         if page in evidence["pdfPages"]))
+    if (not item or (not literal_slash and any(x in item for x in ("／", "/", "…", "~", "～"))) or
+            (not binding and not conditions and SPECIAL.search(detail + str(row[8] or "") + str(row[9] or "")))):
         return None, "需要对象条件、组合字段或独立来源"
     if station:
-        section = "部件技术属性" if parent_type else "技术属性" if door else station_section(row, type_id, table)
+        section = "部件技术属性" if parent_type else bound_section or station_section(row, type_id, table)
         if ((type_id not in known_station and not parent_type) or not section
-                or "项目补充" in entry["mapping"] or (not door and "需核对象" in str(entry["appendix"]))):
+                or ("项目补充" in entry["mapping"] and "independentEquipment" not in conditions)
+                or (not binding and "需核对象" in str(entry["appendix"]))):
             return None, "变电实体或属性区段待确认"
         # The table 3 note describes its ticks as recommended. Other ticks alone
         # establish model depth, never a mandatory missing-value violation.
@@ -158,6 +163,12 @@ def classify(entry, row, evidence, known_station, line_standard, components):
         )
         if optional_engineering:
             models = ["generic", "product"]
+        if (not models and section in {"技术属性", "部件技术属性"}
+                and marks.get("通用") == marks.get("产品") == "—"
+                and str(row[8] or "") in {"技术属性", "部件技术属性"}
+                and marks.get("是否必填") is None):
+            models = ["generic", "product"]
+            conditions.append("includeOptionalTechnicalAttributes")
         if not models:
             return None, "模型列未给出适用证据"
         requirement = "recommended" if marks.get("是否必填") == "√" else "optional"
@@ -198,6 +209,8 @@ def classify(entry, row, evidence, known_station, line_standard, components):
     ) else ""
     if table == "B.74" and key == "roofType":
         constraint = "roof-type"
+    if station and table == "3" and key == "极性":
+        constraint = "equipment-polarity"
     assertion = [type_id, level, section, item, key, scalar, requirement, models, table,
                  evidence["pdfPages"][0], unit, str(row[4] or ""), constraint, parent_type]
     if conditions:
@@ -253,6 +266,8 @@ def build(workbooks, reference, cache):
     assert sha(path) == ledger["sourceSha256"]["属性"], "属性分册发生变化，请先重做原文核对"
     cache.mkdir(parents=True, exist_ok=True)
     standard = Standard(next(reference.glob("*建模规范第2部分*.pdf")), cache)
+    station_standard = Standard(next(reference.glob("*11810.1*.pdf")), cache)
+    assert station_standard.sha == ledger["sourceSha256"]["substation"], "变电标准发生变化，请先重做原文核对"
     assert standard.sha == ledger["sourceSha256"]["line"], "线路标准发生变化，请先重做原文核对"
     book = load_workbook(path, read_only=True, data_only=True)
     authored = authored_rule_keys(read_json(ROOT / "catalog/v1/rules.json"))
@@ -273,7 +288,7 @@ def build(workbooks, reference, cache):
             if (sheet, n) in authored:
                 continue
             sources[sheet, n] = (entry, values, evidence)
-            rule, reason = classify(entry, values, evidence, known_station, standard, components)
+            rule, reason = classify(entry, values, evidence, known_station, standard, components, station_standard)
             if rule:
                 candidates.append([sheet, n, entry["discipline"], *rule])
             else:

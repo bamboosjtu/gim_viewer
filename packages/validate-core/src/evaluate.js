@@ -127,7 +127,9 @@ function assess(state, rule, target, context) {
   const contextKey = fingerprint(raw);
   for (const obs of resolved) {
     const status =
-      applicable === "APPLICABLE" ? evaluateObservation(rule, obs) : applicable;
+      applicable === "APPLICABLE"
+        ? evaluateObservation(rule, obs, raw.conditions)
+        : applicable;
     const resultId = resultIdentity(
       state.environment,
       rule,

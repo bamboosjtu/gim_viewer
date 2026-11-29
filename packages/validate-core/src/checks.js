@@ -169,13 +169,33 @@ export const checks = Object.freeze({
   review: { dimension: "attribute", test: () => "NEEDS_REVIEW" },
 });
 
-export function evaluateObservation(rule, observation) {
+function evaluatePolarity(rule, observation, dcEquipment) {
+  if (typeof dcEquipment !== "boolean") return "NEEDS_REVIEW";
+  const { state, value, complete } = observation;
+  if (
+    state === "missing" ||
+    (state === "found" && typeof value === "string" && !value.trim())
+  )
+    return complete && !dcEquipment ? "PASS" : "NEEDS_REVIEW";
+  if (state !== "found") return "NEEDS_REVIEW";
+  if (
+    !dcEquipment ||
+    typeof value !== "string" ||
+    !["+", "-", "0"].includes(value.trim())
+  )
+    return "FAIL";
+  return attributeValue(value, complete, rule, observation);
+}
+
+export function evaluateObservation(rule, observation, conditions = {}) {
   const checker = Object.hasOwn(checks, rule.check) && checks[rule.check];
   if (!checker || checker.dimension !== rule.dimension)
     throw new Error("Unavailable check for " + rule.ruleId);
   if (!observation || ["unavailable", "ambiguous"].includes(observation.state))
     return "NEEDS_REVIEW";
   if (rule.reviewStatus === "review-required") return "NEEDS_REVIEW";
+  if (rule.valueContract?.constraint === "equipment-polarity")
+    return evaluatePolarity(rule, observation, conditions.dcEquipment);
   const blank =
     observation.state === "found" &&
     typeof observation.value === "string" &&

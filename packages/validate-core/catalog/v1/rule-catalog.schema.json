@@ -372,7 +372,8 @@
               "constraint": {
                 "enum": [
                   "yes-no",
-                  "roof-type"
+                  "roof-type",
+                  "equipment-polarity"
                 ]
               },
               "axes": {

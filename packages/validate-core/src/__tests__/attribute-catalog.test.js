@@ -208,3 +208,45 @@ test("only the spacer table supplies the no-parameter diameter sentinel", () => 
   assert.equal(status("attribute.v1/防振锤/5", "0"), "FAIL");
   assert.equal(status("attribute.v1/防振锤/5", "10.00-15.00"), "PASS");
 });
+
+test("table 3 polarity distinguishes a blank non-DC field from an unproved carrier", () => {
+  const rule = validateCatalog().dispatchRules.find(
+    (r) => r.entityTypeId === "equipment:acgroundswitch" && r.key === "极性",
+  );
+  const observed = (state, value, complete, dcEquipment) =>
+    evaluateObservation(rule, { state, value, complete }, { dcEquipment });
+  assert.equal(observed("missing", null, true, false), "PASS");
+  assert.equal(observed("missing", null, false, false), "NEEDS_REVIEW");
+  assert.equal(observed("found", "+", true, false), "FAIL");
+  assert.equal(observed("found", "-", true, true), "PASS");
+  assert.equal(
+    observed("found", "0", true, { conflict: [true, false] }),
+    "NEEDS_REVIEW",
+  );
+});
+
+test("construction headings and arrester tables use the intended owner", () => {
+  const { dispatchRules } = validateCatalog();
+  const forType = (id) => dispatchRules.filter((r) => r.entityTypeId === id);
+  const windows = forType("construction:window").filter(
+    (r) => r.sourceRef.table === "D.18",
+  );
+  assert.ok(
+    windows.some(
+      (r) =>
+        r.key === "名称" &&
+        r.applicability.conditions.includes("buildingContext"),
+    ),
+  );
+  for (const [id, allowed, other] of [
+    ["equipment:dcarrester", "B.85", "B.86"],
+    ["equipment:filterarrester", "B.86", "B.85"],
+  ]) {
+    assert.ok(
+      forType(id).some(
+        (r) => r.sourceRef.table === allowed && r.key === "设备型号",
+      ),
+    );
+    assert.ok(!forType(id).some((r) => r.sourceRef.table === other));
+  }
+});

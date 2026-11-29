@@ -8,6 +8,7 @@ const examples = new Map([
   ["text-list", ["HPB300，HRB400", "HPB300, "]],
   ["integer-list", ["1, 2", "1, 2.5"]],
   ["yes-no", ["是", "未知"]],
+  ["equipment-polarity", ["+", "A"]],
   ["roof-type", ["1", "3"]],
   ["diameter-range", ["10.00-15.00", "15.00-10.00"]],
   ["diameter-range-or-zero", ["0", "15.00-10.00"]],
@@ -51,7 +52,7 @@ function scalarRule(row) {
       new RegExp("(?:^|；)" + label + "=([^；]+)").exec(marks)?.[1] ?? "无此列",
     ]),
   );
-  return {
+  const rule = {
     ruleId: "attribute.v1/" + sheet + "/" + number,
     edition: "2023",
     discipline,
@@ -135,6 +136,32 @@ function scalarRule(row) {
         : []),
     ],
   };
+  if (constraint === "equipment-polarity") {
+    rule.reviewStatus = "conditional";
+    rule.expected = "直流设备的极性宜填写 +、- 或 0，其他设备留空";
+    rule.examples = polarityExamples(conditions);
+  }
+  return rule;
+}
+
+function polarityExamples(conditions) {
+  const installed = Object.fromEntries(conditions.map((key) => [key, true]));
+  const missing = { state: "missing", complete: true };
+  return [
+    [true, nonempty("-"), "PASS"],
+    [true, nonempty("A"), "FAIL"],
+    [true, missing, "NEEDS_REVIEW"],
+    [false, missing, "PASS"],
+    [false, nonempty("+"), "FAIL"],
+    [undefined, nonempty("0"), "NEEDS_REVIEW"],
+  ].map(([dcEquipment, observation, expected]) => ({
+    observation,
+    expected,
+    context: {
+      conditions:
+        dcEquipment === undefined ? installed : { ...installed, dcEquipment },
+    },
+  }));
 }
 
 function exampleContext(conditions, value) {

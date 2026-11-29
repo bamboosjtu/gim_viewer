@@ -48,7 +48,8 @@ function checkBinding(rule, typeIndex, deliveryItems) {
   if (rule.evidenceRequired.fact !== rule.check) return "evidenceRequired.fact";
   if (
     rule.reviewStatus === "conditional" &&
-    !rule.applicability.conditions.length
+    !rule.applicability.conditions.length &&
+    rule.valueContract?.constraint !== "equipment-polarity"
   )
     return "applicability.conditions";
   if (
@@ -71,7 +72,7 @@ function checkExamples(rule, profile) {
     const decision = applicability(rule, context, profile);
     const actual =
       decision === "APPLICABLE"
-        ? evaluateObservation(rule, example.observation)
+        ? evaluateObservation(rule, example.observation, context.conditions)
         : decision;
     if (actual !== example.expected) return false;
     outcomes.add(example.expected);
