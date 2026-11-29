@@ -9,11 +9,13 @@ import re
 import unicodedata
 
 from openpyxl import load_workbook
+from attribute_obligations import deferred_proof
 from verify_sources import Standard
 
 ROOT = Path(__file__).resolve().parents[1]
 SCALAR = {"字符型": "text", "浮点型": "float", "整型": "integer", "整数型": "integer"}
 WIRE_TYPES = {"line:" + name for name in ("CONDUCTOR", "GROUNDWIRE", "OPGW", "ADSS")}
+WIRE_ACCESSORIES = {"line:SPACER", "line:DAMPER"}
 CROSS_TYPES = {"line:annex:" + name for name in (
     "铁路", "房屋", "等级公路", "树木/林木区", "河流", "与线路相交的架空输电线路", "通信线、地下通信线",
 )}
@@ -24,10 +26,28 @@ FOUNDATION_TYPES = {"line:annex:" + name for name in (
     "直埋式基础", "钢套筒式基础", "装配式直柱固接型基础", "装配式直柱铰接型基础",
     "装配式金属支架型基础", "装配式混凝土构件支架型基础",
 )}
-SUPPORTED_LINE = WIRE_TYPES | CROSS_TYPES | FOUNDATION_TYPES | {"line:TOWER", "line:STRING"}
+SUPPORTED_LINE = WIRE_TYPES | WIRE_ACCESSORIES | CROSS_TYPES | FOUNDATION_TYPES | {"line:TOWER", "line:STRING"}
 ELIGIBLE_LINE = {"必填候选", "选填"}
 SPECIAL = re.compile(r"条件|冲突|待确认|不单设|例外|组合|由程序|自动计算|按实际|如有|如果有|仅当|如果|根据|可不填|图纸|视情况")
 MARK = re.compile(r"(?:^|；)(通用|产品|冻结|是否必填|类型|单位)=([^；]+)")
+# PDF 23 was checked visually: these adjacent cells join in the text layer.
+JOINED_LINE_COLUMNS = {
+    ("B.18", "externalDiameterRange"),
+    ("B.20", "externalDiameterRange"),
+    ("B.20", "vibrationDamperWeight"),
+}
+SHARED_ENGINEERING_TABLES = {"3": "equipment:", "9": "material:"}
+CROSSWALK_LABELS = {
+    ("3", "电压等级a"): "电压等级",
+    ("3", "相序b"): "相序",
+    ("3", "极性c"): "极性",
+    ("3", "三维设计模型编码d"): "三维设计模型编码",
+    ("3", "附件名称e"): "附件名称",
+    ("B.16", "直流电流测量系统的精度(10%Id~134%Id)"): "直流电流测量系统的精度(10%I~134%I)dd",
+    ("B.16", "直流电流测量系统的精度(134%Id~300%Id)"): "直流电流测量系统的精度(134%I~300%I)dd",
+    ("B.16", "直流电流测量系统的精度(300%Id~600%Id)"): "直流电流测量系统的精度(300%I~600%I)dd",
+    ("B.75", "最大持续运行电流ICont*"): "最大持续运行电流I*Cont",
+}
 
 
 def compact(value):
@@ -66,8 +86,11 @@ def authored_rule_keys(catalog):
     return keys
 
 
-def station_section(row):
+def station_section(row, type_id, table):
     note = str(row[8] or "").split("；", 1)[0]
+    if note == "工程属性 共用工程属性，按该实体所属对象套用。":
+        category = SHARED_ENGINEERING_TABLES.get(table)
+        return "工程属性" if category and type_id.startswith(category) else None
     return {"技术属性": "技术属性", "工程属性": "工程属性"}.get(note)
 
 
@@ -75,7 +98,7 @@ def line_section(entity_type, row):
     context = str(row[1] or "").split("｜")[-1]
     if entity_type == "line:TOWER":
         return {"杆塔模板": ("template", "模板技术属性"), "塔位实例": ("instance", "工程属性")}.get(context)
-    if entity_type in WIRE_TYPES | FOUNDATION_TYPES | {"line:STRING"}:
+    if entity_type in WIRE_TYPES | WIRE_ACCESSORIES | FOUNDATION_TYPES | {"line:STRING"}:
         return {"属性信息": ("template", "模板技术属性"), "工程信息": ("instance", "工程属性")}.get(context)
     return ("instance", "地物属性")
 
@@ -87,22 +110,29 @@ def classify(entry, row, evidence, known_station, line_standard, components):
     marks = dict(MARK.findall(str(row[4] or "")))
     table = short_table(str(row[6] or ""))
     scalar = SCALAR.get(marks.get("类型"))
-    if evidence["sourceMatch"] != "field-located" or not table or not scalar:
+    joined_columns = not station and (table, machine) in JOINED_LINE_COLUMNS
+    if (evidence["sourceMatch"] != "field-located" and not joined_columns) or not table or not scalar:
         return None, "原文列或字段映射待复核"
     description = str(row[5] or "")
     detail = description.partition("说明：")[2]
     parent_type = None
+    door = (type_id == "construction:door" and table == "D.18"
+            and item.startswith("门／") and evidence["sourceMatch"] == "field-located")
+    conditions = ["buildingContext"] if door else []
+    if door:
+        item = item.split("／", 1)[1]
     if station and type_id in known_station and str(row[8] or "").startswith("部件技术属性"):
         heading, separator, field = item.partition("／")
         part_type = components.get(compact(heading))
         if separator and part_type and type_id.startswith("equipment:"):
             parent_type, type_id, item = type_id, part_type, field.strip()
-    if not item or any(x in item for x in ("／", "/", "…", "~", "～")) or SPECIAL.search(detail + str(row[8] or "") + str(row[9] or "")):
+    if (not item or any(x in item for x in ("／", "/", "…", "~", "～")) or
+            (not door and SPECIAL.search(detail + str(row[8] or "") + str(row[9] or "")))):
         return None, "需要对象条件、组合字段或独立来源"
     if station:
-        section = "部件技术属性" if parent_type else station_section(row)
+        section = "部件技术属性" if parent_type else "技术属性" if door else station_section(row, type_id, table)
         if ((type_id not in known_station and not parent_type) or not section
-                or "项目补充" in entry["mapping"] or "需核对象" in str(entry["appendix"])):
+                or "项目补充" in entry["mapping"] or (not door and "需核对象" in str(entry["appendix"]))):
             return None, "变电实体或属性区段待确认"
         # The table 3 note describes its ticks as recommended. Other ticks alone
         # establish model depth, never a mandatory missing-value violation.
@@ -124,26 +154,36 @@ def classify(entry, row, evidence, known_station, line_standard, components):
             return None, "线路模板、实例或适用条件待确认"
         if not re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z_.]*", machine) or marks.get("是否必填") not in {"Y", "N"}:
             return None, "线路字段标识或必填标记待确认"
-        mark = re.compile(r"(?<!\S)" + re.escape(machine) + r"\s+" + marks["是否必填"] + r"(?![A-Za-z])")
+        separator = r"\s*" if joined_columns else r"\s+"
+        mark = re.compile(r"(?<!\S)" + re.escape(machine) + separator + marks["是否必填"] + r"(?![A-Za-z])")
         if not any(mark.search(text) for page, text in line_standard.tables[table] if page in evidence["pdfPages"]):
             return None, "原表同行的线路标识与必填标记待复核"
         level, section = target
         models = ["generic", "product"]
         requirement = "required" if marks["是否必填"] == "Y" else "optional"
         key = machine
+        if type_id in WIRE_ACCESSORIES and machine == "wirePoint":
+            return None, "表 B.18 的编号说明与示例需分别核定"
     unit = marks.get("单位", "")
     if scalar in {"float", "integer"} and ("×" in unit or "×" in item):
         axes = unit.split("×")
         if scalar != "float" or len(axes) not in {2, 3} or set(axes) - {"m", "mm", "cm"}:
             return None, "原表要求多轴尺寸，需按各轴和单位核对"
         scalar = "float-dimensions"
+    if type_id in WIRE_ACCESSORIES and key == "externalDiameterRange":
+        scalar = "diameter-range-or-zero" if table == "B.18" else "diameter-range"
     if scalar in {"float", "integer"} and re.search(r"分[隔割]", detail):
         scalar += "-list"
-    constraint = "yes-no" if "填是或否" in detail or "填写是或否" in detail else ""
+    constraint = "yes-no" if "填是或否" in detail or "填写是或否" in detail or (
+        type_id in WIRE_ACCESSORIES and key in {"isPhase", "isEntanglement"} and "是、否" in detail
+    ) else ""
     if table == "B.74" and key == "roofType":
         constraint = "roof-type"
-    return [type_id, level, section, item, key, scalar, requirement, models, table,
-            evidence["pdfPages"][0], unit, str(row[4] or ""), constraint, parent_type], None
+    assertion = [type_id, level, section, item, key, scalar, requirement, models, table,
+                 evidence["pdfPages"][0], unit, str(row[4] or ""), constraint, parent_type]
+    if conditions:
+        assertion.append(conditions)
+    return assertion, None
 
 
 def review_crosswalk(reference, combined):
@@ -168,6 +208,7 @@ def review_crosswalk(reference, combined):
                 if number <= 4 or not values[0]:
                     continue
                 field = compact(values[0])
+                field = CROSSWALK_LABELS.get((table, field), field)
                 candidates = tables.get((table, field), [])
                 if values[1] in SCALAR and candidates:
                     decision = "mapped"
@@ -175,7 +216,7 @@ def review_crosswalk(reference, combined):
                     decision = "field-context"
                 else:
                     decision = "note-or-layout"
-                source_rows.append([sheet.title, number, table, str(values[0]), decision, candidates[:1]])
+                source_rows.append([sheet.title, number, table, str(values[0]), decision, candidates])
         rows.append({"workbook":path.name,"sha256":sha(path),"rows":source_rows})
         book.close()
     return rows
@@ -202,6 +243,7 @@ def build(workbooks, reference, cache):
     components = {"油枕": "component:expansion_tank"}
     components.update({compact(part["label"]): "component:" + part["id"] for part in parts})
     candidates, unresolved, combined = [], [], []
+    sources = {}
     for entry in ledger["entries"]:
         sheet = entry["sheet"]
         data = list(book[sheet].values)
@@ -211,6 +253,7 @@ def build(workbooks, reference, cache):
         for n, evidence, values in lines:
             if (sheet, n) in authored:
                 continue
+            sources[sheet, n] = (entry, values, evidence)
             rule, reason = classify(entry, values, evidence, known_station, standard, components)
             if rule:
                 candidates.append([sheet, n, entry["discipline"], *rule])
@@ -226,8 +269,9 @@ def build(workbooks, reference, cache):
             unresolved.append([row[3], row[0], row[1], "同一类型和载体有重复字段定义"])
         else:
             rules.append(row)
+    deferred = [row + [deferred_proof(*sources[row[1], row[2]], row[3])] for row in sorted(unresolved)]
     crosswalk = review_crosswalk(reference, combined)
-    return {"version": 1, "sourceFingerprint": sha(path), "rows": sorted(rules), "deferred": sorted(unresolved),
+    return {"version": 1, "sourceFingerprint": sha(path), "rows": sorted(rules), "deferred": deferred,
             "supportingWorkbooks":crosswalk}
 
 def write_data(path, data):

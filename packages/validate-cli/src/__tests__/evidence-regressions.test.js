@@ -83,7 +83,7 @@ test("wire group role and DEV/CBM family edges keep technical and engineering ch
     "f2.cbm": "ENTITYNAME=F2System\nSUBDEVICES.NUM=1\nSUBDEVICE0=f3.cbm",
     "f3.cbm": "ENTITYNAME=F3System\nSUBDEVICES.NUM=1\nSUBDEVICE0=group.cbm",
     "group.cbm":
-      "ENTITYNAME=F4System\nGROUPTYPE=WIRE\nWIRETYPE=CONDUCTOR\nSUBDEVICES.NUM=1\nSUBDEVICE0=wire.cbm",
+      "ENTITYNAME=F4System\nGROUPTYPE=WIRE\nWIRETYPE=CONDUCTOR\nSUBDEVICES.NUM=2\nSUBDEVICE0=wire.cbm\nSUBDEVICE1=accessory.cbm",
     "wire.cbm":
       "ENTITYNAME=WIRE\nOBJECTMODELPOINTER=wire.dev\nBASEFAMILY=instance.fam",
     "wire.dev": "DEVICETYPE=WIRE\nBASEFAMILY=template.fam",
@@ -91,6 +91,13 @@ test("wire group role and DEV/CBM family edges keep technical and engineering ch
       "20 ℃直流电阻=20dcResistance=0.2\n最大使用张力=maxtension=99",
     "instance.fam":
       "最大使用张力=maxtension=12.5\n20 ℃直流电阻=20dcResistance=not-a-number",
+    "accessory.cbm":
+      "ENTITYNAME=WIRE_DEVICE\nOBJECTMODELPOINTER=accessory.dev\nBASEFAMILY=damping-engineering.fam",
+    "accessory.dev": "DEVICETYPE=DAMPER\nBASEFAMILY=damping-technical.fam",
+    "damping-technical.fam":
+      "适用导线外径范围=externalDiameterRange=10.00-15.00\n质量=vibrationDamperWeight=2.5",
+    "damping-engineering.fam":
+      "生产厂家=manufacturer=样例\n适用导线外径范围=externalDiameterRange=0",
   };
   const run = () =>
     lineEvidence(
@@ -112,6 +119,20 @@ test("wire group role and DEV/CBM family edges keep technical and engineering ch
   assert.deepEqual(
     [engineering.status, engineering.target.level, engineering.actual.raw],
     ["PASS", "instance", "12.5"],
+  );
+  const range = report.results.find(
+    (r) => r.ruleId === "attribute.v1/防振锤/5",
+  );
+  const maker = report.results.find(
+    (r) => r.ruleId === "attribute.v1/防振锤/8",
+  );
+  assert.deepEqual(
+    [range.status, range.target.level, range.actual.raw],
+    ["PASS", "template", "10.00-15.00"],
+  );
+  assert.deepEqual(
+    [maker.status, maker.target.level, maker.actual.raw],
+    ["PASS", "instance", "样例"],
   );
   files["wire.dev"] = files["wire.dev"].replace(
     "DEVICETYPE=WIRE",

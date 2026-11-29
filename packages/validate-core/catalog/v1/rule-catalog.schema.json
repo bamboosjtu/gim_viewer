@@ -360,7 +360,9 @@
                   "integer",
                   "float-list",
                   "integer-list",
-                  "float-dimensions"
+                  "float-dimensions",
+                  "diameter-range",
+                  "diameter-range-or-zero"
                 ]
               },
               "unit": {

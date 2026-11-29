@@ -369,6 +369,18 @@
                   },
                   "reason": {
                     "type": "string"
+                  },
+                  "field": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "sourceRef": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "requiredEvidence": {
+                    "type": "string",
+                    "minLength": 1
                   }
                 }
               }

@@ -8,6 +8,8 @@ const examples = new Map([
   ["integer-list", ["1, 2", "1, 2.5"]],
   ["yes-no", ["是", "未知"]],
   ["roof-type", ["1", "3"]],
+  ["diameter-range", ["10.00-15.00", "15.00-10.00"]],
+  ["diameter-range-or-zero", ["0", "15.00-10.00"]],
 ]);
 const nonempty = (value) => ({ state: "found", value, complete: true });
 
@@ -30,6 +32,7 @@ function scalarRule(row) {
     marks,
     constraint,
     parentTypeId,
+    conditions = [],
   ] = row;
   const axes =
     scalar === "float-dimensions" ? unit.split("×").length : undefined;
@@ -80,7 +83,7 @@ function scalarRule(row) {
       stages: ["preliminary", "construction", "as-built"],
       modelTypes,
       deliveryItem: discipline + ".equipment",
-      conditions: [],
+      conditions,
     },
     evidenceRequired: {
       section,
@@ -95,14 +98,23 @@ function scalarRule(row) {
       row: number,
       pdfPage,
     },
-    reviewStatus: "verified",
+    reviewStatus: conditions.length ? "conditional" : "verified",
     reviewNote:
       "本断言核对存在性与标量类型或登记的枚举。原始单位、组合关系与设计条件随出处另行复核。",
     examples: [
-      { observation: nonempty(valid), expected: "PASS" },
-      { observation: nonempty(invalid), expected: "FAIL" },
+      {
+        observation: nonempty(valid),
+        expected: "PASS",
+        ...exampleContext(conditions, true),
+      },
+      {
+        observation: nonempty(invalid),
+        expected: "FAIL",
+        ...exampleContext(conditions, true),
+      },
       {
         observation: { state: "missing", complete: true },
+        ...exampleContext(conditions, true),
         expected:
           requirement === "required"
             ? "FAIL"
@@ -110,8 +122,28 @@ function scalarRule(row) {
               ? "NEEDS_REVIEW"
               : "NOT_APPLICABLE",
       },
+      ...(conditions.length
+        ? [
+            { observation: nonempty(valid), expected: "NEEDS_REVIEW" },
+            {
+              observation: nonempty(valid),
+              expected: "NOT_APPLICABLE",
+              ...exampleContext(conditions, false),
+            },
+          ]
+        : []),
     ],
   };
+}
+
+function exampleContext(conditions, value) {
+  return conditions.length
+    ? {
+        context: {
+          conditions: Object.fromEntries(conditions.map((key) => [key, value])),
+        },
+      }
+    : {};
 }
 
 export const attributeRules = coverage.rows.map(scalarRule);
@@ -134,9 +166,16 @@ export function addAttributeTypes(base) {
 }
 
 const uncovered = new Map();
-for (const [entityTypeId, sheet, row, reason] of coverage.deferred) {
+for (const [entityTypeId, sheet, row, reason, proof] of coverage.deferred) {
   const list = uncovered.get(entityTypeId) ?? [];
-  list.push({ sheet, row, reason });
+  list.push({
+    sheet,
+    row,
+    reason,
+    field: proof.field,
+    sourceRef: proof.sourceRef,
+    requiredEvidence: proof.requiredEvidence[0].detail,
+  });
   uncovered.set(entityTypeId, list);
 }
 export function deferredAttributes(entityTypeIds) {

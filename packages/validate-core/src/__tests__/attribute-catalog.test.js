@@ -36,17 +36,47 @@ test("all consolidated attribute rows have exactly one executable or deferred di
     assert.ok(expected.delete(JSON.stringify([sheet, row])), sheet + ":" + row);
     assert.ok(byRuleId.has("attribute.v1/" + sheet + "/" + row));
   }
-  for (const [, sheet, row, reason] of data.deferred) {
+  for (const [, sheet, row, reason, proof] of data.deferred) {
     assert.ok(reason);
     assert.ok(expected.delete(JSON.stringify([sheet, row])), sheet + ":" + row);
+    assert.ok(
+      proof.field && proof.sourceRef && proof.sourceMatch,
+      sheet + ":" + row,
+    );
+    assert.ok(
+      proof.requiredEvidence.length &&
+        proof.requiredEvidence.every((need) => need.kind && need.detail),
+      sheet + ":" + row,
+    );
   }
   assert.equal(expected.size, 0);
   assert.deepEqual(data.supportingWorkbooks.length, 2);
-  assert.ok(
-    data.supportingWorkbooks.every(
-      (b) => b.rows.length > 0 && b.rows.some((r) => r[4] === "mapped"),
-    ),
+  for (const { rows } of data.supportingWorkbooks) {
+    assert.ok(rows.some((r) => r[4] === "mapped"));
+    assert.ok(rows.every((r) => r[4] !== "field-context"));
+  }
+  const voltage = data.supportingWorkbooks[1].rows.find(
+    (r) => r[2] === "3" && r[3] === "电压等级 a",
   );
+  assert.ok(voltage[5].some(([sheet]) => sheet === "交流接地开关"));
+  assert.ok(voltage[5].some(([sheet]) => sheet === "油浸式变压器"));
+});
+
+test("deferred requirements preserve distinct source, owner, and conditional evidence gaps", () => {
+  const find = (sheet, field) =>
+    data.deferred.find(
+      (row) => row[1] === sheet && row[4].fieldKey === field,
+    )[4];
+  const wirePoint = find("间隔棒_2", "wirePoint");
+  assert.deepEqual(wirePoint.pdfPages, [23]);
+  assert.match(wirePoint.requiredEvidence[0].detail, /从 0.*从 1/);
+  assert.match(
+    wirePoint.requiredEvidence[1].detail,
+    /DEV\.BASEFAMILY.*wirePoint/,
+  );
+  const wallSteel = find("直锚式岩石锚桩基础", "wallSteelGrade");
+  assert.match(wallSteel.requiredEvidence[0].detail, /实例 CBM\.BASEFAMILY/);
+  assert.match(wallSteel.requiredEvidence[1].detail, /有护壁/);
 });
 
 test("additional engineering rules run against their confirmed scope and keep deferred coverage visible", () => {
@@ -151,4 +181,30 @@ test("multi-axis shape and component assertions preserve dimensional arity and p
     [component.entityTypeId, component.parentTypeId],
     ["component:operating_mechanism_box", "equipment:acgroundswitch"],
   );
+});
+
+test("shared engineering tables keep recommendations separate from optional fields", () => {
+  const { byRuleId } = validateCatalog();
+  const dispatchCode = byRuleId.get("attribute.v1/交流接地开关/57");
+  const phase = byRuleId.get("attribute.v1/交流接地开关/58");
+  assert.deepEqual(
+    [dispatchCode.evidenceRequired.section, phase.sourceRef.table],
+    ["工程属性", "3"],
+  );
+  const missing = { state: "missing", complete: true };
+  assert.equal(evaluateObservation(dispatchCode, missing), "NOT_APPLICABLE");
+  assert.equal(evaluateObservation(phase, missing), "NEEDS_REVIEW");
+});
+
+test("only the spacer table supplies the no-parameter diameter sentinel", () => {
+  const { byRuleId } = validateCatalog();
+  const status = (id, value) =>
+    evaluateObservation(byRuleId.get(id), {
+      state: "found",
+      complete: true,
+      value,
+    });
+  assert.equal(status("attribute.v1/间隔棒_2/5", "0"), "PASS");
+  assert.equal(status("attribute.v1/防振锤/5", "0"), "FAIL");
+  assert.equal(status("attribute.v1/防振锤/5", "10.00-15.00"), "PASS");
 });

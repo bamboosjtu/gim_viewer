@@ -20,6 +20,18 @@ function integer(value) {
   );
 }
 
+function diameterRange(value, allowZero) {
+  if (!fieldPresent(value)) return "FAIL";
+  if (allowZero && finiteFloat(value) && Number(value) === 0) return "PASS";
+  const range = value.trim().split(/\s*-\s*/);
+  return range.length === 2 &&
+    range.every(finiteFloat) &&
+    Number(range[0]) > 0 &&
+    Number(range[0]) <= Number(range[1])
+    ? "PASS"
+    : "FAIL";
+}
+
 function attributeValue(value, _complete, { valueContract }, observation) {
   if (valueContract.constraint === "yes-no")
     return ["是", "否"].includes(value?.trim?.()) ? "PASS" : "FAIL";
@@ -60,6 +72,11 @@ function attributeValue(value, _complete, { valueContract }, observation) {
       ? "PASS"
       : "FAIL";
   }
+  if (valueContract.scalar.startsWith("diameter-range"))
+    return diameterRange(
+      value,
+      valueContract.scalar === "diameter-range-or-zero",
+    );
   return check(value) ? "PASS" : "FAIL";
 }
 
