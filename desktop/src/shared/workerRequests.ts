@@ -9,13 +9,14 @@ export class WorkerRequests<T> {
     {
       resolve(value: T): void;
       reject(error: Error): void;
-      timer: ReturnType<typeof setTimeout>;
+      timer?: ReturnType<typeof setTimeout>;
       timeoutMs: number;
     }
   >();
   constructor(
     private timeoutMs = 120_000,
     private onTimeout: (error: Error) => void = () => {},
+    private readonly serial = false,
   ) {}
   private expire(id: number): void {
     if (!this.pending.has(id)) return;
@@ -23,12 +24,13 @@ export class WorkerRequests<T> {
       'WORKER_TIMEOUT',
       `Worker 请求超时（${this.pending.get(id)!.timeoutMs} ms），请重试`,
     );
-    this.rejectAll(error);
+    this.settle(id, undefined, error);
     this.onTimeout(error);
   }
   request(id: number, send: () => void, timeoutMs = this.timeoutMs): Promise<T> {
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => this.expire(id), timeoutMs);
+      const timer =
+        this.serial && this.pending.size ? undefined : setTimeout(() => this.expire(id), timeoutMs);
       this.pending.set(id, { resolve, reject, timer, timeoutMs });
       try {
         send();
@@ -49,6 +51,10 @@ export class WorkerRequests<T> {
     const row = this.pending.get(id);
     if (!row) return;
     this.pending.delete(id);
+    if (this.serial && row.timer !== undefined) {
+      const next = this.pending.keys().next();
+      if (!next.done) this.touch(next.value);
+    }
     clearTimeout(row.timer);
     if (error) row.reject(error);
     else row.resolve(value as T);

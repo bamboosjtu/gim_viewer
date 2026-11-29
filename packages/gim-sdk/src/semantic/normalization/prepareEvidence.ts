@@ -49,6 +49,7 @@ export function wholeName(row: ObjectEvidence, category: string): string {
 }
 
 export interface PreparedEvidence {
+  cyclic: Set<string>;
   disputedComposition: Map<string, NonNullable<ObjectEvidence["composition"]>>;
   conflictingComposition: Map<string, readonly CompositionEvidence[]>;
   ordered: ObjectEvidence[];
@@ -157,12 +158,19 @@ export function prepareEvidence(
   // Validate the whole graph before grouping. Preassigned set members must not
   // hide cycles that recursive ownership lookup would otherwise skip.
   const checked = new Set<string>();
+  const cyclic = new Set<string>();
   for (const row of ordered) {
     const branch = new Set<string>();
     let cursor: string | undefined = row.sourceId;
     while (cursor && raw.has(cursor) && !checked.has(cursor)) {
-      if (branch.has(cursor))
-        throw new Error(`Source assembly cycle: ${cursor}`);
+      if (branch.has(cursor)) {
+        let member = cursor;
+        do {
+          cyclic.add(member);
+          member = raw.get(member)!.assemblyParentId!;
+        } while (member !== cursor);
+        break;
+      }
       branch.add(cursor);
       cursor = raw.get(cursor)!.assemblyParentId;
     }
@@ -183,6 +191,7 @@ export function prepareEvidence(
   return {
     disputedComposition,
     conflictingComposition,
+    cyclic,
     ordered,
     raw,
     parents,

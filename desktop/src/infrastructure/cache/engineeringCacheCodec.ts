@@ -257,7 +257,10 @@ async function decode(
       (meta.plainBytes as number) <= MAX_ENGINEERING_CACHE_PLAIN_BYTES,
     'body length',
   );
-  requireValid(meta.digest === (await sha(body)), 'checksum');
+  requireValid(
+    typeof meta.digest === 'string' && /^[a-f0-9]{64}$/.test(meta.digest),
+    'artifact digest',
+  );
   const partSizes = meta.parts as number[] | undefined;
   if (partSizes !== undefined) {
     requireValid(
@@ -289,6 +292,22 @@ async function decode(
     payload: await unpackEngineeringSourceAsync(parsed, () => true, yieldEngineeringCodec, true),
     digest: meta.digest as string,
   };
+}
+
+/** O(header) dependency token for a successfully encoded or decoded entity artifact. */
+export function entityDependency(bytes: Uint8Array): string {
+  const n = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0, true);
+  requireValid(n > 0 && n <= 4096 && n + 4 < bytes.length, 'entity header');
+  const header: unknown = JSON.parse(decoder.decode(bytes.subarray(4, 4 + n)));
+  if (
+    !record(header) ||
+    header.kind !== 'entities' ||
+    typeof header.sourceDigest !== 'string' ||
+    typeof header.digest !== 'string' ||
+    !/^[a-f0-9]{64}$/.test(header.digest)
+  )
+    throw Error('Invalid entity cache dependency');
+  return header.sourceDigest + ':' + header.digest;
 }
 
 /** Sizes of a newly encoded artifact, without decoding its model again. */

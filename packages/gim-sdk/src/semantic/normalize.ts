@@ -40,6 +40,7 @@ export function normalizeEngineeringModel(
   const {
     disputedComposition,
     conflictingComposition,
+    cyclic,
     ordered,
     raw,
     parents,
@@ -120,11 +121,25 @@ export function normalizeEngineeringModel(
     return id;
   }
 
+  for (const sourceId of cyclic) {
+    const row = raw.get(sourceId)!;
+    bundle(sourceId, "assembly_cycle", [sourceId]);
+    diagnostics.push({
+      kind: "assembly_cycle",
+      identity: sourceId,
+      name: row.name,
+      severity: "warning",
+      sourceId,
+      rawValue: row.assemblyParentId,
+    });
+  }
+
   // A confirmed composition conflict blocks both initial grouping and host
   // recovery. Keep the actual physical parent and both source proofs.
   for (const [sourceId, edges] of [...conflictingComposition].sort(([a], [b]) =>
     compare(a, b),
   )) {
+    if (cyclic.has(sourceId)) continue;
     const interpretation = meaning.get(sourceId)!;
     diagnostics.push({
       kind: "composition_host_conflict",
@@ -328,7 +343,11 @@ export function normalizeEngineeringModel(
       compare(JSON.stringify(a), JSON.stringify(b)),
     ),
     aliases: wholeAliases,
-    diagnostics,
+    diagnostics: diagnostics.map((d) => ({
+      ...d,
+      severity: d.severity ?? "warning",
+      ...(raw.has(d.identity) ? { sourceId: d.identity } : {}),
+    })),
   };
   for (const entity of snapshot.entities) {
     const subtype = compositionSubtype(entity, subtypeWitnesses.get(entity.id));

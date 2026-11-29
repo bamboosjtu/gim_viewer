@@ -144,6 +144,8 @@ export function createEngineeringWorkerHandler(
     identity?: EngineeringCacheIdentity,
     digest?: string,
     plan: EngineeringCacheDomain[] = [],
+    entityToken?: string,
+    repairedEntityBytes?: Uint8Array,
   ): EngineeringWorkerReply {
     result.evidenceRevision = evidence?.getRevision();
     result.buildId = ++sequence;
@@ -153,7 +155,7 @@ export function createEngineeringWorkerHandler(
       transportEncodeMs: 0,
       transportBytes: 0,
     };
-    latest = { result, identity, digest, plan: [...plan] };
+    latest = { result, identity, digest, entityToken, repairedEntityBytes, plan: [...plan] };
     return {
       type: 'model',
       result: encodeEngineeringWorkerResult(result, graphReferences ? wireGraph : undefined),
@@ -228,13 +230,24 @@ export function createEngineeringWorkerHandler(
   ): Promise<EngineeringWorkerReply> {
     latest = undefined;
     inputs.resetForCacheRestore();
-    const { result, digest, plan } = await readWorkerBuildCache(request, (sources, checkpoint) => {
-      graph = sources.graph;
-      scope = request.identity.sourceSha256;
-      lastSources = sources;
-      parked = checkpoint;
-    });
-    return publish(result, started, request.identity, digest, plan);
+    const { result, digest, plan, entityToken, repairedEntityBytes } = await readWorkerBuildCache(
+      request,
+      (sources, checkpoint) => {
+        graph = sources.graph;
+        scope = request.identity.sourceSha256;
+        lastSources = sources;
+        parked = checkpoint;
+      },
+    );
+    return publish(
+      result,
+      started,
+      request.identity,
+      digest,
+      plan,
+      entityToken,
+      repairedEntityBytes,
+    );
   }
 
   async function assembleFromSources(

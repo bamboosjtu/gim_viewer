@@ -95,7 +95,6 @@ export function resolveOwnership({
   addEntity,
   bundle,
 }: OwnershipContext): void {
-  const visiting = new Set<string>();
   const equipmentContexts = new Map<string, boolean>();
   const declaredEquipment = (value: ObjectInterpretation) =>
     isEquipmentHost(value) &&
@@ -353,17 +352,11 @@ export function resolveOwnership({
     return true;
   }
 
-  function assign(sourceId: string): string | null {
-    if (owners.has(sourceId)) return owners.get(sourceId)!;
-    if (visiting.has(sourceId))
-      throw new Error(`Source assembly cycle: ${sourceId}`);
-    visiting.add(sourceId);
+  function assignOne(sourceId: string): void {
     const row = raw.get(sourceId)!;
     let m = meaning.get(sourceId)!;
     const above =
-      row.assemblyParentId && raw.has(row.assemblyParentId)
-        ? assign(row.assemblyParentId)
-        : null;
+      (row.assemblyParentId && owners.get(row.assemblyParentId)) || null;
     const parentMeaning = row.assemblyParentId
       ? meaning.get(row.assemblyParentId)
       : undefined;
@@ -455,8 +448,17 @@ export function resolveOwnership({
         (parentEquipment &&
           ["part", "container", "detail", "source_only"].includes(m.meaning)),
     );
-    visiting.delete(sourceId);
-    return owners.get(sourceId)!;
+  }
+  function assign(sourceId: string): void {
+    // Cyclic members already own pending groups. Walk the remaining chain
+    // iteratively so a deep valid assembly does not consume the JS stack.
+    const chain: string[] = [];
+    let cursor: string | undefined = sourceId;
+    while (cursor && raw.has(cursor) && !owners.has(cursor)) {
+      chain.push(cursor);
+      cursor = raw.get(cursor)!.assemblyParentId;
+    }
+    for (let i = chain.length - 1; i >= 0; i--) assignOne(chain[i]);
   }
   for (const row of ordered)
     if (meaning.get(row.sourceId)!.meaning !== "neutral_set")

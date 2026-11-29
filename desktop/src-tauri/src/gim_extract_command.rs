@@ -13,10 +13,12 @@
 //! SQLite 缓存目录（app_data_dir/extracted/{project_id}/），前端只接收
 //! manifest；不会构造完整解压 Vec，也不会通过 IPC 回传条目字节。
 
-pub use gim_native_core::{ExtractedEntryMeta, ExtractionManifest, ExtractionManifestEntry, ExtractManifest};
+pub use gim_native_core::{
+    ExtractManifest, ExtractedEntryMeta, ExtractionManifest, ExtractionManifestEntry,
+};
 use gim_native_core::{NativeError, NativeErrorCode};
-use tauri::Manager;
 use std::path::Path;
+use tauri::Manager;
 
 use crate::db::{
     atomic_write, cache_file_path, commit_cache_staging, create_cache_staging_dir,
@@ -29,17 +31,9 @@ use crate::gim_extract::{
 };
 use crate::{require_authorized_path, AuthorizedFilePaths};
 
-
-
-
-
 /// 解压完成后写入项目缓存根的清单，供“索引尚未提交就切换工程”后的再次
 /// 打开直接复用已解压文件，避免重新解压 3.6 万条目。
 pub(crate) const EXTRACTION_MANIFEST_FILE: &str = ".gim-extract-manifest.json";
-
-
-
-
 
 /// 清单元数据命令：只读 small JSON，不触发解压。
 #[tauri::command]
@@ -50,22 +44,23 @@ pub async fn read_extraction_manifest(
     crate::native_command::blocking("read_extraction_manifest", move || {
         let path = crate::db::cache_file_path(&app_handle, project_id, EXTRACTION_MANIFEST_FILE)?;
         match std::fs::read(&path) {
-            Ok(bytes) => serde_json::from_slice(&bytes)
-                .map(Some)
-                .map_err(|e| NativeError::new(NativeErrorCode::PackInvalid,format!("解压清单解析失败: {}", e))),
+            Ok(bytes) => serde_json::from_slice(&bytes).map(Some).map_err(|e| {
+                NativeError::new(
+                    NativeErrorCode::PackInvalid,
+                    format!("解压清单解析失败: {}", e),
+                )
+            }),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(error) => Err(format!("读取解压清单失败: {}", error).into()),
         }
-    }).await
+    })
+    .await
 }
-
-
 
 /// 线路 parser 需要的文本文件上限。CBM/DEV/FAM/PHM 通常是小文本；MOD
 /// 中只有小型文本族（例如包含 CROSS CODE 的文件）需要进入 parser，较大
 /// MOD/STL 仍以独立文件保存，避免把几何复制进 semantic pack。
 const LINE_SEMANTIC_MAX_ENTRY_BYTES: usize = 8 * 1024 * 1024;
-
 
 fn is_line_semantic_entry(path: &str, size: usize) -> bool {
     if size > LINE_SEMANTIC_MAX_ENTRY_BYTES {
@@ -109,7 +104,8 @@ pub async fn extract_gim_archive(
                 "解压终止（超出资源配额）: GIM 文件大小 {} 超限（>{})",
                 metadata.len(),
                 quota.max_archive_bytes
-            ).into());
+            )
+            .into());
         }
         if let Some(pid) = project_id {
             let conn = db_state
@@ -118,9 +114,21 @@ pub async fn extract_gim_archive(
                 .map_err(|e| format!("获取数据库锁失败: {}", e))?;
             ensure_project_exists(&conn, pid)?;
             if let Some(expected) = expected_source_sha256.as_ref() {
-                let (record_path,record_sha):(String,String)=conn.query_row("SELECT path,sha256 FROM gim_project WHERE id=?1",[pid],|r|Ok((r.get(0)?,r.get(1)?))).map_err(|e|e.to_string())?;
-                if &record_sha != expected || crate::canonical_identity(std::path::Path::new(&record_path))?.1 != crate::canonical_identity(&authorized_path)?.1 {
-                    return Err(NativeError::new(NativeErrorCode::SourceChanged,"extraction project/source identity mismatch"));
+                let (record_path, record_sha): (String, String) = conn
+                    .query_row(
+                        "SELECT path,sha256 FROM gim_project WHERE id=?1",
+                        [pid],
+                        |r| Ok((r.get(0)?, r.get(1)?)),
+                    )
+                    .map_err(|e| e.to_string())?;
+                if &record_sha != expected
+                    || crate::canonical_identity(std::path::Path::new(&record_path))?.1
+                        != crate::canonical_identity(&authorized_path)?.1
+                {
+                    return Err(NativeError::new(
+                        NativeErrorCode::SourceChanged,
+                        "extraction project/source identity mismatch",
+                    ));
                 }
             }
         }
@@ -136,7 +144,11 @@ pub async fn extract_gim_archive(
                 use std::io::Read as _;
                 file.read_exact(&mut magic)
             }) {
-                Ok(()) => (magic == *b"GIMPKGT", magic == *b"GIMPKGS", magic[..6] == [0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C]),
+                Ok(()) => (
+                    magic == *b"GIMPKGT",
+                    magic == *b"GIMPKGS",
+                    magic[..6] == [0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C],
+                ),
                 Err(_) => (false, false, false),
             }
         } else {
@@ -147,7 +159,10 @@ pub async fn extract_gim_archive(
         }
         if let Some(expected) = expected_source_sha256.as_ref() {
             if crate::substation_extraction_job::source_sha(&authorized_path)? != *expected {
-                return Err(NativeError::new(NativeErrorCode::SourceChanged,"extraction source SHA mismatch"));
+                return Err(NativeError::new(
+                    NativeErrorCode::SourceChanged,
+                    "extraction source SHA mismatch",
+                ));
             }
         }
         if let Some(pid) = project_id {
@@ -172,16 +187,20 @@ pub async fn extract_gim_archive(
             };
             // 变电：CBM/DEV/FAM/PHM/MOD/STL 等源条目写入一个连续 pack，只有
             // IFC 保留独立文件。这样 3.6 万个条目的 open 成本从数十秒降到两次。
-            let mut substation_writer: Option<LineSemanticPackWriter> = if should_pack_sources(line_pack_enabled, substation_sources, bare_sevenz)
-            {
-                Some(LineSemanticPackWriter::new_substation(&staging_root)?)
-            } else {
-                None
-            };
+            let mut substation_writer: Option<LineSemanticPackWriter> =
+                if should_pack_sources(line_pack_enabled, substation_sources, bare_sevenz) {
+                    Some(LineSemanticPackWriter::new_substation(&staging_root)?)
+                } else {
+                    None
+                };
             let mut parse_copy = (substation_sources && substation_parse_copy == Some(true))
                 .then(crate::substation_parse_copy::ParseCopy::default);
             let mut entry_trace = Vec::new();
-            let mut observer = |entry| { if substation_sources && trace_entries == Some(true) { entry_trace.push(entry); } };
+            let mut observer = |entry| {
+                if substation_sources && trace_entries == Some(true) {
+                    entry_trace.push(entry);
+                }
+            };
             let mut write_open_ms = 0.0_f64;
             let mut write_data_ms = 0.0_f64;
             let mut semantic_pack_write_ms = 0.0_f64;
@@ -191,7 +210,9 @@ pub async fn extract_gim_archive(
                 let size = u64::try_from(bytes.len())
                     .map_err(|e| format!("条目大小溢出: {} — {}", path, e))?;
                 let semantic_pack_offset = if line_pack_enabled {
-                    let writer = semantic_writer.as_mut().expect("line semantic writer just created");
+                    let writer = semantic_writer
+                        .as_mut()
+                        .expect("line semantic writer just created");
                     if is_line_semantic_entry(&path, bytes.len()) {
                         let timing = writer.append_with_timing(&path, &bytes)?;
                         semantic_pack_write_ms += timing.data_ms;
@@ -221,14 +242,20 @@ pub async fn extract_gim_archive(
                 // canonicalize/rename，避免数万条目重复路径解析。
                 // 变电发布凭据需要全部已落盘来源的 cache_path。pack 条目没有
                 // 独立文件，由索引证明其存在；IFC 仍保留独立路径供尺寸校验。
-                let cache_path = if should_publish_cache_path(line_pack_enabled,packed,&path)
-                {
-                    Some(final_root.join(Path::new(&path)).to_string_lossy().to_string())
+                let cache_path = if should_publish_cache_path(line_pack_enabled, packed, &path) {
+                    Some(
+                        final_root
+                            .join(Path::new(&path))
+                            .to_string_lossy()
+                            .to_string(),
+                    )
                 } else {
                     None
                 };
                 if let Some(copy) = parse_copy.as_mut() {
-                    if copy.append(&path, &bytes).is_err() { parse_copy = None; }
+                    if copy.append(&path, &bytes).is_err() {
+                        parse_copy = None;
+                    }
                 }
                 metas.push(ExtractedEntryMeta {
                     path,
@@ -243,36 +270,53 @@ pub async fn extract_gim_archive(
             };
             // 7-Zip 原生解码比 sevenz-rust 快一个数量级；归档是 7z 且随包
             // 7z.exe 可用时优先走流式外部解码，失败则保留原有解码路径。
-            let mut cli_extraction: Option<Result<(crate::gim_extract::ExtractionMetadata, crate::gim_extract::ExtractionProfile), NativeError>> = None;
-            if (substation_sources || line_pack_enabled || bare_sevenz) && crate::seven_zip_cli::is_available() {
+            let mut cli_extraction: Option<
+                Result<
+                    (
+                        crate::gim_extract::ExtractionMetadata,
+                        crate::gim_extract::ExtractionProfile,
+                    ),
+                    NativeError,
+                >,
+            > = None;
+            if (substation_sources || line_pack_enabled || bare_sevenz)
+                && crate::seven_zip_cli::is_available()
+            {
                 if let Ok((info, offset, entries)) =
-                    crate::gim_extract::inspect_archive_entries(&authorized_path, &quota)
+                    crate::gim_extract::inspect_stream_entries(&authorized_path, &quota)
                 {
-                    let cli_started = std::time::Instant::now();
-                    let attempted = crate::seven_zip_cli::extract_stream(
-                        &authorized_path,
-                        offset,
-                        &entries,
-                        &staging_root,
-                        &mut sink,
-                    );
-                    cli_extraction = Some(attempted.map(|()| {
-                        let elapsed = cli_started.elapsed().as_secs_f64() * 1000.0;
-                        let mut profile = crate::gim_extract::ExtractionProfile::default();
-                        profile.archive_ms = elapsed;
-                        profile.decode_ms = (elapsed - sink_ms.get()).max(0.0);
-                        profile.write_ms = sink_ms.get();
-                        profile.entry_count = entries.len();
-                        profile.total_bytes = entries.iter().map(|(_, size)| *size).sum();
-                        (info, profile)
-                    }));
+                    if entries.iter().all(|entry| entry.crc.is_some()) {
+                        let cli_started = std::time::Instant::now();
+                        let attempted = crate::seven_zip_cli::extract_stream(
+                            &authorized_path,
+                            offset,
+                            &entries,
+                            &staging_root,
+                            &mut sink,
+                        );
+                        cli_extraction = Some(attempted.map(|()| {
+                            let elapsed = cli_started.elapsed().as_secs_f64() * 1000.0;
+                            let mut profile = crate::gim_extract::ExtractionProfile::default();
+                            profile.archive_ms = elapsed;
+                            profile.decode_ms = (elapsed - sink_ms.get()).max(0.0);
+                            profile.write_ms = sink_ms.get();
+                            profile.entry_count = entries.len();
+                            profile.total_bytes = entries.iter().map(|entry| entry.size).sum();
+                            (info, profile)
+                        }));
+                    }
                 }
             }
             let extraction = match cli_extraction {
                 Some(result) => result,
                 None => {
                     if substation_sources && trace_entries == Some(true) {
-                        crate::gim_extract::extract_from_path_with_quota_profile_observed(&authorized_path, &quota, &mut sink, &mut observer)
+                        crate::gim_extract::extract_from_path_with_quota_profile_observed(
+                            &authorized_path,
+                            &quota,
+                            &mut sink,
+                            &mut observer,
+                        )
                     } else {
                         extract_from_path_with_quota_profile(&authorized_path, &quota, &mut sink)
                     }
@@ -333,17 +377,22 @@ pub async fn extract_gim_archive(
                 let checked = crate::substation_extraction_job::source_sha(&authorized_path);
                 if !matches!(checked.as_ref(), Ok(actual) if actual == expected) {
                     let _ = remove_cache_dir_if_safe(&staging_root, " staging");
-                    return Err(checked.err().unwrap_or_else(|| "extraction source SHA mismatch".into()));
+                    return Err(checked
+                        .err()
+                        .unwrap_or_else(|| "extraction source SHA mismatch".into()));
                 }
                 // 解压清单是可选的加速元数据；写失败不能影响本次成功解压。
                 let manifest = ExtractionManifest {
                     source_sha256: expected.clone(),
-                    entries: metas.iter().map(|meta| ExtractionManifestEntry {
-                        path: meta.path.clone(),
-                        size: meta.size,
-                        packed: meta.packed,
-                        cache_path: meta.cache_path.clone(),
-                    }).collect(),
+                    entries: metas
+                        .iter()
+                        .map(|meta| ExtractionManifestEntry {
+                            path: meta.path.clone(),
+                            size: meta.size,
+                            packed: meta.packed,
+                            cache_path: meta.cache_path.clone(),
+                        })
+                        .collect(),
                 };
                 if let Ok(bytes) = serde_json::to_vec(&manifest) {
                     let _ = std::fs::write(staging_root.join(EXTRACTION_MANIFEST_FILE), bytes);
@@ -367,7 +416,11 @@ pub async fn extract_gim_archive(
                 Some(profile),
                 command_started,
                 copy_receipt,
-                if entry_trace.is_empty() { None } else { Some(entry_trace) },
+                if entry_trace.is_empty() {
+                    None
+                } else {
+                    Some(entry_trace)
+                },
             )
         } else {
             let data =
@@ -377,7 +430,12 @@ pub async fn extract_gim_archive(
         }
     })
     .await
-    .map_err(|e| NativeError::new(NativeErrorCode::Internal,format!("解压任务执行失败: {}", e)))??;
+    .map_err(|e| {
+        NativeError::new(
+            NativeErrorCode::Internal,
+            format!("解压任务执行失败: {}", e),
+        )
+    })??;
 
     Ok(tauri::ipc::Response::new(payload))
 }
@@ -386,29 +444,33 @@ fn should_publish_cache_path(line_pack_enabled: bool, packed: bool, path: &str) 
     !packed && (!line_pack_enabled || path.to_ascii_lowercase().ends_with(".ifc"))
 }
 
-fn should_pack_sources(line_pack_enabled: bool, substation_sources: bool, bare_sevenz: bool) -> bool {
+fn should_pack_sources(
+    line_pack_enabled: bool,
+    substation_sources: bool,
+    bare_sevenz: bool,
+) -> bool {
     !line_pack_enabled && (substation_sources || bare_sevenz)
 }
 
 #[cfg(test)]
 mod bare_manifest_tests {
-    use super::{should_publish_cache_path,should_pack_sources};
+    use super::{should_pack_sources, should_publish_cache_path};
 
     #[test]
     fn bare_archives_publish_every_independent_source_path() {
-        assert!(should_publish_cache_path(false,false,"CBM/project.cbm"));
-        assert!(should_publish_cache_path(false,false,"EXTRA/source.txt"));
-        assert!(should_publish_cache_path(false,false,"DEV/model.ifc"));
-        assert!(!should_publish_cache_path(false,true,"DEV/packed.dev"));
-        assert!(!should_publish_cache_path(true,false,"MOD/large.mod"));
-        assert!(should_publish_cache_path(true,false,"IFC/model.IFC"));
+        assert!(should_publish_cache_path(false, false, "CBM/project.cbm"));
+        assert!(should_publish_cache_path(false, false, "EXTRA/source.txt"));
+        assert!(should_publish_cache_path(false, false, "DEV/model.ifc"));
+        assert!(!should_publish_cache_path(false, true, "DEV/packed.dev"));
+        assert!(!should_publish_cache_path(true, false, "MOD/large.mod"));
+        assert!(should_publish_cache_path(true, false, "IFC/model.IFC"));
     }
 
     #[test]
     fn bare_sevenz_uses_the_generic_source_pack_without_selecting_a_product_type() {
-        assert!(should_pack_sources(false,false,true));
-        assert!(should_pack_sources(false,true,false));
-        assert!(!should_pack_sources(true,false,true));
+        assert!(should_pack_sources(false, false, true));
+        assert!(should_pack_sources(false, true, false));
+        assert!(!should_pack_sources(true, false, true));
     }
 }
 
@@ -436,7 +498,9 @@ fn build_manifest_payload(
         profile: None,
         parse_copy: parse_copy.as_ref(),
         entry_trace: entry_trace.as_ref(),
-        semantic_checkpoint: entry_trace.as_deref().and_then(crate::substation_extraction_profile::checkpoint),
+        semantic_checkpoint: entry_trace
+            .as_deref()
+            .and_then(crate::substation_extraction_profile::checkpoint),
     })
     .map_err(|e| format!("序列化清单失败: {}", e))?;
     if let Some(ref mut p) = profile {
@@ -453,10 +517,14 @@ fn build_manifest_payload(
             profile: Some(profile_ref),
             parse_copy: parse_copy.as_ref(),
             entry_trace: entry_trace.as_ref(),
-            semantic_checkpoint: entry_trace.as_deref().and_then(crate::substation_extraction_profile::checkpoint),
+            semantic_checkpoint: entry_trace
+                .as_deref()
+                .and_then(crate::substation_extraction_profile::checkpoint),
         })
         .map_err(|e| format!("序列化清单失败: {}", e))?
-    } else { manifest_without_profile };
+    } else {
+        manifest_without_profile
+    };
     let manifest_len = u32::try_from(manifest.len()).map_err(|e| format!("清单长度溢出: {}", e))?;
     let mut out = Vec::with_capacity(4 + manifest.len());
     out.extend_from_slice(&manifest_len.to_le_bytes());
@@ -517,7 +585,7 @@ fn build_payload(
     }
 
     let manifest = serde_json::to_vec(&ExtractManifest {
-        semantic_checkpoint:None,
+        semantic_checkpoint: None,
         magic: extracted.magic,
         project_id: extracted.project_id,
         project_name: extracted.project_name,

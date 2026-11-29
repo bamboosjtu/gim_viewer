@@ -746,12 +746,9 @@ const substationRuntimeFiles = [
 const runtimeFamilies = [
   substationRuntimeFiles,
   [
-    ...[
-      'engineeringWorkerClient',
-      'engineeringWorker',
-      'engineeringWorkerTransport',
-      'workerRequests',
-    ].map((name) => resolve(root, 'infrastructure/workers', `${name}.ts`)),
+    ...['engineeringWorkerClient', 'engineeringWorker', 'engineeringWorkerTransport'].map((name) =>
+      resolve(root, 'infrastructure/workers', `${name}.ts`),
+    ),
     resolve(root, 'services/engineering/engineeringWorkerHandler.ts'),
   ],
   [

@@ -8,6 +8,7 @@ import {
   encodeEngineeringEntities,
   encodeEngineeringSources,
   engineeringCacheSizes,
+  entityDependency,
   type EngineeringCacheDomain,
   type EngineeringCacheIdentity,
   type EngineeringCacheResult,
@@ -28,6 +29,8 @@ export interface EngineeringWorkerBuild {
   result: EngineeringBuildResult;
   identity?: EngineeringCacheIdentity;
   digest?: string;
+  entityToken?: string;
+  repairedEntityBytes?: Uint8Array;
   plan: EngineeringCacheDomain[];
 }
 
@@ -83,20 +86,26 @@ export async function encodeWorkerBuildCache(
       });
     } else {
       if (!current.digest) throw Error('工程缓存缺少来源摘要');
-      response.bytes =
-        request.domain === 'entities'
-          ? await encodeEngineeringEntities(
-              result.snapshot,
-              { sources: result.sources, digest: current.digest },
-              identity,
-            )
-          : await encodeEngineeringNavigation(
-              result.navigation,
-              result.sources,
-              result.snapshot,
-              current.digest,
-              identity,
-            );
+      if (request.domain === 'entities') {
+        response.bytes =
+          current.repairedEntityBytes ??
+          (await encodeEngineeringEntities(
+            result.snapshot,
+            { sources: result.sources, digest: current.digest },
+            identity,
+          ));
+        delete current.repairedEntityBytes;
+        current.entityToken = entityDependency(response.bytes);
+      } else {
+        if (!current.entityToken) throw Error('工程缓存缺少实体摘要');
+        response.bytes = await encodeEngineeringNavigation(
+          result.navigation,
+          result.sources,
+          result.snapshot,
+          current.entityToken,
+          identity,
+        );
+      }
     }
     Object.assign(response.metrics, engineeringCacheSizes(response.bytes));
     current.plan.shift();
@@ -117,21 +126,32 @@ export async function encodeWorkerBuildCache(
 export async function readWorkerBuildCache(
   request: Extract<EngineeringWorkerCommand, { type: 'restore' }>,
   restoreSources: (sources: EngineeringSources, checkpoint: EngineeringSourceCheckpoint) => void,
-): Promise<{ result: EngineeringBuildResult; digest: string; plan: EngineeringCacheDomain[] }> {
+): Promise<{
+  result: EngineeringBuildResult;
+  digest: string;
+  entityToken?: string;
+  repairedEntityBytes?: Uint8Array;
+  plan: EngineeringCacheDomain[];
+}> {
   const artifact = await decodeEngineeringSources(request.sourceBytes, request.identity);
   restoreSources(artifact.sources, {
     bytes: request.sourceBytes,
     identity: request.identity,
     revision: artifact.sources.graph.revision ?? 0,
   });
+  let entityToken: string | undefined;
+  let repairedEntityBytes: Uint8Array | undefined;
+  const cacheDiagnostics: Record<string, string> = {};
   let snapshot,
     entityCacheHit = false,
     stageErrors: Record<string, string> = {};
   try {
     if (!request.entityBytes) throw Error('entity-cache-missing');
     snapshot = await decodeEngineeringEntities(request.entityBytes, artifact, request.identity);
+    entityToken = entityDependency(request.entityBytes);
     entityCacheHit = true;
-  } catch {
+  } catch (error) {
+    cacheDiagnostics.entities = String(error);
     const recovered = assembleStoredEngineeringView(
       request.identity.sourceSha256,
       artifact.sources,
@@ -143,11 +163,16 @@ export async function readWorkerBuildCache(
     navigationCacheHit = false;
   try {
     if (!request.navigationBytes) throw Error('navigation-cache-missing');
+    if (!entityToken && !stageErrors.recognition) {
+      repairedEntityBytes = await encodeEngineeringEntities(snapshot, artifact, request.identity);
+      entityToken = entityDependency(repairedEntityBytes);
+    }
+    if (!entityToken) throw Error('navigation-entity-dependency-missing');
     navigation = await decodeEngineeringNavigation(
       request.navigationBytes,
       artifact.sources,
       snapshot,
-      artifact.digest,
+      entityToken,
       request.identity,
     );
     if (
@@ -156,7 +181,8 @@ export async function readWorkerBuildCache(
     )
       throw Error('navigation-projection-incomplete');
     navigationCacheHit = true;
-  } catch {
+  } catch (error) {
+    cacheDiagnostics.navigation = String(error);
     navigation = projectEngineeringNavigation(artifact.sources, snapshot);
   }
   Object.assign(stageErrors, navigation.projectionErrors);
@@ -172,11 +198,14 @@ export async function readWorkerBuildCache(
       sources: artifact.sources,
       snapshot,
       navigation,
+      cacheDiagnostics,
       entityCacheHit,
       navigationCacheHit,
       stageErrors,
     },
     digest: artifact.digest,
+    entityToken,
+    repairedEntityBytes,
     plan,
   };
 }

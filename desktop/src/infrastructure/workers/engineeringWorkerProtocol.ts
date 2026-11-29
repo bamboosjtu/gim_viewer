@@ -47,6 +47,7 @@ export interface EngineeringSourceInput {
 }
 export interface EngineeringBuildResult {
   evidenceRevision?: number;
+  cacheDiagnostics?: Record<string, string>;
   stageErrors?: Record<string, string>;
   sources: EngineeringSources;
   snapshot: EngineeringSnapshot;

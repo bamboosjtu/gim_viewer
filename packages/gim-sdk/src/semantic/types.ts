@@ -196,5 +196,12 @@ export interface EngineeringSnapshot {
   pending: PendingWhole[];
   relationships: EntityRelationship[];
   aliases: WholeAlias[];
-  diagnostics: Array<{ kind: string; identity: string; name: string }>;
+  diagnostics: Array<{
+    kind: string;
+    identity: string;
+    name: string;
+    severity?: "warning" | "error";
+    sourceId?: string;
+    rawValue?: string;
+  }>;
 }

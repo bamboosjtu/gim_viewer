@@ -32,7 +32,7 @@ function fixture() {
     files(`desktop/src/services/dev-geometry/${name}.ts`,'export {};');
   files('desktop/src/services/engineering/engineeringWorkerHandler.ts', 'export {};');
   files('desktop/src/services/project/ifcGeometrySource.ts', 'export {};');
-  for (const name of ['engineeringWorkerClient', 'engineeringWorker', 'engineeringWorkerTransport', 'workerRequests'])
+  for (const name of ['engineeringWorkerClient', 'engineeringWorker', 'engineeringWorkerTransport'])
     files(`desktop/src/infrastructure/workers/${name}.ts`, 'export {};');
   for(const name of ['substationBackgroundRuntime','substationColdCore','substationDevRuntime','substationDocumentRuntime',
     'substationIfcRuntime','substationIndexPublication','substationSpatialRuntime',
@@ -207,7 +207,7 @@ test('checker keeps equipment independent of station presentation and shared DEV
 test('checker keeps Worker infrastructure between host orchestration and worker-safe dependencies', () => {
   const { files, run } = fixture();
   files('desktop/src/features/powerline/runtime/lineParserWorkerClient.ts',
-    "import { WorkerRequests } from '../../../infrastructure/workers/workerRequests.js';");
+    "import { WorkerRequests } from '../../../shared/workerRequests.js';");
   files('desktop/src/infrastructure/workers/engineeringWorker.ts',
     "import { createEngineeringWorkerHandler } from '../../services/engineering/engineeringWorkerHandler.js';");
   const accepted = run();

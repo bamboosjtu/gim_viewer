@@ -35,7 +35,6 @@ const SEVENZ_SIG: [u8; 6] = [0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C];
 const ZIP_SIG: [u8; 4] = [0x50, 0x4B, 0x03, 0x04];
 const SIGNATURE_SEARCH_LIMIT: usize = 1024 * 1024;
 
-
 /// 在头部之后搜索压缩数据偏移（先 7z 后 ZIP，1MB 窗口）
 fn find_archive_offset(data: &[u8]) -> Option<usize> {
     // Standalone equipment exports may be a bare archive. Content validation
@@ -91,9 +90,7 @@ fn parse_header_fields(data: &[u8], offset: usize) -> (Option<String>, Option<St
     while i < header.len() {
         if header[i] == 0 {
             if i > field_start {
-                fields.push(
-                    decode_header_text(&header[field_start..i]),
-                );
+                fields.push(decode_header_text(&header[field_start..i]));
             }
             field_start = i + 1;
             let mut zero_run = 0usize;
@@ -125,21 +122,33 @@ fn normalize_path(name: &str) -> String {
 /// 文件系统路径；同时限制长度，避免异常长键污染内存/数据库。
 fn validate_archive_path(path: &str) -> Result<(), NativeError> {
     if path.is_empty() || path.len() > extraction_limits().max_path_bytes {
-        return Err(NativeError::new(NativeErrorCode::InvalidPath,format!(
-            "归档条目路径无效或过长（>{} 字节）",
-            extraction_limits().max_path_bytes
-        )));
+        return Err(NativeError::new(
+            NativeErrorCode::InvalidPath,
+            format!(
+                "归档条目路径无效或过长（>{} 字节）",
+                extraction_limits().max_path_bytes
+            ),
+        ));
     }
     if path.starts_with('/') || path.starts_with('\\') || path.contains('\0') {
-        return Err(NativeError::new(NativeErrorCode::InvalidPath,format!("归档条目路径不安全: {}", path)));
+        return Err(NativeError::new(
+            NativeErrorCode::InvalidPath,
+            format!("归档条目路径不安全: {}", path),
+        ));
     }
     let bytes = path.as_bytes();
     if bytes.len() >= 2 && bytes[1] == b':' && bytes[0].is_ascii_alphabetic() {
-        return Err(NativeError::new(NativeErrorCode::InvalidPath,format!("归档条目路径包含盘符: {}", path)));
+        return Err(NativeError::new(
+            NativeErrorCode::InvalidPath,
+            format!("归档条目路径包含盘符: {}", path),
+        ));
     }
     for part in path.split('/') {
         if part.is_empty() || part == "." || part == ".." {
-            return Err(NativeError::new(NativeErrorCode::InvalidPath,format!("归档条目路径包含非法组件: {}", path)));
+            return Err(NativeError::new(
+                NativeErrorCode::InvalidPath,
+                format!("归档条目路径包含非法组件: {}", path),
+            ));
         }
     }
     Ok(())
@@ -147,7 +156,7 @@ fn validate_archive_path(path: &str) -> Result<(), NativeError> {
 
 /// 解压资源配额（P1 评审 #4：防压缩炸弹 / 异常大包 / OOM）
 #[derive(Debug, Clone, serde::Deserialize)]
-#[serde(rename_all="camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct ExtractionQuota {
     /// 输入归档本身的大小上限（解压前）。
     pub max_archive_bytes: u64,
@@ -165,36 +174,50 @@ impl Default for ExtractionQuota {
     fn default() -> Self {
         let limits = extraction_limits();
         Self {
-            max_archive_bytes: limits.max_archive_bytes, max_entries: limits.max_entries,
-            max_file_bytes: limits.max_file_bytes, max_total_uncompressed_bytes: limits.max_total_uncompressed_bytes,
+            max_archive_bytes: limits.max_archive_bytes,
+            max_entries: limits.max_entries,
+            max_file_bytes: limits.max_file_bytes,
+            max_total_uncompressed_bytes: limits.max_total_uncompressed_bytes,
             max_compression_ratio: limits.max_compression_ratio,
         }
     }
 }
 
 fn quota_err(msg: String) -> NativeError {
-    NativeError::new(NativeErrorCode::ResourceLimit, format!("解压终止（超出资源配额）: {}", msg))
+    NativeError::new(
+        NativeErrorCode::ResourceLimit,
+        format!("解压终止（超出资源配额）: {}", msg),
+    )
 }
 
-fn remember_sevenz_error(error: NativeError, original: &mut Option<NativeError>) -> sevenz_rust::Error {
-    let message=error.to_string();
-    *original=Some(error);
+fn remember_sevenz_error(
+    error: NativeError,
+    original: &mut Option<NativeError>,
+) -> sevenz_rust::Error {
+    let message = error.to_string();
+    *original = Some(error);
     sevenz_rust::Error::other(message)
 }
 
 fn archive_error(error: sevenz_rust::Error) -> NativeError {
-    let code=match &error {
-        sevenz_rust::Error::UnsupportedVersion {..} | sevenz_rust::Error::UnsupportedCompressionMethod(_)
-        | sevenz_rust::Error::Unsupported(_) | sevenz_rust::Error::ExternalUnsupported => NativeErrorCode::BackendUnavailable,
-        sevenz_rust::Error::MaxMemLimited {..} => NativeErrorCode::ResourceLimit,
+    let code = match &error {
+        sevenz_rust::Error::UnsupportedVersion { .. }
+        | sevenz_rust::Error::UnsupportedCompressionMethod(_)
+        | sevenz_rust::Error::Unsupported(_)
+        | sevenz_rust::Error::ExternalUnsupported => NativeErrorCode::BackendUnavailable,
+        sevenz_rust::Error::MaxMemLimited { .. } => NativeErrorCode::ResourceLimit,
         _ => NativeErrorCode::InputCorrupt,
     };
-    NativeError::new(code,error.to_string())
+    NativeError::new(code, error.to_string())
 }
 
 fn zip_error(error: zip::result::ZipError) -> NativeError {
-    let code=if matches!(error,zip::result::ZipError::UnsupportedArchive(_)) {NativeErrorCode::BackendUnavailable} else {NativeErrorCode::InputCorrupt};
-    NativeError::new(code,error.to_string())
+    let code = if matches!(error, zip::result::ZipError::UnsupportedArchive(_)) {
+        NativeErrorCode::BackendUnavailable
+    } else {
+        NativeErrorCode::InputCorrupt
+    };
+    NativeError::new(code, error.to_string())
 }
 
 /// GIM 头部与归档元数据。原生磁盘路径只返回这部分信息，条目内容由
@@ -209,7 +232,6 @@ pub struct ExtractionMetadata {
 /// 原生解压阶段计时。该结构随 manifest 返回给 WebView，便于把冷启动中
 /// 的归档解码、逐文件写盘和 manifest 组装拆开观察；所有耗时均为 Rust
 /// 单调时钟毫秒，不包含前端 IPC 等待。
-
 
 fn elapsed_ms(start: Instant) -> f64 {
     start.elapsed().as_secs_f64() * 1000.0
@@ -280,8 +302,14 @@ fn parse_archive_prefix(data: &[u8]) -> Result<(usize, ExtractionMetadata, bool)
         .ok_or_else(|| "未找到有效的 GIMPKG* 头部或压缩数据签名".to_string())?;
     let (project_id, project_name) = parse_header_fields(data, offset);
     let magic = if offset == 0 {
-        if data.starts_with(&SEVENZ_SIG) { "7z".to_string() } else { "zip".to_string() }
-    } else { String::from_utf8_lossy(&data[..magic_len(data)]).to_string() };
+        if data.starts_with(&SEVENZ_SIG) {
+            "7z".to_string()
+        } else {
+            "zip".to_string()
+        }
+    } else {
+        String::from_utf8_lossy(&data[..magic_len(data)]).to_string()
+    };
     let is_sevenz = data[offset..].starts_with(&SEVENZ_SIG);
     Ok((
         offset,
@@ -345,8 +373,18 @@ fn read_entry_bytes<R: Read + ?Sized>(
     stream
         .take(quota.max_file_bytes.saturating_add(1))
         .read_to_end(&mut buf)
-        .map_err(|error| error.get_ref().and_then(|cause|cause.downcast_ref::<NativeError>()).cloned()
-            .unwrap_or_else(||NativeError::new(NativeErrorCode::InputCorrupt,format!("读取条目 {} 失败: {}",path,error))))?;
+        .map_err(|error| {
+            error
+                .get_ref()
+                .and_then(|cause| cause.downcast_ref::<NativeError>())
+                .cloned()
+                .unwrap_or_else(|| {
+                    NativeError::new(
+                        NativeErrorCode::InputCorrupt,
+                        format!("读取条目 {} 失败: {}", path, error),
+                    )
+                })
+        })?;
     if buf.len() as u64 > quota.max_file_bytes {
         return Err(quota_err(format!(
             "单文件 {} 实际解压大小超过 {}",
@@ -379,7 +417,10 @@ impl Read for CancelAwareReader<'_> {
     fn read(&mut self, bytes: &mut [u8]) -> io::Result<usize> {
         if self.cancelled.load(std::sync::atomic::Ordering::Acquire) {
             // Interrupted is retried by read_to_end; use a terminal error instead.
-            return Err(io::Error::new(io::ErrorKind::Other, NativeError::new(NativeErrorCode::Cancelled,"extraction cancelled")));
+            return Err(io::Error::new(
+                io::ErrorKind::Other,
+                NativeError::new(NativeErrorCode::Cancelled, "extraction cancelled"),
+            ));
         }
         let limit = bytes.len().min(64 * 1024);
         self.inner.read(&mut bytes[..limit])
@@ -388,7 +429,6 @@ impl Read for CancelAwareReader<'_> {
 
 /// Passive timings emitted after a complete sink write. The default/mobile API
 /// supplies no observer and retains its extraction and quota contract.
-
 
 /// 从已定位的归档 reader 逐条解压。sink 返回后当前条目的字节立即释放，
 /// 因而原生落盘路径的内存上限约为最大单文件 + 解码器工作集。
@@ -407,74 +447,112 @@ where
     R: Read + Seek,
     F: FnMut(String, Vec<u8>) -> Result<(), NativeError>,
 {
+    let mut paths = std::collections::HashSet::new();
     let trace_started = Instant::now();
     let mut entry_count = 0usize;
     let mut total_uncompressed = 0u64;
 
     if is_sevenz {
-        let mut archive_reader =
-            sevenz_rust::SevenZReader::new(&mut reader, archive_len, sevenz_rust::Password::empty())
-                .map_err(archive_error)?;
+        let mut archive_reader = sevenz_rust::SevenZReader::new(
+            &mut reader,
+            archive_len,
+            sevenz_rust::Password::empty(),
+        )
+        .map_err(archive_error)?;
         let entry_lookup = if observer.is_some() {
-            archive_reader.archive().files.iter().enumerate().map(|(i, e)|
-                (e.name.clone(), (i, archive_reader.archive().stream_map.file_folder_index[i])))
+            archive_reader
+                .archive()
+                .files
+                .iter()
+                .enumerate()
+                .map(|(i, e)| {
+                    (
+                        e.name.clone(),
+                        (i, archive_reader.archive().stream_map.file_folder_index[i]),
+                    )
+                })
                 .collect::<std::collections::HashMap<_, _>>()
-        } else { std::collections::HashMap::new() };
+        } else {
+            std::collections::HashMap::new()
+        };
         let archive = semantic_order.then(|| archive_reader.archive().clone());
         // The borrowed reader is released before ordered independent-folder decoding.
-        let mut source_error=None;
+        let mut source_error = None;
         let mut each = |entry: &sevenz_rust::SevenZArchiveEntry, stream: &mut dyn Read| {
-                if entry.is_directory() {
-                    return Ok(true);
-                }
-                let path = normalize_path(&entry.name);
-                validate_archive_path(&path).map_err(|error| remember_sevenz_error(error, &mut source_error))?;
-                check_declared_size(
-                    &mut entry_count,
-                    total_uncompressed,
+            let path = unique_entry_path(&entry.name, entry.is_directory(), &mut paths)
+                .map_err(|error| remember_sevenz_error(error, &mut source_error))?;
+            if entry.is_directory() {
+                return Ok(true);
+            }
+            check_declared_size(
+                &mut entry_count,
+                total_uncompressed,
+                &path,
+                entry.size(),
+                archive_len,
+                quota,
+            )
+            .map_err(|error| remember_sevenz_error(error, &mut source_error))?;
+            let decode_started = Instant::now();
+            let (bytes, actual_total) = if let Some(cancelled) = cancelled {
+                read_entry_bytes(
+                    &mut CancelAwareReader {
+                        inner: stream,
+                        cancelled,
+                    },
                     &path,
                     entry.size(),
+                    total_uncompressed,
                     archive_len,
                     quota,
                 )
-                .map_err(|error| remember_sevenz_error(error, &mut source_error))?;
-                let decode_started = Instant::now();
-                let (bytes, actual_total) = if let Some(cancelled) = cancelled {
-                    read_entry_bytes(&mut CancelAwareReader { inner: stream, cancelled },
-                        &path, entry.size(), total_uncompressed, archive_len, quota)
-                } else {
-                    read_entry_bytes(stream, &path, entry.size(), total_uncompressed, archive_len, quota)
-                }.map_err(|error| remember_sevenz_error(error, &mut source_error))?;
-                let decode_ms = elapsed_ms(decode_started);
-                profile.decode_ms += decode_ms;
-                if decode_ms > profile.max_entry_decode_ms {
-                    profile.max_entry_decode_ms = decode_ms;
-                    profile.max_entry_decode_path = Some(path.clone());
-                }
-                total_uncompressed = actual_total;
-                profile.entry_count += 1;
-                profile.total_bytes = actual_total;
-                let path_for_profile = path.clone();
-                let write_started = Instant::now();
-                sink(path, bytes).map_err(|error| remember_sevenz_error(error, &mut source_error))?;
-                let write_ms = elapsed_ms(write_started);
-                profile.write_ms += write_ms;
-                if write_ms > profile.max_entry_write_ms {
-                    profile.max_entry_write_ms = write_ms;
-                    profile.max_entry_write_path = Some(path_for_profile.clone());
-                }
-                if let Some(callback) = observer.as_deref_mut() {
-                    let (archive_index, folder_index) = entry_lookup[&entry.name];
-                    callback(ExtractionEntryTiming {
-                        path: path_for_profile, archive_index, folder_index,
-                        physical_order: profile.entry_count, size: entry.size(),
-                        decode_ms, sink_write_ms: write_ms,
-                        decoded_at_ms: write_started.duration_since(trace_started).as_secs_f64() * 1000.0,
-                        sink_complete_at_ms: elapsed_ms(trace_started), cumulative_bytes: actual_total,
-                    });
-                }
-                Ok(true)
-            };
+            } else {
+                read_entry_bytes(
+                    stream,
+                    &path,
+                    entry.size(),
+                    total_uncompressed,
+                    archive_len,
+                    quota,
+                )
+            }
+            .map_err(|error| remember_sevenz_error(error, &mut source_error))?;
+            let decode_ms = elapsed_ms(decode_started);
+            profile.decode_ms += decode_ms;
+            if decode_ms > profile.max_entry_decode_ms {
+                profile.max_entry_decode_ms = decode_ms;
+                profile.max_entry_decode_path = Some(path.clone());
+            }
+            total_uncompressed = actual_total;
+            profile.entry_count += 1;
+            profile.total_bytes = actual_total;
+            let path_for_profile = path.clone();
+            let write_started = Instant::now();
+            sink(path, bytes).map_err(|error| remember_sevenz_error(error, &mut source_error))?;
+            let write_ms = elapsed_ms(write_started);
+            profile.write_ms += write_ms;
+            if write_ms > profile.max_entry_write_ms {
+                profile.max_entry_write_ms = write_ms;
+                profile.max_entry_write_path = Some(path_for_profile.clone());
+            }
+            if let Some(callback) = observer.as_deref_mut() {
+                let (archive_index, folder_index) = entry_lookup[&entry.name];
+                callback(ExtractionEntryTiming {
+                    path: path_for_profile,
+                    archive_index,
+                    folder_index,
+                    physical_order: profile.entry_count,
+                    size: entry.size(),
+                    decode_ms,
+                    sink_write_ms: write_ms,
+                    decoded_at_ms: write_started.duration_since(trace_started).as_secs_f64()
+                        * 1000.0,
+                    sink_complete_at_ms: elapsed_ms(trace_started),
+                    cumulative_bytes: actual_total,
+                });
+            }
+            Ok(true)
+        };
         let decode_result = if let Some(archive) = archive {
             drop(archive_reader);
             // Empty entries have no compressed stream dependency. Decode every folder once;
@@ -482,19 +560,28 @@ where
             let mut result = Ok(());
             for (i, file) in archive.files.iter().enumerate() {
                 if archive.stream_map.file_folder_index[i].is_none() {
-                    if let Err(error) = each(file, &mut &[][..]) { result = Err(error); break; }
+                    if let Err(error) = each(file, &mut &[][..]) {
+                        result = Err(error);
+                        break;
+                    }
                 }
             }
             let mut folders: Vec<_> = (0..archive.folders.len()).collect();
             folders.sort_by_key(|folder| {
                 let start = archive.stream_map.folder_first_file_index[*folder];
                 let count = archive.folders[*folder].num_unpack_sub_streams;
-                !archive.files[start..start + count].iter().all(|e| is_core_semantic_path(&e.name))
+                !archive.files[start..start + count]
+                    .iter()
+                    .all(|e| is_core_semantic_path(&e.name))
             });
             if result.is_ok() {
                 for folder in folders {
-                    if let Err(error) = sevenz_rust::BlockDecoder::new(folder, &archive, &[], &mut reader).for_each_entries(&mut each) {
-                        result = Err(error); break;
+                    if let Err(error) =
+                        sevenz_rust::BlockDecoder::new(folder, &archive, &[], &mut reader)
+                            .for_each_entries(&mut each)
+                    {
+                        result = Err(error);
+                        break;
                     }
                 }
             }
@@ -503,21 +590,18 @@ where
             archive_reader.for_each_entries(&mut each)
         };
         drop(each);
-        decode_result.map_err(|error| source_error.take().unwrap_or_else(|| archive_error(error)))?;
+        decode_result
+            .map_err(|error| source_error.take().unwrap_or_else(|| archive_error(error)))?;
     } else {
-        let mut archive =
-            zip::ZipArchive::new(reader).map_err(zip_error)?;
+        let mut archive = zip::ZipArchive::new(reader).map_err(zip_error)?;
         for i in 0..archive.len() {
-            let mut file = archive
-                .by_index(i)
-                .map_err(zip_error)?;
+            let mut file = archive.by_index(i).map_err(zip_error)?;
+            let path = unique_entry_path(
+                &String::from_utf8_lossy(file.name_raw()),
+                file.is_dir(),
+                &mut paths,
+            )?;
             if file.is_dir() {
-                continue;
-            }
-            let raw_name = file.name_raw().to_vec();
-            let path = normalize_path(&String::from_utf8_lossy(&raw_name));
-            validate_archive_path(&path)?;
-            if path.ends_with('/') {
                 continue;
             }
             let declared = file.size();
@@ -558,10 +642,17 @@ where
             }
             if let Some(callback) = observer.as_deref_mut() {
                 callback(ExtractionEntryTiming {
-                    path: path_for_profile, archive_index: i, folder_index: None,
-                    physical_order: profile.entry_count, size: declared, decode_ms, sink_write_ms: write_ms,
-                    decoded_at_ms: write_started.duration_since(trace_started).as_secs_f64() * 1000.0,
-                    sink_complete_at_ms: elapsed_ms(trace_started), cumulative_bytes: actual_total,
+                    path: path_for_profile,
+                    archive_index: i,
+                    folder_index: None,
+                    physical_order: profile.entry_count,
+                    size: declared,
+                    decode_ms,
+                    sink_write_ms: write_ms,
+                    decoded_at_ms: write_started.duration_since(trace_started).as_secs_f64()
+                        * 1000.0,
+                    sink_complete_at_ms: elapsed_ms(trace_started),
+                    cumulative_bytes: actual_total,
                 });
             }
         }
@@ -599,28 +690,49 @@ where
 
 /// Desktop research observer; does not reorder, skip, or retain entry bytes.
 pub fn extract_from_path_with_quota_profile_observed<F>(
-    path: &Path, quota: &ExtractionQuota, sink: F,
+    path: &Path,
+    quota: &ExtractionQuota,
+    sink: F,
     observer: &mut dyn FnMut(ExtractionEntryTiming),
 ) -> Result<(ExtractionMetadata, ExtractionProfile), NativeError>
-where F: FnMut(String, Vec<u8>) -> Result<(), NativeError> {
+where
+    F: FnMut(String, Vec<u8>) -> Result<(), NativeError>,
+{
     extract_from_path_with_quota_profile_impl(path, quota, sink, Some(observer), false, None)
 }
 
 /// Experimental desktop traversal: independent core-only folders and empty entries first.
 /// Every compressed folder still decodes once, with unchanged internal stream order.
 pub fn extract_substation_semantic_order<F>(
-    path: &Path, quota: &ExtractionQuota, sink: F, observer: &mut dyn FnMut(ExtractionEntryTiming),
+    path: &Path,
+    quota: &ExtractionQuota,
+    sink: F,
+    observer: &mut dyn FnMut(ExtractionEntryTiming),
 ) -> Result<(ExtractionMetadata, ExtractionProfile), NativeError>
-where F: FnMut(String, Vec<u8>) -> Result<(), NativeError> {
+where
+    F: FnMut(String, Vec<u8>) -> Result<(), NativeError>,
+{
     extract_from_path_with_quota_profile_impl(path, quota, sink, Some(observer), true, None)
 }
 
 pub fn extract_substation_semantic_order_cancellable<F>(
-    path: &Path, quota: &ExtractionQuota, sink: F, observer: &mut dyn FnMut(ExtractionEntryTiming),
+    path: &Path,
+    quota: &ExtractionQuota,
+    sink: F,
+    observer: &mut dyn FnMut(ExtractionEntryTiming),
     cancelled: &std::sync::atomic::AtomicBool,
 ) -> Result<(ExtractionMetadata, ExtractionProfile), NativeError>
-where F: FnMut(String, Vec<u8>) -> Result<(), NativeError> {
-    extract_from_path_with_quota_profile_impl(path, quota, sink, Some(observer), true, Some(cancelled))
+where
+    F: FnMut(String, Vec<u8>) -> Result<(), NativeError>,
+{
+    extract_from_path_with_quota_profile_impl(
+        path,
+        quota,
+        sink,
+        Some(observer),
+        true,
+        Some(cancelled),
+    )
 }
 
 pub fn is_core_semantic_path(path: &str) -> bool {
@@ -630,21 +742,100 @@ pub fn is_core_semantic_path(path: &str) -> bool {
 
 /// Capability absence is an explicit value. Safety, quota and decoder errors remain Err.
 
-pub fn inspect_substation_eligibility(path: &Path, quota: &ExtractionQuota) -> Result<SubstationEarlyEligibility, NativeError> {
+pub fn inspect_substation_eligibility(
+    path: &Path,
+    quota: &ExtractionQuota,
+) -> Result<SubstationEarlyEligibility, NativeError> {
     Ok(inspect_substation_preflight(path, quota)?.0)
 }
-pub fn inspect_substation_entries(path: &Path, quota: &ExtractionQuota) -> Result<Vec<(String, u64)>, NativeError> {
+pub fn inspect_substation_entries(
+    path: &Path,
+    quota: &ExtractionQuota,
+) -> Result<Vec<(String, u64)>, NativeError> {
     let (capability, entries) = inspect_substation_preflight(path, quota)?;
-    if !capability.eligible { return Err(format!("early capability not supported: {}", capability.reason).into()); }
+    if !capability.eligible {
+        return Err(format!("early capability not supported: {}", capability.reason).into());
+    }
     Ok(entries)
 }
 
 /// 通用 7z 归档条目清单（GIMPKGS/GIMPKGT 均可），供外部流式解码器按序切分。
 /// 只做路径、重复、配额校验，不要求 single-pass early semantic 能力。
+pub struct StreamEntry {
+    pub path: String,
+    pub size: u64,
+    pub crc: Option<u32>,
+}
+
+fn unique_entry_path(
+    name: &str,
+    directory: bool,
+    paths: &mut std::collections::HashSet<String>,
+) -> Result<String, NativeError> {
+    if directory && name.is_empty() {
+        return Ok(String::new());
+    }
+    let normalized = normalize_path(name);
+    let path = if directory {
+        normalized.strip_suffix('/').unwrap_or(&normalized)
+    } else {
+        &normalized
+    };
+    validate_archive_path(path)?;
+    if !paths.insert(path.to_ascii_lowercase()) {
+        return Err(NativeError::new(
+            NativeErrorCode::InvalidPath,
+            "duplicate archive path",
+        ));
+    }
+    Ok(path.to_owned())
+}
+
+fn sevenz_directory(
+    archive: &sevenz_rust::Archive,
+    len: u64,
+    quota: &ExtractionQuota,
+) -> Result<Vec<StreamEntry>, NativeError> {
+    let mut paths = std::collections::HashSet::new();
+    let mut entries = Vec::new();
+    let mut count = 0;
+    let mut total = 0;
+    for entry in &archive.files {
+        let path = unique_entry_path(&entry.name, entry.is_directory(), &mut paths)?;
+        if entry.is_directory() {
+            continue;
+        }
+        check_declared_size(&mut count, total, &path, entry.size, len, quota)?;
+        total += entry.size;
+        entries.push(StreamEntry {
+            path,
+            size: entry.size,
+            crc: if entry.size == 0 {
+                Some(0)
+            } else {
+                entry.has_crc.then_some(entry.crc as u32)
+            },
+        });
+    }
+    Ok(entries)
+}
+
 pub fn inspect_archive_entries(
     path: &Path,
     quota: &ExtractionQuota,
 ) -> Result<(ExtractionMetadata, u64, Vec<(String, u64)>), NativeError> {
+    let (info, offset, entries) = inspect_stream_entries(path, quota)?;
+    Ok((
+        info,
+        offset,
+        entries.into_iter().map(|e| (e.path, e.size)).collect(),
+    ))
+}
+
+pub fn inspect_stream_entries(
+    path: &Path,
+    quota: &ExtractionQuota,
+) -> Result<(ExtractionMetadata, u64, Vec<StreamEntry>), NativeError> {
     let metadata = std::fs::metadata(path).map_err(NativeError::from)?;
     if metadata.len() > quota.max_archive_bytes {
         return Err(quota_err("GIM 大小超限".into()));
@@ -654,107 +845,125 @@ pub fn inspect_archive_entries(
     file.read_exact(&mut prefix).map_err(NativeError::from)?;
     let (offset, info, sevenz) = parse_archive_prefix(&prefix)?;
     if !sevenz {
-        return Err(NativeError::new(NativeErrorCode::UnsupportedFormat,"not-7z-archive"));
+        return Err(NativeError::new(
+            NativeErrorCode::UnsupportedFormat,
+            "not-7z-archive",
+        ));
     }
     let len = metadata.len() - offset as u64;
     let reader = OffsetReader::new(file, offset as u64, len).map_err(NativeError::from)?;
     let archive = sevenz_rust::SevenZReader::new(reader, len, sevenz_rust::Password::empty())
         .map_err(|e| e.to_string())?;
-    let mut paths = std::collections::HashSet::new();
-    let mut entries = Vec::new();
-    let mut count = 0;
-    let mut total = 0;
-    for entry in &archive.archive().files {
-        let raw_path = normalize_path(&entry.name);
-        let path = if entry.is_directory() {
-            raw_path.strip_suffix('/').unwrap_or(&raw_path).to_string()
-        } else {
-            raw_path
-        };
-        validate_archive_path(&path)?;
-        if !paths.insert(path.to_ascii_lowercase()) {
-            return Err(NativeError::new(NativeErrorCode::InvalidPath,"duplicate archive path"));
-        }
-        if entry.is_directory() {
-            continue;
-        }
-        check_declared_size(&mut count, total, &path, entry.size, len, quota)?;
-        total += entry.size;
-        entries.push((path, entry.size));
-    }
+    let entries = sevenz_directory(archive.archive(), len, quota)?;
     Ok((info, offset as u64, entries))
 }
-fn inspect_substation_preflight(path: &Path, quota: &ExtractionQuota) -> Result<(SubstationEarlyEligibility, Vec<(String,u64)>), NativeError> {
+fn inspect_substation_preflight(
+    path: &Path,
+    quota: &ExtractionQuota,
+) -> Result<(SubstationEarlyEligibility, Vec<(String, u64)>), NativeError> {
     let metadata = std::fs::metadata(path).map_err(NativeError::from)?;
-    if metadata.len() > quota.max_archive_bytes { return Err(quota_err("GIM 大小超限".into())); }
+    if metadata.len() > quota.max_archive_bytes {
+        return Err(quota_err("GIM 大小超限".into()));
+    }
     let mut file = File::open(path).map_err(NativeError::from)?;
     let mut prefix = vec![0; metadata.len().min(SIGNATURE_SEARCH_LIMIT as u64) as usize];
     file.read_exact(&mut prefix).map_err(NativeError::from)?;
     let (offset, info, sevenz) = parse_archive_prefix(&prefix)?;
-    let mut capability = SubstationEarlyEligibility { reason: "not-gs-7z".into(), ..Default::default() };
+    let mut capability = SubstationEarlyEligibility {
+        reason: "not-gs-7z".into(),
+        ..Default::default()
+    };
     capability.archive_format = if sevenz { "7z" } else { "zip" }.into();
-    if info.magic != "GIMPKGS" || !sevenz { return Ok((capability, Vec::new())); }
+    if info.magic != "GIMPKGS" || !sevenz {
+        return Ok((capability, Vec::new()));
+    }
     let len = metadata.len() - offset as u64;
     let reader = OffsetReader::new(file, offset as u64, len).map_err(NativeError::from)?;
-    let archive = sevenz_rust::SevenZReader::new(reader, len, sevenz_rust::Password::empty()).map_err(|e| e.to_string())?;
-    let mut paths = std::collections::HashSet::new();
-    let mut entries = Vec::new(); let mut count = 0; let mut total = 0;
-    for file in &archive.archive().files {
-        let raw_path = normalize_path(&file.name);
-        let path = if file.is_directory() { raw_path.strip_suffix('/').unwrap_or(&raw_path).to_string() } else { raw_path };
-        validate_archive_path(&path)?;
-        if !paths.insert(path.to_ascii_lowercase()) { return Err(NativeError::new(NativeErrorCode::InvalidPath,"duplicate archive path")); }
-        if file.is_directory() { continue; }
-        check_declared_size(&mut count, total, &path, file.size, len, quota)?;
-        total += file.size;
-        entries.push((path, file.size));
-    }
+    let archive = sevenz_rust::SevenZReader::new(reader, len, sevenz_rust::Password::empty())
+        .map_err(|e| e.to_string())?;
+    let entries: Vec<_> = sevenz_directory(archive.archive(), len, quota)?
+        .into_iter()
+        .map(|e| (e.path, e.size))
+        .collect();
     let archive = archive.archive();
+    let total: u64 = entries.iter().map(|(_, size)| *size).sum();
     capability.folder_count = archive.folders.len();
     let mut folder_core = vec![true; archive.folders.len()];
     let mut order = Vec::new();
-    for (i, f) in archive.files.iter().enumerate().filter(|(_, f)| !f.is_directory()) {
+    for (i, f) in archive
+        .files
+        .iter()
+        .enumerate()
+        .filter(|(_, f)| !f.is_directory())
+    {
         let core = is_core_semantic_path(&f.name);
         if core {
             capability.core_entry_count += 1;
             capability.core_bytes += f.size;
-            if f.has_stream { capability.stream_core_entries += 1; }
-            else { capability.empty_core_entries += 1; }
+            if f.has_stream {
+                capability.stream_core_entries += 1;
+            } else {
+                capability.empty_core_entries += 1;
+            }
         }
         if let Some(folder) = archive.stream_map.file_folder_index[i] {
             folder_core[folder] &= core;
-        } else { order.push(i); }
+        } else {
+            order.push(i);
+        }
     }
-    capability.core_only_folders = folder_core.iter().enumerate().filter_map(|(i,c)| c.then_some(i)).collect();
+    capability.core_only_folders = folder_core
+        .iter()
+        .enumerate()
+        .filter_map(|(i, c)| c.then_some(i))
+        .collect();
     let mut folders: Vec<_> = (0..archive.folders.len()).collect();
     folders.sort_by_key(|f| !folder_core[*f]);
     for folder in folders {
-        order.extend(archive.files.iter().enumerate().filter_map(|(i,f)|
-            (!f.is_directory() && archive.stream_map.file_folder_index[i] == Some(folder)).then_some(i)));
+        order.extend(archive.files.iter().enumerate().filter_map(|(i, f)| {
+            (!f.is_directory() && archive.stream_map.file_folder_index[i] == Some(folder))
+                .then_some(i)
+        }));
     }
-    if order.len() != entries.len() { return Err("archive stream layout inconsistent".into()); }
-    let last_core = order.iter().rposition(|i| is_core_semantic_path(&archive.files[*i].name));
+    if order.len() != entries.len() {
+        return Err("archive stream layout inconsistent".into());
+    }
+    let last_core = order
+        .iter()
+        .rposition(|i| is_core_semantic_path(&archive.files[*i].name));
     if let Some(last) = last_core {
         capability.semantic_physical_order = last + 1;
-        capability.checkpoint_decoded_bytes = order[..=last].iter().map(|i| archive.files[*i].size).sum();
+        capability.checkpoint_decoded_bytes =
+            order[..=last].iter().map(|i| archive.files[*i].size).sum();
         capability.total_decoded_bytes = total;
         // A checkpoint at EOF has no early traversal benefit. Sizes are not time estimates.
         let remaining = total - capability.checkpoint_decoded_bytes;
         // Conservatively reject near-EOF checkpoints (<1% of decoded bytes remain).
         // This is an eligibility bound, not a conversion-cost prediction.
         capability.eligible = remaining > total / 100;
-        capability.reason = if capability.eligible { "core-prefix-with-remaining-streams" } else { "no-early-checkpoint-benefit" }.into();
-    } else { capability.reason = "no-core-inputs".into(); }
+        capability.reason = if capability.eligible {
+            "core-prefix-with-remaining-streams"
+        } else {
+            "no-early-checkpoint-benefit"
+        }
+        .into();
+    } else {
+        capability.reason = "no-core-inputs".into();
+    }
     Ok((capability, entries))
 }
 
 fn extract_from_path_with_quota_profile_impl<F>(
-    path: &Path, quota: &ExtractionQuota, sink: F,
+    path: &Path,
+    quota: &ExtractionQuota,
+    sink: F,
     observer: Option<&mut dyn FnMut(ExtractionEntryTiming)>,
     semantic_order: bool,
     cancelled: Option<&std::sync::atomic::AtomicBool>,
 ) -> Result<(ExtractionMetadata, ExtractionProfile), NativeError>
-where F: FnMut(String, Vec<u8>) -> Result<(), NativeError> {
+where
+    F: FnMut(String, Vec<u8>) -> Result<(), NativeError>,
+{
     let started = Instant::now();
     let metadata =
         std::fs::metadata(path).map_err(|e| format!("读取 GIM 文件元信息失败: {}", e))?;
@@ -765,12 +974,13 @@ where F: FnMut(String, Vec<u8>) -> Result<(), NativeError> {
             quota.max_archive_bytes
         )));
     }
-    let mut file = File::open(path).map_err(|e| NativeError::new(NativeErrorCode::Io,format!("打开 GIM 文件失败: {}", e)))?;
+    let mut file = File::open(path)
+        .map_err(|e| NativeError::new(NativeErrorCode::Io, format!("打开 GIM 文件失败: {}", e)))?;
     let prefix_len = usize::try_from(metadata.len().min(SIGNATURE_SEARCH_LIMIT as u64))
         .map_err(|_| "GIM 头部窗口长度溢出".to_string())?;
     let mut prefix = vec![0u8; prefix_len];
     file.read_exact(&mut prefix)
-        .map_err(|e| NativeError::new(NativeErrorCode::Io,format!("读取 GIM 头部失败: {}", e)))?;
+        .map_err(|e| NativeError::new(NativeErrorCode::Io, format!("读取 GIM 头部失败: {}", e)))?;
     let (offset, info, is_sevenz) = parse_archive_prefix(&prefix)?;
     let header_ms = elapsed_ms(started);
     let archive_len = metadata
@@ -778,14 +988,24 @@ where F: FnMut(String, Vec<u8>) -> Result<(), NativeError> {
         .checked_sub(offset as u64)
         .ok_or_else(|| "GIM 归档偏移越界".to_string())?;
     let reader = OffsetReader::new(file, offset as u64, archive_len)
-        .map_err(|e| NativeError::new(NativeErrorCode::Io,format!("定位 GIM 归档失败: {}", e)))?;
+        .map_err(|e| NativeError::new(NativeErrorCode::Io, format!("定位 GIM 归档失败: {}", e)))?;
     let archive_started = Instant::now();
     let mut profile = ExtractionProfile {
         header_ms,
         archive_bytes: metadata.len(),
         ..ExtractionProfile::default()
     };
-    extract_archive_reader(reader, archive_len, is_sevenz, quota, &mut profile, sink, observer, semantic_order, cancelled)?;
+    extract_archive_reader(
+        reader,
+        archive_len,
+        is_sevenz,
+        quota,
+        &mut profile,
+        sink,
+        observer,
+        semantic_order,
+        cancelled,
+    )?;
     profile.archive_ms = elapsed_ms(archive_started);
     profile.total_ms = elapsed_ms(started);
     Ok((info, profile))
@@ -811,189 +1031,33 @@ pub fn extract_from_bytes_with_quota(
         .ok_or_else(|| "未找到有效的 GIMPKG* 头部或压缩数据签名".to_string())?;
     let (project_id, project_name) = parse_header_fields(data, offset);
     let magic = if offset == 0 {
-        if data.starts_with(&SEVENZ_SIG) { "7z".to_string() } else { "zip".to_string() }
-    } else { String::from_utf8_lossy(&data[..magic_len(data)]).to_string() };
+        if data.starts_with(&SEVENZ_SIG) {
+            "7z".to_string()
+        } else {
+            "zip".to_string()
+        }
+    } else {
+        String::from_utf8_lossy(&data[..magic_len(data)]).to_string()
+    };
 
     let archive_data = &data[offset..];
     let is_sevenz = archive_data.starts_with(&SEVENZ_SIG);
 
-    let mut entries: Vec<(String, Vec<u8>)> = Vec::new();
-    // 累计解压量（u64 + checked 算术，防溢出与压缩炸弹）
-    let mut total_uncompressed: u64 = 0;
-
-    if is_sevenz {
-        let mut reader = sevenz_rust::SevenZReader::new(
-            Cursor::new(archive_data),
-            archive_data.len() as u64,
-            sevenz_rust::Password::empty(),
-        )
-        .map_err(archive_error)?;
-        let mut source_error=None;
-        let decode_result=reader
-            .for_each_entries(|entry, stream| {
-                if entry.is_directory() {
-                    return Ok(true);
-                }
-
-                // ── 配额校验（声明大小先行，防止 with_capacity 过度分配）──
-                if entries.len() + 1 > quota.max_entries {
-                    return Err(remember_sevenz_error(quota_err(format!(
-                        "条目数超限（>{}）",
-                        quota.max_entries
-                    )), &mut source_error));
-                }
-                let declared = entry.size();
-                if declared > quota.max_file_bytes {
-                    return Err(remember_sevenz_error(quota_err(format!(
-                        "单文件 {} 解压大小 {} 超限（>{})",
-                        normalize_path(&entry.name),
-                        declared,
-                        quota.max_file_bytes
-                    )), &mut source_error));
-                }
-                let declared_total = total_uncompressed.checked_add(declared).ok_or_else(|| {
-                    remember_sevenz_error(quota_err("总解压量溢出".to_string()), &mut source_error)
-                })?;
-                if declared_total > quota.max_total_uncompressed_bytes {
-                    return Err(remember_sevenz_error(quota_err(format!(
-                        "总解压量 {} 超限（>{})",
-                        declared_total, quota.max_total_uncompressed_bytes
-                    )), &mut source_error));
-                }
-                if declared_total
-                    > (archive_data.len() as u64).saturating_mul(quota.max_compression_ratio)
-                {
-                    return Err(remember_sevenz_error(quota_err(format!(
-                        "压缩比超限（>{}×，疑似压缩炸弹）",
-                        quota.max_compression_ratio
-                    )), &mut source_error));
-                }
-
-                let path = normalize_path(&entry.name);
-                validate_archive_path(&path).map_err(|error| remember_sevenz_error(error, &mut source_error))?;
-                // 声明大小不可信：用 take 再读一字节，防止恶意条目实际膨胀到无界。
-                let capacity = declared.min(quota.max_file_bytes).min(64 * 1024 * 1024) as usize;
-                let mut buf = Vec::with_capacity(capacity);
-                let mut limited = stream.take(quota.max_file_bytes.saturating_add(1));
-                limited
-                    .read_to_end(&mut buf)
-                    .map_err(sevenz_rust::Error::io)?;
-                if buf.len() as u64 > quota.max_file_bytes {
-                    return Err(remember_sevenz_error(quota_err(format!(
-                        "单文件 {} 实际解压大小超过 {}",
-                        path, quota.max_file_bytes
-                    )), &mut source_error));
-                }
-
-                // 实际解压量复核（声明值可能伪造）
-                let actual_total = total_uncompressed
-                    .checked_add(buf.len() as u64)
-                    .ok_or_else(|| {
-                        remember_sevenz_error(quota_err("总解压量溢出".to_string()), &mut source_error)
-                    })?;
-                if actual_total > quota.max_total_uncompressed_bytes {
-                    return Err(remember_sevenz_error(quota_err(format!(
-                        "实际总解压量 {} 超限（>{}）",
-                        actual_total, quota.max_total_uncompressed_bytes
-                    )), &mut source_error));
-                }
-                if actual_total
-                    > (archive_data.len() as u64).saturating_mul(quota.max_compression_ratio)
-                {
-                    return Err(remember_sevenz_error(quota_err(format!(
-                        "实际压缩比超限（>{}×，疑似压缩炸弹）",
-                        quota.max_compression_ratio
-                    )), &mut source_error));
-                }
-                total_uncompressed = actual_total;
-
-                if !path.is_empty() {
-                    entries.push((path, buf));
-                }
-                Ok(true)
-            });
-        decode_result.map_err(|error| source_error.take().unwrap_or_else(|| archive_error(error)))?;
-    } else {
-        let mut archive = zip::ZipArchive::new(Cursor::new(archive_data))
-            .map_err(zip_error)?;
-        for i in 0..archive.len() {
-            let file = archive
-                .by_index(i)
-                .map_err(zip_error)?;
-            if file.is_dir() {
-                continue;
-            }
-
-            // ── 配额校验 ──
-            if entries.len() + 1 > quota.max_entries {
-                return Err(quota_err(format!("条目数超限（>{}）", quota.max_entries)));
-            }
-            let declared = file.size();
-            if declared > quota.max_file_bytes {
-                return Err(quota_err(format!(
-                    "单文件解压大小 {} 超限（>{})",
-                    declared, quota.max_file_bytes
-                )));
-            }
-            let declared_total = total_uncompressed
-                .checked_add(declared)
-                .ok_or_else(|| quota_err("总解压量溢出".to_string()))?;
-            if declared_total > quota.max_total_uncompressed_bytes {
-                return Err(quota_err(format!(
-                    "总解压量 {} 超限（>{})",
-                    declared_total, quota.max_total_uncompressed_bytes
-                )));
-            }
-            if declared_total
-                > (archive_data.len() as u64).saturating_mul(quota.max_compression_ratio)
-            {
-                return Err(quota_err(format!(
-                    "压缩比超限（>{}×，疑似压缩炸弹）",
-                    quota.max_compression_ratio
-                )));
-            }
-
-            let raw_name = file.name_raw().to_vec();
-            let path = normalize_path(&String::from_utf8_lossy(&raw_name));
-            validate_archive_path(&path)?;
-            if path.ends_with('/') {
-                continue;
-            }
-            let capacity = declared.min(quota.max_file_bytes).min(64 * 1024 * 1024) as usize;
-            let mut buf = Vec::with_capacity(capacity);
-            let mut limited = file.take(quota.max_file_bytes.saturating_add(1));
-            limited
-                .read_to_end(&mut buf)
-                .map_err(|e| format!("ZIP 条目解压失败: {}", e))?;
-            if buf.len() as u64 > quota.max_file_bytes {
-                return Err(quota_err(format!(
-                    "单文件实际解压大小超过 {}",
-                    quota.max_file_bytes
-                )));
-            }
-            let actual_total = total_uncompressed
-                .checked_add(buf.len() as u64)
-                .ok_or_else(|| quota_err("总解压量溢出".to_string()))?;
-            if actual_total > quota.max_total_uncompressed_bytes {
-                return Err(quota_err(format!(
-                    "实际总解压量 {} 超限（>{}）",
-                    actual_total, quota.max_total_uncompressed_bytes
-                )));
-            }
-            if actual_total
-                > (archive_data.len() as u64).saturating_mul(quota.max_compression_ratio)
-            {
-                return Err(quota_err(format!(
-                    "实际压缩比超限（>{}×，疑似压缩炸弹）",
-                    quota.max_compression_ratio
-                )));
-            }
-            total_uncompressed = actual_total;
-            if !path.is_empty() {
-                entries.push((path, buf));
-            }
-        }
-    }
+    let mut entries = Vec::new();
+    extract_archive_reader(
+        Cursor::new(archive_data),
+        archive_data.len() as u64,
+        is_sevenz,
+        quota,
+        &mut ExtractionProfile::default(),
+        |path, bytes| {
+            entries.push((path, bytes));
+            Ok(())
+        },
+        None,
+        false,
+        None,
+    )?;
 
     Ok(ExtractedArchive {
         entries,
@@ -1021,7 +1085,14 @@ mod tests {
 
     #[test]
     fn sevenz_empty_files_count_and_survive_both_inputs() {
-        let root = workspace_test_temp().join(format!("gim-empty-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        let root = workspace_test_temp().join(format!(
+            "gim-empty-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
         std::fs::create_dir_all(root.join("source")).unwrap();
         std::fs::write(root.join("source/empty.mod"), b"").unwrap();
         std::fs::write(root.join("source/project.cbm"), b"TYPE=TRANS_LINE").unwrap();
@@ -1031,23 +1102,67 @@ mod tests {
         assert_eq!(bare.magic, "7z");
         assert_eq!(bare.entries.len(), 2);
         let mut bare_paths = vec![];
-        let bare_meta = extract_from_path_with_quota(&root.join("archive.7z"), &ExtractionQuota::default(),
-            |path, _| { bare_paths.push(path.to_string()); Ok(()) }).unwrap();
+        let bare_meta = extract_from_path_with_quota(
+            &root.join("archive.7z"),
+            &ExtractionQuota::default(),
+            |path, _| {
+                bare_paths.push(path.to_string());
+                Ok(())
+            },
+        )
+        .unwrap();
         assert_eq!(bare_meta.magic, "7z");
         assert_eq!(bare_paths.len(), 2);
-        assert!(extract_from_bytes_with_quota(&raw, &ExtractionQuota { max_entries: 1, ..ExtractionQuota::default() }).is_err());
-        let gim = build_gim_bytes(&std::fs::read(root.join("archive.7z")).unwrap(), b'T', "test");
+        assert!(extract_from_bytes_with_quota(
+            &raw,
+            &ExtractionQuota {
+                max_entries: 1,
+                ..ExtractionQuota::default()
+            }
+        )
+        .is_err());
+        let gim = build_gim_bytes(
+            &std::fs::read(root.join("archive.7z")).unwrap(),
+            b'T',
+            "test",
+        );
         let decoded = extract_from_bytes_with_quota(&gim, &ExtractionQuota::default()).unwrap();
         assert_eq!(decoded.entries.len(), 2);
-        assert!(decoded.entries.iter().any(|(p, bytes)| p.ends_with("empty.mod") && bytes.is_empty()));
+        assert!(decoded
+            .entries
+            .iter()
+            .any(|(p, bytes)| p.ends_with("empty.mod") && bytes.is_empty()));
         std::fs::write(root.join("source.gim"), &gim).unwrap();
         let mut entries = vec![];
-        extract_from_path_with_quota(&root.join("source.gim"), &ExtractionQuota::default(), |p, bytes| { entries.push((p.to_string(), bytes.len())); Ok(()) }).unwrap();
+        extract_from_path_with_quota(
+            &root.join("source.gim"),
+            &ExtractionQuota::default(),
+            |p, bytes| {
+                entries.push((p.to_string(), bytes.len()));
+                Ok(())
+            },
+        )
+        .unwrap();
         assert_eq!(entries.len(), 2);
-        assert!(entries.iter().any(|(p, len)| p.ends_with("empty.mod") && *len == 0));
-        let quota = ExtractionQuota { max_entries: 1, ..ExtractionQuota::default() };
-        assert_eq!(extract_from_bytes_with_quota(&gim, &quota).unwrap_err().code,NativeErrorCode::ResourceLimit);
-        assert_eq!(extract_from_path_with_quota(&root.join("source.gim"), &quota, |_, _| Ok(())).unwrap_err().code,NativeErrorCode::ResourceLimit);
+        assert!(entries
+            .iter()
+            .any(|(p, len)| p.ends_with("empty.mod") && *len == 0));
+        let quota = ExtractionQuota {
+            max_entries: 1,
+            ..ExtractionQuota::default()
+        };
+        assert_eq!(
+            extract_from_bytes_with_quota(&gim, &quota)
+                .unwrap_err()
+                .code,
+            NativeErrorCode::ResourceLimit
+        );
+        assert_eq!(
+            extract_from_path_with_quota(&root.join("source.gim"), &quota, |_, _| Ok(()))
+                .unwrap_err()
+                .code,
+            NativeErrorCode::ResourceLimit
+        );
         std::fs::remove_dir_all(root).unwrap();
     }
 
@@ -1112,39 +1227,69 @@ mod tests {
 
     #[test]
     fn early_capability_absence_and_preflight_safety_are_distinct() {
-        let zip_path=workspace_test_temp().join(format!("early-zip-{}.gim",std::process::id()));
-        let mut zip=zip::ZipWriter::new(Cursor::new(Vec::new()));
-        zip.start_file("CBM/project.cbm",zip::write::SimpleFileOptions::default()).unwrap();
-        std::io::Write::write_all(&mut zip,b"TYPE=SS").unwrap();
-        let data=zip.finish().unwrap().into_inner();
-        std::fs::write(&zip_path,build_gim_bytes(&data,b'S',"test")).unwrap();
-        let cap=inspect_substation_eligibility(&zip_path,&ExtractionQuota::default()).unwrap();
-        assert!(!cap.eligible);assert_eq!(cap.archive_format,"zip");assert_eq!(cap.reason,"not-gs-7z");
+        let zip_path = workspace_test_temp().join(format!("early-zip-{}.gim", std::process::id()));
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        zip.start_file("CBM/project.cbm", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        std::io::Write::write_all(&mut zip, b"TYPE=SS").unwrap();
+        let data = zip.finish().unwrap().into_inner();
+        std::fs::write(&zip_path, build_gim_bytes(&data, b'S', "test")).unwrap();
+        let cap = inspect_substation_eligibility(&zip_path, &ExtractionQuota::default()).unwrap();
+        assert!(!cap.eligible);
+        assert_eq!(cap.archive_format, "zip");
+        assert_eq!(cap.reason, "not-gs-7z");
         std::fs::remove_file(zip_path).unwrap();
 
-        use sevenz_rust::{SevenZWriter,SevenZArchiveEntry};
-        for (label,names,expected_error) in [
-            ("all-core",vec!["CBM/project.cbm","DEV/a.dev"],false),
-            ("near-eof",vec!["CBM/project.cbm","CBM/tail.ifc"],false),
-            ("traversal",vec!["../project.cbm"],true),
-            ("directory-traversal",vec!["../"],true),
-            ("duplicate",vec!["CBM/a.cbm","cbm/A.cbm"],true),
+        use sevenz_rust::{SevenZArchiveEntry, SevenZWriter};
+        for (label, names, expected_error) in [
+            ("all-core", vec!["CBM/project.cbm", "DEV/a.dev"], false),
+            ("near-eof", vec!["CBM/project.cbm", "CBM/tail.ifc"], false),
+            ("traversal", vec!["../project.cbm"], true),
+            ("directory-traversal", vec!["../"], true),
+            ("duplicate", vec!["CBM/a.cbm", "cbm/A.cbm"], true),
         ] {
-            let mut archive=Cursor::new(Vec::new());
-            { let mut writer=SevenZWriter::new(&mut archive).unwrap();
-              for name in names { let mut entry=SevenZArchiveEntry::new();entry.name=name.into();entry.has_stream=true;entry.is_directory=name.ends_with('/');
-                writer.push_archive_entry(entry,Some(Cursor::new(if label == "near-eof" && name.ends_with(".cbm") { vec![65u8;4096] } else { b"A=1".to_vec() }))).unwrap(); }
-              writer.finish().unwrap(); }
-            let path=workspace_test_temp().join(format!("early-cap-{}-{}.gim",label,std::process::id()));
-            std::fs::write(&path,build_gim_bytes(&archive.into_inner(),b'S',"test")).unwrap();
-            let result=inspect_substation_eligibility(&path,&ExtractionQuota::default());
-            if expected_error { assert!(result.is_err(),"{}",label); }
-            else { let c=result.unwrap();assert!(!c.eligible);assert_eq!(c.reason,"no-early-checkpoint-benefit"); }
+            let mut archive = Cursor::new(Vec::new());
+            {
+                let mut writer = SevenZWriter::new(&mut archive).unwrap();
+                for name in names {
+                    let mut entry = SevenZArchiveEntry::new();
+                    entry.name = name.into();
+                    entry.has_stream = true;
+                    entry.is_directory = name.ends_with('/');
+                    writer
+                        .push_archive_entry(
+                            entry,
+                            Some(Cursor::new(
+                                if label == "near-eof" && name.ends_with(".cbm") {
+                                    vec![65u8; 4096]
+                                } else {
+                                    b"A=1".to_vec()
+                                },
+                            )),
+                        )
+                        .unwrap();
+                }
+                writer.finish().unwrap();
+            }
+            let path = workspace_test_temp().join(format!(
+                "early-cap-{}-{}.gim",
+                label,
+                std::process::id()
+            ));
+            std::fs::write(&path, build_gim_bytes(&archive.into_inner(), b'S', "test")).unwrap();
+            let result = inspect_substation_eligibility(&path, &ExtractionQuota::default());
+            if expected_error {
+                assert!(result.is_err(), "{}", label);
+            } else {
+                let c = result.unwrap();
+                assert!(!c.eligible);
+                assert_eq!(c.reason, "no-early-checkpoint-benefit");
+            }
             std::fs::remove_file(path).unwrap();
         }
-        let path=workspace_test_temp().join(format!("early-corrupt-{}.gim",std::process::id()));
-        std::fs::write(&path,build_gim_bytes(&SEVENZ_SIG,b'S',"test")).unwrap();
-        assert!(inspect_substation_eligibility(&path,&ExtractionQuota::default()).is_err());
+        let path = workspace_test_temp().join(format!("early-corrupt-{}.gim", std::process::id()));
+        std::fs::write(&path, build_gim_bytes(&SEVENZ_SIG, b'S', "test")).unwrap();
+        assert!(inspect_substation_eligibility(&path, &ExtractionQuota::default()).is_err());
         std::fs::remove_file(path).unwrap();
     }
 
@@ -1169,65 +1314,168 @@ mod tests {
         };
 
         let err = extract_from_bytes_with_quota(&gim, &quota).unwrap_err();
-        assert_eq!(err.code,NativeErrorCode::ResourceLimit);
+        assert_eq!(err.code, NativeErrorCode::ResourceLimit);
     }
 
     #[test]
     fn cancellable_reader_bounds_decode_units_and_does_not_retry_cancel() {
         use std::sync::atomic::{AtomicBool, Ordering};
-        struct Source<'a> { cancelled: &'a AtomicBool, calls: usize, max: usize }
+        struct Source<'a> {
+            cancelled: &'a AtomicBool,
+            calls: usize,
+            max: usize,
+        }
         impl Read for Source<'_> {
             fn read(&mut self, b: &mut [u8]) -> io::Result<usize> {
-                self.calls += 1; self.max = self.max.max(b.len());
-                b.fill(1); self.cancelled.store(true, Ordering::Release); Ok(b.len())
+                self.calls += 1;
+                self.max = self.max.max(b.len());
+                b.fill(1);
+                self.cancelled.store(true, Ordering::Release);
+                Ok(b.len())
             }
         }
         let cancelled = AtomicBool::new(false);
-        let mut source = Source { cancelled: &cancelled, calls: 0, max: 0 };
-        let mut reader = CancelAwareReader { inner: &mut source, cancelled: &cancelled };
-        let error = read_entry_bytes(&mut reader, "CBM/a.ifc", 1024 * 1024, 0, 1024 * 1024, &ExtractionQuota::default()).unwrap_err();
-        assert_eq!(error.code,NativeErrorCode::Cancelled); assert_eq!(source.calls, 1); assert!(source.max <= 64 * 1024);
+        let mut source = Source {
+            cancelled: &cancelled,
+            calls: 0,
+            max: 0,
+        };
+        let mut reader = CancelAwareReader {
+            inner: &mut source,
+            cancelled: &cancelled,
+        };
+        let error = read_entry_bytes(
+            &mut reader,
+            "CBM/a.ifc",
+            1024 * 1024,
+            0,
+            1024 * 1024,
+            &ExtractionQuota::default(),
+        )
+        .unwrap_err();
+        assert_eq!(error.code, NativeErrorCode::Cancelled);
+        assert_eq!(source.calls, 1);
+        assert!(source.max <= 64 * 1024);
     }
 
     #[test]
     fn semantic_order_preserves_solid_bytes_and_emits_core_before_geometry() {
-        use sevenz_rust::{SevenZWriter, SevenZArchiveEntry, SourceReader, SeqReader};
+        use sevenz_rust::{SeqReader, SevenZArchiveEntry, SevenZWriter, SourceReader};
         let mut archive = Cursor::new(Vec::new());
         {
             let mut writer = SevenZWriter::new(&mut archive).unwrap();
             let names = ["DEV/a.dev", "CBM/a.ifc", "PHM/a.phm"];
-            let data = [b"PHYSICALMODEL=a.phm".to_vec(), b"IFC-byte-content".to_vec(), b"SOLIDMODEL1=a.mod".to_vec()];
-            let entries = names.iter().map(|p| { let mut e = SevenZArchiveEntry::new(); e.name = p.to_string(); e.has_stream = true; e }).collect();
-            let sources = data.into_iter().map(|d| SourceReader::from(Cursor::new(d))).collect::<Vec<_>>();
-            writer.push_archive_entries(entries, SeqReader::from(sources)).unwrap();
-            writer.push_archive_entry({ let mut e = SevenZArchiveEntry::new(); e.name = "CBM/project.cbm".into(); e.has_stream = true; e }, Some(Cursor::new(b"TYPE=SS"))).unwrap();
-            writer.push_archive_entry::<Cursor<Vec<u8>>>({ let mut e = SevenZArchiveEntry::new(); e.name = "DEV/empty.fam".into(); e }, None).unwrap();
+            let data = [
+                b"PHYSICALMODEL=a.phm".to_vec(),
+                b"IFC-byte-content".to_vec(),
+                b"SOLIDMODEL1=a.mod".to_vec(),
+            ];
+            let entries = names
+                .iter()
+                .map(|p| {
+                    let mut e = SevenZArchiveEntry::new();
+                    e.name = p.to_string();
+                    e.has_stream = true;
+                    e
+                })
+                .collect();
+            let sources = data
+                .into_iter()
+                .map(|d| SourceReader::from(Cursor::new(d)))
+                .collect::<Vec<_>>();
+            writer
+                .push_archive_entries(entries, SeqReader::from(sources))
+                .unwrap();
+            writer
+                .push_archive_entry(
+                    {
+                        let mut e = SevenZArchiveEntry::new();
+                        e.name = "CBM/project.cbm".into();
+                        e.has_stream = true;
+                        e
+                    },
+                    Some(Cursor::new(b"TYPE=SS")),
+                )
+                .unwrap();
+            writer
+                .push_archive_entry::<Cursor<Vec<u8>>>(
+                    {
+                        let mut e = SevenZArchiveEntry::new();
+                        e.name = "DEV/empty.fam".into();
+                        e
+                    },
+                    None,
+                )
+                .unwrap();
             writer.finish().unwrap();
         }
-        let path = workspace_test_temp().join(format!("gim-semantic-order-{}.gim", std::process::id()));
+        let path =
+            workspace_test_temp().join(format!("gim-semantic-order-{}.gim", std::process::id()));
         std::fs::write(&path, build_gim_bytes(&archive.into_inner(), b'S', "test")).unwrap();
-        let mut ordinary = Vec::new(); let mut ordered = Vec::new(); let mut trace = Vec::new();
-        extract_from_path_with_quota(&path, &ExtractionQuota::default(), |p,b| { ordinary.push((p,b)); Ok(()) }).unwrap();
+        let mut ordinary = Vec::new();
+        let mut ordered = Vec::new();
+        let mut trace = Vec::new();
+        extract_from_path_with_quota(&path, &ExtractionQuota::default(), |p, b| {
+            ordinary.push((p, b));
+            Ok(())
+        })
+        .unwrap();
         let preflight = inspect_substation_entries(&path, &ExtractionQuota::default()).unwrap();
         assert_eq!(preflight.len(), 5);
-        let capability = inspect_substation_eligibility(&path, &ExtractionQuota::default()).unwrap();
+        let capability =
+            inspect_substation_eligibility(&path, &ExtractionQuota::default()).unwrap();
         assert!(capability.eligible);
         assert_eq!(capability.core_entry_count, 3);
         assert_eq!(capability.empty_core_entries, 1);
         assert_eq!(capability.core_only_folders, vec![1]);
         assert_eq!(capability.semantic_physical_order, 3);
-        extract_substation_semantic_order(&path, &ExtractionQuota::default(), |p,b| { ordered.push((p,b)); Ok(()) }, &mut |e| trace.push(e)).unwrap();
+        extract_substation_semantic_order(
+            &path,
+            &ExtractionQuota::default(),
+            |p, b| {
+                ordered.push((p, b));
+                Ok(())
+            },
+            &mut |e| trace.push(e),
+        )
+        .unwrap();
         assert_eq!(ordered[0].0, "DEV/empty.fam");
         assert_eq!(ordered[1].0, "CBM/project.cbm");
         assert_eq!(ordered[2].0, "DEV/a.dev");
         assert_eq!(ordered[3].0, "CBM/a.ifc");
-        let mut left = ordinary.clone(); left.sort_by(|a,b| a.0.cmp(&b.0));
-        let mut right = ordered.clone(); right.sort_by(|a,b| a.0.cmp(&b.0)); assert_eq!(left, right);
-        assert_eq!(trace.len(), 5); assert_eq!(trace.last().unwrap().cumulative_bytes, left.iter().map(|e| e.1.len() as u64).sum::<u64>());
-        let quota = ExtractionQuota { max_entries: 2, ..ExtractionQuota::default() };
-        assert_eq!(inspect_substation_entries(&path, &quota).unwrap_err().code,NativeErrorCode::ResourceLimit);
+        let mut left = ordinary.clone();
+        left.sort_by(|a, b| a.0.cmp(&b.0));
+        let mut right = ordered.clone();
+        right.sort_by(|a, b| a.0.cmp(&b.0));
+        assert_eq!(left, right);
+        assert_eq!(trace.len(), 5);
+        assert_eq!(
+            trace.last().unwrap().cumulative_bytes,
+            left.iter().map(|e| e.1.len() as u64).sum::<u64>()
+        );
+        let quota = ExtractionQuota {
+            max_entries: 2,
+            ..ExtractionQuota::default()
+        };
+        assert_eq!(
+            inspect_substation_entries(&path, &quota).unwrap_err().code,
+            NativeErrorCode::ResourceLimit
+        );
         let mut seen = 0;
-        assert!(extract_substation_semantic_order(&path, &ExtractionQuota::default(), |_,_| { seen += 1; if seen > 3 { Err("cancelled".into()) } else { Ok(()) } }, &mut |_| {}).is_err());
+        assert!(extract_substation_semantic_order(
+            &path,
+            &ExtractionQuota::default(),
+            |_, _| {
+                seen += 1;
+                if seen > 3 {
+                    Err("cancelled".into())
+                } else {
+                    Ok(())
+                }
+            },
+            &mut |_| {}
+        )
+        .is_err());
         assert_eq!(seen, 4);
         std::fs::remove_file(path).unwrap();
     }
@@ -1252,7 +1500,7 @@ mod tests {
         };
 
         let err = extract_from_bytes_with_quota(&gim, &quota).unwrap_err();
-        assert_eq!(err.code,NativeErrorCode::ResourceLimit);
+        assert_eq!(err.code, NativeErrorCode::ResourceLimit);
     }
 
     /// P1 评审 #4：总解压量超配额 → 拒绝解压
@@ -1276,7 +1524,7 @@ mod tests {
         };
 
         let err = extract_from_bytes_with_quota(&gim, &quota).unwrap_err();
-        assert_eq!(err.code,NativeErrorCode::ResourceLimit);
+        assert_eq!(err.code, NativeErrorCode::ResourceLimit);
     }
 
     /// P1 评审 #4：默认配额下正常样本不受影响
@@ -1386,36 +1634,50 @@ mod tests {
 }
 
 #[derive(serde::Deserialize)]
-#[serde(rename_all="camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct ExtractionLimits {
-    pub mobile:ExtractionQuota,
-    pub max_archive_bytes:u64, pub max_entries:usize, pub max_file_bytes:u64,
-    pub max_total_uncompressed_bytes:u64, pub max_compression_ratio:u64,
-    pub max_path_bytes:usize, pub max_nesting_depth:usize, pub small_text_bytes:usize,
+    pub mobile: ExtractionQuota,
+    pub max_archive_bytes: u64,
+    pub max_entries: usize,
+    pub max_file_bytes: u64,
+    pub max_total_uncompressed_bytes: u64,
+    pub max_compression_ratio: u64,
+    pub max_path_bytes: usize,
+    pub max_nesting_depth: usize,
+    pub small_text_bytes: usize,
 }
 pub fn extraction_limits() -> &'static ExtractionLimits {
-    static LIMITS:std::sync::OnceLock<ExtractionLimits> = std::sync::OnceLock::new();
-    LIMITS.get_or_init(||serde_json::from_str(include_str!("../../../contracts/gim-limits.json")).expect("bundled GIM limits must be valid"))
+    static LIMITS: std::sync::OnceLock<ExtractionLimits> = std::sync::OnceLock::new();
+    LIMITS.get_or_init(|| {
+        serde_json::from_str(include_str!("../../../contracts/gim-limits.json"))
+            .expect("bundled GIM limits must be valid")
+    })
 }
 
-
-fn decode_header_text(bytes:&[u8])->String {
-    if let Ok(text)=std::str::from_utf8(bytes){return text.trim().to_string();}
-    let encoding=encoding_rs::Encoding::for_label(b"gb18030").expect("GB18030 is bundled");
-    let (text,invalid)=encoding.decode_without_bom_handling(bytes);
-    if invalid {String::new()} else {text.trim().to_string()}
+fn decode_header_text(bytes: &[u8]) -> String {
+    if let Ok(text) = std::str::from_utf8(bytes) {
+        return text.trim().to_string();
+    }
+    let encoding = encoding_rs::Encoding::for_label(b"gb18030").expect("GB18030 is bundled");
+    let (text, invalid) = encoding.decode_without_bom_handling(bytes);
+    if invalid {
+        String::new()
+    } else {
+        text.trim().to_string()
+    }
 }
 #[cfg(test)]
 mod text_contract_tests {
     #[test]
     fn legacy_header_is_decoded_without_replacement() {
-        assert_eq!(super::decode_header_text(&[0xb2,0xe2,0xca,0xd4]),"测试");
-        assert_eq!(super::decode_header_text("测试".as_bytes()),"测试");
+        assert_eq!(super::decode_header_text(&[0xb2, 0xe2, 0xca, 0xd4]), "测试");
+        assert_eq!(super::decode_header_text("测试".as_bytes()), "测试");
     }
 }
 
 #[cfg(test)]
 fn workspace_test_temp() -> std::path::PathBuf {
-    let root=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tmp/tests/native");
-    std::fs::create_dir_all(&root).expect("workspace test directory must be writable");root
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tmp/tests/native");
+    std::fs::create_dir_all(&root).expect("workspace test directory must be writable");
+    root
 }

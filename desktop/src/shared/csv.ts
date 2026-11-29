@@ -4,6 +4,7 @@
 
 /** CSV 单元格转义：含逗号/引号/换行时用双引号包裹并翻倍内部引号 */
 function csvCell(value: string): string {
+  if (/^[\t\r\n]|^\s*[=+@-]/u.test(value)) value = "'" + value;
   if (/[",\r\n]/.test(value)) {
     return `"${value.replace(/"/g, '""')}"`;
   }
@@ -25,7 +26,11 @@ export function buildCsv(rows: string[][]): string {
 /**
  * 触发浏览器端文本文件下载（Tauri WebView2 与浏览器均支持 a[download]）。
  */
-export function downloadTextFile(filename: string, text: string, mime = 'text/csv;charset=utf-8'): void {
+export function downloadTextFile(
+  filename: string,
+  text: string,
+  mime = 'text/csv;charset=utf-8',
+): void {
   const blob = new Blob([text], { type: mime });
   const url = URL.createObjectURL(blob);
   try {

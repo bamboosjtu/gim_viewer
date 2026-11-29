@@ -1,3 +1,4 @@
+import { WorkerRequests } from '../shared/workerRequests.js';
 import { ifcProductAddress } from '../gim/geometry/ifcObject.js';
 import { logger } from '../utils/logger.js';
 import type { IfcVisibilityModel } from './ifcModelVisibility.js';
@@ -107,10 +108,10 @@ export class IfcRegionalRuntime {
       }, 30_000);
   }
   private sequence = 0;
-  private pending = new Map<
-    number,
-    { resolve: (data: unknown) => void; reject: (e: Error) => void }
-  >();
+  private pending = new WorkerRequests<unknown>(120_000, (error) => {
+    this.diagnostics.error = error.message;
+    this.closeSource();
+  });
   private groups = new Map<number, THREE.Group>();
   /** Explicit L2 objects remain visible until the user returns to browsing. */
   private fineOwners = new Map<number, Set<'selection' | symbol>>();
@@ -198,15 +199,12 @@ export class IfcRegionalRuntime {
     message: { type: K } & Record<string, unknown>,
     transfer: Transferable[] = [],
   ): Promise<WorkerReplies[K]> {
-    return new Promise<unknown>((resolve, reject) => {
-      if (!this.worker) {
-        reject(Error('Regional worker unavailable'));
-        return;
-      }
-      const id = ++this.sequence;
-      this.pending.set(id, { resolve, reject });
-      this.worker.postMessage({ ...message, id }, transfer);
-    }).then((value) => value as WorkerReplies[K]);
+    const worker = this.worker;
+    if (!worker) return Promise.reject(Error('Regional worker unavailable'));
+    const id = ++this.sequence;
+    return this.pending.request(id, () =>
+      worker.postMessage({ ...message, id }, transfer),
+    ) as Promise<WorkerReplies[K]>;
   }
   private async open() {
     if (this.opening) return this.opening;
@@ -226,7 +224,9 @@ export class IfcRegionalRuntime {
           }),
         this.sourcePath,
       );
+      const opened = this.worker;
       this.worker.onmessage = ({ data }: MessageEvent<RegionalMessage>) => {
+        if (this.worker !== opened) return;
         if ('stage' in data) {
           this.diagnostics.stage = data.stage;
           if (data.stage === 'source-check') this.diagnostics.sourceChecks++;
@@ -247,17 +247,13 @@ export class IfcRegionalRuntime {
           }
           return;
         }
-        const p = this.pending.get(data.id);
-        if (!p) return;
-        this.pending.delete(data.id);
-        if (data.error) p.reject(Error(data.error));
-        else p.resolve(data.data);
+        this.pending.settle(data.id, data.data, data.error ? Error(data.error) : undefined);
       };
       this.worker.onerror = (e) => {
+        if (this.worker !== opened) return;
         const error = Error(e.message || `Regional worker failed at ${e.filename}:${e.lineno}`);
         this.diagnostics.error = error.message;
-        for (const p of this.pending.values()) p.reject(error);
-        this.pending.clear();
+        this.pending.rejectAll(error);
         this.worker?.terminate();
         this.worker = null;
         this.opening = null;
@@ -393,8 +389,7 @@ export class IfcRegionalRuntime {
     if (this.idleTimer) clearTimeout(this.idleTimer);
     this.idleTimer = null;
     if (residentSource === this) residentSource = null;
-    for (const task of this.pending.values()) task.reject(Error('Regional source released'));
-    this.pending.clear();
+    this.pending.rejectAll(Error('Regional source released'));
     this.worker?.terminate();
     this.worker = null;
     this.opening = null;
@@ -1028,8 +1023,6 @@ export class IfcRegionalRuntime {
     this.fineGeneration.clear();
     for (const cancel of this.fineQueueCancels.values()) cancel();
     this.fineQueueCancels.clear();
-    for (const p of this.pending.values()) p.reject(Error('Regional model released'));
-    this.pending.clear();
     const restore = [...this.localIds.values()];
     this.localIds.clear();
     if (restore.length)

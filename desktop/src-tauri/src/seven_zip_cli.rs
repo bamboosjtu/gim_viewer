@@ -30,12 +30,8 @@ fn sha256_hex(bytes: &[u8]) -> String {
 
 fn embedded_hashes() -> (&'static str, &'static str) {
     static HASHES: OnceLock<(String, String)> = OnceLock::new();
-    let (exe, dll) = HASHES.get_or_init(|| {
-        (
-            sha256_hex(EMBEDDED_7Z_EXE),
-            sha256_hex(EMBEDDED_7Z_DLL),
-        )
-    });
+    let (exe, dll) =
+        HASHES.get_or_init(|| (sha256_hex(EMBEDDED_7Z_EXE), sha256_hex(EMBEDDED_7Z_DLL)));
     (exe.as_str(), dll.as_str())
 }
 
@@ -80,7 +76,9 @@ pub fn locate_7z() -> Option<PathBuf> {
                 if let Some(dir) = exe.parent() {
                     let candidate = dir.join("7z.exe");
                     // 不信任“存在且大小相同”的 sidecar；来源不明但哈希一致才可用。
-                    if file_matches(&candidate, exe_hash) && file_matches(&dir.join("7z.dll"), dll_hash) {
+                    if file_matches(&candidate, exe_hash)
+                        && file_matches(&dir.join("7z.dll"), dll_hash)
+                    {
                         return Some(candidate);
                     }
                 }
@@ -118,7 +116,7 @@ pub fn is_available() -> bool {
 pub fn extract_stream<F>(
     archive_path: &Path,
     offset: u64,
-    entries: &[(String, u64)],
+    entries: &[gim_native_core::StreamEntry],
     temp_dir: &Path,
     mut sink: F,
 ) -> Result<(), NativeError>
@@ -133,9 +131,12 @@ where
         source
             .seek(SeekFrom::Start(offset))
             .map_err(|e| format!("定位归档偏移失败: {e}"))?;
-        let mut target = File::create(&temp_archive).map_err(|e| format!("创建临时归档失败: {e}"))?;
+        let mut target =
+            File::create(&temp_archive).map_err(|e| format!("创建临时归档失败: {e}"))?;
         std::io::copy(&mut source, &mut target).map_err(|e| format!("复制归档载荷失败: {e}"))?;
-        target.flush().map_err(|e| format!("刷新临时归档失败: {e}"))?;
+        target
+            .flush()
+            .map_err(|e| format!("刷新临时归档失败: {e}"))?;
     }
 
     let mut stderr_reader = None;
@@ -153,49 +154,25 @@ where
             use std::os::windows::process::CommandExt;
             command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
         }
-        let mut child = ReapedChild(command.spawn().map_err(|e| format!("启动 7z.exe 失败: {e}"))?);
-        let mut stdout = child.0.stdout.take().ok_or_else(|| "7z stdout 不可用".to_string())?;
+        let mut child = ReapedChild(
+            command
+                .spawn()
+                .map_err(|e| format!("启动 7z.exe 失败: {e}"))?,
+        );
+        let mut stdout = child
+            .0
+            .stdout
+            .take()
+            .ok_or_else(|| "7z stdout 不可用".to_string())?;
         if let Some(stderr) = child.0.stderr.take() {
             stderr_reader = Some(std::thread::spawn(move || bounded_stderr_tail(stderr)));
         }
-        let mut buffer = vec![0u8; 1 << 20];
-        let mut pending: Vec<u8> = Vec::new();
-        let mut entry_index = 0usize;
-        while entry_index < entries.len() {
-            let (path, size) = &entries[entry_index];
-            let size_usize = usize::try_from(*size).map_err(|_| format!("条目过大: {path}"))?;
-            let mut bytes = Vec::new();
-            while bytes.len() < size_usize {
-                if pending.is_empty() {
-                    let read = stdout
-                        .read(&mut buffer)
-                        .map_err(|e| format!("读取 7z 输出失败: {e}"))?;
-                    if read == 0 {
-                        return Err(format!(
-                            "7z 输出提前结束（{entry_index}/{}，缺少 {path}）",
-                            entries.len()
-                        ).into());
-                    }
-                    pending.extend_from_slice(&buffer[..read]);
-                }
-                let take = (size_usize - bytes.len()).min(pending.len());
-                bytes.extend_from_slice(&pending[..take]);
-                pending.drain(..take);
-            }
-            entry_index += 1;
-            sink(path.clone(), bytes)?;
-        }
-        // 归档中不应还有额外条目；读取剩余输出以确认 EOF。
-        let mut tail = [0u8; 4096];
-        loop {
-            let read = stdout
-                .read(&mut tail)
-                .map_err(|e| format!("读取 7z 尾部失败: {e}"))?;
-            if read == 0 {
-                break;
-            }
-        }
-        let status = child.0.wait().map_err(|e| format!("等待 7z 退出失败: {e}"))?;
+        let mut output = std::io::BufReader::with_capacity(1 << 20, &mut stdout);
+        consume_entries(&mut output, entries, &mut sink)?;
+        let status = child
+            .0
+            .wait()
+            .map_err(|e| format!("等待 7z 退出失败: {e}"))?;
         if !status.success() {
             return Err(format!("7z 解压失败（{status}）").into());
         }
@@ -204,19 +181,77 @@ where
 
     // On an early read/sink error ReapedChild has already killed and waited
     // for the decoder, so the bounded stderr reader can always be joined.
-    let stderr_tail = stderr_reader.and_then(|reader| reader.join().ok()).unwrap_or_default();
+    let stderr_tail = stderr_reader
+        .and_then(|reader| reader.join().ok())
+        .unwrap_or_default();
     let _ = fs::remove_file(&temp_archive);
     result.map_err(|error| {
-        if !stderr_tail.is_empty() { eprintln!("[GIM private 7z diagnostic] {stderr_tail}"); }
-        decoder_error(error,&stderr_tail)
+        if !stderr_tail.is_empty() {
+            eprintln!("[GIM private 7z diagnostic] {stderr_tail}");
+        }
+        decoder_error(error, &stderr_tail)
     })
 }
 
+fn consume_entries(
+    output: &mut impl Read,
+    entries: &[gim_native_core::StreamEntry],
+    sink: &mut impl FnMut(String, Vec<u8>) -> Result<(), NativeError>,
+) -> Result<(), NativeError> {
+    for entry in entries {
+        let size = usize::try_from(entry.size).map_err(|_| format!("条目过大: {}", entry.path))?;
+        let mut bytes = vec![0; size];
+        output.read_exact(&mut bytes)?;
+        if Some(crc32fast::hash(&bytes)) != entry.crc {
+            return Err(NativeError::new(
+                NativeErrorCode::InputCorrupt,
+                format!("7z entry checksum mismatch: {}", entry.path),
+            ));
+        }
+        sink(entry.path.clone(), bytes)?;
+    }
+    if output.read(&mut [0u8; 1])? != 0 {
+        return Err(NativeError::new(
+            NativeErrorCode::InputCorrupt,
+            "Unexpected trailing 7z output",
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod stream_tests {
+    use super::*;
+    #[test]
+    fn verify_entry_before_publishing_and_require_eof() {
+        let entries = [gim_native_core::StreamEntry {
+            path: "a".into(),
+            size: 2,
+            crc: Some(crc32fast::hash(b"ab")),
+        }];
+        let mut calls = 0;
+        let mut sink = |_, _| {
+            calls += 1;
+            Ok(())
+        };
+        assert!(consume_entries(&mut &b"cd"[..], &entries, &mut sink).is_err());
+        assert!(consume_entries(&mut &b"ab!"[..], &entries, &mut sink).is_err());
+        consume_entries(&mut &b"ab"[..], &entries, &mut sink).unwrap();
+        assert_eq!(calls, 2);
+    }
+}
 fn decoder_error(error: NativeError, stderr: &str) -> NativeError {
-    if !matches!(error.code,NativeErrorCode::OperationFailed|NativeErrorCode::Io) {return error;}
+    if !matches!(
+        error.code,
+        NativeErrorCode::OperationFailed | NativeErrorCode::Io
+    ) {
+        return error;
+    }
     match corrupt_stderr_code(stderr) {
-            Some(code) => NativeError::new(NativeErrorCode::InputCorrupt, format!("7z {code}; {error}")),
-            None => error,
+        Some(code) => {
+            NativeError::new(NativeErrorCode::InputCorrupt, format!("7z {code}; {error}"))
+        }
+        None => error,
     }
 }
 
@@ -229,7 +264,10 @@ fn bounded_stderr_tail(mut stderr: impl Read) -> String {
             Ok(0) | Err(_) => break,
             Ok(read) => {
                 tail.extend_from_slice(&chunk[..read]);
-                if tail.len() > LIMIT { let excess = tail.len() - LIMIT; tail.drain(..excess); }
+                if tail.len() > LIMIT {
+                    let excess = tail.len() - LIMIT;
+                    tail.drain(..excess);
+                }
             }
         }
     }
@@ -238,10 +276,15 @@ fn bounded_stderr_tail(mut stderr: impl Read) -> String {
 
 fn corrupt_stderr_code(stderr: &str) -> Option<&'static str> {
     let lower = stderr.to_ascii_lowercase();
-    if lower.contains("crc failed") || lower.contains("crc error") { Some("CRC_ERROR") }
-    else if lower.contains("data error") { Some("DATA_ERROR") }
-    else if lower.contains("headers error") { Some("HEADER_ERROR") }
-    else { None }
+    if lower.contains("crc failed") || lower.contains("crc error") {
+        Some("CRC_ERROR")
+    } else if lower.contains("data error") {
+        Some("DATA_ERROR")
+    } else if lower.contains("headers error") {
+        Some("HEADER_ERROR")
+    } else {
+        None
+    }
 }
 
 #[cfg(test)]
@@ -250,12 +293,32 @@ mod tests {
 
     #[test]
     fn decoder_stderr_distinguishes_corrupt_input_from_other_failures() {
-        assert_eq!(corrupt_stderr_code("ERROR: Data Error : source"), Some("DATA_ERROR"));
+        assert_eq!(
+            corrupt_stderr_code("ERROR: Data Error : source"),
+            Some("DATA_ERROR")
+        );
         assert_eq!(corrupt_stderr_code("CRC Failed"), Some("CRC_ERROR"));
         assert_eq!(corrupt_stderr_code("cannot create output"), None);
-        assert_eq!(decoder_error(NativeError::new(NativeErrorCode::Cancelled,"stop"),"CRC failed").code,NativeErrorCode::Cancelled);
-        assert_eq!(decoder_error(NativeError::new(NativeErrorCode::ResourceLimit,"limit"),"CRC failed").code,NativeErrorCode::ResourceLimit);
-        assert_eq!(decoder_error(NativeError::from("decoder failed"),"CRC failed").code,NativeErrorCode::InputCorrupt);
+        assert_eq!(
+            decoder_error(
+                NativeError::new(NativeErrorCode::Cancelled, "stop"),
+                "CRC failed"
+            )
+            .code,
+            NativeErrorCode::Cancelled
+        );
+        assert_eq!(
+            decoder_error(
+                NativeError::new(NativeErrorCode::ResourceLimit, "limit"),
+                "CRC failed"
+            )
+            .code,
+            NativeErrorCode::ResourceLimit
+        );
+        assert_eq!(
+            decoder_error(NativeError::from("decoder failed"), "CRC failed").code,
+            NativeErrorCode::InputCorrupt
+        );
     }
 
     #[test]
@@ -282,8 +345,14 @@ mod tests {
         fs::write(&path, vec![0u8; EMBEDDED_7Z_DLL.len()]).unwrap();
         let (_, dll_hash) = embedded_hashes();
         let actual = sha256_hex(&fs::read(&path).unwrap());
-        assert_ne!(actual, dll_hash, "tampered file unexpectedly matches embedded hash");
-        assert!(!file_matches(&path, dll_hash), "hash comparison accepted tampered file");
+        assert_ne!(
+            actual, dll_hash,
+            "tampered file unexpectedly matches embedded hash"
+        );
+        assert!(
+            !file_matches(&path, dll_hash),
+            "hash comparison accepted tampered file"
+        );
         let _ = fs::remove_dir_all(dir);
     }
 }
@@ -293,7 +362,9 @@ struct ReapedChild(std::process::Child);
 impl Drop for ReapedChild {
     fn drop(&mut self) {
         drop(self.0.stdout.take());
-        if !matches!(self.0.try_wait(), Ok(Some(_))) { let _ = self.0.kill(); }
+        if !matches!(self.0.try_wait(), Ok(Some(_))) {
+            let _ = self.0.kill();
+        }
         let _ = self.0.wait();
     }
 }
@@ -301,29 +372,50 @@ impl Drop for ReapedChild {
 #[cfg(all(test, windows))]
 mod process_guard_tests {
     use super::*;
-    #[link(name="kernel32")]
+    #[link(name = "kernel32")]
     extern "system" {
-        fn OpenProcess(access:u32,inherit:i32,pid:u32)->*mut std::ffi::c_void;
-        fn WaitForSingleObject(handle:*mut std::ffi::c_void,milliseconds:u32)->u32;
-        fn CloseHandle(handle:*mut std::ffi::c_void)->i32;
+        fn OpenProcess(access: u32, inherit: i32, pid: u32) -> *mut std::ffi::c_void;
+        fn WaitForSingleObject(handle: *mut std::ffi::c_void, milliseconds: u32) -> u32;
+        fn CloseHandle(handle: *mut std::ffi::c_void) -> i32;
     }
     #[test]
     fn early_sink_error_reaps_running_child() {
         use std::os::windows::process::CommandExt;
-        let child=Command::new("powershell.exe").args(["-NoProfile","-Command","Start-Sleep -Seconds 60"])
-            .creation_flags(0x08000000).stdout(Stdio::piped()).spawn().unwrap();
-        let handle=unsafe{OpenProcess(0x00100000,0,child.id())};assert!(!handle.is_null());
-        let fail=||->Result<(), NativeError>{let _owned=ReapedChild(child);Err("sink failure".into())};
+        let child = Command::new("powershell.exe")
+            .args(["-NoProfile", "-Command", "Start-Sleep -Seconds 60"])
+            .creation_flags(0x08000000)
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let handle = unsafe { OpenProcess(0x00100000, 0, child.id()) };
+        assert!(!handle.is_null());
+        let fail = || -> Result<(), NativeError> {
+            let _owned = ReapedChild(child);
+            Err("sink failure".into())
+        };
         assert!(fail().is_err());
-        assert_eq!(unsafe{WaitForSingleObject(handle,0)},0,"child must be terminated and reaped before returning");
-        unsafe{CloseHandle(handle);}
+        assert_eq!(
+            unsafe { WaitForSingleObject(handle, 0) },
+            0,
+            "child must be terminated and reaped before returning"
+        );
+        unsafe {
+            CloseHandle(handle);
+        }
     }
 }
 
-fn embedded_runtime_root()->PathBuf {
-    #[cfg(test)] { crate::workspace_test_temp() }
-    #[cfg(not(test))] {
-        if let Some(root)=option_env!("GIM_ACCEPTANCE_DATA_ROOT") {PathBuf::from(root).join("temporary")}
-        else {std::env::temp_dir()}
+fn embedded_runtime_root() -> PathBuf {
+    #[cfg(test)]
+    {
+        crate::workspace_test_temp()
+    }
+    #[cfg(not(test))]
+    {
+        if let Some(root) = option_env!("GIM_ACCEPTANCE_DATA_ROOT") {
+            PathBuf::from(root).join("temporary")
+        } else {
+            std::env::temp_dir()
+        }
     }
 }

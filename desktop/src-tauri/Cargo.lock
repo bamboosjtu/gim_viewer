@@ -1151,6 +1151,7 @@ dependencies = [
 name = "gim-viewer"
 version = "0.2.5"
 dependencies = [
+ "crc32fast",
  "gim-native-core",
  "libc",
  "notify",

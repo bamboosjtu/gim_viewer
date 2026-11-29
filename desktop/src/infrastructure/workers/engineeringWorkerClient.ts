@@ -4,7 +4,7 @@ import {
   drainMeasuredWorker,
   measurementWorkerUrl,
 } from '../../measurement/hostWorker.js';
-import { WorkerRequests } from './workerRequests.js';
+import { WorkerRequests } from '../../shared/workerRequests.js';
 import type {
   IfcSpatialObject,
   IfcSpatialNode,
@@ -56,9 +56,7 @@ export class EngineeringWorkerClient {
   private closed = false;
   private graphCache: TransportGraphCache = {};
   private decodeQueue: Promise<void> = Promise.resolve();
-  private pending = new WorkerRequests<EngineeringWorkerResponse>(120_000, (error) =>
-    this.close(error),
-  );
+  private pending = new WorkerRequests<EngineeringWorkerResponse>(120_000, undefined, true);
   private abort = () => this.close();
   private port?: EngineeringWorkerPort;
   private checkpoint?: EngineeringEvidenceCheckpoint;

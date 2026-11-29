@@ -14,11 +14,8 @@ import type { EngineeringSources } from '../../gim/engineering/buildSources.js';
 import {
   decodeEngineeringArtifact,
   encodeEngineeringArtifact,
-  MAX_ENGINEERING_CACHE_PLAIN_BYTES,
   type EngineeringCacheIdentity,
 } from './engineeringCacheCodec.js';
-import { packEngineeringSource } from './engineeringSourceCodec.js';
-import { stringifyEngineeringTable } from './engineeringTableJson.js';
 
 interface CacheTreeNode {
   key: string;
@@ -137,20 +134,6 @@ export function applyNavigationCacheProjection(
     compositionSearch,
   };
 }
-async function dependency(snapshot: EngineeringSnapshot, sourceDigest: string): Promise<string> {
-  const bytes = await stringifyEngineeringTable(
-    packEngineeringSource(snapshot),
-    MAX_ENGINEERING_CACHE_PLAIN_BYTES,
-    undefined,
-    undefined,
-    { prefix: '[' + JSON.stringify(sourceDigest) + ',', suffix: ']' },
-    true,
-  );
-  return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as BufferSource))]
-    .map((v) => v.toString(16).padStart(2, '0'))
-    .join('');
-}
-
 /** Cache structure validation checks real source/entity references and complete
  * reachability. A malformed projection is rebuilt independently of facts. */
 export function assertEngineeringNavigation(
@@ -507,7 +490,7 @@ export async function encodeEngineeringNavigation(
   view: EngineeringNavigationData,
   sources: EngineeringSources,
   snapshot: EngineeringSnapshot,
-  sourceDigest: string,
+  entityDependency: string,
   id: EngineeringCacheIdentity,
 ): Promise<Uint8Array> {
   assertEngineeringNavigation(view, sources, snapshot);
@@ -516,7 +499,7 @@ export async function encodeEngineeringNavigation(
       'navigation',
       engineeringNavigationToWire(view),
       id,
-      await dependency(snapshot, sourceDigest),
+      entityDependency,
     )
   ).bytes;
 }
@@ -553,14 +536,9 @@ export async function decodeEngineeringNavigation(
   bytes: Uint8Array,
   sources: EngineeringSources,
   snapshot: EngineeringSnapshot,
-  sourceDigest: string,
+  entityDependency: string,
   id: EngineeringCacheIdentity,
 ): Promise<EngineeringNavigationData> {
-  const { payload } = await decodeEngineeringArtifact(
-    'navigation',
-    bytes,
-    id,
-    await dependency(snapshot, sourceDigest),
-  );
+  const { payload } = await decodeEngineeringArtifact('navigation', bytes, id, entityDependency);
   return engineeringNavigationFromWire(payload, sources, snapshot);
 }
