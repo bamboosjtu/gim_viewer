@@ -76,6 +76,51 @@ const attachment = {
 };
 const filters = { dimensions: ["attribute"] };
 
+test("GIS current checks bind to each confirmed breaker part at its own occurrence", async () => {
+  const files = {
+    "project.cbm": "ENTITYNAME=F4System\nOBJECTMODELPOINTER=root.dev",
+    "root.dev":
+      "TYPE=GIS\nBASEFAMILY=host.fam\nSUBDEVICE0=first.dev\nSUBDEVICE1=second.dev\nSUBDEVICE2=separate.dev",
+    "first.dev":
+      "TYPE=ACPorcelainCircuitBreaker\nOBJECTROLE=part\nSYMBOLNAME=同名\nBASEFAMILY=first.fam",
+    "second.dev":
+      "TYPE=ACTankBreaker\nOBJECTROLE=part\nSYMBOLNAME=同名\nBASEFAMILY=second.fam",
+    "separate.dev":
+      "TYPE=ACPorcelainCircuitBreaker\nOBJECTROLE=independent\nSYMBOLNAME=同名\nBASEFAMILY=host.fam",
+    "host.fam": "[设计参数]\n额定电流=ratedCurrent=99",
+    "first.fam": "[设计参数]\n额定电流=ratedCurrent=35",
+    "second.fam": "[设计参数]\n额定电流=ratedCurrent=35x",
+  };
+  const project = await substationEvidence(
+    reader(files),
+    snapshot(identity, { stage: "construction", modelType: "product" }),
+    { filters },
+  );
+  const rows = evaluateProject(project, {
+    scope: "substation-basic",
+    filters,
+  }).results.filter((r) => r.ruleId === "attribute.v1/组合电器 GIS/36");
+  assert.deepEqual(rows.map((r) => [r.actual.raw, r.status]).sort(), [
+    ["35", "PASS"],
+    ["35x", "FAIL"],
+  ]);
+  assert.ok(
+    rows.every(
+      (r) =>
+        r.target.level === "component" &&
+        r.target.devices.some((p) => p.entityTypeId === "equipment:gis"),
+    ),
+  );
+  assert.equal(new Set(rows.map((r) => r.target.id)).size, 2);
+  const paths = new Map(
+    project.locations.map((loc) => [loc.locationId, loc.path]),
+  );
+  assert.deepEqual(
+    rows.flatMap((r) => r.evidence.map((e) => paths.get(e.locationId))).sort(),
+    ["first.fam", "second.fam"],
+  );
+});
+
 test("confirmed AC type and conflicting delivery declaration stay distinct for polarity", async () => {
   const files = {
     "CBM/project.cbm":

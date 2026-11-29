@@ -375,6 +375,7 @@
                   "yes-no",
                   "roof-type",
                   "equipment-polarity",
+                  "hgis-rated-current",
                   "disc-insulator-material",
                   "pole-number",
                   "minimum-maximum"

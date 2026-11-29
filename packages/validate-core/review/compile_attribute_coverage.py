@@ -11,7 +11,7 @@ import unicodedata
 from openpyxl import load_workbook
 from attribute_obligations import deferred_proof
 from attribute_references import reconcile
-from station_attributes import station_binding
+from station_attributes import PART_CLASSES, station_binding
 from verify_sources import Standard
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -171,7 +171,14 @@ def classify(entry, row, evidence, known_station, line_standard, components, sta
             conditions = ["hasMortaredRubble"]
     if station and type_id in known_station and str(row[8] or "").startswith("部件技术属性"):
         heading, separator, field = item.partition("／")
-        part_type = components.get(compact(heading).removesuffix("(如有)"))
+        role = compact(heading).removesuffix("(如有)")
+        part_type = components.get(role)
+        if (not part_type and role in PART_CLASSES
+                and str(row[8] or "") == "部件技术属性" and not SPECIAL.search(detail + str(row[9] or ""))):
+            class_ids, role_conditions = PART_CLASSES[role]
+            part_type, *additional_parts = ["equipment:" + x for x in class_ids]
+            assert {part_type, *additional_parts} <= known_station
+            conditions.extend(role_conditions)
         if (table in {"B.2", "B.6"} and type_id in {"equipment:oilimmersedtransformer", "equipment:convertertransformer"}
                 and heading == "高压套管/中压套管/低压套管/中性点套管"):
             part_type, *additional_parts = [components[part] for part in heading.split("/")]
@@ -254,6 +261,9 @@ def classify(entry, row, evidence, known_station, line_standard, components, sta
         constraint = "roof-type"
     if station and table == "3" and key == "极性":
         constraint = "equipment-polarity"
+    if (type_id == "equipment:hgis" and table == "B.30" and key == "额定电流"
+            and section == "技术属性" and scalar == "float"):
+        constraint = "hgis-rated-current"
     if table == "B.14" and key == "material":
         constraint = "disc-insulator-material"
     if table == "B.54" and key == "monitoringScope":
@@ -367,19 +377,26 @@ def build(workbooks, reference, cache):
     assert len(authored) + len(candidates) + len(unresolved) == 4374
     groups = defaultdict(list)
     for row in candidates:
-        groups[tuple(row[i] for i in (3, 4, 5, 7, 16))].append(row)
+        for slot in dispatch_slots(row):
+            groups[slot].append(row)
     # Multiple rows for the same field and owner can carry different meanings.
     rules = []
+    overlaps = {}
     for row in candidates:
-        group = groups[tuple(row[i] for i in (3, 4, 5, 7, 16))]
-        if any(other is not row and not disjoint_conditions(row, other) for other in group):
-            unresolved.append([row[3], row[0], row[1], "同一类型和载体有重复字段定义"])
+        conflict = {(other[0], other[1]) for slot in dispatch_slots(row) for other in groups[slot]
+                    if other is not row and not disjoint_conditions(row, other)}
+        if conflict:
+            overlaps[row[0], row[1]] = sorted(map(list, conflict))
+            owner = sources[row[0], row[1]][0]["attribute"]["splitKey"]
+            unresolved.append([owner, row[0], row[1], "同一类型和载体有重复字段定义"])
         else:
             rules.append(row)
     unresolved, references = reconcile(unresolved, sources, short_table)
     deferred = [row + [deferred_proof(*sources[row[1], row[2]], row[3], known_station, components)] for row in sorted(unresolved)]
     partial_ids = {(r[0], r[1]): f"attribute.v1/{r[0]}/{r[1]}/layout" for r in partial}
     for _, sheet, number, _, proof in deferred:
+        if (sheet, number) in overlaps:
+            proof["conflictingRows"] = overlaps[sheet, number]
         if (sheet, number) in partial_ids:
             proof["partialRuleIds"] = [partial_ids[sheet, number]]
     crosswalk = review_crosswalk(reference, combined)
@@ -391,6 +408,11 @@ def disjoint_conditions(first, second):
     left = first[17] if len(first) > 17 else []
     right = second[17] if len(second) > 17 else []
     return any((key[1:] if key.startswith("!") else "!" + key) in right for key in left)
+
+
+def dispatch_slots(row):
+    for type_id in [row[3], *(row[18] if len(row) > 18 else ())]:
+        yield (type_id, row[4], row[5], row[7], row[16])
 
 def write_data(path, data):
     def render(value, indent=0):

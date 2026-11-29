@@ -257,6 +257,21 @@ test("only the spacer table supplies the no-parameter diameter sentinel", () => 
   assert.equal(status("attribute.v1/防振锤/5", "10.00-15.00"), "PASS");
 });
 
+test("B.30 accepts the printed rated-current pair only in its HGIS equipment field", () => {
+  const { byRuleId } = validateCatalog();
+  const whole = byRuleId.get("attribute.v1/组合电器 HGIS/13");
+  const part = byRuleId.get("attribute.v1/组合电器 GIS/36");
+  const value = (raw) => ({ state: "found", complete: true, value: raw });
+  assert.equal(evaluateObservation(whole, value("4000/5000")), "PASS");
+  assert.equal(evaluateObservation(whole, value("4000")), "PASS");
+  assert.equal(evaluateObservation(whole, value("4000/x")), "FAIL");
+  assert.equal(
+    evaluateObservation(whole, value("4000/5000/6000")),
+    "NEEDS_REVIEW",
+  );
+  assert.equal(evaluateObservation(part, value("4000/5000")), "FAIL");
+});
+
 test("table 3 polarity distinguishes a blank non-DC field from an unproved carrier", () => {
   const rule = validateCatalog().dispatchRules.find(
     (r) => r.entityTypeId === "equipment:acgroundswitch" && r.key === "极性",

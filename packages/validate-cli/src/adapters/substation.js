@@ -89,6 +89,24 @@ const electricalSystem = new Map([
   ].map((type) => ["equipment:" + type, true]),
 ]);
 
+function equipmentPartClass(member, parent, bySource) {
+  const meaning = member.interpretation;
+  const direct = bySource.get(member.parentPartId);
+  if (
+    meaning.meaning !== "part" ||
+    meaning.membershipStatus !== "confirmed" ||
+    member.compositionCandidates?.length ||
+    direct?.ownerId !== parent.id ||
+    direct?.interpretation.standardClass?.status !== "confirmed" ||
+    direct.interpretation.standardClass.id !== parent.entityTypeId
+  )
+    return undefined;
+  const child = meaning.standardClass;
+  return child?.status === "confirmed" && child.id.startsWith("equipment:")
+    ? child.id
+    : undefined;
+}
+
 function addEntities(project, semantic) {
   for (const ent of semantic.entities) {
     const entityTypeId =
@@ -110,14 +128,22 @@ function addEntities(project, semantic) {
     if (!entityTypeId) project.unidentifiedSourceIds.push(...ent.sourceIds);
   }
   const known = new Map(project.entities.map((entity) => [entity.id, entity]));
+  const bySource = new Map(
+    semantic.memberships.map((member) => [member.sourceId, member]),
+  );
   for (const member of semantic.memberships) {
     const part = member.interpretation.componentType;
     const parent = known.get(member.ownerId);
-    if (!parent || part?.status !== "confirmed" || !part.id) continue;
+    if (!parent) continue;
+    const entityTypeId =
+      part?.status === "confirmed" && part.id
+        ? "component:" + part.id
+        : equipmentPartClass(member, parent, bySource);
+    if (!entityTypeId) continue;
     project.entities.push({
       id: member.sourceId,
       level: "component",
-      entityTypeId: "component:" + part.id,
+      entityTypeId,
       name: member.interpretation.sourceName,
       discipline: "substation",
       sourceIds: [member.sourceId],

@@ -44,6 +44,29 @@ ARRESTERS = {
     ("equipment:filterarrester", "B.86"): "直流滤波避雷器",
 }
 
+# Table 2 sends parts of an equipment type to the equipment index (table 1).
+# Qualifiers such as fast operation and neutral-point service need their own
+# object evidence even after the child has a confirmed standard class.
+CURRENT_TRANSFORMERS = ("electromagneticta", "electronicta")
+EARTHING_SWITCHES = ("acgroundswitch", "dcgroundswitch")
+PART_CLASSES = {
+    "断路器": (("acporcelaincircuitbreaker", "actankbreaker"), ()),
+    "电流互感器": (CURRENT_TRANSFORMERS, ()),
+    "常规电流互感器": (("electromagneticta",), ()),
+    "电子式电流互感器": (("electronicta",), ()),
+    "电压互感器": (("electromagnetictv", "capacitivetv", "electronictv"), ()),
+    "避雷器": (("lightningarrester", "dcarrester", "filterarrester"), ()),
+    "隔离开关": (("acisolatingswitch", "dcisolatingswitch"), ()),
+    "支柱绝缘子": (("acpillarinsulator", "dcpillarinsulator"), ()),
+    "快速接地开关": (EARTHING_SWITCHES, ("fastEarthingSwitch",)),
+    "检修接地开关": (EARTHING_SWITCHES, ("maintenanceEarthingSwitch",)),
+    "串联电抗器": (("oilimmersedreactor", "drytypereactor"), ("seriesReactor",)),
+    "快速旁路开关": (("dcbypassswitch",), ("fastBypassSwitch",)),
+    "阀避雷器": (("dcarrester",), ("valveArrester",)),
+    "零序电流互感器": (CURRENT_TRANSFORMERS, ("zeroSequenceCT",)),
+    "中性点CT": (CURRENT_TRANSFORMERS, ("neutralPointCT",)),
+}
+
 
 def station_binding(type_id, table, item, note):
     """Return the verified unqualified field, its physical section and predicates."""

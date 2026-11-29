@@ -100,6 +100,11 @@ function attributeValue(value, _complete, { valueContract }, observation) {
     : valueContract.scalar.startsWith("integer")
       ? integer
       : fieldPresent;
+  if (valueContract.constraint === "hgis-rated-current") {
+    const values = typeof value === "string" ? value.split(/[/／]/) : [];
+    if (!values.length || !values.every(finiteFloat)) return "FAIL";
+    return values.length <= 2 ? "PASS" : "NEEDS_REVIEW";
+  }
   if (valueContract.scalar.endsWith("-list")) {
     return typeof value === "string" && value.split(/[,，]/).every(check)
       ? "PASS"

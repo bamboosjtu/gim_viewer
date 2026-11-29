@@ -1,6 +1,7 @@
 """Record the prerequisites for each attribute row held outside the executable catalog."""
 
 import re
+from station_attributes import PART_CLASSES
 
 
 _NOTE = re.compile(r"条件|适用|先确认|仅|有护壁|标记|合并|待核|例外|单设")
@@ -75,7 +76,12 @@ def deferred_proof(entry, row, source, reason, known_station, components):
     if entry["discipline"] == "substation" and type_id not in known_station:
         required.append(_require("type-binding", f"分册索引 {type_id} 缺少可分派的 SDK 标准类型。核定「{entry['entity']}」对应的原始 DEV 类型或 IFC 实体及区分同类子型的来源属性，再绑定工程对象。"))
     if section == "部件技术属性" and heading and heading not in components:
-        required.append(_require("component-binding", f"为「{heading}」核定部件类型或同类设备的标准类型，提供该 occurrence 到父对象 {type_id} 的装配边和部件自己的「{field}」。"))
+        mapped = PART_CLASSES.get(heading.removesuffix("（如有）"))
+        if mapped:
+            terms = "、".join("equipment:" + t for t in mapped[0])
+            required.append(_require("component-binding", f"「{heading}」可按 {terms} 识别。提供成员角色、直接父属 {type_id} 的确认记录及该部件自己的「{field}」。"))
+        else:
+            required.append(_require("component-binding", f"为「{heading}」核定部件类型或同类设备的标准类型，提供该 occurrence 到父对象 {type_id} 的装配边和部件自己的「{field}」。"))
     elif section != "部件技术属性" and heading and entry["discipline"] == "substation":
         required.append(_require("subtype-binding", f"提供独立分类或设计记录，证明 {type_id} 的具体实例属于原表「{heading}」分组，并将「{field}」绑定到该实例。"))
     clause = description.partition("说明：")[2]

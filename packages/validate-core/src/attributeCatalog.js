@@ -9,6 +9,7 @@ const examples = new Map([
   ["integer-list", ["1, 2", "1, 2.5"]],
   ["yes-no", ["是", "未知"]],
   ["equipment-polarity", ["+", "A"]],
+  ["hgis-rated-current", ["4000/5000", "4000/x"]],
   ["disc-insulator-material", ["2", "0"]],
   ["pole-number", ["4", "5"]],
   ["minimum-maximum", ["-10,40", "40,-10"]],
@@ -145,6 +146,12 @@ function scalarRule(row) {
     rule.reviewStatus = "conditional";
     rule.expected = "直流设备的极性宜填写 +、- 或 0，其他设备留空";
     rule.examples = polarityExamples(conditions);
+  }
+  if (constraint === "hgis-rated-current") {
+    rule.expected =
+      "HGIS 额定电流填写时可取单个数值，或按表 B.30 的示例用斜线分隔两个数值（A）";
+    rule.reviewNote =
+      "表 B.30 给出的示例为 4000/5000，其他组数需核对工程记录的表达约定。";
   }
   if (additionalTypes.length) {
     rule.bindings = additionalTypes.map((id) => ({
