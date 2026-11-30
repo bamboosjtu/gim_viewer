@@ -188,3 +188,17 @@ it("uses the adapted system evidence even when a source label or display name su
   supplied.declarations[0].systems = [];
   expect(path()[0]).toBe("unclassified");
 });
+
+it('retains each confirmed reactive unit, independently of declaration order and duplicate sources',()=>{
+ const model=snapshot([entity('bank','E10')]);
+ const assignment=(rows:Array<{unit?:string;voltage?:number}>)=>assignEngineeringComposition(model,[{
+   ...fact('bank'),declarations:rows.map((row,i)=>({names:[],systems:[{purpose:'reactive',...row,evidenceIds:['doc'+i]}]}))
+ }])[0].paths.map(path=>path.map(x=>x.title).join('/'));
+ const units=[{unit:'1号电容器组'},{unit:'2号电容器组'}];
+ const both=assignment(units);
+ expect(both.join(' ')).toContain('1号电容器组');expect(both.join(' ')).toContain('2号电容器组');
+ expect(assignment([...units].reverse())).toEqual(both);
+ expect(assignment([units[0],units[0]])).toHaveLength(1);
+ expect(assignment([{}]).some(p=>p.includes('电容器组'))).toBe(false);
+ expect(assignment([{...units[0],voltage:10},{...units[1],voltage:35}])).toEqual(assignment([{...units[1],voltage:35},{...units[0],voltage:10}]));
+});

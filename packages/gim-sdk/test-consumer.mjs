@@ -59,6 +59,23 @@ const manifest = JSON.parse(
 const packageMetadata = JSON.parse(
   readFileSync(join(installed, "package.json"), "utf8"),
 );
+for (const [key, entry] of Object.entries(packageMetadata.exports)) {
+  if ("gim-source" in entry)
+    throw Error("Workspace condition leaked into tarball");
+  for (const path of Object.values(entry)) readFileSync(join(installed, path));
+  const specifier = packageMetadata.name + key.slice(1);
+  const probe = spawnSync(
+    process.execPath,
+    [
+      "--conditions=gim-source",
+      "--input-type=module",
+      "-e",
+      "await import(" + JSON.stringify(specifier) + ")",
+    ],
+    { cwd: target, encoding: "utf8" },
+  );
+  if (probe.status !== 0) throw Error(probe.stderr);
+}
 const publicEntries = [
   ".",
   "./parser",

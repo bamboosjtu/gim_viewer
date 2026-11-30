@@ -1,3 +1,4 @@
+import { sdkAliases } from '../packages/gim-sdk/workspace-entries.mjs';
 import { defineConfig, loadEnv } from 'vite';
 import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
@@ -10,9 +11,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const fragmentsPkgVersion = JSON.parse(
   readFileSync('./node_modules/@thatopen/fragments/package.json', 'utf-8'),
 ).version as string;
-const webIfcPkgVersion = JSON.parse(
-  readFileSync('./node_modules/web-ifc/package.json', 'utf-8'),
-).version as string;
+const webIfcPkgVersion = JSON.parse(readFileSync('./node_modules/web-ifc/package.json', 'utf-8'))
+  .version as string;
 
 export default defineConfig(({ mode }) => {
   // npm 命令约定从 desktop/ 执行，但项目级配置文件位于仓库根目录。
@@ -22,24 +22,28 @@ export default defineConfig(({ mode }) => {
   const envRoot = resolve(__dirname, '..');
   const rootEnv = loadEnv(mode, envRoot, '');
   const desktopEnv = loadEnv(mode, __dirname, '');
-  const tiandituKey = [
-    rootEnv.VITE_TIANDITU_KEY,
-    desktopEnv.VITE_TIANDITU_KEY,
-    desktopEnv.TIANDITU_APIKEY,
-    rootEnv.TIANDITU_APIKEY,
-  ]
-    .map((value) => String(value ?? '').trim())
-    .find(Boolean) ?? '';
+  const tiandituKey =
+    [
+      rootEnv.VITE_TIANDITU_KEY,
+      desktopEnv.VITE_TIANDITU_KEY,
+      desktopEnv.TIANDITU_APIKEY,
+      rootEnv.TIANDITU_APIKEY,
+    ]
+      .map((value) => String(value ?? '').trim())
+      .find(Boolean) ?? '';
 
   return {
-    plugins: [{
-      name: 'check-startup-chunks',
-      apply: 'build',
-      generateBundle(_options, bundle) {
-        const violations = startupChunkViolations(bundle);
-        if (violations.length) this.error(`Heavy dependencies in the startup graph:\n${violations.join('\n')}`);
+    plugins: [
+      {
+        name: 'check-startup-chunks',
+        apply: 'build',
+        generateBundle(_options, bundle) {
+          const violations = startupChunkViolations(bundle);
+          if (violations.length)
+            this.error(`Heavy dependencies in the startup graph:\n${violations.join('\n')}`);
+        },
       },
-    }],
+    ],
     worker: { format: 'es' },
     clearScreen: false,
     // Vite 默认以 process.cwd()（desktop/）为 envDir；这里显式指向仓库根，
@@ -54,8 +58,9 @@ export default defineConfig(({ mode }) => {
       'import.meta.env.VITE_TIANDITU_KEY': JSON.stringify(tiandituKey),
     },
     resolve: {
-      conditions: ['gim-source', 'module', 'browser', 'development|production'],
+      conditions: ['module', 'browser', 'development|production'],
       alias: {
+        ...sdkAliases,
         '@desktop': resolve(__dirname, 'bridge'),
       },
     },
@@ -65,18 +70,18 @@ export default defineConfig(({ mode }) => {
       strictPort: true,
       watch: {
         // 排除大目录，避免 chokidar 扫描 11 万 demo 文件阻塞事件循环
-        ignored: ['**/demo/**', '**/dist/**', '**/src-tauri/target/**', '**/docs/**', '**/.agents/**'],
+        ignored: [
+          '**/demo/**',
+          '**/dist/**',
+          '**/src-tauri/target/**',
+          '**/docs/**',
+          '**/.agents/**',
+        ],
       },
     },
     optimizeDeps: {
       entries: ['index.html'],
-      include: [
-        'three',
-        'web-ifc',
-        '@thatopen/components',
-        '@thatopen/fragments',
-        'libarchive.js',
-      ],
+      include: ['three', 'web-ifc', '@thatopen/components', '@thatopen/fragments', 'libarchive.js'],
     },
     assetsInclude: ['**/*.gim'],
     build: {

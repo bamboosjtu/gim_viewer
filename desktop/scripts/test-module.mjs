@@ -1,3 +1,4 @@
+import { workspaceEntries } from '../../packages/gim-sdk/workspace-entries.mjs';
 import { existsSync, readdirSync, statSync, readFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { createRequire } from 'node:module';
@@ -41,12 +42,12 @@ function collect(path) {
         manifest = JSON.parse(readFileSync(join(sdk, 'package.json'), 'utf8'));
       const suffix = specifier.slice('@gim/gim-sdk'.length),
         key = suffix ? '.' + suffix : '.';
-      for (const [entry, targets] of Object.entries(manifest.exports)) {
+      for (const entry of Object.keys(manifest.exports)) {
         const prefix = entry.endsWith('*') ? entry.slice(0, -1) : entry;
         if (entry === key || (entry.endsWith('*') && key.startsWith(prefix))) {
           const target = resolve(
             sdk,
-            targets['gim-source'].replace('*', key.slice(prefix.length)),
+            workspaceEntries[entry].replace('*', key.slice(prefix.length)),
           ).replace(/\.js$/, '.ts');
           if (existsSync(target)) collect(target);
         }

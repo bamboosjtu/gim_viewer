@@ -3,14 +3,45 @@
     "target": "ES2020",
     "useDefineForClassFields": true,
     "module": "ESNext",
-    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2020",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "skipLibCheck": true,
     "moduleResolution": "bundler",
-    "customConditions": ["gim-source"],
     "baseUrl": ".",
     "paths": {
-      "@desktop/*": ["bridge/*"],
-      "@tests/sdk-source-fixtures": ["../packages/gim-sdk/tests/sourceFixtures.ts"]
+      "@desktop/*": [
+        "bridge/*"
+      ],
+      "@tests/sdk-source-fixtures": [
+        "../packages/gim-sdk/tests/sourceFixtures.ts"
+      ],
+      "@gim/gim-sdk": [
+        "../packages/gim-sdk/src/index.ts"
+      ],
+      "@gim/gim-sdk/source": [
+        "../packages/gim-sdk/src/source/source.ts"
+      ],
+      "@gim/gim-sdk/semantic": [
+        "../packages/gim-sdk/src/semantic/semantic.ts"
+      ],
+      "@gim/gim-sdk/geometry": [
+        "../packages/gim-sdk/src/geometry/geometry.ts"
+      ],
+      "@gim/gim-sdk/engineering": [
+        "../packages/gim-sdk/src/engineering/fusion.ts"
+      ],
+      "@gim/gim-sdk/projection": [
+        "../packages/gim-sdk/src/projection/projection.ts"
+      ],
+      "@gim/gim-sdk/parser": [
+        "../packages/gim-sdk/src/parser/parser.ts"
+      ],
+      "@gim/gim-sdk/source-adapter": [
+        "../packages/gim-sdk/src/adapters/semanticAdapter.ts"
+      ]
     },
     "allowImportingTsExtensions": true,
     "allowJs": true,
@@ -22,5 +53,8 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src", "bridge"]
+  "include": [
+    "src",
+    "bridge"
+  ]
 }

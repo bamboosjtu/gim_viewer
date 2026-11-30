@@ -1,13 +1,10 @@
+import { workspaceEntries } from "./workspace-entries.mjs";
 import { build } from "esbuild";
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import ts from "typescript";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
-const manifest = JSON.parse(
-  readFileSync(new URL("./package.json", import.meta.url), "utf8"),
-);
 const capabilities = [
   "parser",
   "source",
@@ -99,7 +96,6 @@ function typeClosure(entry) {
     target: ts.ScriptTarget.ES2022,
     module: ts.ModuleKind.ESNext,
     moduleResolution: ts.ModuleResolutionKind.Bundler,
-    customConditions: ["gim-source"],
     allowImportingTsExtensions: true,
     skipLibCheck: true,
     noEmit: true,
@@ -124,7 +120,7 @@ export async function verifyCapabilities() {
   return Object.fromEntries(
     await Promise.all(
       capabilities.map(async (capability) => {
-        const entry = manifest.exports["./" + capability]["gim-source"];
+        const entry = workspaceEntries["./" + capability];
         const result = await build({
           absWorkingDir: root,
           entryPoints: [entry],

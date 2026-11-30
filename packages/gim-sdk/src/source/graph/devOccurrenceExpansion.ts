@@ -20,7 +20,7 @@ export async function expandDevOccurrences(
   declarationLocation: NonNullable<SourceRecord["declarationLocation"]>,
   rootSourceId = id,
   assemblyPath = "",
-): Promise<SourceRecord[]> {
+): Promise<void> {
   const {
     result,
     options,
@@ -32,10 +32,10 @@ export async function expandDevOccurrences(
     families,
     check,
   } = context;
-  if (!check(depth, id, path)) return [];
+  if (!check(depth, id, path)) return;
   if (ancestry.has(path)) {
     result.diagnostics.push({ kind: "cycle", source: id });
-    return [];
+    return;
   }
   let doc: SourceDocument;
   try {
@@ -48,7 +48,7 @@ export async function expandDevOccurrences(
     )
       throw error;
     result.diagnostics.push({ kind: "read-failed", source: path });
-    return [];
+    return;
   }
   const edges = edgesFor(doc, /^SUBDEVICE\d+$/i).filter((p) =>
     /\.dev$/i.test(p.value),
@@ -77,7 +77,6 @@ export async function expandDevOccurrences(
   families.assignFamilies(doc, row);
   updateSourceNames(row);
   result.records.push(row);
-  const subtree = [row];
   const next = new Set(ancestry);
   next.add(path);
   const keyCounts = countReferenceKeys(doc.fields);
@@ -88,7 +87,7 @@ export async function expandDevOccurrences(
     const edgeId = occurrenceEdgeKey(field, keyCounts);
     const step = `sub:${Number(field.keys[0].match(/\d+$/)![0])}`;
     if (target) {
-      const descendants = await expandDevOccurrences(
+      await expandDevOccurrences(
         context,
         target,
         `${id}/${edgeId}:${target}`,
@@ -100,8 +99,6 @@ export async function expandDevOccurrences(
         rootSourceId,
         assemblyPath ? `${assemblyPath}/${step}` : step,
       );
-      for (const child of descendants) subtree.push(child);
     }
   }
-  return subtree;
 }

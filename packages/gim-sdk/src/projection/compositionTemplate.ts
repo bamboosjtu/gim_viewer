@@ -377,12 +377,21 @@ function declaredContexts(
         declarationSystems({ names: [name] }),
       ) ??
       []);
-  const unique = new Map(
-    candidates.map((context) => [
-      JSON.stringify([context.purpose, context.voltage, context.unit]),
-      context,
-    ]),
-  );
+  const unique = new Map<string, DeclaredSystemEvidence>();
+  for (const context of candidates) {
+    const key = JSON.stringify([
+      context.purpose,
+      context.voltage,
+      context.unit,
+    ]);
+    const evidenceIds = [
+      ...new Set([
+        ...(unique.get(key)?.evidenceIds ?? []),
+        ...context.evidenceIds,
+      ]),
+    ].sort();
+    unique.set(key, { ...context, evidenceIds });
+  }
   return [...unique]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([, context]) => context);
@@ -392,13 +401,19 @@ function commonSystem(
   contexts: readonly DeclaredSystemEvidence[],
 ): DeclaredSystemEvidence | undefined {
   const first = contexts[0];
-  return first &&
-    contexts.every(
-      (context) =>
-        context.purpose === first.purpose && context.voltage === first.voltage,
+  if (
+    !first ||
+    !contexts.every(
+      (c) => c.purpose === first.purpose && c.voltage === first.voltage,
     )
-    ? first
-    : undefined;
+  )
+    return;
+  return {
+    purpose: first.purpose,
+    voltage: first.voltage,
+    unit: contexts.every((c) => c.unit === first.unit) ? first.unit : undefined,
+    evidenceIds: [...new Set(contexts.flatMap((c) => c.evidenceIds))].sort(),
+  };
 }
 
 /** The construction/operations template organizes existing wholes. Categories,
@@ -562,10 +577,10 @@ export function assignEngineeringComposition(
       chosen &&
       !isCivil &&
       nearest?.purpose === chosen.purpose &&
-      nearest.unit
+      contexts.every((context) => context.unit)
     )
-      paths = [installationPath({ ...chosen, unit: nearest.unit })];
-    if (category === "E01") {
+      paths = contexts.map(installationPath);
+    if (category === "E01" && !contexts.length) {
       const number = mainNumber(entity.name);
       if (number)
         paths = [

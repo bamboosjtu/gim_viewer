@@ -16,7 +16,7 @@ GIM SDK 是仓库内的核心能力包，供桌面 Viewer 处理格式解析、�
 
 ## 构建与检查
 
-在本目录执行 `npm ci` 和 `npm run build`。默认 import 使用构建后的 ESM，桌面和测试通过 `gim-source` 使用当前源码。构建把 `gim-primitives` 和三角剖分依赖内联为 ESM，随包交付闭合的 `.d.ts` 类型图。内部开发使用 `gim-source`；外部 NodeNext 与 bundler 消费默认读取 `dist`。构建清单记录 Node、npm、TypeScript 版本；CI 在 Node 22/npm 10 和 Node 24/npm 11 运行真实 tarball 消费检查，覆盖率以 Node 22 的 V8 计量。目录与识别策略按[实体目录](../../docs/engineering/catalogs/README.md)维护及同步。
+在本目录执行 `npm ci` 和 `npm run build`。默认 import 使用构建后的 ESM，桌面和测试通过 `工作区源码别名` 使用当前源码。构建把 `gim-primitives` 和三角剖分依赖内联为 ESM，随包交付闭合的 `.d.ts` 类型图。内部开发使用 `工作区源码别名`；外部 NodeNext 与 bundler 消费默认读取 `dist`。构建清单记录 Node、npm、TypeScript 版本；CI 在 Node 22/npm 10 和 Node 24/npm 11 运行真实 tarball 消费检查，覆盖率以 Node 22 的 V8 计量。目录与识别策略按[实体目录](../../docs/engineering/catalogs/README.md)维护及同步。
 
 `npm test` 执行包内单元测试。`npm run test:consumer` 使用工作区 `tmp/` 中的隔离 Node 消费项目验证构建产物。
 

@@ -7,42 +7,34 @@
   "description": "Portable GIM source, semantic, geometry-address, binding and projection core",
   "exports": {
     ".": {
-      "gim-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
     "./source": {
-      "gim-source": "./src/source/source.ts",
       "types": "./dist/source/source.d.ts",
       "import": "./dist/source/source.js"
     },
     "./semantic": {
-      "gim-source": "./src/semantic/semantic.ts",
       "types": "./dist/semantic/semantic.d.ts",
       "import": "./dist/semantic/semantic.js"
     },
     "./geometry": {
-      "gim-source": "./src/geometry/geometry.ts",
       "types": "./dist/geometry/geometry.d.ts",
       "import": "./dist/geometry/geometry.js"
     },
     "./engineering": {
-      "gim-source": "./src/engineering/fusion.ts",
       "types": "./dist/engineering/fusion.d.ts",
       "import": "./dist/engineering/fusion.js"
     },
     "./projection": {
-      "gim-source": "./src/projection/projection.ts",
       "types": "./dist/projection/projection.d.ts",
       "import": "./dist/projection/projection.js"
     },
     "./parser": {
-      "gim-source": "./src/parser/parser.ts",
       "types": "./dist/parser/parser.d.ts",
       "import": "./dist/parser/parser.js"
     },
     "./source-adapter": {
-      "gim-source": "./src/adapters/semanticAdapter.ts",
       "types": "./dist/adapters/semanticAdapter.d.ts",
       "import": "./dist/adapters/semanticAdapter.js"
     }

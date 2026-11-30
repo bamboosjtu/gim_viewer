@@ -146,7 +146,8 @@ export async function visitCbmOccurrence(
         families.assignFamilies(doc, row);
         families.assignFamilies(targetDoc, row);
       } else {
-        const subtree = await expandDevOccurrences(
+        const firstRecord = result.records.length;
+        await expandDevOccurrences(
           context,
           target,
           `dev:${id}:${target}`,
@@ -156,7 +157,10 @@ export async function visitCbmOccurrence(
           0,
           declarationLocation,
         );
-        scopes = [...physicalScopes, physicalScopeIndex.root(subtree)];
+        scopes = [
+          ...physicalScopes,
+          physicalScopeIndex.root(result.records.slice(firstRecord)),
+        ];
       }
     } else
       result.diagnostics.push({ kind: "missing-object-model", source: id });

@@ -1,3 +1,4 @@
+import { sdkAliases } from '../packages/gim-sdk/workspace-entries.mjs';
 import coveragePolicy from './coverage-policy.json';
 import { defineConfig } from 'vitest/config';
 import { readFileSync } from 'node:fs';
@@ -21,8 +22,9 @@ export default defineConfig({
     __WEB_IFC_PKG_VERSION__: JSON.stringify(webIfcPkgVersion),
   },
   resolve: {
-    conditions: ['gim-source', 'module', 'browser', 'development|production'],
+    conditions: ['module', 'browser', 'development|production'],
     alias: {
+      ...sdkAliases,
       // three-bvh-csg 无 exports 字段，Node 环境会解析到 CJS UMD 构建
       // （依赖全局 THREE / 循环依赖导致 "Class extends value undefined"）。
       // 强制 vitest 走 ESM 源码入口，与 vite dev/build 行为一致。

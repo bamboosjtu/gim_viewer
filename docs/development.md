@@ -57,7 +57,7 @@ npm run tauri:dev     # Tauri 开发窗口
 
 核心 SDK 的源码、目录配置和测试位于 `packages/gim-sdk/`。首次构建先在该目录执行 `npm ci`，再在 `desktop/` 执行 `npm ci`。`npm run sdk:build` 构建独立 ESM，`npm run test:sdk` 在工作区 `tmp/` 中安装实际 SDK tarball，验证全部八个 ESM/类型出口和 Worker 数据移交。源码与目录维护见 [SDK 说明](../packages/gim-sdk/README.md)和[实体目录](engineering/catalogs/README.md)。
 
-桌面 Vite / TypeScript / Vitest 用 gim-source 条件连接包源码，构建默认 ESM 的行为由 SDK 独立消费者验证。模块测试可选择 `../packages/gim-sdk/src/semantic` 等原转发模块；test:module 会扩展 SDK 转发目标，并选择所属与依赖消费者测试。lint 从工作区根配置检查桌面与 SDK，并在两边测试中检查异步 Promise 使用。SDK 自带测试类型检查。
+桌面 Vite / TypeScript / Vitest 用工作区源码别名连接包源码，构建默认 ESM 的行为由 SDK 独立消费者验证。模块测试可选择 `../packages/gim-sdk/src/semantic` 等原转发模块；test:module 会扩展 SDK 转发目标，并选择所属与依赖消费者测试。lint 从工作区根配置检查桌面与 SDK，并在两边测试中检查异步 Promise 使用。SDK 自带测试类型检查。
 
 新增、修改或重命名的生产 TypeScript 和 JavaScript 文件须加入 `format-architecture.mjs` 清单。范围包括桌面与 Android 前端、共享包，以及清单脚本中列出的开发、契约与 CI 脚本目录。生成的原生 v1 契约由生成一致性检查覆盖。未接入的历史生产文件随修改增量接入。
 

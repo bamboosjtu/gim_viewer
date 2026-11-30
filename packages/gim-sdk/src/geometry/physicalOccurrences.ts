@@ -1,3 +1,4 @@
+import { traversalBudget } from "../shared/traversalBudget.js";
 import {
   sourceReferenceCandidates,
   type EntryIndex,
@@ -91,8 +92,7 @@ export async function extractPhysicalOccurrences(
   };
   let count = 0,
     lastYield = performance.now();
-  const max = options.maxOccurrences ?? 500_000,
-    maxDepth = options.maxDepth ?? 128;
+  const { maxOccurrences: max, maxDepth } = traversalBudget(options);
   let exhausted = false;
   const checkAbort = () => {
     if (options.signal?.aborted)

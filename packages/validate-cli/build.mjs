@@ -1,3 +1,4 @@
+import { sdkAliases } from "./workspace-sdk.mjs";
 import { build } from "esbuild";
 import { copyFile, mkdir, readFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
@@ -49,7 +50,7 @@ await build({
   bundle: true,
   platform: "node",
   format: "esm",
-  conditions: ["gim-source"],
+  alias: sdkAliases,
   target: "node22",
   banner: {
     js: "import { createRequire as createNodeRequire } from 'node:module';const require=createNodeRequire(import.meta.url);",

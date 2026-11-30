@@ -303,3 +303,16 @@ describe("independent engineering source graph", () => {
     expect(new Set(graph.records.map((row) => row.id)).size).toBe(2);
   });
 });
+
+it('admits deep and repeated references without rereading documents and enforces SDK traversal budgets',async()=>{
+ const input=files({"project.cbm":"OBJECTMODELPOINTER=0.dev",
+  ...Object.fromEntries(Array.from({length:112},(_,i)=>[i+".dev",i<111?"SUBDEVICE0="+(i+1)+".dev":Array.from({length:240},(_,n)=>"SUBDEVICE"+n+"=part.dev").join("\n")])),
+  "part.dev":"TYPE=TerminalBox"});
+ const readText=vi.fn(input.readText);
+ const out=await extractEngineeringSourceGraph({...input,readText});
+ expect(out.records).toHaveLength(352);
+ expect(readText).toHaveBeenCalledTimes(114);
+ expect(new Set(out.records.map(r=>r.id)).size).toBe(352);
+ await expect(extractEngineeringSourceGraph(input,{maxDepth:Infinity})).rejects.toThrow(RangeError);
+ expect((await extractEngineeringSourceGraph(input,{maxOccurrences:0})).records).toEqual([]);
+});

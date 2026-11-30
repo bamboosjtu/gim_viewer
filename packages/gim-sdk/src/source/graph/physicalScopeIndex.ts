@@ -48,12 +48,13 @@ export class PhysicalScopeIndex {
     let child = children.get(target);
     if (!child) {
       const ids = new Set(candidates.map((row) => row.id));
-      const prefixes = candidates.map((row) => `${row.id}/`);
-      const subtree = nearest.records.filter(
-        (row) =>
-          ids.has(row.id) ||
-          prefixes.some((prefix) => row.id.startsWith(prefix)),
-      );
+      // Expansion appends parents before children. Compare real parent identities once per row.
+      const included = new Set(ids);
+      const subtree = nearest.records.filter((row) => {
+        if (!included.has(row.id) && !included.has(row.parent)) return false;
+        included.add(row.id);
+        return true;
+      });
       child = { records: subtree, rootIds: ids };
       children.set(target, child);
     }

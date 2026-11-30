@@ -1,3 +1,4 @@
+import { traversalBudget } from "../../shared/traversalBudget.js";
 import { createEntryIndex } from "../entryResolver.js";
 import { SourceDocumentReader } from "../sourceDocumentReader.js";
 import type { SourceDocument } from "../sourceDocuments.js";
@@ -30,8 +31,7 @@ export function createSourceGraphContext(
   options: SourceGraphOptions,
   result: EngineeringSourceGraph,
 ) {
-  const maxOccurrences = options.maxOccurrences ?? 500_000;
-  const maxDepth = options.maxDepth ?? 128;
+  const { maxOccurrences, maxDepth } = traversalBudget(options);
   const entryIndex =
     files.entryIndex ??
     createEntryIndex([...files.paths].sort(compareSourcePaths));

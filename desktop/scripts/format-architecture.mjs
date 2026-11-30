@@ -3,6 +3,10 @@ import { fileURLToPath } from 'node:url';
 
 // The same bounded adoption scope drives Prettier and type-checked ESLint.
 export const architectureModules = [
+  '../packages/gim-sdk/workspace-entries.mjs',
+  '../packages/gim-sdk/src/shared/traversalBudget.ts',
+  '../packages/validate-cli/workspace-sdk.mjs',
+  'scripts/test-module.mjs',
   'scripts/benchmarks/acceptance-build.mjs',
   'scripts/benchmarks/batch.mjs',
   'scripts/benchmarks/native-run.mjs',

@@ -1,3 +1,4 @@
+import { sdkAliases } from "../../workspace-sdk.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
@@ -22,7 +23,7 @@ const result = await build({
   bundle: true,
   platform: "node",
   format: "esm",
-  conditions: ["gim-source"],
+  alias: sdkAliases,
   write: false,
   banner: {
     js:
