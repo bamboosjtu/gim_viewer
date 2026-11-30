@@ -25,7 +25,7 @@ import type { LineAttributeIndex } from '@gim/powerline-core/lineAttributeTypes.
 import { getFileNameLower, normalizeGimPath } from '@gim/powerline-core/linePathNormalize.js';
 import { findExactSourceTargetKey } from './lineNavigationTargets.js';
 import type { SearchItem } from '../../../shared/searchTypes.js';
-import { classifyCrossing } from '@gim/powerline-core/crossingClassification.js';
+import { identifyMapCrossings } from '@gim/powerline-core/lineMapData.js';
 
 export type LineNavigationKind =
   | 'project'
@@ -614,10 +614,11 @@ function prepareLineNavigationSources(
   for (const span of spanRecords) spanByKey.set(span.key, span);
   const spanIndexes = buildSpanRecordIndexes(spanRecords);
 
-  const crossFamResolver = buildCrossFamResolver(options.attrs);
-  const crossProjections = mapData.crosses.map((marker) =>
-    buildCrossProjection(marker, crossFamResolver),
+  identifyMapCrossings(
+    mapData.crosses.filter((marker) => !marker.members),
+    options.attrs,
   );
+  const crossProjections = mapData.crosses.map(buildCrossProjection);
   // 以每个 F3 的真实来源关系归集塔位、档距和跨越物。F3 的 WIRE 端点可能指向前一段
   // 的塔，因此 spanRecord 的端点塔会补入 towerPaths。
   const f3Records = f3Nodes.map((node) => {
@@ -870,49 +871,12 @@ function buildSpanRecords(
   return Array.from(records.values());
 }
 
-function buildCrossFamResolver(attrs?: LineAttributeIndex) {
-  const byPath = new Map(
-    [...(attrs?.famBySourcePath ?? [])].map(([path, rows]) => [
-      normalizeGimPath(path).toLowerCase(),
-      rows,
-    ]),
-  );
-  const byName = new Map<string, string[]>();
-  for (const path of byPath.keys()) {
-    const name = getFileNameLower(path);
-    const paths = byName.get(name) ?? [];
-    paths.push(path);
-    byName.set(name, paths);
-  }
-  return (node: GimGraphNode) =>
-    node.refs.famFiles.flatMap((ref) => {
-      const path = normalizeGimPath(ref).toLowerCase();
-      const folder = normalizeGimPath(node.path).split('/').slice(0, -1).join('/').toLowerCase();
-      const sibling = !path.includes('/') ? byPath.get(`${folder}/${path}`) : undefined;
-      const candidates = byName.get(getFileNameLower(path));
-      const rows =
-        sibling ??
-        byPath.get(path) ??
-        (!path.includes('/') && candidates?.length === 1 ? byPath.get(candidates[0]) : undefined);
-      return [...(rows ?? [])].flatMap(([key, records]) =>
-        records.map((row) => ({
-          key,
-          label: row.display_key,
-          value: row.prop_value,
-          source: row.source_path,
-        })),
-      );
-    });
-}
-
-function buildCrossProjection(
-  marker: CrossMarker,
-  resolveFam: ReturnType<typeof buildCrossFamResolver>,
-): LineCrossProjection {
+function buildCrossProjection(marker: CrossMarker): LineCrossProjection {
   const node = marker.nodeRef;
-  const sourceNodes = collectDescendants(node, (child) => child.entityName === 'CROSS');
+  const members = marker.members ?? [];
+  const sourceNodes = members.map((m) => m.node);
   const codes = uniqueStrings(sourceNodes.map((child) => child.rawProps['CODE']).filter(Boolean));
-  const classifications = sourceNodes.map((child) => classifyCrossing(resolveFam(child)));
+  const classifications = members.map((m) => m.classification);
   const names = uniqueStrings(classifications.flatMap((c) => (c.name ? [c.name] : [])));
   const typeLabel = uniqueStrings(classifications.map((c) => c.label)).join('/') || '未分类跨越物';
   const position = marker.lat != null && marker.lng != null ? '可定位' : '无法定位';

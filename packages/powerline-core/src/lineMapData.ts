@@ -70,6 +70,10 @@ export interface WireSegment {
 
 /** 跨越点标记 */
 export interface CrossMarker {
+  members?: Array<{
+    node: GimGraphNode;
+    classification: import("./crossingClassification.js").CrossingClassification;
+  }>;
   cbmPath: string;
   lat: number | null;
   lng: number | null;
@@ -790,3 +794,6 @@ export function extractLineMapData(
     unresolved,
   };
 }
+
+export { lineInventory } from "./lineInventory.js";
+export { identifyMapCrossings } from "./mapCrossings.js";

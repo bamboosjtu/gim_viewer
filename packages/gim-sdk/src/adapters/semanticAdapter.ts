@@ -32,3 +32,5 @@ export {
   ENGINEERING_EVIDENCE_FIELDS,
 } from "./recognizeSource.js";
 export type { SourceRecord, SourceProperty } from "../shared/sourceRecord.js";
+
+export { engineeringInventory } from "./engineeringInventory.js";
