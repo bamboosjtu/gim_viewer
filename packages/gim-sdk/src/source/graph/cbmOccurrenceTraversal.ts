@@ -1,3 +1,4 @@
+import type { CbmOccurrence } from "../sourceGraph.js";
 import { sourceFields } from "../sourceDocument.js";
 import { cbmRelationKind } from "../sourceComposition.js";
 import type { SourceDocument } from "../sourceDocuments.js";
@@ -22,26 +23,15 @@ export async function visitCbmOccurrence(
   physicalScopes: PhysicalScope[],
   depth: number,
 ): Promise<void> {
-  const {
-    result,
-    options,
-    document,
-    resolve,
-    scalar,
-    edgesFor,
-    prefetch,
-    families,
-    check,
-    physicalScopeIndex,
-  } = context;
-  if (!check(depth, id, path)) return;
+  const { result, options, resolve, edgesFor, prefetch } = context;
+  if (!context.check(depth, id, path)) return;
   if (ancestors.has(path)) {
     result.diagnostics.push({ kind: "cycle", source: id });
     return;
   }
   let doc: SourceDocument;
   try {
-    doc = await document(path);
+    doc = await context.document(path);
   } catch (error) {
     if (
       parentId === null ||
@@ -58,113 +48,20 @@ export async function visitCbmOccurrence(
   );
   const pointers = sourceFields(doc, "OBJECTMODELPOINTER");
   prefetch(doc, [...pointers.filter((p) => /\.dev$/i.test(p.value)), ...edges]);
-  const entityName = scalar(doc, "ENTITYNAME")?.trim() || undefined;
-  // GUID is a scalar association fact, not a list or a first-value hint.
-  scalar(doc, "IFCGUID");
-  families.referencedFamilies(doc);
-  const node = {
-    id,
-    documentPath: path,
-    parentId,
-    viaField,
-    relationKind: cbmRelationKind(viaField),
-    ...(entityName ? { entityName } : {}),
-  };
-  result.cbmOccurrences.push(node);
-  let scopes = physicalScopes;
-  const omp = scalar(doc, "OBJECTMODELPOINTER");
-  if (omp) {
-    const target = resolve(path, "OBJECTMODELPOINTER", omp);
-    if (target) {
-      const declarationLocation = {
-        path,
-        line: pointers.length === 1 ? pointers[0].line : undefined,
-      };
-      // A CBM ancestor is context only. Join actual descendants by DEV identity,
-      // excluding the root itself, even if the same template is referenced twice.
-      const nearest = physicalScopes[physicalScopes.length - 1];
-      const candidates = nearest
-        ? physicalScopeIndex.matchingDescendants(nearest, target)
-        : [];
-      if (candidates.length && nearest) {
-        result.aliases.push({
-          sourceId: id,
-          status: candidates.length === 1 ? "confirmed" : "ambiguous",
-          candidates: candidates.map((row) => row.id),
-        });
-        if (candidates.length === 1) {
-          const row = candidates[0];
-          families.assignFamilies(doc, row);
-          row.sources = [...row.sources, path];
-          row.properties = [...row.properties, ...objectFields(doc)];
-          updateSourceNames(row);
-        }
-        scopes = [
-          ...physicalScopes,
-          physicalScopeIndex.child(nearest, target, candidates),
-        ];
-      } else if (entityName?.toUpperCase() === "PARTINDEX") {
-        // Attribute-only occurrence: preserve evidence without creating a physical root.
-        result.aliases.push({
-          sourceId: id,
-          status: "unresolved",
-          candidates: [],
-        });
-        const attributeId = `attribute:${id}:${target}`;
-        if (!check(depth, attributeId, target)) return;
-        let targetDoc: SourceDocument;
-        try {
-          targetDoc = await document(target);
-        } catch (error) {
-          if (
-            options.signal?.aborted ||
-            (error as Error)?.name === "AbortError"
-          )
-            throw error;
-          result.diagnostics.push({ kind: "read-failed", source: target });
-          targetDoc = { path: target, rawLines: [], fields: [] };
-        }
-        const row: SourceRecord = {
-          id: attributeId,
-          track: "dev",
-          source: target,
-          source_type:
-            scalar(targetDoc, "TYPE") || scalar(targetDoc, "DEVICETYPE"),
-          name: "",
-          parent: "",
-          properties: [...objectFields(targetDoc), ...objectFields(doc)],
-          sources: [path, target],
-          context: [id],
-          guid: "",
-          attributeOnly: true,
-          declarationLocation,
-          attributeContextId: id,
-          relations: [],
-        };
-        updateSourceNames(row);
-        (result.attributeRecords ??= []).push(row);
-        families.assignFamilies(doc, row);
-        families.assignFamilies(targetDoc, row);
-      } else {
-        const firstRecord = result.records.length;
-        await expandDevOccurrences(
-          context,
-          target,
-          `dev:${id}:${target}`,
-          "",
-          node,
-          new Set(),
-          0,
-          declarationLocation,
-        );
-        scopes = [
-          ...physicalScopes,
-          physicalScopeIndex.root(result.records.slice(firstRecord)),
-        ];
-      }
-    } else
-      result.diagnostics.push({ kind: "missing-object-model", source: id });
-  }
+  const node = declareOccurrence(context, doc, id, path, parentId, viaField);
+  const omp = context.scalar(doc, "OBJECTMODELPOINTER");
+  const scopes = omp
+    ? await bindObjectModel(
+        context,
+        node,
+        doc,
+        physicalScopes,
+        pointers.length === 1 ? pointers[0].line : undefined,
+        depth,
+        omp,
+      )
+    : physicalScopes;
+  if (!scopes) return;
   for (const field of edgesFor(doc, /^(?:IFCFILE|IFC\d+)$/i).filter(
     (p) => p.value,
   ))
@@ -189,4 +86,141 @@ export async function visitCbmOccurrence(
         depth + 1,
       );
   }
+}
+
+function declareOccurrence(
+  context: SourceGraphContext,
+  doc: SourceDocument,
+  id: string,
+  path: string,
+  parentId: string | null,
+  viaField: string,
+): CbmOccurrence {
+  const entityName = context.scalar(doc, "ENTITYNAME")?.trim() || undefined;
+  // Read the scalar association even when no physical model is declared.
+  context.scalar(doc, "IFCGUID");
+  context.families.referencedFamilies(doc);
+  const node = {
+    id,
+    documentPath: path,
+    parentId,
+    viaField,
+    relationKind: cbmRelationKind(viaField),
+    ...(entityName ? { entityName } : {}),
+  };
+  context.result.cbmOccurrences.push(node);
+  return node;
+}
+
+async function bindObjectModel(
+  context: SourceGraphContext,
+  node: CbmOccurrence,
+  doc: SourceDocument,
+  physicalScopes: PhysicalScope[],
+  line: number | undefined,
+  depth: number,
+  omp: string,
+): Promise<PhysicalScope[] | undefined> {
+  const { result, resolve, families, physicalScopeIndex, check } = context;
+  const { id, documentPath: path, entityName } = node;
+  const target = resolve(path, "OBJECTMODELPOINTER", omp);
+  if (!target) {
+    result.diagnostics.push({ kind: "missing-object-model", source: id });
+    return physicalScopes;
+  }
+  const declarationLocation = { path, line };
+  // A CBM ancestor is context only. Match descendants by DEV identity, excluding the root.
+  const nearest = physicalScopes[physicalScopes.length - 1];
+  const candidates = nearest
+    ? physicalScopeIndex.matchingDescendants(nearest, target)
+    : [];
+  if (candidates.length && nearest) {
+    result.aliases.push({
+      sourceId: id,
+      status: candidates.length === 1 ? "confirmed" : "ambiguous",
+      candidates: candidates.map((row) => row.id),
+    });
+    if (candidates.length === 1) {
+      const row = candidates[0];
+      families.assignFamilies(doc, row);
+      row.sources = [...row.sources, path];
+      row.properties = [...row.properties, ...objectFields(doc)];
+      updateSourceNames(row);
+    }
+
+    return [
+      ...physicalScopes,
+      physicalScopeIndex.child(nearest, target, candidates),
+    ];
+  }
+  if (entityName?.toUpperCase() === "PARTINDEX") {
+    result.aliases.push({ sourceId: id, status: "unresolved", candidates: [] });
+    const attributeId = `attribute:${id}:${target}`;
+    if (!check(depth, attributeId, target)) return;
+    await addAttributeOnlyRecord(
+      context,
+      doc,
+      target,
+      id,
+      attributeId,
+      declarationLocation,
+    );
+    return physicalScopes;
+  }
+  const firstRecord = result.records.length;
+  await expandDevOccurrences(
+    context,
+    target,
+    `dev:${id}:${target}`,
+    "",
+    node,
+    new Set(),
+    0,
+    declarationLocation,
+  );
+  return [
+    ...physicalScopes,
+    physicalScopeIndex.root(result.records.slice(firstRecord)),
+  ];
+}
+
+async function addAttributeOnlyRecord(
+  context: SourceGraphContext,
+  doc: SourceDocument,
+  target: string,
+  id: string,
+  attributeId: string,
+  declarationLocation: NonNullable<SourceRecord["declarationLocation"]>,
+) {
+  const { result, options, document, scalar, families } = context;
+  const path = declarationLocation.path;
+  let targetDoc: SourceDocument;
+  try {
+    targetDoc = await document(target);
+  } catch (error) {
+    if (options.signal?.aborted || (error as Error)?.name === "AbortError")
+      throw error;
+    result.diagnostics.push({ kind: "read-failed", source: target });
+    targetDoc = { path: target, rawLines: [], fields: [] };
+  }
+  const row: SourceRecord = {
+    id: attributeId,
+    track: "dev",
+    source: target,
+    source_type: scalar(targetDoc, "TYPE") || scalar(targetDoc, "DEVICETYPE"),
+    name: "",
+    parent: "",
+    properties: [...objectFields(targetDoc), ...objectFields(doc)],
+    sources: [path, target],
+    context: [id],
+    guid: "",
+    attributeOnly: true,
+    declarationLocation,
+    attributeContextId: id,
+    relations: [],
+  };
+  updateSourceNames(row);
+  (result.attributeRecords ??= []).push(row);
+  families.assignFamilies(doc, row);
+  families.assignFamilies(targetDoc, row);
 }
