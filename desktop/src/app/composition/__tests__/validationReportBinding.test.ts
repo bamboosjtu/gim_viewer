@@ -1,5 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { extractEngineeringSourceGraph } from '@gim/gim-sdk/source';
+import { assembleEngineeringView } from '../../../services/engineering/engineeringAssembly.js';
+import { buildLineProjectProjection } from '../../../features/powerline/presentation/lineProjectProjection.js';
+import { makeLineFixture } from '../../../features/powerline/presentation/__tests__/lineNavigationFixture.js';
+import { perfCurrentSession } from '../../../utils/perfTimings.js';
 import { AppState } from '../../state.js';
 import { openValidationPanel } from '../validationReportBinding.js';
 import report from '../../../../../contracts/validation-report-v1.example.json';
@@ -17,11 +22,16 @@ vi.mock('@desktop/runtime.js', () => ({ isTauri: () => true }));
 vi.mock('../../../infrastructure/workers/readValidationReport.js', () => ({
   readValidationReport: async (b: ArrayBuffer) => decodeValidationReport(new Uint8Array(b)),
 }));
-function project() {
+async function project() {
   const s = new AppState();
   s.projectName = '示例工程';
   s.currentProjectType = 'substation';
   s.activateProject(7, report.input.sha256, report.input.magic);
+  const files: Record<string,string> = {'project.cbm':'OBJECTMODELPOINTER=a.dev','a.dev':'TYPE=GIS'};
+  const graph = await extractEngineeringSourceGraph({paths:Object.keys(files),readText:async path=>files[path]});
+  const view = assembleEngineeringView(report.input.sha256,graph,[],[]);
+  Object.assign(s.engineering,view,{status:'ready',treeStatus:'ready'});
+  s.projectSession.loaded = true;
   return s;
 }
 beforeEach(() => {
@@ -40,7 +50,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 it('starts the CLI on request, loads the generated report and reruns with explicit settings', async () => {
-  const s = project();
+  const s = await project();
   openValidationPanel(s, true);
   openValidationPanel(s, true);
   await vi.waitFor(() =>
@@ -52,6 +62,7 @@ it('starts the CLI on request, loads the generated report and reruns with explic
     report.input.sha256,
     report.input.magic,
     'preliminary',
+    expect.objectContaining({entities: s.engineering.snapshot!.entities.map(e=>expect.objectContaining({id:e.id,sourceIds:e.sourceIds}))}),
   );
   expect(document.querySelector('dialog[open] .validation-results p')).toBeTruthy();
   document.querySelector<HTMLSelectElement>('[aria-label="设计阶段"]')!.value = 'construction';
@@ -59,7 +70,7 @@ it('starts the CLI on request, loads the generated report and reruns with explic
   document.querySelector<HTMLButtonElement>('.validation-primary')!.click();
   await vi.waitFor(() => expect(host.startValidation).toHaveBeenCalledTimes(2));
   expect(host.startValidation.mock.lastCall?.slice(3)).toEqual([
-    'construction',
+    'construction', expect.objectContaining({sha256:report.input.sha256}),
   ]);
 });
 it('cancels even when native start returns after switching projects and discards late publication', async () => {
@@ -69,7 +80,7 @@ it('cancels even when native start returns after switching projects and discards
       resolve = r;
     }),
   );
-  const s = project();
+  const s = await project();
   openValidationPanel(s, true);
   await vi.waitFor(() => expect(host.startValidation).toHaveBeenCalled());
   s.activateProject(8, 'a'.repeat(64), report.input.magic);
@@ -79,7 +90,7 @@ it('cancels even when native start returns after switching projects and discards
 });
 it('opens a report without running and keeps its rows when a later CLI run fails', async () => {
   host.selectReport.mockResolvedValue({ ticket: 1, path: 'old.json' });
-  openValidationPanel(project());
+  openValidationPanel(await project());
   await vi.waitFor(() =>
     expect(document.querySelector('.validation-results p')).toBeTruthy(),
   );
@@ -93,8 +104,14 @@ it('opens a report without running and keeps its rows when a later CLI run fails
 });
 
 it('uses the overhead-line delivery scope for a line archive', async () => {
-  const s = project();
+  const s = await project();
   s.activateProject(9, report.input.sha256, 'GIMPKGT');
+  s.currentProjectType='transmission_line';
+  const {graph}=makeLineFixture();
+  const view=buildLineProjectProjection(s,graph,perfCurrentSession());
+  s.currentGimGraph=graph;
+  s.projectSession.lineMap=view.map.mapData;
+  s.projectSession.loaded=true;
   openValidationPanel(s, true);
   await vi.waitFor(() =>
     expect(host.startValidation).toHaveBeenCalledWith(
@@ -102,9 +119,28 @@ it('uses the overhead-line delivery scope for a line archive', async () => {
       report.input.sha256,
       'GIMPKGT',
       'preliminary',
+      expect.objectContaining({entities:expect.arrayContaining(view.map.mapData.wires.map(w=>expect.objectContaining({
+        entityTypeId:w.wireType==='UNKNOWN'?null:'line:'+w.wireType,sourceIds:[w.nodeRef.path]})))}),
     ),
   );
   const panel = document.querySelector('#validation-report-panel')!;
   expect(panel.querySelector('header .validation-config [aria-label="设计阶段"]')).toBeTruthy();
   expect(panel.querySelector('.validation-config')?.textContent).not.toMatch(/变电|架空线路/);
+});
+
+it('requires both open completion and published recognition before the toolbar can start a run',async()=>{
+  const s=await project();
+  s.projectSession.loaded=false;
+  s.engineering.buildPending=true;
+  openValidationPanel(s,true);
+  const button=document.querySelector<HTMLButtonElement>('.validation-primary')!;
+  expect(button.disabled).toBe(true);
+  await vi.waitFor(()=>expect(host.observeReport).toHaveBeenCalledOnce());
+  s.projectSession.loaded=true; s.viewerCommands.notify();
+  expect(button.disabled).toBe(true);
+  s.engineering.buildPending=false; s.notifyEngineeringChanged();
+  expect(button.disabled).toBe(false);
+  expect(host.startValidation).not.toHaveBeenCalled();
+  button.click();
+  await vi.waitFor(()=>expect(host.startValidation, document.querySelector('.validation-notice')?.textContent ?? 'notice').toHaveBeenCalledTimes(1));
 });

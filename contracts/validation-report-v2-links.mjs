@@ -57,15 +57,39 @@ export function verifyIssueReport(r) {
       e.failureKinds.some((k) => !kinds.has(k))
     )
       throw Error("实体问题分类不一致");
+    if (r.assessment === "attribute-presence") {
+      const names = new Set(e.issues.map((i) => i.item));
+      if (
+        !e.identity.entityTypeId ||
+        kinds.size !== 1 ||
+        !kinds.has("RULE_VIOLATION") ||
+        e.issues.some((i) => i.dimension !== "attribute") ||
+        names.size !== e.missingAttributes.length ||
+        e.missingAttributes.some((name) => !names.has(name))
+      )
+        throw Error("实体缺失属性不一致");
+    }
     if (!e.identity.entityTypeId && !kinds.has("IDENTITY_UNRESOLVED"))
       throw Error("缺少识别失败原因");
   }
   const s = r.summary;
   if (
     s.failedEntityCount !== r.failedEntities.length ||
-    s.unidentifiedEntityCount !== unidentified ||
-    s.candidateEntityCount !== s.passedEntityCount + s.failedEntityCount ||
-    s.identifiedEntityCount + unidentified !== s.candidateEntityCount ||
+    (r.assessment === "attribute-presence"
+      ? !(
+          Number.isSafeInteger(s.incompleteEntityCount) &&
+          s.incompleteEntityCount >= 0 &&
+          Number.isSafeInteger(s.uncheckedEntityCount) &&
+          s.uncheckedEntityCount >= 0
+        )
+      : s.unidentifiedEntityCount !== unidentified) ||
+    s.candidateEntityCount !==
+      s.passedEntityCount +
+        s.failedEntityCount +
+        (s.uncheckedEntityCount ?? 0) +
+        (s.incompleteEntityCount ?? 0) ||
+    s.identifiedEntityCount + s.unidentifiedEntityCount !==
+      s.candidateEntityCount ||
     s.issueCount !== ids.size ||
     s.failedRuleCount > s.checkedRuleCount
   )

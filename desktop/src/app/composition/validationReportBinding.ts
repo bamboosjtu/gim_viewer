@@ -1,3 +1,5 @@
+import { validationReady, observeValidationReady } from '../../shared/validationReadiness.js';
+import { validationInventory } from './validationInventory.js';
 import type { AppState } from '../state.js';
 import { isTauri } from '@desktop/runtime.js';
 import type { ReportFile } from '@desktop/validationReport.js';
@@ -43,6 +45,7 @@ async function executeValidation(
   project: ReportSource,
   options: ValidationOptions,
   signal: AbortSignal,
+  inventory: ReturnType<typeof validationInventory>,
 ) {
   const host = await import('@desktop/validationReport.js');
   signal.throwIfAborted();
@@ -52,6 +55,7 @@ async function executeValidation(
     project.sha256,
     project.magic,
     options.stage,
+    inventory,
   );
   let settled = false;
   try {
@@ -103,7 +107,10 @@ export function openValidationPanel(state: AppState, runNow = false) {
       void choose(true).catch(fail);
     },
     locate: (t, l) => {
-      void locate(t, l).catch(fail);
+      const token = ++nav,
+        current = report;
+      const guard = () => !closed && token === nav && report === current;
+      void locateValidationTarget(state, panel, current, t, l, guard).catch(fail);
     },
   });
   const start = () => {
@@ -113,15 +120,27 @@ export function openValidationPanel(state: AppState, runNow = false) {
   async function run(options: ValidationOptions) {
     const p = source(state);
     if (job || !p?.sha256 || p.projectId === null || !isTauri()) return;
+    if (!validationReady(state)) return panel.message('请等待当前工程加载完成');
     if (!validationDiscipline(state, p)) return panel.message('工程专业未确定');
     const controller = new AbortController();
     job = controller;
     next();
     panel.busy(true);
     panel.message('正在校验当前工程…');
+    const revision =
+      state.currentProjectType === 'transmission_line'
+        ? state.projectSession.lineMap
+        : state.engineering.snapshot;
+    const stopRevision = observeValidationReady(state, () => {
+      const current =
+        state.currentProjectType === 'transmission_line'
+          ? state.projectSession.lineMap
+          : state.engineering.snapshot;
+      if (!validationReady(state) || revision !== current) controller.abort();
+    });
     const owns = () => !closed && state.projectGeneration === p.generation && job === controller;
     try {
-      await executeValidation(p, options, controller.signal);
+      await executeValidation(p, options, controller.signal, validationInventory(state));
       if (owns() && !controller.signal.aborted) {
         panel.message('正在载入校验报告…');
         await choose(false, true);
@@ -129,6 +148,7 @@ export function openValidationPanel(state: AppState, runNow = false) {
     } catch (error) {
       if (owns()) fail(controller.signal.aborted ? '已取消校验' : error);
     } finally {
+      stopRevision();
       if (job === controller) {
         job = undefined;
         if (!closed) panel.busy(false);
@@ -228,18 +248,6 @@ export function openValidationPanel(state: AppState, runNow = false) {
         .catch(fail);
     void choose(false).catch(fail);
   }
-  async function locate(target: ValidationResult['target'] | undefined, loc?: ReportLocation) {
-    if (!report || !canLocateReport(report, source(state))) return;
-    const token = ++nav,
-      current = report;
-    const guard = () =>
-      !closed && token === nav && report === current && canLocateReport(current, source(state));
-    const ok = await navigateReportLocation(state, target, loc, guard);
-    if (guard()) {
-      if (ok) panel.dock();
-      else panel.message('当前位置尚无唯一的工程表示，仍可查看来源');
-    }
-  }
   function dispose() {
     if (closed) return;
     closed = true;
@@ -252,6 +260,7 @@ export function openValidationPanel(state: AppState, runNow = false) {
     panel.dispose();
     active = undefined;
     stopIdentity();
+    stopReady();
     if (candidate) {
       const t = candidate.ticket;
       void import('@desktop/validationReport.js')
@@ -259,25 +268,19 @@ export function openValidationPanel(state: AppState, runNow = false) {
         .catch(() => undefined);
     }
   }
+  const stopReady = observeValidationReady(state, () => refreshValidationProject(state, panel));
   const stopIdentity = state.projectSession.observeIdentity(changed);
   refreshValidationProject(state, panel);
   window.addEventListener('pagehide', dispose, { once: true });
   if (runNow) start();
   void (async () => {
     if (isTauri()) {
-      const host = await import('@desktop/validationReport.js');
-      const off = await host.observeReport((ticket) => {
-        if (ticket === candidate?.ticket && !closed && !job) {
-          clearTimeout(debounce);
-          debounce = setTimeout(() => {
-            void reload().catch(fail);
-          }, 100);
-        }
+      const off = await listenReportChanges((ticket) => {
+        if (ticket !== candidate?.ticket || closed || job) return;
+        clearTimeout(debounce);
+        debounce = setTimeout(() => void reload().catch(fail), 100);
       });
-      if (closed) {
-        off();
-        return;
-      }
+      if (closed) return off();
       stopListen = off;
     }
     if (!closed && !job && !report && !selected) await choose(false);
@@ -296,6 +299,26 @@ function refreshValidationProject(state: AppState, panel: ReturnType<typeof moun
   const discipline = validationDiscipline(state, p);
   panel.project(
     state.projectName,
-    isTauri() && !!p?.sha256 && p.projectId !== null && !!discipline,
+    isTauri() && !!p?.sha256 && p.projectId !== null && !!discipline && validationReady(state),
   );
+}
+
+async function listenReportChanges(changed: (ticket: number) => void) {
+  return (await import('@desktop/validationReport.js')).observeReport(changed);
+}
+
+async function locateValidationTarget(
+  state: AppState,
+  panel: ReturnType<typeof mountValidationPanel>,
+  report: ReadableReport | undefined,
+  target: ValidationResult['target'] | undefined,
+  location: ReportLocation | undefined,
+  active: () => boolean,
+) {
+  const current = () => !!report && active() && canLocateReport(report, source(state));
+  if (!current()) return;
+  const ok = await navigateReportLocation(state, target, location, current);
+  if (!current()) return;
+  if (ok) panel.dock();
+  else panel.message('当前位置尚无唯一的工程表示，仍可查看来源');
 }

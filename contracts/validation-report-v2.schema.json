@@ -222,6 +222,14 @@
         "failedRuleCount": {
           "type": "integer",
           "minimum": 0
+        },
+        "incompleteEntityCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "uncheckedEntityCount": {
+          "type": "integer",
+          "minimum": 0
         }
       },
       "required": [
@@ -269,6 +277,13 @@
           "parentIds"
         ]
       }
+    },
+    "assessment": {
+      "const": "attribute-presence"
+    },
+    "recognitionVersion": {
+      "type": "string",
+      "minLength": 1
     }
   },
   "required": [
@@ -758,6 +773,15 @@
             "$ref": "#/definitions/issue"
           },
           "minItems": 1
+        },
+        "missingAttributes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       },
       "required": [
@@ -769,5 +793,34 @@
         "issues"
       ]
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "assessment"
+        ]
+      },
+      "then": {
+        "required": [
+          "recognitionVersion"
+        ],
+        "properties": {
+          "summary": {
+            "required": [
+              "incompleteEntityCount",
+              "uncheckedEntityCount"
+            ]
+          },
+          "failedEntities": {
+            "items": {
+              "required": [
+                "missingAttributes"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
 }

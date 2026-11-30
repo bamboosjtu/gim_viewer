@@ -131,6 +131,7 @@ export interface EntityIssue {
 export interface FailedEntity {
   entityKey: string;
   verdict: 'FAIL';
+  missingAttributes?: string[];
   identity: {
     id: string;
     displayName: string;
@@ -167,12 +168,15 @@ export interface IssueReport extends Pick<
   runStatus: 'COMPLETE' | 'PARTIAL' | 'FAILED';
   modelHierarchy?: ValidationHierarchyNode[];
   failedEntities: FailedEntity[];
+  assessment?: 'attribute-presence';
   summary: {
     candidateEntityCount: number;
     identifiedEntityCount: number;
     passedEntityCount: number;
     failedEntityCount: number;
     unidentifiedEntityCount: number;
+    incompleteEntityCount?: number;
+    uncheckedEntityCount?: number;
     issueCount: number;
     checkedRuleCount: number;
     failedRuleCount: number;

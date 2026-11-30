@@ -1,3 +1,4 @@
+import { validationReady, observeValidationReady } from '../../shared/validationReadiness.js';
 import { toolGlyph } from '../viewerToolIcons.js';
 import { logger } from '../../utils/logger.js';
 import { reportBackgroundError } from '../../utils/backgroundErrors.js';
@@ -123,14 +124,15 @@ function bindValidationCommand(state: AppState, open?: (runNow: boolean) => void
       isTauri() &&
       state.currentProjectId !== null &&
       !!state.currentSourceSha256 &&
-      !!state.projectSession.currentSourceMagic;
+      !!state.projectSession.currentSourceMagic &&
+      validationReady(state);
     for (const button of buttons) {
       button.disabled = !available;
-      button.title = available ? '运行当前工程校验并查看报告' : '打开本地 GIM 工程后可运行校验';
+      button.title = available ? '运行当前工程校验并查看报告' : '当前工程加载完成后可运行校验';
     }
   };
   for (const button of buttons) button.addEventListener('click', () => open?.(true));
-  state.projectSession.observeIdentity(refresh);
+  observeValidationReady(state, refresh);
   refresh();
 }
 

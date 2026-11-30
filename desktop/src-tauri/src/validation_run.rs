@@ -19,6 +19,7 @@ use tauri::Manager;
 #[serde(rename_all = "camelCase")]
 pub struct ValidationOptions {
     stage: String,
+    inventory: serde_json::Value,
 }
 impl ValidationOptions {
     fn check(&self) -> Result<(), NativeError> {
@@ -151,10 +152,18 @@ fn launch(
         .prefix("gim-validation-")
         .tempdir()?;
     let scratch = dunce::simplified(workspace.path());
+    if options.inventory["sha256"].as_str() != Some(sha) {
+        return Err("实体清单与当前工程不匹配".into());
+    }
+    let inventory = scratch.join("inventory.json");
+    serde_json::to_writer(fs::File::create(&inventory)?, &options.inventory)
+        .map_err(|e| e.to_string())?;
     let mut cmd = Command::new(dir.join(if cfg!(windows) { "node.exe" } else { "node" }));
     cmd.current_dir(dunce::simplified(dir))
         .arg("command.js")
         .arg(dunce::simplified(input))
+        .arg("--inventory")
+        .arg(&inventory)
         .arg("--expected-sha256")
         .arg(sha)
         .args(["--format", "json", "--scope", scope, "--out"])
@@ -369,13 +378,15 @@ mod tests {
     fn only_builtin_cli_arguments_can_cross_the_window_boundary() {
         for stage in ["preliminary", "construction"] {
             assert!(ValidationOptions {
-                stage: stage.into()
+                stage: stage.into(),
+                inventory: serde_json::Value::Null,
             }
             .check()
             .is_ok());
         }
         assert!(ValidationOptions {
-            stage: "as-built".into()
+            stage: "as-built".into(),
+            inventory: serde_json::Value::Null,
         }
         .check()
         .is_err());
@@ -458,6 +469,8 @@ mod tests {
         let sha = crate::substation_extraction_job::source_sha(&source).unwrap();
         let opts = ValidationOptions {
             stage: "construction".into(),
+            inventory: serde_json::json!({"sha256":sha,"magic":"GIMPKGS","recognitionVersion":"test",
+                "complete":true,"entities":[],"families":[],"ownership":[],"pending":[],"ifcPaths":[],"blockedSources":[]}),
         };
         let run = Run {
             ticket: 1,

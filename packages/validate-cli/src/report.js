@@ -1,5 +1,10 @@
 import { usedHierarchy } from "./adapters/modelHierarchy.js";
-import { evaluateProject, evaluatorVersion } from "@gim/validate-core";
+import {
+  evaluateProject,
+  evaluatePresence,
+  evaluatorVersion,
+  profiles,
+} from "@gim/validate-core";
 import { protocolVersion, readerVersion } from "./readers/process.js";
 
 // Walk only report links. Shared evidence remains indexed once even for many failed entities.
@@ -60,7 +65,14 @@ function issueEvidence(project, evaluation) {
   };
 }
 export function makeReport(project, options) {
-  const q = evaluateProject(project, { ...options, entityVerdicts: true });
+  const q = project.recognitionVersion
+    ? evaluatePresence(
+        project,
+        typeof options.scope === "string"
+          ? { ...options, scope: profiles.find((p) => p.id === options.scope) }
+          : options,
+      )
+    : evaluateProject(project, { ...options, entityVerdicts: true });
   const deliveryProfile = q.profile
     ? {
         id: q.profile.id,
@@ -75,6 +87,13 @@ export function makeReport(project, options) {
     runId: project.runId,
     input: project.input,
     ruleSet: { edition: "v1", version: "v1", fingerprint: q.ruleFingerprint },
+    ...(project.recognitionVersion
+      ? {
+          recognitionVersion: project.recognitionVersion,
+          assessment: "attribute-presence",
+          pendingCount: project.pending.length,
+        }
+      : {}),
     evaluatorVersion,
     readerVersion,
     protocolVersion,

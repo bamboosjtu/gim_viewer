@@ -1,3 +1,4 @@
+import { inventoryEvidence } from "./adapters/inventory.js";
 import { stat } from "node:fs/promises";
 import { withArchive } from "./readers/archive.js";
 import { snapshot } from "./adapters/snapshot.js";
@@ -21,6 +22,8 @@ export async function readProjectSnapshot(path, context = {}, options = {}) {
       if (scope && scope.discipline !== discipline)
         throw new Error("交付配置与工程专业不匹配");
       project.context.discipline = discipline;
+      if (!options.deepEvidence)
+        return inventoryEvidence(reader, project, options);
       if (discipline === "line") return lineEvidence(reader, project, options);
       return substationEvidence(reader, project, options);
     },

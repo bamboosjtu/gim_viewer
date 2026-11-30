@@ -75,7 +75,12 @@ for (const unavailable of [false, true]) {
   const p = await readProjectSnapshot(
       assembly,
       { stage: "construction", modelType: "product" },
-      unavailable ? { assetDirectory: resolve("missing-ifc-engine") } : {},
+      {
+        deepEvidence: true,
+        ...(unavailable
+          ? { assetDirectory: resolve("missing-ifc-engine") }
+          : {}),
+      },
     ),
     r = makeReport(p, { scope: "substation-basic" });
   assert.equal(r.schemaVersion, 2);

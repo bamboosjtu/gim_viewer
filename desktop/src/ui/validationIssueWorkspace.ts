@@ -145,7 +145,13 @@ class IssueWorkspace {
     d.metrics.replaceChildren(
       metric('通过实体', s.passedEntityCount, 'pass'),
       metric('不通过实体', s.failedEntityCount, 'fail'),
-      metric('问题总数', s.issueCount, 'issue'),
+      metric(report.assessment ? '缺失属性项' : '问题总数', s.issueCount, 'issue'),
+      ...(report.assessment
+        ? [
+            metric('来源不足', s.incompleteEntityCount ?? 0, 'identity'),
+            metric('无适用检查', s.uncheckedEntityCount ?? 0, 'identity'),
+          ]
+        : []),
       metric('未识别实体', s.unidentifiedEntityCount, 'identity'),
     );
     d.info.replaceChildren(
@@ -268,6 +274,8 @@ class IssueWorkspace {
       el('h3', e.identity.displayName),
       el('p', [e.identity.displayTypeName, levels[e.identity.level]].join('　·　')),
     );
+    if (e.missingAttributes?.length)
+      titles.append(el('p', '缺失属性：' + e.missingAttributes.join('、')));
     h.append(titles, this.position(e));
     this.detail.append(h);
     for (const path of this.modelTree.labels(e)) {
@@ -328,7 +336,11 @@ class IssueWorkspace {
         b.setAttribute('aria-pressed', String(this.selected === e));
         b.append(
           el('strong', e.identity.displayName),
-          el('span', e.identity.displayTypeName + ' · ' + e.issues.length + ' 项问题'),
+          el(
+            'span',
+            e.missingAttributes?.join('、') ??
+              e.identity.displayTypeName + ' · ' + e.issues.length + ' 项问题',
+          ),
         );
         return b;
       }),
@@ -407,11 +419,13 @@ class IssueWorkspace {
     box.append(
       el(
         'p',
-        '本次检查 ' +
-          s.candidateEntityCount +
-          ' 个候选实体，执行 ' +
-          s.checkedRuleCount +
-          ' 次规则检查。',
+        this.report.assessment
+          ? '本次按当前设计阶段检查属性是否已填写。'
+          : '本次检查 ' +
+              s.candidateEntityCount +
+              ' 个候选实体，执行 ' +
+              s.checkedRuleCount +
+              ' 次规则检查。',
       ),
     );
     this.d.list.append(box);

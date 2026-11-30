@@ -12,14 +12,22 @@ const args = process.argv.slice(2),
   mode = args[0];
 const tmp = await realpath(new URL("../../../tmp/", import.meta.url));
 if (mode === "child") {
-  await readProjectSnapshot(args[1], {}, { tempRoot: args[2] });
+  await readProjectSnapshot(
+    args[1],
+    {},
+    { deepEvidence: true, tempRoot: args[2] },
+  );
 } else {
   if (args.length !== 2)
     throw new Error("Pass local workspace GIM paths for line and substation");
   for (const [i, input] of args.entries()) {
     const hash = createHash("sha256");
     for await (const chunk of createReadStream(input)) hash.update(chunk);
-    const snapshot = await readProjectSnapshot(input, {}, { tempRoot: tmp });
+    const snapshot = await readProjectSnapshot(
+      input,
+      {},
+      { deepEvidence: true, tempRoot: tmp },
+    );
     assert.equal(snapshot.input.sha256, hash.digest("hex"));
     assert.equal(snapshot.input.magic, i === 0 ? "GIMPKGT" : "GIMPKGS");
     assert.ok(
@@ -88,7 +96,7 @@ if (mode === "child") {
     };
     for (let i = 0; i < 100 && alive(); i++) await delay(50);
     assert.ok(!alive(), "Rust must stop when its owner dies");
-    await readProjectSnapshot(args[0], {}, { tempRoot });
+    await readProjectSnapshot(args[0], {}, { deepEvidence: true, tempRoot });
     assert.deepEqual(await readdir(join(tempRoot, "gim-validate-cli-v1")), []);
     console.log("Owner death, reader termination and recovery verified");
   } finally {

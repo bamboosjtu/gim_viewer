@@ -1,5 +1,5 @@
 import { setImmediate as yieldToHost } from "node:timers/promises";
-import { catalog } from "@gim/validate-core";
+import { catalog, presenceTargetTypes } from "@gim/validate-core";
 import { createIfcModelId } from "@gim/gim-sdk/source";
 import { emitIfcProperties } from "./properties.js";
 import { readIfcMetadata } from "./step.js";
@@ -111,15 +111,17 @@ function requestedTargets(project, options, dimension) {
     !options.filters.dimensions.includes(dimension)
   )
     return new Set();
-  const rules = new Set(
-    catalog.rules
-      .filter(
-        (r) =>
-          r.dimension === dimension &&
-          r.evidenceRequired.carriers.includes("IFC"),
-      )
-      .map((r) => r.entityTypeId),
-  );
+  const rules = project.recognitionVersion
+    ? presenceTargetTypes(project.context.defaults?.stage ?? "preliminary")
+    : new Set(
+        catalog.rules
+          .filter(
+            (r) =>
+              r.dimension === dimension &&
+              r.evidenceRequired.carriers.includes("IFC"),
+          )
+          .map((r) => r.entityTypeId),
+      );
   return new Set(
     project.entities
       .filter(

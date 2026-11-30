@@ -7,6 +7,15 @@ const root = import.meta.dirname,
   crate = resolve(root, "../../crates/gim-archive-reader");
 const manifest = join(crate, "Cargo.toml"),
   release = process.env.VALIDATE_RELEASE === "1";
+// Compile the reviewed shards against the workbooks before bundling the runtime index.
+execFileSync(
+  process.env.PYTHON || "python",
+  [
+    resolve(root, "../validate-core/scripts/check_workbooks.py"),
+    "--write-coverage",
+  ],
+  { stdio: "inherit" },
+);
 const args = ["build", "--locked", "--manifest-path", manifest];
 if (release) args.push("--release");
 execFileSync("cargo", args, { stdio: "inherit" });

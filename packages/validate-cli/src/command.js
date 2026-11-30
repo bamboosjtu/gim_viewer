@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import { profiles, validateCatalog } from "@gim/validate-core";
+import { readFile } from "node:fs/promises";
+import { profiles } from "@gim/validate-core";
 import { readProjectSnapshot } from "./index.js";
 import { makeReport, exitStatus } from "./report.js";
 import { publishReport } from "./output.js";
@@ -18,17 +19,21 @@ try {
   const args = commandOptions(process.argv.slice(2));
   if (args.help)
     console.log(
-      "validateCLI <工程.gim> [--expected-sha256 SHA256] [--stage preliminary|construction] [--scope ID|文件.json] [--dimension attribute|geometry] [--entity-type ID] [--format json|csv] [--out 路径]",
+      "validateCLI <工程.gim> [--expected-sha256 SHA256] [--stage preliminary|construction] [--scope ID|文件.json] [--inventory 已加载工程清单.json] [--dimension attribute] [--entity-type ID] [--format json|csv] [--out 路径]",
     );
   else if (args.version) console.log("validateCLI 0.1.0");
   else {
-    validateCatalog();
+    if (managed && !args.inventory) throw Error("缺少当前工程实体清单");
+    const inventory = args.inventory
+      ? JSON.parse(await readFile(args.inventory, "utf8"))
+      : undefined;
     const profile = await readProfile(args.scope);
     const project = await readProjectSnapshot(
       args.input,
       { defaults: args.defaults, designStage: args.defaults.stage },
       {
         signal: controller.signal,
+        inventory,
         filters: args.filters,
         scope: profile,
         // The native host derives this from its authorized project identity, not the dialog.
@@ -54,6 +59,7 @@ try {
       signal: controller.signal,
       protectedPaths: [
         args.input,
+        ...(args.inventory ? [args.inventory] : []),
         ...(/\.json$/i.test(args.scope ?? "") ? [args.scope] : []),
       ],
     });

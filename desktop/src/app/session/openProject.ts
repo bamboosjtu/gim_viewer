@@ -125,6 +125,10 @@ async function openInspectedSource(input: OpenSourceInput): Promise<void> {
   }
 
   await routing.dispatch(routingType, context);
+  if (scope.isCurrent()) {
+    state.projectSession.loaded = true;
+    state.viewerCommands.notify();
+  }
 }
 
 async function openTauriGim(

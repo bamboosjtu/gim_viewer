@@ -36,12 +36,8 @@ node dist/command.js line.gim --stage preliminary --entity-type line:TOWER --dim
 
 ## 识别与取证
 
-共享的实体识别提供对象类型、模板或部件归属、来源文件和 occurrence 地址。线路通过[实体识别入口](../powerline-core/src/entityIdentity.ts)取得塔位、导线与地物身份。变电按已确认的来源归属将 FAM、IFC 记录关联到实体。
+桌面在工程加载与识别完成后，将当前会话的 SHA、magic、识别版本、实体 ID、部件归属和属性来源地址一并交给本地 CLI。CLI 核对源身份后按清单读取 FAM 和 IFC 属性。单独运行命令时，变电使用 SDK 的工程识别与清单投影，线路使用共享的源图、地图分类与跨越物来源裁决。[桌面交接](../../desktop/src/app/composition/validationInventory.ts) · [离线取证](src/adapters/inventory.js)
 
-校验器从工程文件读取原始事实。FAM 按物理行及区段保留字段和值；线路 MOD 按声明的节点和连线核对拓扑；IFC 独立读取 STEP 字段、属性关系以及本地 web-ifc 返回的分件与放置。浏览器可自行采用默认值和预览几何。规则只使用本次离线取证结果。[FAM](src/adapters/familyEvidence.js) · [MOD](src/adapters/modEvidence.js) · [STEP](src/adapters/ifc/stepRecords.js) · [IFC 表示](src/adapters/ifc/shapeEvidence.js)
+初步设计使用工作簿「通用」列，施工图设计使用「产品」列。仅检查已启用且该阶段为「√」的属性。来源读取、解析或归属不足时，报告列出无法确认的属性。几何、类型、单位和值域均保留作人工参考。
 
-校验依据只选初步设计（`preliminary`，默认）或施工图设计（`construction`）。变电站建模规范第 4.3 条与架空输电线路建模规范第 4.9 条分别规定，两阶段按通用模型与产品模型的深度执行。工程专业决定变电或线路规则集；指定的交付配置必须与工程匹配。装配、冻结及选填条件仍按具体要求与证据判断。
-
-V2 JSON 使用 `failedEntities` 输出不通过实体、问题及引用到的原始证据。通过实体仅计数。CSV 每行一个问题，保留实体身份和证据地址。Viewer 可导入 V1 历史报告。退出码依次处理启动或输入失败 2、任务部分执行 3、完整执行且有不通过实体 1、完整执行且全部通过 0。
-
-实体统计与 Viewer 使用同一份归一化工程整体。部件和模板的适用问题归入所属整体或关联实例，明细通过 `subject` 保留检查对象。问题列表可用 `modelHierarchy` 和 `identity.modelGroupIds` 还原 GIM 的分支路径。
+V2 JSON 的 `assessment` 为 `attribute-presence`。`failedEntities[].missingAttributes` 逐实体或部件列出已确认缺项；`issues` 保留来源与工作簿出处。技术诊断单列。通过、缺项、来源不足、无适用检查四种实体计数互斥；同时有缺项和来源不足时，计入缺项实体并保留诊断。CSV 每行列出一个实体的一个缺失属性。退出码 2 表示输入或执行错误，3 表示部分执行，1 表示已完整执行且有缺项，0 表示完整执行且无已确认缺项。

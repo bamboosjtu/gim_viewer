@@ -5,6 +5,7 @@ import { profiles } from "@gim/validate-core";
 const stages = ["preliminary", "construction"],
   models = ["generic", "product", "assembly"];
 const options = {
+  inventory: { type: "string" },
   stage: { type: "string" },
   "expected-sha256": { type: "string" },
   model: { type: "string" },
@@ -40,7 +41,10 @@ export function commandOptions(args) {
     throw new Error("输出格式须为 json 或 csv");
   if (v.dimension?.some((x) => !["attribute", "geometry"].includes(x)))
     throw new Error("未知校验维度");
+  if (v.dimension?.includes("geometry"))
+    throw new Error("本期仅支持属性存在性检查");
   return {
+    inventory: v.inventory,
     input: positionals[0],
     expectedSha256: v["expected-sha256"]?.toLowerCase(),
     defaults: { stage, modelType },
@@ -49,7 +53,7 @@ export function commandOptions(args) {
     scope: v.scope,
     filters: {
       entityTypes: [...new Set(v["entity-type"] ?? [])],
-      dimensions: [...new Set(v.dimension ?? ["attribute", "geometry"])],
+      dimensions: [...new Set(v.dimension ?? ["attribute"])],
     },
   };
 }

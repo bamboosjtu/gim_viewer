@@ -9,7 +9,7 @@ import { collectIfcModels, bindIfcEvidence } from "./ifc/adapter.js";
 import { resolveIfcReferences } from "./ifc/references.js";
 import { EvidenceBuilder } from "./snapshot.js";
 
-async function findRoot(reader) {
+export async function findRoot(reader) {
   const projects = reader.entryIndex.basenameCandidates("project.cbm");
   if (projects.length === 1) return projects[0];
   if (projects.length) throw new Error("Ambiguous project.cbm");

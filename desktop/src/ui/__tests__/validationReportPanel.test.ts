@@ -72,3 +72,16 @@ it('keeps the viewport interactive and hides technical IDs until expanded in an 
   panel.dock();expect(workbench.getAttribute('data-docked')).toBe('true');
  }finally{panel.dispose();}
 });
+
+it('lists the missing property names on the entity choice and in its details',()=>{
+ const report=decodeValidationReport(new TextEncoder().encode(JSON.stringify({...issues,assessment:'attribute-presence',recognitionVersion:'test',
+  summary:{...issues.summary,incompleteEntityCount:0,uncheckedEntityCount:0},
+  failedEntities:issues.failedEntities.map(e=>({...e,missingAttributes:[e.issues[0].item]}))})));
+ const panel=mountValidationPanel({choose:vi.fn(),close:vi.fn(),run:vi.fn(),cancel:vi.fn(),locate:vi.fn()});
+ try{
+  panel.show(report,'presence.json',null);
+  const item=issues.failedEntities[0].issues[0].item;
+  expect(document.querySelector('.issue-entity-choice')?.textContent).toContain(item);
+  expect(document.querySelector('.validation-results article')?.textContent).toContain('缺失属性：'+item);
+ }finally{panel.dispose();}
+});

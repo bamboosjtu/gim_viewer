@@ -12,6 +12,7 @@ const result = await build({
   stdin: {
     contents: [
       'export {substationEvidence} from "./adapters/substation.js";',
+      'export {inventoryEvidence} from "./adapters/inventory.js";',
       'export {lineEvidence} from "./adapters/line.js";',
       'export {snapshot,EvidenceBuilder} from "./adapters/snapshot.js";',
       'export {emitIfcProperties} from "./adapters/ifc/properties.js";',
@@ -40,6 +41,7 @@ const bundle = join(
 await writeFile(bundle, result.outputFiles[0].contents);
 const {
   substationEvidence,
+  inventoryEvidence,
   lineEvidence,
   snapshot,
   EvidenceBuilder,
@@ -481,4 +483,19 @@ test("raw malformed R endpoints fail even when permissive parsing finds both nod
     p.locations.find((l) => l.address.recordType === "R").address.line,
     6,
   );
+});
+
+test("desktop handoff keeps the published identities and reads only their owned attribute evidence", async()=>{
+ const p=snapshot({...identity,magic:"GIMPKGT"},{discipline:"line"});
+ const inventory={sha256:p.input.sha256,magic:p.input.magic,recognitionVersion:"line-map-v1",complete:true,
+   entities:[{id:"viewer-id",name:"N1",level:"instance",entityTypeId:"line:TOWER",sourceIds:["a.cbm"],ownerId:null,parentId:null}],
+   families:[{sourceId:"a.cbm",path:"a.fam"}],ownership:[["a.cbm","viewer-id"]],blockedSources:[],pending:[],ifcPaths:[]};
+ const reads=[];
+ const source={input:p.input,readText:async path=>{reads.push(path);return "[工程属性]\n呼高=nominalHeight=0"}};
+ await inventoryEvidence(source,p,{inventory});
+ assert.deepEqual(reads,["a.fam"]);
+ assert.equal(p.entities[0].id,"viewer-id");
+ assert.equal(p.attributes[0].entityId,"viewer-id");
+ assert.equal(p.attributes[0].raw,"0");
+ await assert.rejects(inventoryEvidence(source,p,{inventory:{...inventory,magic:"GIMPKGS"}}),/不匹配/);
 });

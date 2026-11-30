@@ -14,17 +14,19 @@ function csvCell(v) {
   return /[",\r\n]/.test(s) ? '"' + s.replaceAll('"', '""') + '"' : s;
 }
 const issueColumns = [
-  "entityKey",
-  "entityId",
   "displayName",
+  "item",
+  "entityId",
+  "entityKey",
   "displayTypeName",
   "discipline",
   "level",
+  "ownerId",
+  "directParentId",
   "verdict",
   "issueId",
   "failureKind",
   "dimension",
-  "item",
   "ruleId",
   "message",
   "expected",
@@ -44,6 +46,8 @@ function* issueCsv(r) {
       const row = {
         ...e,
         ...e.identity,
+        ownerId: e.relationships.ownerId,
+        directParentId: e.relationships.directParentId,
         ...issue,
         entityId: e.identity.id,
         locations: [
