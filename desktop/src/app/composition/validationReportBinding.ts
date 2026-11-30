@@ -26,6 +26,19 @@ function source(state: AppState): ReportSource | null {
   };
 }
 
+function validationDiscipline(state: AppState, p: ReportSource | null) {
+  return p?.magic === 'GIMPKGT'
+    ? '架空线路'
+    : p?.magic === 'GIMPKGS'
+      ? '变电'
+      : (
+          { transmission_line: '架空线路', substation: '变电', equipment: '变电' } as Record<
+            string,
+            string
+          >
+        )[state.currentProjectType ?? ''];
+}
+
 async function executeValidation(
   project: ReportSource,
   options: ValidationOptions,
@@ -38,9 +51,7 @@ async function executeValidation(
     project.projectId,
     project.sha256,
     project.magic,
-    options.scope,
     options.stage,
-    options.model,
   );
   let settled = false;
   try {
@@ -100,17 +111,17 @@ export function openValidationPanel(state: AppState, runNow = false) {
   active = { run: start };
   function refreshProject() {
     const p = source(state);
+    const discipline = validationDiscipline(state, p);
     panel.project(
       state.projectName,
-      isTauri() && !!p?.sha256 && p.projectId !== null,
-      state.currentProjectType === 'transmission_line' || p?.magic === 'GIMPKGT'
-        ? 'line-basic'
-        : 'substation-basic',
+      isTauri() && !!p?.sha256 && p.projectId !== null && !!discipline,
+      discipline ?? '工程专业未确定',
     );
   }
   async function run(options: ValidationOptions) {
     const p = source(state);
-    if (job || !p || !p.sha256 || p.projectId === null || !isTauri()) return;
+    if (job || !p?.sha256 || p.projectId === null || !isTauri()) return;
+    if (!validationDiscipline(state, p)) return panel.message('工程专业未确定');
     const controller = new AbortController();
     job = controller;
     next();
@@ -202,10 +213,7 @@ export function openValidationPanel(state: AppState, runNow = false) {
       snapshot?.magic ?? null,
       generated,
     );
-    if (!valid(id)) {
-      if (file) await host.releaseReport(file.ticket);
-      return;
-    }
+    if (!valid(id)) return discardReport(host, file);
     if (!file) {
       if (!pick) panel.message('等待本地报告');
       return;
@@ -282,4 +290,11 @@ export function openValidationPanel(state: AppState, runNow = false) {
     }
     if (!closed && !job && !report && !selected) await choose(false);
   })().catch(fail);
+}
+
+async function discardReport(
+  host: typeof import('@desktop/validationReport.js'),
+  file: ReportFile | null,
+) {
+  if (file) await host.releaseReport(file.ticket);
 }

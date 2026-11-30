@@ -4,7 +4,7 @@ export function applicability(rule, context, profile) {
   if (profile && !profile.includedItems.includes(deliveryItem))
     return "NOT_APPLICABLE";
   const dimensions = [
-    [stages, context.stage, ["preliminary", "construction", "as-built"]],
+    [stages, context.stage, ["preliminary", "construction"]],
     [modelTypes, context.modelType, ["generic", "product", "assembly"]],
   ];
   let unknown = !profile;

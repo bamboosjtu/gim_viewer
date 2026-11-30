@@ -47,15 +47,25 @@ export function contextIndex(project, profile) {
     )) {
       conditions[key] = resolveField(conditionFacts, key, undefined, "object");
     }
+    // A CLI design review uses one selected standard depth for every entity.
+    // Object declarations still supply conditional facts such as DC equipment.
+    const designStage = project.context.designStage;
     return {
       discipline: { value: entity.discipline, origin: "source" },
-      stage: resolveField(facts, "stage", defaults.stage, "project-default"),
-      modelType: resolveField(
-        facts,
-        "modelType",
-        defaults.modelType,
-        "project-default",
-      ),
+      stage: designStage
+        ? { value: designStage, origin: "design-stage" }
+        : resolveField(facts, "stage", defaults.stage, "project-default"),
+      modelType: designStage
+        ? {
+            value: designStage === "preliminary" ? "generic" : "product",
+            origin: "design-stage",
+          }
+        : resolveField(
+            facts,
+            "modelType",
+            defaults.modelType,
+            "project-default",
+          ),
       conditions: canonical(conditions),
       deliveryProfileId: profile?.id ?? null,
     };

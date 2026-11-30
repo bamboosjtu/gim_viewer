@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 export const key = (...parts) => JSON.stringify(parts);
 export function snapshot(input, context) {
   return {
@@ -18,6 +19,11 @@ export function snapshot(input, context) {
     unidentifiedSourceIds: [],
   };
 }
+// Report-local links are opaque. Original source IDs, paths and addresses stay in their rows.
+const link = (...parts) =>
+  createHash("sha256")
+    .update(key(...parts))
+    .digest("base64url");
 export class EvidenceBuilder {
   locations = new Map();
   scopes = new Map();
@@ -25,7 +31,7 @@ export class EvidenceBuilder {
     this.project = project;
   }
   locate(sourceId, path, address) {
-    const locationId = key(sourceId, path, address);
+    const locationId = link(sourceId, path, address);
     if (!this.locations.has(locationId)) {
       const row = {
         locationId,
@@ -41,8 +47,8 @@ export class EvidenceBuilder {
   }
   scope(sourceId, path, section, readStatus, parseStatus, entityId, selector) {
     const id = selector
-      ? key(sourceId, path, section, selector)
-      : key(sourceId, path, section);
+      ? link(sourceId, path, section, selector)
+      : link(sourceId, path, section);
     let scope = this.scopes.get(id);
     if (!scope) {
       scope = {
@@ -66,7 +72,7 @@ export class EvidenceBuilder {
     return scope;
   }
   diagnostic(code, message, scope, locationIds = [], referenceIds = []) {
-    const diagnosticId = key(
+    const diagnosticId = link(
       code,
       scope?.scopeId ?? "",
       locationIds,
@@ -124,7 +130,7 @@ export class EvidenceBuilder {
         : candidates.length
           ? "ambiguous"
           : "missing");
-    const referenceId = key(fromLocationId, field, rawValue);
+    const referenceId = link(fromLocationId, field, rawValue);
     if (!scope.referenceIds.includes(referenceId)) {
       this.project.references.push({
         referenceId,

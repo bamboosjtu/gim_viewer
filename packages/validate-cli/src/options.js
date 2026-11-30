@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { profiles } from "@gim/validate-core";
 
-const stages = ["preliminary", "construction", "as-built"],
+const stages = ["preliminary", "construction"],
   models = ["generic", "product", "assembly"];
 const options = {
   stage: { type: "string" },
@@ -29,7 +29,12 @@ export function commandOptions(args) {
     !/^[a-f0-9]{64}$/i.test(v["expected-sha256"])
   )
     throw new Error("无效的工程 SHA-256");
-  if (v.stage && !stages.includes(v.stage)) throw new Error("未知设计阶段");
+  const stage = v.stage ?? "preliminary";
+  if (!stages.includes(stage))
+    throw new Error("设计阶段须为 preliminary 或 construction");
+  const modelType = stage === "preliminary" ? "generic" : "product";
+  if (v.model && v.model !== modelType)
+    throw new Error("模型深度由设计阶段确定，--model 与设计阶段不符");
   if (v.model && !models.includes(v.model)) throw new Error("未知模型类型");
   if (!["json", "csv"].includes(v.format))
     throw new Error("输出格式须为 json 或 csv");
@@ -38,7 +43,7 @@ export function commandOptions(args) {
   return {
     input: positionals[0],
     expectedSha256: v["expected-sha256"]?.toLowerCase(),
-    defaults: { stage: v.stage, modelType: v.model },
+    defaults: { stage, modelType },
     format: v.format,
     out: v.out,
     scope: v.scope,

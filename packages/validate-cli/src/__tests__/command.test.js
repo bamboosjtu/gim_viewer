@@ -16,6 +16,8 @@ test("offline CLI exposes help and returns 2 for invalid invocation", () => {
   for (const args of [
     [],
     ["input.gim", "--format", "xml"],
+    ["input.gim", "--stage", "as-built"],
+    ["input.gim", "--stage", "preliminary", "--model", "product"],
     ["input.gim", "--scope", "missing-profile"],
   ]) {
     const r = run(...args);
@@ -23,4 +25,9 @@ test("offline CLI exposes help and returns 2 for invalid invocation", () => {
     assert.equal(r.stdout, "");
     assert.ok(r.stderr.trim());
   }
+});
+
+test("stage determines model depth before opening a project", () => {
+  assert.match(run("absent.gim", "--stage", "as-built").stderr, /设计阶段/);
+  assert.match(run("absent.gim", "--stage", "construction", "--model", "generic").stderr, /模型深度/);
 });

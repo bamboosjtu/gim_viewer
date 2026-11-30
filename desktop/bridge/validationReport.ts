@@ -26,19 +26,12 @@ export const releaseReport = (ticket: number, remember = false) =>
 export const observeReport = (changed: (ticket: number) => void) =>
   listen<number>('validation-report-changed', (event) => changed(event.payload));
 
-export const startValidation = (
-  projectId: number,
-  sha256: string,
-  magic: string,
-  scope: string,
-  stage?: string,
-  model?: string,
-) =>
+export const startValidation = (projectId: number, sha256: string, magic: string, stage: string) =>
   invokeTimed<number>(DESKTOP_COMMANDS.start_project_validation, {
     projectId,
     sha256,
     magic,
-    options: { scope, stage, model },
+    options: { stage },
   });
 type ValidationRunStatus =
   { state: 'running' | 'published' | 'cancelled' } | { state: 'failed'; message: string };

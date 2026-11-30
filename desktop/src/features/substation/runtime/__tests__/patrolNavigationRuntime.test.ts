@@ -121,7 +121,7 @@ describe('source coverage and navigation cache', () => {
       expect(rt.step(from, to)).not.toHaveProperty('feet');
       finish();
       await preparing;
-      expect(rt.step(from, to)).toMatchObject({ reason: '附近缺失碰撞几何' });
+      expect(rt.step(from, to)).toMatchObject({ sourceId: 'floor', estimated: true });
       expect(rt.metrics.unavailableSources).toBe(1);
       expect(rt.step(p(8.01, 4), p(8.04, 4))).toHaveProperty('feet');
       expect(load).toHaveBeenCalledOnce();
@@ -278,7 +278,7 @@ describe('source coverage and navigation cache', () => {
       signal = new AbortController().signal;
     await runtime.prepareScene(signal);
     expect(runtime.step(p(1, 1), p(1.2, 1))).toMatchObject({ sourceId: 'floor' });
-    expect(runtime.step(p(2.5, 3.5), p(3.1, 3.5))).toMatchObject({ reason: '附近缺失碰撞几何' });
+    expect(runtime.step(p(2.5, 3.5), p(3.1, 3.5))).toMatchObject({ sourceId: 'floor', estimated: true });
     expect(runtime.step(p(7.99, 8.4), p(7.99, 8.4))).toMatchObject({ reason: '无连续落脚面' });
     const manifest = [...records].find(
       ([key]) => key.startsWith('coveragepartial') && key.endsWith('/scene-v1'),
@@ -336,7 +336,7 @@ describe('source coverage and navigation cache', () => {
       let rt = fixture(id, sources);
       try {
         await rt.prepareScene(signal);
-        expect(rt.step(p(3, 3), p(3.1, 3))).toMatchObject({ reason: '附近缺失碰撞几何' });
+        expect(rt.step(p(3, 3), p(3.1, 3))).toMatchObject({ sourceId: 'floor', estimated: true });
         expect(rt.metrics.assetBuilds).toBe(1);
         rt.leave();
         if (kind !== 'no-storage') {
@@ -346,7 +346,7 @@ describe('source coverage and navigation cache', () => {
         await rt.prepareScene(signal);
         expect(rt.metrics.fromCache).toBe(false); // This entry repaired a missing template.
         expect(rt.step(p(3, 3), p(3.1, 3))).toHaveProperty('feet');
-        expect(rt.step(p(6, 6), p(6.1, 6))).toMatchObject({ reason: '附近缺失碰撞几何' });
+        expect(rt.step(p(6, 6), p(6.1, 6))).toMatchObject({ sourceId: 'floor', estimated: true });
         rt.leave();
         await rt.prepareScene(signal);
         expect(rt.metrics.fromCache).toBe(kind !== 'no-storage'); // Memory reuse alone is not a manifest hit.
@@ -516,4 +516,19 @@ it('opens both mapped leaves near the gate, keeps the frame solid and closes onl
     rt.leave();
     expect(close).toHaveBeenCalledTimes(2);
   } finally { rt.dispose(); }
+});
+
+it('walks through the side of a road junction and stops at an independent wall',async()=>{
+  const road=slab();
+  const surface=road.load;
+  const seam={matrix:identity.toArray(),positions:new Float32Array([2,0,0,2,4,0,2,2,.12]),indices:new Uint32Array([0,1,2])};
+  road.surfaceOnly=true;
+  road.load=async signal=>[...await surface(signal),seam];
+  const wall=source('fixed-wall',new Box3(p(4,0),p(4,4,2)),false,async()=>[{...seam,positions:new Float32Array([4,0,0,4,4,0,4,2,2])}]);
+  const rt=fixture('road-junction',[road,wall]);
+  try {
+    await rt.prepareScene(new AbortController().signal);
+    expect(rt.step(p(1.98,2),p(2.02,2))).toHaveProperty('feet');
+    expect(rt.step(p(3.7,2),p(3.9,2))).toMatchObject({blockerId:'fixed-wall'});
+  }finally{rt.dispose();}
 });

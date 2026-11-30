@@ -1,3 +1,4 @@
+import { packEntityTargets } from "../../../contracts/validation-report-links.mjs";
 import { randomUUID } from "node:crypto";
 import { open, rename, rm, stat, mkdir } from "node:fs/promises";
 import { dirname, basename, join, resolve } from "node:path";
@@ -72,7 +73,7 @@ export function* csvLines(r) {
 export function* jsonChunks(r) {
   yield "{";
   let first = true;
-  for (const [key, value] of Object.entries(r)) {
+  for (const [key, value] of Object.entries(packEntityTargets(r))) {
     yield (first ? "" : ",") + JSON.stringify(key) + ":";
     first = false;
     if (!Array.isArray(value)) {

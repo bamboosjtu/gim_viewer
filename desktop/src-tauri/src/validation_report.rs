@@ -37,6 +37,7 @@ pub struct Selection {
 
 pub(super) struct ReportProject {
     pub source: PathBuf,
+    pub project_type: String,
     pub generated: PathBuf,
     side: PathBuf,
     binding: PathBuf,
@@ -55,14 +56,14 @@ pub(super) fn project_location(
         return Err("工程身份无效".into());
     }
     let state = app.state::<DbState>();
-    let path: String = state
+    let (path, project_type): (String, String) = state
         .0
         .lock()
         .map_err(|_| "database unavailable")?
         .query_row(
-            "SELECT path FROM gim_project WHERE id=?1 AND sha256=?2",
+            "SELECT path, COALESCE(project_type, '') FROM gim_project WHERE id=?1 AND sha256=?2",
             rusqlite::params![id, sha],
-            |r| r.get(0),
+            |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .map_err(|_| "工程身份已变化")?;
     let source = PathBuf::from(path);
@@ -81,6 +82,7 @@ pub(super) fn project_location(
     let binding = directory.join(format!("{sha}-{magic}.json"));
     Ok(ReportProject {
         source,
+        project_type,
         side,
         binding,
         generated: directory.join(format!("{sha}-{magic}-validation.json")),

@@ -6,8 +6,8 @@
 npm ci
 npm run build
 node dist/command.js --help
-node dist/command.js station.gim --stage construction --model product --scope substation-basic --out station-validation.json
-node dist/command.js line.gim --model generic --scope line-basic --entity-type line:TOWER --dimension attribute --format csv --out towers.csv
+node dist/command.js station.gim --stage construction --out station-validation.json
+node dist/command.js line.gim --stage preliminary --entity-type line:TOWER --dimension attribute --format csv --out towers.csv
 ```
 
 构建产物包含当前操作系统的 Rust 归档读取器。设置 `VALIDATE_RELEASE=1` 可构建优化版读取器。`npm pack` 将 dist 打入本地 npm 包，安装后命令名为 `validateCLI`。JSON 报告可放在工程旁，文件名采用 `<工程文件主名>-validation.json`。
@@ -39,3 +39,7 @@ node dist/command.js line.gim --model generic --scope line-basic --entity-type l
 共享的实体识别提供对象类型、模板或部件归属、来源文件和 occurrence 地址。线路通过[实体识别入口](../powerline-core/src/entityIdentity.ts)取得塔位、导线与地物身份。变电按已确认的来源归属将 FAM、IFC 记录关联到实体。
 
 校验器从工程文件读取原始事实。FAM 按物理行及区段保留字段和值；线路 MOD 按声明的节点和连线核对拓扑；IFC 独立读取 STEP 字段、属性关系以及本地 web-ifc 返回的分件与放置。浏览器可自行采用默认值和预览几何。规则只使用本次离线取证结果。[FAM](src/adapters/familyEvidence.js) · [MOD](src/adapters/modEvidence.js) · [STEP](src/adapters/ifc/stepRecords.js) · [IFC 表示](src/adapters/ifc/shapeEvidence.js)
+
+校验依据只选初步设计（`preliminary`，默认）或施工图设计（`construction`）。变电站建模规范第 4.3 条与架空输电线路建模规范第 4.9 条分别规定，两阶段按通用模型与产品模型的深度执行。工程专业决定变电或线路规则集；指定的交付配置必须与工程匹配。装配、冻结及选填条件仍按具体要求与证据判断。
+
+JSON 的 `entities` 保存实体类型和完整目标，每个检查结果用 `entityId` 和报告内的 `targetRef` 指向它。`dimension` 区分属性和几何。`summary.byEntity` 按实体汇总两类结果。所有检查、诊断及其证据地址可离线查看；CSV 每行保留完整目标。Viewer 同时支持直接内嵌目标的 v1 报告。

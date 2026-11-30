@@ -86,7 +86,7 @@ function scalarRule(row) {
           : ""),
     sourceMarks: { ...sourceMarks, component: "无此列" },
     applicability: {
-      stages: ["preliminary", "construction", "as-built"],
+      stages: ["preliminary", "construction"],
       modelTypes,
       deliveryItem: discipline + ".equipment",
       conditions,

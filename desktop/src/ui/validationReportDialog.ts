@@ -32,33 +32,21 @@ function runControls(config: HTMLElement, actions: DialogActions) {
     config.append(wrap);
     return select;
   }
-  const scope = setting('交付范围', [
-      ['substation-basic', '变电基础交付'],
-      ['line-basic', '架空线路基础交付'],
-    ]),
-    stage = setting('设计阶段', [
-      ['', '按工程声明'],
-      ['preliminary', '初步设计'],
-      ['construction', '施工图'],
-      ['as-built', '竣工'],
-    ]),
-    model = setting('模型类型', [
-      ['', '按工程声明'],
-      ['generic', '通用模型'],
-      ['product', '产品模型'],
-      ['assembly', '装配模型'],
-    ]);
+  const discipline = el('span');
+  config.append(discipline);
+  const stage = setting('设计阶段', [
+    ['preliminary', '初步设计'],
+    ['construction', '施工图设计'],
+  ]);
   const options = (): ValidationOptions => ({
-    scope: scope.value as ValidationOptions['scope'],
-    stage: stage.value || undefined,
-    model: model.value || undefined,
+    stage: stage.value === 'construction' ? 'construction' : 'preliminary',
   });
   const run = button('运行校验', () => actions.run(options())),
     cancel = button('取消校验', actions.cancel);
   run.className = 'validation-primary';
   cancel.hidden = true;
   config.append(run, cancel);
-  return { scope, stage, model, run, cancel, options };
+  return { discipline, stage, run, cancel, options };
 }
 
 /** The modal owns one focus lifetime and reflects the associated project and run state. */
@@ -91,7 +79,7 @@ export function createValidationDialog(actions: DialogActions) {
   close.title = '关闭';
   badge.className = 'validation-match';
   head.append(heading, badge, choose, close);
-  const { scope, stage, model, run, cancel, options } = runControls(config, actions);
+  const { discipline, stage, run, cancel, options } = runControls(config, actions);
   notice.className = 'validation-notice';
   notice.setAttribute('role', 'status');
   metrics.className = 'validation-metrics';
@@ -133,7 +121,7 @@ export function createValidationDialog(actions: DialogActions) {
     run.textContent = busy ? '校验中…' : hasReport ? '重新校验' : '运行校验';
     cancel.hidden = !busy;
     choose.disabled = busy;
-    for (const select of [scope, stage, model]) select.disabled = !canRun || busy;
+    stage.disabled = !canRun || busy;
   }
   updateRun();
   return {
@@ -151,9 +139,9 @@ export function createValidationDialog(actions: DialogActions) {
       hasReport = true;
       updateRun();
     },
-    project: (name: string, enabled: boolean, scopeId: ValidationOptions['scope']) => {
+    project: (name: string, enabled: boolean, disciplineName: string) => {
       canRun = enabled;
-      scope.value = scopeId;
+      discipline.textContent = disciplineName;
       project.textContent = name || '未打开工程';
       updateRun();
     },

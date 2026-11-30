@@ -65,7 +65,7 @@ import { DevLodReadiness, contributionForRow } from './devLodReadiness.js';
 import { DevLodSourceWorkset } from './devLodSourceWorkset.js';
 import type { DevGlbSerializationDiagnostics } from './glbCacheService.js';
 import { DevLodTemplateStore } from './devLodTemplateStore.js';
-import type { CacheDecision, MemoryPressure, Occurrence } from './devLodTypes.js';
+import type { CacheDecision, MemoryPressure, Occurrence, TemplateRow } from './devLodTypes.js';
 import {
   DEV_GEOMETRY_VERSION,
   DEV_SPATIAL_CATALOG_VERSION,
@@ -395,26 +395,7 @@ export class DevLodRuntime {
       const matrix = createSourcePlacementMatrix(e.placementMatrix);
       const load = async (signal: AbortSignal) => {
         const t = await this.patrolTemplate(e.devPath, signal);
-        const parts: PatrolPart[] = [];
-        t.template.scene.updateMatrixWorld(true);
-        t.template.scene.traverse((obj) => {
-          if (!(obj instanceof THREE.Mesh)) return;
-          const geo = (obj as THREE.Mesh<THREE.BufferGeometry>).geometry,
-            pos = geo.getAttribute('position');
-          const positions = new Float32Array(pos.count * 3);
-          for (let i = 0; i < pos.count; i++) {
-            positions[3 * i] = pos.getX(i);
-            positions[3 * i + 1] = pos.getY(i);
-            positions[3 * i + 2] = pos.getZ(i);
-          }
-          const indices = geo.index
-            ? Uint32Array.from(geo.index.array)
-            : Uint32Array.from({ length: pos.count }, (_, i) => i);
-          parts.push({ positions, indices, matrix: obj.matrixWorld.toArray() });
-        });
-        if (parts.length && t.diagnostics.previewShapes?.length)
-          parts[0].previewShapes = t.diagnostics.previewShapes;
-        return parts;
+        return patrolMeshParts(t.template.scene, t.diagnostics.previewShapes);
       };
       sources.push({
         id: e.rootOccurrence,
@@ -1043,43 +1024,7 @@ export class DevLodRuntime {
       // Most startup updates concern a few newly catalogued/placed rows. Keep
       // their policy and readiness current without re-projecting every static
       // occurrence. Admission below still runs for every wanted request.
-      if (!this.viewUnchanged(row, selected, fine)) {
-        const metrics =
-          this.anchor && row.box && candidates.has(row.entry.rootOccurrence)
-            ? deviceViewMetrics(row.box, camera, rect?.width || 1000, rect?.height || 800, view)
-            : null;
-        // Unknown bounds are not evidence of visibility. They still receive an
-        // automatic LOD0 in the background; only catalogued boxes decide whether
-        // the current view is blocked on this occurrence.
-        row.inView = selected || (row.box && metrics ? metrics.visible : false);
-        if (terminal) {
-          row.desired = 0;
-          this.updateReadiness(row);
-          this.rememberView(row, selected, fine);
-          continue;
-        }
-        // Unknown ranges compile actual supported geometry automatically. No
-        // invented box, false culling or tree-selection prerequisite is used.
-        // Selection only raises scheduling priority.  L2 is an explicit user
-        // action (refine()); camera proximity and an ordinary click must stay in
-        // the inexpensive browser representation.  This is the key boundary
-        // between browsing and the fine-model workflow.
-        const browseLod: DeviceLod =
-          !row.group || !this.firstModelPresented
-            ? 0
-            : this.diagnostics.autoLodSuppressed
-              ? row.inView
-                ? (Math.min(1, row.displayed) as DeviceLod)
-                : 0
-              : metrics
-                ? chooseDeviceLod(row.displayed, metrics.visible, metrics.pixels)
-                : 0;
-        row.browseDesired = browseLod;
-        const lod = fine ? 2 : browseLod;
-        row.desired = lod;
-        this.updateReadiness(row);
-        this.rememberView(row, selected, fine);
-      }
+      this.updateRowLod(row, selected, fine, terminal, camera, view, candidates);
       if (terminal) continue;
       // A seed with no catalog result has no reliable visibility. Starting
       // thousands of unknown L0 requests here fills the template queue before
@@ -1112,6 +1057,52 @@ export class DevLodRuntime {
       }
     this.diagnostics.templateResidentBytes = this.templateStore.templates.bytes;
     this.requestReady();
+  }
+  private updateRowLod(
+    row: Occurrence,
+    selected: boolean,
+    fine: boolean,
+    terminal: boolean,
+    camera: THREE.Camera,
+    view: ReturnType<typeof createDeviceViewContext>,
+    candidates: ReadonlySet<string>,
+  ) {
+    if (this.viewUnchanged(row, selected, fine)) return;
+    const metrics =
+      this.anchor && row.box && candidates.has(row.entry.rootOccurrence)
+        ? deviceViewMetrics(row.box, camera, view.width, view.height, view)
+        : null;
+    // Unknown bounds are not evidence of visibility. They still receive an
+    // automatic LOD0 in the background; only catalogued boxes decide whether
+    // the current view is blocked on this occurrence.
+    row.inView = selected || (row.box && metrics ? metrics.visible : false);
+    if (terminal) {
+      row.desired = 0;
+      this.updateReadiness(row);
+      this.rememberView(row, selected, fine);
+      return;
+    }
+    // Unknown ranges compile actual supported geometry automatically. No
+    // invented box, false culling or tree-selection prerequisite is used.
+    // Selection only raises scheduling priority.  L2 is an explicit user
+    // action (refine()); camera proximity and an ordinary click must stay in
+    // the inexpensive browser representation.  This is the key boundary
+    // between browsing and the fine-model workflow.
+    const browseLod: DeviceLod =
+      !row.group || !this.firstModelPresented
+        ? 0
+        : this.diagnostics.autoLodSuppressed
+          ? row.inView
+            ? (Math.min(1, row.displayed) as DeviceLod)
+            : 0
+          : metrics
+            ? chooseDeviceLod(row.displayed, metrics.visible, metrics.pixels)
+            : 0;
+    row.browseDesired = browseLod;
+    const lod = fine ? 2 : browseLod;
+    row.desired = lod;
+    this.updateReadiness(row);
+    this.rememberView(row, selected, fine);
   }
   private rendering = new WeakMap<Occurrence, Map<string, Promise<void>>>();
   private render(row: Occurrence, lod: DeviceLod, priority: number): Promise<void> {
@@ -1165,109 +1156,7 @@ export class DevLodRuntime {
         () =>
           this.sceneCommits.submit(
             priority,
-            () => {
-              if (!this.current() || row.desired !== lod || row.key === key) return;
-              const started = performance.now();
-              perfRecordTaskPhase(trace, 'sceneCommitQueue', started - commitQueuedAt, this.perf);
-              const { group, worldBounds } = prepareDevPlacement(row, template, lod, this.anchor);
-              const highlightScopes = detachDevPlacementHighlights(this.state, row);
-              if (row.group) this.instances?.remove(row.group);
-              this.state.modRootGroup!.add(group);
-              row.group?.removeFromParent();
-              if (this.measureGeometryTracks)
-                perfMarkProductMoment('devFirstUsable', { scope: 'geometry-commit' }, this.perf);
-              perfMarkProductMoment(
-                'firstUsableGeometryReady',
-                { kind: 'dev', scope: 'geometry-commit' },
-                this.perf,
-              );
-              void observeFirstGeometry(
-                this.state,
-                this.ctx,
-                this.state.modRootGroup!,
-                this.session,
-                this.onModelPresented,
-                this.perf,
-                'dev',
-              ).catch((error) => {
-                if (this.current()) logger.warn('[Geometry presentation]', error);
-              });
-              if (row.key) {
-                const count = (this.displayedPins.get(row.key) ?? 1) - 1;
-                if (count) this.displayedPins.set(row.key, count);
-                else {
-                  this.displayedPins.delete(row.key);
-                  if (!this.placementUsers.has(row.key)) this.pinKeys.delete(row.key);
-                }
-              }
-              this.displayedPins.set(key, (this.displayedPins.get(key) ?? 0) + 1);
-              row.group = group;
-              row.pickLocalBounds = template.bounds;
-              row.pickBounds = worldBounds;
-              row.key = key;
-              row.displayed = lod;
-              row.entry.templateStatus = 'ready';
-              if (import.meta.env.VITE_GIM_BENCHMARK === '1' && lod === 0)
-                row.baseEvidence = {
-                  id: row.entry.rootOccurrence,
-                  sha: template.sha,
-                  bounds: [...template.bounds.min.toArray(), ...template.bounds.max.toArray()],
-                  matrix: this.anchor!.clone().invert().multiply(group.matrix).elements.slice(),
-                  status: template.status,
-                  simplifiedBooleans: template.diagnostics.simplifiedBooleans ?? 0,
-                };
-              group.visible =
-                !this.onlySelected ||
-                ((
-                  this.state.selection.patrolIsolation?.representation ??
-                  this.state.selection.representationSelection
-                )?.devRoots.has(row.entry.rootOccurrence) ??
-                  row.entry.rootOccurrence === this.selected);
-              this.state.engineeringGeometryFilter?.(group);
-              if (this.batchEnabled) {
-                this.instances ??= new DevInstanceBatches(this.state.modRootGroup!);
-                this.instances.add(group, lod < 2);
-              }
-              row.geometryStatus = template.status;
-              row.failedKey = undefined;
-              this.updateReadiness(row);
-              this.state.loadedXmlModGroups.set(row.entry.instanceKey, group);
-              restoreDevPlacementHighlights(this.state, group, highlightScopes);
-              this.state.engineeringRepresentationChanged?.(row.entry.rootOccurrence);
-              if (
-                this.diagnostics.fingerprints.length < 64 ||
-                row.entry.rootOccurrence === this.selected
-              ) {
-                const local = template.bounds,
-                  world = worldBounds;
-                const fingerprint = {
-                  sourceSha: this.session.sourceSha256,
-                  devPath: row.entry.devPath,
-                  instanceKey: row.entry.instanceKey,
-                  lod,
-                  templateSha: template.sha,
-                  localBounds: tupleBox(local),
-                  placementMatrix: row.entry.placementMatrix,
-                  firstIfc: this.state.currentIfcEntries[0]?.path,
-                  projectMatrix: this.state.projectSourceToViewerMatrix?.toArray(),
-                  worldBounds: tupleBox(world),
-                  center: world.getCenter(new THREE.Vector3()).toArray(),
-                };
-                this.diagnostics.fingerprints.push(fingerprint);
-                if (this.diagnostics.fingerprints.length > 128)
-                  this.diagnostics.fingerprints.shift();
-                perfMark('DEV placement fingerprint', fingerprint, this.perf);
-              }
-              this.diagnostics.shown = this.state.loadedXmlModGroups.size;
-              this.diagnostics.sceneCommitCount++;
-              this.diagnostics.sceneCommitMaxMs = Math.max(
-                this.diagnostics.sceneCommitMaxMs,
-                performance.now() - started,
-              );
-              perfRecordTaskPhase(trace, 'placementCommit', performance.now() - started, this.perf);
-              this.requestReady();
-              this.schedule(); // Reconsider detail only after a base representation exists.
-            },
+            () => this.commitPlacement(row, lod, key, template, trace, commitQueuedAt),
             row.entry.rootOccurrence,
             lod > 0,
           ),
@@ -1280,6 +1169,123 @@ export class DevLodRuntime {
       if (!this.placementUsers.has(key) && !this.displayedPins.has(key)) this.pinKeys.delete(key);
       this.templateStore.templates.trim(this.pinned());
     }
+  }
+  private observePlacement() {
+    if (this.measureGeometryTracks)
+      perfMarkProductMoment('devFirstUsable', { scope: 'geometry-commit' }, this.perf);
+    perfMarkProductMoment(
+      'firstUsableGeometryReady',
+      { kind: 'dev', scope: 'geometry-commit' },
+      this.perf,
+    );
+    void observeFirstGeometry(
+      this.state,
+      this.ctx,
+      this.state.modRootGroup!,
+      this.session,
+      this.onModelPresented,
+      this.perf,
+      'dev',
+    ).catch((error) => {
+      if (this.current()) logger.warn('[Geometry presentation]', error);
+    });
+  }
+  private recordPlacementFingerprint(
+    row: Occurrence,
+    lod: DeviceLod,
+    template: TemplateRow,
+    worldBounds: THREE.Box3,
+  ) {
+    if (this.diagnostics.fingerprints.length < 64 || row.entry.rootOccurrence === this.selected) {
+      const local = template.bounds,
+        world = worldBounds;
+      const fingerprint = {
+        sourceSha: this.session.sourceSha256,
+        devPath: row.entry.devPath,
+        instanceKey: row.entry.instanceKey,
+        lod,
+        templateSha: template.sha,
+        localBounds: tupleBox(local),
+        placementMatrix: row.entry.placementMatrix,
+        firstIfc: this.state.currentIfcEntries[0]?.path,
+        projectMatrix: this.state.projectSourceToViewerMatrix?.toArray(),
+        worldBounds: tupleBox(world),
+        center: world.getCenter(new THREE.Vector3()).toArray(),
+      };
+      this.diagnostics.fingerprints.push(fingerprint);
+      if (this.diagnostics.fingerprints.length > 128) this.diagnostics.fingerprints.shift();
+      perfMark('DEV placement fingerprint', fingerprint, this.perf);
+    }
+  }
+  private commitPlacement(
+    row: Occurrence,
+    lod: DeviceLod,
+    key: string,
+    template: TemplateRow,
+    trace: PerfTaskIdentity,
+    commitQueuedAt: number,
+  ) {
+    if (!this.current() || row.desired !== lod || row.key === key) return;
+    const started = performance.now();
+    perfRecordTaskPhase(trace, 'sceneCommitQueue', started - commitQueuedAt, this.perf);
+    const { group, worldBounds } = prepareDevPlacement(row, template, lod, this.anchor);
+    const highlightScopes = detachDevPlacementHighlights(this.state, row);
+    if (row.group) this.instances?.remove(row.group);
+    this.state.modRootGroup!.add(group);
+    row.group?.removeFromParent();
+    this.observePlacement();
+    if (row.key) {
+      const count = (this.displayedPins.get(row.key) ?? 1) - 1;
+      if (count) this.displayedPins.set(row.key, count);
+      else {
+        this.displayedPins.delete(row.key);
+        if (!this.placementUsers.has(row.key)) this.pinKeys.delete(row.key);
+      }
+    }
+    this.displayedPins.set(key, (this.displayedPins.get(key) ?? 0) + 1);
+    row.group = group;
+    row.pickLocalBounds = template.bounds;
+    row.pickBounds = worldBounds;
+    row.key = key;
+    row.displayed = lod;
+    row.entry.templateStatus = 'ready';
+    if (import.meta.env.VITE_GIM_BENCHMARK === '1' && lod === 0)
+      row.baseEvidence = {
+        id: row.entry.rootOccurrence,
+        sha: template.sha,
+        bounds: [...template.bounds.min.toArray(), ...template.bounds.max.toArray()],
+        matrix: this.anchor!.clone().invert().multiply(group.matrix).elements.slice(),
+        status: template.status,
+        simplifiedBooleans: template.diagnostics.simplifiedBooleans ?? 0,
+      };
+    group.visible =
+      !this.onlySelected ||
+      ((
+        this.state.selection.patrolIsolation?.representation ??
+        this.state.selection.representationSelection
+      )?.devRoots.has(row.entry.rootOccurrence) ??
+        row.entry.rootOccurrence === this.selected);
+    this.state.engineeringGeometryFilter?.(group);
+    if (this.batchEnabled) {
+      this.instances ??= new DevInstanceBatches(this.state.modRootGroup!);
+      this.instances.add(group, lod < 2);
+    }
+    row.geometryStatus = template.status;
+    row.failedKey = undefined;
+    this.updateReadiness(row);
+    this.state.loadedXmlModGroups.set(row.entry.instanceKey, group);
+    restoreDevPlacementHighlights(this.state, group, highlightScopes);
+    this.state.engineeringRepresentationChanged?.(row.entry.rootOccurrence);
+    this.recordPlacementFingerprint(row, lod, template, worldBounds);
+    this.diagnostics.shown = this.state.loadedXmlModGroups.size;
+    this.diagnostics.sceneCommitCount++;
+    this.diagnostics.sceneCommitMaxMs = Math.max(
+      this.diagnostics.sceneCommitMaxMs,
+      performance.now() - started,
+    );
+    perfRecordTaskPhase(trace, 'placementCommit', performance.now() - started, this.perf);
+    this.requestReady();
+    this.schedule(); // Reconsider detail only after a base representation exists.
   }
   private failed(row: Occurrence, error: unknown, requestKey: string): void {
     if (!this.current()) return;
@@ -1704,4 +1710,26 @@ export async function startDeviceLod(
     release();
     if (scope.isCurrent()) throw error;
   }
+}
+
+function patrolMeshParts(scene: THREE.Object3D, previewShapes?: readonly string[]): PatrolPart[] {
+  const parts: PatrolPart[] = [];
+  scene.updateMatrixWorld(true);
+  scene.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    const geo = (obj as THREE.Mesh<THREE.BufferGeometry>).geometry,
+      pos = geo.getAttribute('position');
+    const positions = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      positions[3 * i] = pos.getX(i);
+      positions[3 * i + 1] = pos.getY(i);
+      positions[3 * i + 2] = pos.getZ(i);
+    }
+    const indices = geo.index
+      ? Uint32Array.from(geo.index.array)
+      : Uint32Array.from({ length: pos.count }, (_, i) => i);
+    parts.push({ positions, indices, matrix: obj.matrixWorld.toArray() });
+  });
+  if (parts.length && previewShapes?.length) parts[0].previewShapes = previewShapes;
+  return parts;
 }

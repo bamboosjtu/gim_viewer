@@ -16,6 +16,8 @@ export function appendPatrolProduct(
   bounds: Box3,
   toEngineering: Matrix4,
 ) {
+  const role = walkRole(product);
+  if (role === 'decoration') return;
   const add = (sourceId: string, box: Box3, door: typeof product.door, indices?: number[]) =>
     sources.push({
       id: sourceId,
@@ -28,9 +30,12 @@ export function appendPatrolProduct(
       door: door && { ...door, sourceId },
       approximate: door?.evidence.includes('preview-swing'),
       doorAddress: door ? { path, expressId: product.expressId, parts: indices } : undefined,
+      surfaceOnly: !door && role === 'road',
+      groundFitting: !door && role === 'ground-fitting',
       support:
         !door &&
-        (groundType.test(product.type) ||
+        (role === 'road' ||
+          groundType.test(product.type) ||
           (product.type === 'IFCBUILDINGELEMENTPROXY' &&
             groundLabel.test(product.label) &&
             !/栏杆|扶手|墙/.test(product.label))),
@@ -70,4 +75,27 @@ export function appendPatrolProduct(
     );
     add(id + '/leaf/' + l.parts[0], leafBox, l.motion, l.parts);
   }
+}
+
+function walkRole(product: NavigationProduct) {
+  if (/^IFC(?:WALL|CURTAINWALL|COLUMN|BEAM|RAILING|DOOR|WINDOW)/.test(product.type)) return 'solid';
+  // Outdoor roads and terrain supply elevations. Their tessellated solid sides overlap
+  // at junctions; kerbs, frame parts, walls and equipment have independent geometry.
+  if (
+    product.type === 'IFCBUILDINGELEMENTPROXY' &&
+    /^(?:重型卡车|卡车|货车|小汽车|轿车|汽车|truck|vehicle|car)(?:[:：_\s（(]|$)/i.test(
+      product.label,
+    )
+  )
+    return 'decoration';
+  const groundFitting =
+    /^(?:电缆沟(?:盖板|弯头)?|(?:单篦|双篦)?雨水口|井盖|化粪池)(?:[:：_\s（(\-]|$)/.test(
+      product.label,
+    );
+  const siteSurface =
+    /^IFC(ROAD|PAVEMENT|SITE)$/.test(product.type) ||
+    /^(?:道路|站内道路|站区道路|路面|广场|场坪|站区地面|室外地面|road|pavement|site ground)(?:[:：_\s（(]|$)/i.test(
+      product.label,
+    );
+  return siteSurface ? 'road' : groundFitting ? 'ground-fitting' : 'solid';
 }

@@ -767,6 +767,10 @@
 #validation-report-panel nav button[aria-pressed="true"] {border-color:var(--primary);color:var(--primary);font-weight:600}
 .validation-filters label {flex:1;min-width:90px}.validation-filters label:nth-child(2){flex:2}
 .validation-results {flex:1;min-height:0;overflow:auto;padding:0 24px 12px}
+.validation-entity {margin:12px 0 22px}
+.validation-entity h3 {margin:0;color:var(--text);font-size:16px}
+.validation-entity > p {margin:2px 0 9px;color:var(--text-2);font-size:12px;overflow-wrap:anywhere}
+.validation-entity h4 {margin:10px 0 0;font-size:13px}
 .validation-results details {border-bottom:1px solid var(--border);overflow-wrap:anywhere}
 .validation-results summary {display:flex;align-items:center;gap:12px;padding:10px 0;cursor:pointer}
 .validation-results summary::after {content:'⌄';color:var(--text-2)}

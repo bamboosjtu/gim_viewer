@@ -112,7 +112,5 @@ export function canLocateReport(report: LocalValidationReport, source: ReportSou
 }
 
 export interface ValidationOptions {
-  scope: 'substation-basic' | 'line-basic';
-  stage?: string;
-  model?: string;
+  stage: 'preliminary' | 'construction';
 }

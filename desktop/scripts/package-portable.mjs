@@ -129,9 +129,22 @@ async function main() {
     'ifc/web-ifc-api-node.cjs',
     'ifc/web-ifc-node.wasm',
     'NODE-LICENSE.txt',
+    'runtime-v1.json',
   ]) {
     if (!existsSync(join(validationRuntime, asset)))
       throw Error('缺少离线校验资源 ' + asset + '，请先执行 npm run validation:prepare');
+  }
+  const inventory = JSON.parse(readFileSync(join(validationRuntime, 'runtime-v1.json'), 'utf8'));
+  for (const asset of [
+    'node.exe',
+    'command.js',
+    'package.json',
+    'gim-archive-reader.exe',
+    'ifc/web-ifc-api-node.cjs',
+    'ifc/web-ifc-node.wasm',
+  ]) {
+    if (inventory[asset] !== (await sha256(join(validationRuntime, asset))))
+      throw Error('校验运行时与构建清单不符：' + asset);
   }
   assertInsideWorkspace(outputDir);
   assertInsideWorkspace(outputZip);

@@ -66,6 +66,8 @@ export interface PlacedAsset {
   inverse: Matrix4;
   mirror: boolean;
   support: boolean;
+  surfaceOnly?: boolean;
+  groundFitting?: boolean;
   asset: PatrolAsset;
 }
 export function visitTriangles(

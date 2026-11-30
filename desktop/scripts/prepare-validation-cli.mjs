@@ -1,6 +1,7 @@
+import { createHash } from 'node:crypto';
 // Stage the offline executable and its complete, platform-matched CLI payload for Tauri.
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const desktop = fileURLToPath(new URL('..', import.meta.url));
@@ -48,3 +49,21 @@ const license = [
 if (!license) throw Error('Missing Node.js distribution LICENSE for ' + process.execPath);
 copyFileSync(license, join(dest, 'NODE-LICENSE.txt'));
 writeFileSync(join(dest, 'package.json'), JSON.stringify({ type: 'module' }));
+
+const runtimeFiles = [
+  'node' + bin,
+  'command.js',
+  'package.json',
+  'gim-archive-reader' + bin,
+  'ifc/web-ifc-api-node.cjs',
+  'ifc/web-ifc-node.wasm',
+];
+const digests = Object.fromEntries(
+  runtimeFiles.map((name) => [
+    name,
+    createHash('sha256')
+      .update(readFileSync(join(dest, name)))
+      .digest('hex'),
+  ]),
+);
+writeFileSync(join(dest, 'runtime-v1.json'), JSON.stringify(digests));

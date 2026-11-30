@@ -46,7 +46,7 @@ const codec = [
   GEOMETRY_CACHE_VERSION,
   DEV_SHAPE_POLICY,
   'z-up-m-v1',
-  'roles-v1',
+  'outdoor-walk-surfaces-v1',
   'mapped-panels-v1',
   'bvh-v1',
   'grid-' + size,
@@ -268,20 +268,7 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
       progress,
     );
     const manifest: PatrolSceneManifest = {
-      sources: catalog.sources.map((row) => ({
-        id: row.id,
-        assetKey: row.assetKey,
-        support: row.support,
-        estimatedSteelSections: row.estimatedSteelSections,
-        approximate: row.approximate || !!assets.get(row.assetKey)?.previewShapes?.length,
-        compiledPreviewShapes: assets.get(row.assetKey)?.previewShapes,
-        estimatedGeometryCount: row.estimatedGeometryCount,
-        approximationReasons: row.approximationReasons,
-        matrix: row.matrix.toArray(),
-        bounds: [...row.bounds.min.toArray(), ...row.bounds.max.toArray()],
-        door: row.door,
-        doorAddress: row.doorAddress,
-      })),
+      sources: catalog.sources.map((row) => cachedPatrolSource(row, assets)),
       unknown: catalog.unknown,
       unavailable: [...unavailable],
       center: catalog.center,
@@ -337,6 +324,8 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
         inverse: matrix.clone().invert(),
         mirror: matrix.determinant() < 0,
         support: row.support,
+        surfaceOnly: row.surfaceOnly,
+        groundFitting: row.groundFitting,
         asset,
       });
     }
@@ -429,11 +418,11 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
       const box = sweepBounds(from, to);
       const missing = this.unavailable.size ? new Set<string>() : undefined;
       const rows = this.inBounds(box, missing);
+      const result = solvePatrolStep(rows, box, from, to);
       if (missing?.size) {
         this.metrics.missingSweepSteps++;
-        return { reason: '附近缺失碰撞几何' };
+        result.estimated = true;
       }
-      const result = solvePatrolStep(rows, box, from, to);
       if ('feet' in result) this.metrics.residentSweepSteps++;
       if (this.hasEstimatedSources) {
         for (const id of rows.keys()) {
@@ -563,4 +552,26 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
     this.unknownSources = [];
     this.approaches = [];
   }
+}
+
+function cachedPatrolSource(
+  row: PatrolSource,
+  assets: ReadonlyMap<string, PatrolAsset>,
+): PatrolSceneManifest['sources'][number] {
+  return {
+    id: row.id,
+    assetKey: row.assetKey,
+    support: row.support,
+    surfaceOnly: row.surfaceOnly,
+    groundFitting: row.groundFitting,
+    estimatedSteelSections: row.estimatedSteelSections,
+    approximate: row.approximate || !!assets.get(row.assetKey)?.previewShapes?.length,
+    compiledPreviewShapes: assets.get(row.assetKey)?.previewShapes,
+    estimatedGeometryCount: row.estimatedGeometryCount,
+    approximationReasons: row.approximationReasons,
+    matrix: row.matrix.toArray(),
+    bounds: [...row.bounds.min.toArray(), ...row.bounds.max.toArray()],
+    door: row.door,
+    doorAddress: row.doorAddress,
+  };
 }

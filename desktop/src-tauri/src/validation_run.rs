@@ -18,25 +18,24 @@ use tauri::Manager;
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ValidationOptions {
-    scope: String,
-    stage: Option<String>,
-    model: Option<String>,
+    stage: String,
 }
 impl ValidationOptions {
     fn check(&self) -> Result<(), NativeError> {
-        if !matches!(self.scope.as_str(), "substation-basic" | "line-basic")
-            || !matches!(
-                self.stage.as_deref(),
-                None | Some("preliminary" | "construction" | "as-built")
-            )
-            || !matches!(
-                self.model.as_deref(),
-                None | Some("generic" | "product" | "assembly")
-            )
-        {
-            return Err("校验配置无效".into());
+        if !matches!(self.stage.as_str(), "preliminary" | "construction") {
+            return Err("请选择初步设计或施工图设计".into());
         }
         Ok(())
+    }
+}
+
+fn project_scope(magic: &str, project_type: &str) -> Result<&'static str, NativeError> {
+    match (magic, project_type) {
+        ("GIMPKGT", _) => Ok("line-basic"),
+        ("GIMPKGS", _) => Ok("substation-basic"),
+        (_, "transmission_line") => Ok("line-basic"),
+        (_, "substation" | "equipment") => Ok("substation-basic"),
+        _ => Err("当前工程没有唯一的变电或架空线路专业".into()),
     }
 }
 
@@ -98,6 +97,39 @@ fn runtime_dir(app: &tauri::AppHandle) -> Result<PathBuf, NativeError> {
     )
 }
 
+fn verify_runtime(dir: &Path) -> Result<(), NativeError> {
+    let manifest: std::collections::BTreeMap<String, String> = serde_json::from_str(include_str!(
+        concat!(env!("OUT_DIR"), "/validation-runtime-v1.json")
+    ))
+    .map_err(|_| "校验运行时清单无效")?;
+    if manifest.is_empty() {
+        return Err("本构建未包含校验运行时清单，请重新准备并构建桌面程序".into());
+    }
+    for name in [
+        if cfg!(windows) { "node.exe" } else { "node" },
+        "command.js",
+        "package.json",
+        if cfg!(windows) {
+            "gim-archive-reader.exe"
+        } else {
+            "gim-archive-reader"
+        },
+        "ifc/web-ifc-api-node.cjs",
+        "ifc/web-ifc-node.wasm",
+    ] {
+        let expected = manifest.get(name).ok_or("校验运行时清单缺少必要文件")?;
+        verify_file(&dir.join(name), expected)?;
+    }
+    Ok(())
+}
+
+fn verify_file(path: &Path, expected: &str) -> Result<(), NativeError> {
+    if crate::substation_extraction_job::source_sha(path)? != expected {
+        return Err(format!("校验运行时文件与发布版本不一致：{}", path.display()).into());
+    }
+    Ok(())
+}
+
 struct ProcessTask {
     child: Child,
     workspace: tempfile::TempDir,
@@ -108,35 +140,35 @@ fn launch(
     input: &Path,
     output: &Path,
     sha: &str,
+    scope: &str,
     options: &ValidationOptions,
 ) -> Result<ProcessTask, NativeError> {
     options.check()?;
+    verify_runtime(dir)?;
     let parent = output.parent().ok_or("无效的报告目录")?;
     fs::create_dir_all(parent)?;
-    let workspace = tempfile::Builder::new().prefix("run-").tempdir_in(parent)?;
+    let workspace = tempfile::Builder::new()
+        .prefix("gim-validation-")
+        .tempdir()?;
+    let scratch = dunce::simplified(workspace.path());
     let mut cmd = Command::new(dir.join(if cfg!(windows) { "node.exe" } else { "node" }));
     cmd.current_dir(dunce::simplified(dir))
         .arg("command.js")
         .arg(dunce::simplified(input))
         .arg("--expected-sha256")
         .arg(sha)
-        .args(["--format", "json", "--scope", &options.scope, "--out"])
-        .arg(workspace.path().join("report.json"))
-        .env("TEMP", workspace.path())
-        .env("TMP", workspace.path())
-        .env("TMPDIR", workspace.path())
+        .args(["--format", "json", "--scope", scope, "--out"])
+        .arg(scratch.join("report.json"))
+        .args(["--stage", &options.stage])
+        .env("TEMP", scratch)
+        .env("TMP", scratch)
+        .env("TMPDIR", scratch)
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .env("GIM_VALIDATE_PARENT_PIPE", "1")
         .env_remove("NODE_OPTIONS")
         .env_remove("NODE_PATH");
-    if let Some(stage) = &options.stage {
-        cmd.arg("--stage").arg(stage);
-    }
-    if let Some(model) = &options.model {
-        cmd.arg("--model").arg(model);
-    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -181,7 +213,7 @@ fn publish_result(code: Option<i32>, fresh: &Path, report: &Path) -> RunStatus {
     if let Ok(meta) = fs::metadata(fresh) {
         if meta.len() > crate::validation_report::MAX_BYTES {
             let full = report.with_extension("full.json");
-            let message = match fs::rename(fresh, &full) {
+            let message = match publish_file(fresh, &full) {
                 Ok(()) => format!(
                     "校验已完成，报告超过面板的 {} MiB 限额。完整 JSON 位于 {}",
                     crate::validation_report::MAX_BYTES / 1024 / 1024,
@@ -192,7 +224,7 @@ fn publish_result(code: Option<i32>, fresh: &Path, report: &Path) -> RunStatus {
             return RunStatus::Failed { message };
         }
     }
-    match fs::rename(fresh, report) {
+    match publish_file(fresh, report) {
         Ok(()) => RunStatus::Published,
         Err(error) => RunStatus::Failed {
             message: format!("未取得本次校验报告：{error}"),
@@ -200,25 +232,52 @@ fn publish_result(code: Option<i32>, fresh: &Path, report: &Path) -> RunStatus {
     }
 }
 
-fn monitor(mut task: ProcessTask, run: &Run) -> RunStatus {
+fn stopped(timed_out: bool) -> RunStatus {
+    if timed_out {
+        RunStatus::Failed {
+            message: "校验超过 30 分钟，任务已终止".into(),
+        }
+    } else {
+        RunStatus::Cancelled
+    }
+}
+
+// The private extraction area and the report store may live on different volumes.
+fn publish_file(fresh: &Path, destination: &Path) -> std::io::Result<()> {
+    match fs::rename(fresh, destination) {
+        Err(e) if e.kind() == std::io::ErrorKind::CrossesDevices => {
+            let mut tmp = tempfile::NamedTempFile::new_in(destination.parent().unwrap())?;
+            std::io::copy(&mut fs::File::open(fresh)?, tmp.as_file_mut())?;
+            tmp.persist(destination)?;
+            Ok(())
+        }
+        outcome => outcome,
+    }
+}
+
+const VALIDATION_TIMEOUT: Duration = Duration::from_secs(30 * 60);
+
+fn monitor(mut task: ProcessTask, run: &Run, timeout: Duration) -> RunStatus {
     let log = task
         .child
         .stderr
         .take()
         .map(|s| thread::spawn(|| stderr_tail(s)));
+    let deadline = std::time::Instant::now() + timeout;
     let mut cancelling = None;
     let result = loop {
-        if run.cancel.load(Ordering::Acquire) {
+        let timed_out = std::time::Instant::now() >= deadline;
+        if timed_out || run.cancel.load(Ordering::Acquire) {
             drop(task.child.stdin.take());
             let started = cancelling.get_or_insert_with(std::time::Instant::now);
             if started.elapsed() >= Duration::from_secs(2) {
                 let _ = task.child.kill();
                 let _ = task.child.wait();
-                break RunStatus::Cancelled;
+                break stopped(timed_out);
             }
         }
         match task.child.try_wait() {
-            Ok(Some(_)) if run.cancel.load(Ordering::Acquire) => break RunStatus::Cancelled,
+            Ok(Some(_)) if cancelling.is_some() => break stopped(timed_out),
             Ok(Some(status)) => {
                 break publish_result(
                     status.code(),
@@ -265,7 +324,8 @@ pub async fn start_project_validation(
         if guard.as_ref().is_some_and(|r| running(r)) {
             return Err("已有校验任务正在运行".into());
         }
-        let child = launch(&dir, &path, &project.generated, &sha256, &options)?;
+        let scope = project_scope(&magic, &project.project_type)?;
+        let child = launch(&dir, &path, &project.generated, &sha256, scope, &options)?;
         let ticket = NEXT.fetch_add(1, Ordering::Relaxed);
         let run = Arc::new(Run {
             ticket,
@@ -274,7 +334,7 @@ pub async fn start_project_validation(
         });
         *guard = Some(Arc::clone(&run));
         thread::spawn(move || {
-            let outcome = monitor(child, &run);
+            let outcome = monitor(child, &run, VALIDATION_TIMEOUT);
             if let Ok(mut s) = run.status.lock() {
                 *s = outcome;
             }
@@ -307,17 +367,35 @@ mod tests {
 
     #[test]
     fn only_builtin_cli_arguments_can_cross_the_window_boundary() {
-        let mut options = ValidationOptions {
-            scope: "line-basic".into(),
-            stage: Some("as-built".into()),
-            model: None,
-        };
-        assert!(options.check().is_ok());
-        options.scope = "other.json".into();
-        assert!(options.check().is_err());
-        options.scope = "substation-basic".into();
-        options.stage = Some("--out".into());
-        assert!(options.check().is_err());
+        for stage in ["preliminary", "construction"] {
+            assert!(ValidationOptions {
+                stage: stage.into()
+            }
+            .check()
+            .is_ok());
+        }
+        assert!(ValidationOptions {
+            stage: "as-built".into()
+        }
+        .check()
+        .is_err());
+        assert_eq!(
+            project_scope("zip", "transmission_line").unwrap(),
+            "line-basic"
+        );
+        assert!(project_scope("zip", "unknown").is_err());
+    }
+
+    #[test]
+    fn changed_runtime_payload_is_rejected() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tmp");
+        let dir = tempfile::tempdir_in(root).unwrap();
+        let file = dir.path().join("command.js");
+        fs::write(&file, "reviewed").unwrap();
+        let digest = crate::substation_extraction_job::source_sha(&file).unwrap();
+        verify_file(&file, &digest).unwrap();
+        fs::write(&file, "changed").unwrap();
+        assert!(verify_file(&file, &digest).is_err());
     }
 
     #[test]
@@ -379,9 +457,7 @@ mod tests {
         let dir = root.join("desktop/src-tauri/validation-cli");
         let sha = crate::substation_extraction_job::source_sha(&source).unwrap();
         let opts = ValidationOptions {
-            scope: "substation-basic".into(),
-            stage: Some("construction".into()),
-            model: Some("product".into()),
+            stage: "construction".into(),
         };
         let run = Run {
             ticket: 1,
@@ -390,8 +466,9 @@ mod tests {
         };
         let execute = |expected: &str| {
             monitor(
-                launch(&dir, &source, &report, expected, &opts).unwrap(),
+                launch(&dir, &source, &report, expected, "substation-basic", &opts).unwrap(),
                 &run,
+                VALIDATION_TIMEOUT,
             )
         };
         let published = execute(&sha);
@@ -400,6 +477,13 @@ mod tests {
         let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(json["input"]["sha256"], sha);
         assert_eq!(json["reportProfile"], "local-full");
+        let timeout = monitor(
+            launch(&dir, &source, &report, &sha, "substation-basic", &opts).unwrap(),
+            &run,
+            Duration::ZERO,
+        );
+        assert!(matches!(timeout, RunStatus::Failed { message } if message.contains("30 分钟")));
+        assert_eq!(fs::read(&report).unwrap(), bytes);
         assert!(matches!(execute(&"0".repeat(64)), RunStatus::Failed { .. }));
         assert_eq!(fs::read(&report).unwrap(), bytes);
         run.cancel.store(true, Ordering::Release);

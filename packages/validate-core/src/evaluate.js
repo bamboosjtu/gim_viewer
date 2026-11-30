@@ -15,7 +15,8 @@ const grouping = (...parts) => JSON.stringify(parts);
 
 export function summarize(results) {
   const byStatus = counts(),
-    groups = new Map();
+    groups = new Map(),
+    entities = new Map();
   for (const row of results) {
     byStatus[row.status]++;
     const key = grouping(row.entityTypeId, row.dimension);
@@ -25,13 +26,31 @@ export function summarize(results) {
       byStatus: counts(),
     };
     group.byStatus[row.status]++;
+    if (row.target) {
+      const id = grouping(row.entityTypeId, row.target.level, row.target.id);
+      const entry = entities.get(id) ?? {
+        entityId: row.target.id,
+        entityTypeId: row.entityTypeId,
+        level: row.target.level,
+        name: row.target.name,
+        attribute: counts(),
+        geometry: counts(),
+      };
+      entry[row.dimension][row.status]++;
+      entities.set(id, entry);
+    }
     groups.set(key, group);
   }
   let qualityStatus = "NEEDS_REVIEW";
   if (byStatus.FAIL) qualityStatus = "HAS_FAILURES";
   else if (byStatus.PASS)
     qualityStatus = byStatus.NEEDS_REVIEW ? "MIXED" : "PASS";
-  return { qualityStatus, byStatus, byTypeDimension: [...groups.values()] };
+  return {
+    qualityStatus,
+    byStatus,
+    byTypeDimension: [...groups.values()],
+    byEntity: [...entities.values()],
+  };
 }
 function targetContexts(entity, resolve) {
   const groups = new Map();

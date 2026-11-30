@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { validateCatalog } from "@gim/validate-core";
+import { profiles, validateCatalog } from "@gim/validate-core";
 import { readProjectSnapshot } from "./index.js";
 import { makeReport, exitStatus } from "./report.js";
 import { publishReport } from "./output.js";
@@ -18,7 +18,7 @@ try {
   const args = commandOptions(process.argv.slice(2));
   if (args.help)
     console.log(
-      "validateCLI <工程.gim> [--expected-sha256 SHA256] [--stage preliminary|construction|as-built] [--model generic|product|assembly] [--scope ID|文件.json] [--dimension attribute|geometry] [--entity-type ID] [--format json|csv] [--out 路径]",
+      "validateCLI <工程.gim> [--expected-sha256 SHA256] [--stage preliminary|construction] [--scope ID|文件.json] [--dimension attribute|geometry] [--entity-type ID] [--format json|csv] [--out 路径]",
     );
   else if (args.version) console.log("validateCLI 0.1.0");
   else {
@@ -26,11 +26,17 @@ try {
     const profile = await readProfile(args.scope);
     const project = await readProjectSnapshot(
       args.input,
-      { defaults: args.defaults },
-      { signal: controller.signal, filters: args.filters },
+      { defaults: args.defaults, designStage: args.defaults.stage },
+      {
+        signal: controller.signal,
+        filters: args.filters,
+        scope: profile,
+        // The native host derives this from its authorized project identity, not the dialog.
+        hostDiscipline:
+          managed && args.expectedSha256 ? profile?.discipline : undefined,
+        expectedSha256: args.expectedSha256,
+      },
     );
-    if (args.expectedSha256 && project.input.sha256 !== args.expectedSha256)
-      throw new Error("源文件已变化，请重新打开工程后校验");
     if (
       profile?.input &&
       (profile.input.sha256 !== project.input.sha256 ||
@@ -38,7 +44,9 @@ try {
     )
       throw new Error("交付配置与源工程不匹配");
     const report = makeReport(project, {
-      scope: profile,
+      scope:
+        profile ??
+        profiles.find((p) => p.id === project.context.discipline + "-basic"),
       filters: args.filters,
     });
     await publishReport(report, {
@@ -49,8 +57,9 @@ try {
         ...(/\.json$/i.test(args.scope ?? "") ? [args.scope] : []),
       ],
     });
-    for (const diagnostic of report.diagnostics)
-      console.error(JSON.stringify(diagnostic));
+    if (!managed)
+      for (const diagnostic of report.diagnostics)
+        console.error(JSON.stringify(diagnostic));
     console.error(
       JSON.stringify({
         runId: report.runId,

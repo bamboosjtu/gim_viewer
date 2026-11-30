@@ -1,4 +1,14 @@
 fn main() {
+    // Bind the release CLI inventory to the host binary. A source-only build can still browse.
+    let inventory = "validation-cli/runtime-v1.json";
+    println!("cargo:rerun-if-changed={inventory}");
+    let contents = match std::fs::read(inventory) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => b"{}".to_vec(),
+        Err(e) => panic!("Cannot read validation runtime inventory: {e}"),
+    };
+    let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
+    std::fs::write(out.join("validation-runtime-v1.json"), contents).unwrap();
     // The Windows resource compiler reads the ICO when this build script runs.
     println!("cargo:rerun-if-changed=icons/icon.ico");
     // Workaround for Rust 1.96.0 std::process::Command::output() bug on Windows

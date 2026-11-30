@@ -21,6 +21,8 @@ export interface PatrolSource {
   bounds: Box3;
   matrix: Matrix4;
   support: boolean;
+  surfaceOnly?: boolean;
+  groundFitting?: boolean;
   estimatedSteelSections?: number;
   approximate?: boolean;
   compiledPreviewShapes?: readonly string[];

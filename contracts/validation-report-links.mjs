@@ -43,6 +43,7 @@ function checkSummary(report, groups, total) {
     throw new Error("执行状态与未完成范围不符");
 }
 export function reportIndexes(report) {
+  if (report.entities) report = unpackEntityTargets(report);
   const locations = index(report.locations, "locationId"),
     references = index(report.references, "referenceId"),
     diagnostics = index(report.diagnostics, "diagnosticId"),
@@ -74,6 +75,7 @@ export function reportIndexes(report) {
   }
   links(report.coverage.incompleteScopeIds, scopes);
   for (const row of results.values()) {
+    if (!row.target) throw Error("报告缺少检查目标");
     links(row.scopeIds, scopes);
     links(row.diagnosticIds, diagnostics);
     links(row.referenceIds, references);
@@ -85,5 +87,76 @@ export function reportIndexes(report) {
     groups.set(k, c);
   }
   checkSummary(report, groups, total);
+  if (report.summary.byEntity) checkEntitySummary(report);
   return { locations, references, diagnostics, scopes, results };
+}
+
+function checkEntitySummary(report) {
+  const byKey = new Map();
+  for (const r of report.results) {
+    const key = JSON.stringify([r.entityTypeId, r.target.level, r.target.id]);
+    const group = byKey.get(key) ?? { attribute: zero(), geometry: zero() };
+    group[r.dimension][r.status]++;
+    byKey.set(key, group);
+  }
+  for (const entity of report.summary.byEntity) {
+    const key = JSON.stringify([
+      entity.entityTypeId,
+      entity.level,
+      entity.entityId,
+    ]);
+    const group = byKey.get(key);
+    if (!group) throw Error("实体汇总存在重复或未知目标");
+    equalCounts(group.attribute, entity.attribute);
+    equalCounts(group.geometry, entity.geometry);
+    byKey.delete(key);
+  }
+  if (byKey.size) throw Error("实体汇总缺少检查目标");
+}
+
+// A report can carry many rules for one large assembly. Store the exact target once,
+// including the instance subset used when a template has multiple effective contexts.
+export function packEntityTargets(report) {
+  const entities = [],
+    keys = new Map(),
+    byObject = new WeakMap();
+  const results = report.results.map(({ target, ...row }) => {
+    let ref = byObject.get(target);
+    if (ref === undefined) {
+      const key = JSON.stringify([row.entityTypeId, target]);
+      ref = keys.get(key);
+      if (ref === undefined) {
+        ref = entities.length;
+        entities.push({ entityTypeId: row.entityTypeId, target });
+        keys.set(key, ref);
+      }
+      byObject.set(target, ref);
+    }
+    return { ...row, entityId: target.id, targetRef: ref };
+  });
+  return { ...report, entities, results };
+}
+
+export function unpackEntityTargets(report) {
+  if (!report.entities) {
+    if (report.results.some((row) => !row.target))
+      throw Error("报告缺少实体索引");
+    return report;
+  }
+  const { entities, results, ...rest } = report;
+  return {
+    ...rest,
+    results: results.map(({ entityId, targetRef, ...row }) => {
+      const entity = entities[targetRef];
+      if (
+        row.target ||
+        !Number.isSafeInteger(targetRef) ||
+        !entity ||
+        entity.target.id !== entityId ||
+        entity.entityTypeId !== row.entityTypeId
+      )
+        throw Error("报告实体关联不匹配");
+      return { ...row, target: entity.target };
+    }),
+  };
 }

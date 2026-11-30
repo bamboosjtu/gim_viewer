@@ -20,6 +20,16 @@ export function makeReport(project, options) {
         fingerprint: q.profileFingerprint,
       }
     : null;
+  // The report keeps every finding, diagnostic, scope and reference, and their complete location closure.
+  const usedLocations = new Set();
+  for (const result of q.results)
+    for (const e of result.evidence) usedLocations.add(e.locationId);
+  for (const d of q.diagnostics)
+    for (const id of d.locationIds) usedLocations.add(id);
+  for (const r of project.references) {
+    usedLocations.add(r.fromLocationId);
+    for (const id of r.toLocationIds) usedLocations.add(id);
+  }
   return {
     schemaVersion: 1,
     addressContract: { version: "gim-address-v1", sdkVersion: GIM_SDK_VERSION },
@@ -43,7 +53,7 @@ export function makeReport(project, options) {
       ...q.coverage,
       scopeCounts: scopeCounts(project.scopeCoverage),
     },
-    locations: project.locations,
+    locations: project.locations.filter((l) => usedLocations.has(l.locationId)),
     references: project.references,
     scopeCoverage: project.scopeCoverage,
     diagnostics: q.diagnostics,

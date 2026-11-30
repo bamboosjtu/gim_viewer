@@ -250,6 +250,45 @@
               "byStatus"
             ]
           }
+        },
+        "byEntity": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "entityId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "entityTypeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "level": {
+                "enum": [
+                  "instance",
+                  "template",
+                  "component"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "attribute": {
+                "$ref": "#/properties/summary/properties/byStatus"
+              },
+              "geometry": {
+                "$ref": "#/properties/summary/properties/byStatus"
+              }
+            },
+            "required": [
+              "entityId",
+              "entityTypeId",
+              "level",
+              "attribute",
+              "geometry"
+            ]
+          }
         }
       },
       "required": [
@@ -424,6 +463,25 @@
       "type": "array",
       "items": {
         "$ref": "#/definitions/result"
+      }
+    },
+    "entities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "entityTypeId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "target": {
+            "$ref": "#/definitions/target"
+          }
+        },
+        "required": [
+          "entityTypeId",
+          "target"
+        ]
       }
     }
   },
@@ -884,13 +942,20 @@
             "type": "string",
             "minLength": 1
           }
+        },
+        "entityId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "targetRef": {
+          "type": "integer",
+          "minimum": 0
         }
       },
       "required": [
         "resultId",
         "ruleId",
         "entityTypeId",
-        "target",
         "dimension",
         "item",
         "status",
@@ -904,6 +969,19 @@
         "scopeIds",
         "referenceIds",
         "diagnosticIds"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "target"
+          ]
+        },
+        {
+          "required": [
+            "entityId",
+            "targetRef"
+          ]
+        }
       ]
     }
   },

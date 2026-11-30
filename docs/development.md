@@ -31,7 +31,7 @@ npm run tauri:dev     # Tauri 开发窗口
 
 `npm run dev` 启动浏览器开发模式（Vite，不含 Tauri 原生能力）。发布构建使用 `npm run tauri:build`，会生成 Release EXE、NSIS 安装包与 portable ZIP。
 
-桌面 `npm run tauri:dev` 和 `npm run tauri:build` 会准备平台匹配的校验运行时，可在 `desktop/` 单独执行 `npm run validation:prepare`。安装包和 Windows Portable 包携带 Node、归档读取器、CLI 与 IFC WASM，最终用户可直接离线校验。
+桌面 `npm run tauri:dev` 和 `npm run tauri:build` 会准备平台匹配的校验运行时，可在 `desktop/` 单独执行 `npm run validation:prepare`。安装包和 Windows Portable 包携带 Node、归档读取器、CLI 与 IFC WASM，最终用户可直接离线校验。准备阶段记录运行时文件 SHA-256，主程序在构建时绑定清单，在用户启动校验前核对文件。解包与生成报告使用独立临时目录，宿主完成后将报告原子发布至应用数据目录。单次执行 30 分钟超时后走取消和子进程回收流程。
 
 ## 日常命令
 

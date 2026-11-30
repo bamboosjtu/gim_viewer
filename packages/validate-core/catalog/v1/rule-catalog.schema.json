@@ -106,8 +106,7 @@
                 "items": {
                   "enum": [
                     "preliminary",
-                    "construction",
-                    "as-built"
+                    "construction"
                   ]
                 },
                 "uniqueItems": true,

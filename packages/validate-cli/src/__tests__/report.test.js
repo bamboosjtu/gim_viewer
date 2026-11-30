@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import Ajv from "ajv";
 import { parse } from "csv-parse/sync";
-import { reportIndexes } from "../../../../contracts/validation-report-links.mjs";
+import { reportIndexes, unpackEntityTargets } from "../../../../contracts/validation-report-links.mjs";
 import {
   csvLines,
   columns,
@@ -27,7 +27,12 @@ const valid = new Ajv({ strict: false }).compile(
 test("shared example is a valid, fully linked JSON report", () => {
   assert.ok(valid(report), JSON.stringify(valid.errors));
   reportIndexes(report);
-  assert.deepEqual(JSON.parse([...jsonChunks(report)].join("")), report);
+  const packed = JSON.parse([...jsonChunks(report)].join(""));
+  assert.ok(valid(packed), JSON.stringify(valid.errors));
+  assert.equal(packed.results[0].entityId, report.results[0].target.id);
+  assert.deepEqual(unpackEntityTargets(packed), report);
+  packed.results[0].entityId = "other-entity";
+  assert.throws(() => unpackEntityTargets(packed), /实体/);
 });
 test("CSV round trip preserves original values and both logical IFC addresses", () => {
   const r = structuredClone(report);

@@ -1,6 +1,9 @@
 import { Validator, type Schema } from '@cfworker/json-schema';
 import schema from '../../../../contracts/validation-report-v1.schema.json';
-import { reportIndexes } from '../../../../contracts/validation-report-links.mjs';
+import {
+  reportIndexes,
+  unpackEntityTargets,
+} from '../../../../contracts/validation-report-links.mjs';
 import { reportMaxBytes, type LocalValidationReport } from '../../shared/validationReport.js';
 
 export const reportLimits = {
@@ -8,7 +11,7 @@ export const reportLimits = {
   depth: 64,
   arrays: 262144,
   arrayItems: 100000,
-  totalItems: 300000,
+  totalItems: 524288,
 };
 export type ReportLimits = typeof reportLimits;
 const validator = new Validator(schema as unknown as Schema, '7', true);
@@ -72,7 +75,7 @@ export function decodeValidationReport(
     throw Error(
       '报告结构无效 ' + validation.errors[0]?.instanceLocation + ' ' + validation.errors[0]?.error,
     );
-  const report = value as LocalValidationReport;
+  const report = unpackEntityTargets(value) as LocalValidationReport;
   reportIndexes(report);
   return report;
 }

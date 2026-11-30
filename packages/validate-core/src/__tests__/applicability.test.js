@@ -78,3 +78,16 @@ test("identically named AC and DC current-transformer cells select disjoint sour
     "NEEDS_REVIEW",
   ]);
 });
+
+test("selected design stage fixes the depth while preserving entity-specific conditions", async () => {
+  const {contextIndex} = await import("../context.js");
+  for (const [stage,modelType] of [["preliminary","generic"],["construction","product"]]) {
+    const resolve = contextIndex({context:{designStage:stage,objectContexts:[{
+      targetId:"unit", modelType:"assembly", stage:"other", conditions:{dcEquipment:true},
+    }]}}, undefined);
+    const ctx = resolve({id:"unit",sourceIds:[],discipline:"substation"});
+    assert.equal(ctx.stage.value,stage);
+    assert.equal(ctx.modelType.value,modelType);
+    assert.equal(ctx.conditions.dcEquipment.value,true);
+  }
+});

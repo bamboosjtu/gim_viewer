@@ -51,19 +51,15 @@ it('starts the CLI on request, loads the generated report and reruns with explic
     7,
     report.input.sha256,
     report.input.magic,
-    'substation-basic',
-    undefined,
-    undefined,
+    'preliminary',
   );
   expect(document.querySelector('dialog[open] .validation-results details')).toBeTruthy();
   document.querySelector<HTMLSelectElement>('[aria-label="设计阶段"]')!.value = 'construction';
-  document.querySelector<HTMLSelectElement>('[aria-label="模型类型"]')!.value = 'product';
+  expect(document.querySelector('[aria-label="模型类型"]')).toBeNull();
   document.querySelector<HTMLButtonElement>('.validation-primary')!.click();
   await vi.waitFor(() => expect(host.startValidation).toHaveBeenCalledTimes(2));
   expect(host.startValidation.mock.lastCall?.slice(3)).toEqual([
-    'substation-basic',
     'construction',
-    'product',
   ]);
 });
 it('cancels even when native start returns after switching projects and discards late publication', async () => {
@@ -105,9 +101,8 @@ it('uses the overhead-line delivery scope for a line archive', async () => {
       9,
       report.input.sha256,
       'GIMPKGT',
-      'line-basic',
-      undefined,
-      undefined,
+      'preliminary',
     ),
   );
+  expect(document.querySelector('.validation-config')?.textContent).toContain('架空线路');
 });

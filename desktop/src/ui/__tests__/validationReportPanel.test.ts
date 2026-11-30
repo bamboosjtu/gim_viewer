@@ -26,6 +26,8 @@ it('filters all four dimensions, shows independent diagnostics and preserves two
       el.dispatchEvent(new Event('change'));
     });
     expect(document.querySelectorAll('.validation-results details')).toHaveLength(1);
+    expect(document.querySelector('.validation-entity > p')?.textContent).toContain(report.results[1].target.id);
+    expect(document.querySelector('.validation-entity h4')?.textContent).toBe('几何粒度');
     const buttons = Array.from(
       document.querySelectorAll<HTMLButtonElement>('.validation-results button'),
     );
@@ -39,9 +41,9 @@ it('filters all four dimensions, shows independent diagnostics and preserves two
         (b) => b.disabled,
       ),
     ).toBe(true);
-    document.querySelectorAll<HTMLButtonElement>('#validation-report-panel nav button')[1].click();
-    expect(document.querySelectorAll('.validation-results details')).toHaveLength(2);
     document.querySelectorAll<HTMLButtonElement>('#validation-report-panel nav button')[2].click();
+    expect(document.querySelectorAll('.validation-results details')).toHaveLength(2);
+    document.querySelectorAll<HTMLButtonElement>('#validation-report-panel nav button')[3].click();
     expect(document.querySelectorAll('.validation-results details')).toHaveLength(1);
   } finally {
     panel.dispose();

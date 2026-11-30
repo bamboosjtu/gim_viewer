@@ -16,7 +16,8 @@ export function solvePatrolStep(
   to: Vector3,
 ): StepResult {
   let floor = -Infinity,
-    sourceId = '';
+    sourceId = '',
+    roadFloor = -Infinity;
   let footprintFloor = -Infinity,
     footprintSource = '';
   const intervals: [number, number][] = [];
@@ -31,6 +32,7 @@ export function solvePatrolStep(
       if (interval) intervals.push(interval);
       const height = supportHeight(t, to);
       contacts.observe(t, index, !!interval || height !== undefined, from, to);
+      if (row.surfaceOnly && height !== undefined) roadFloor = Math.max(roadFloor, height);
       if (height !== undefined && height > floor) {
         floor = height;
         sourceId = row.id;
@@ -51,8 +53,10 @@ export function solvePatrolStep(
     covered = Math.max(covered, end);
   }
   if (covered < 1 - 1e-8) return { reason: '无连续落脚面' };
+  const onRoad = floor - roadFloor <= profile.stepUp;
   const testBody = (feet: Vector3) => {
     for (const row of rows.values()) {
+      if (row.surfaceOnly || (onRoad && row.groundFitting)) continue;
       const tread = treads.get(row.id);
       let overhead = false;
       let contactNormal: Vector3 | undefined;
