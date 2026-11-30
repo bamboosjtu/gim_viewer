@@ -61,9 +61,9 @@ function splitCompositeDoors(geoms,box,source){
    const inward=axis===0?[Math.sign(source.siteCenter[0]-center[0])||1,0]:[0,Math.sign(source.siteCenter[1]-center[1])||1];
    const angle=Math.atan2(closed[0]*inward[1]-closed[1]*inward[0],closed[0]*inward[0]+closed[1]*inward[1]);
    return {name:`DOOR_${token}_${j}`,hinge,kind:'swing',angle,side,width:p[tangent+3]-p[tangent],height:p[5]-p[2],thickness:p[axis+3]-p[axis],
-     closedDir:closed,geometry:merge([geoms[i]]),color:source.color,sourceGeometryId:geoms[i].sourceGeometryId};
+     closedDir:closed,geometry:merge([geoms[i]]),color:geoms[i].color??source.color,sourceGeometryId:geoms[i].sourceGeometryId};
   });
-  doors.push({id:sourceId,sourceId,sourceExpressId:source.id,sourceFile:source.file,sourceType:source.type,
+  doors.push({id:sourceId,sourceId,sourceExpressId:source.id,globalId:source.globalId,sourceFile:source.file,sourceType:source.type,
    roleEvidence:'same-object-frame-and-solid-panels',name:source.name+' · 检修门',category:source.category,
    kind:'swing',axis:axis===0?'x':'y',width:b[tangent+3]-b[tangent],height:b[5]-b[2],thickness:b[axis+3]-b[axis],
    bbox:b,center,bottom:b[2],top:b[5],material:'source',sourceGeometryDoor:true,leaves});

@@ -21,6 +21,13 @@ export function appendPatrolProduct(
   const add = (sourceId: string, box: Box3, door: typeof product.door, indices?: number[]) =>
     sources.push({
       id: sourceId,
+      sourceIdentity: {
+        path,
+        expressId: product.expressId,
+        globalId: product.globalId,
+        ifcType: product.type,
+        name: product.label,
+      },
       assetKey: 'ifc:' + sourceId,
       residentModel: path,
       bounds: box,
@@ -40,18 +47,13 @@ export function appendPatrolProduct(
             groundLabel.test(product.label) &&
             !/栏杆|扶手|墙/.test(product.label))),
       load: async (signal) => {
-        const result = await mesh(signal);
-        const parts = result.parts.filter((_p, i) =>
-          indices ? indices.includes(i) : !used.has(i),
-        );
-        if (!parts.some((p) => p.indices.length))
+        const result = product.preparedDoor ?? (await mesh(signal));
+        const parts = result.parts
+          .map((part, partIndex) => ({ part, partIndex }))
+          .filter(({ partIndex: i }) => (indices ? indices.includes(i) : !used.has(i)));
+        if (!parts.some(({ part }) => part.indices.length))
           throw new UnsupportedPatrolSourceError(sourceId + ': IFC source has no triangles');
-        return parts.map((p) => {
-          const positions = new Float32Array(p.vertices.length / 2);
-          for (let i = 0; i < positions.length; i += 3)
-            positions.set(p.vertices.subarray(i * 2, i * 2 + 3), i);
-          return { positions, indices: p.indices, matrix: p.matrix };
-        });
+        return parts.map((part) => toPatrolPart(part, !!product.preparedDoor));
       },
     });
   const leaves = product.leaves ?? [];
@@ -98,4 +100,27 @@ function walkRole(product: NavigationProduct) {
       product.label,
     );
   return siteSurface ? 'road' : groundFitting ? 'ground-fitting' : 'solid';
+}
+
+function toPatrolPart(
+  {
+    part: p,
+    partIndex,
+  }: { part: import('../../../viewer/ifcObjectFineData.js').ObjectFinePart; partIndex: number },
+  retainDoorMesh: boolean,
+) {
+  const positions = new Float32Array(p.vertices.length / 2);
+  for (let i = 0; i < positions.length; i += 3)
+    positions.set(p.vertices.subarray(i * 2, i * 2 + 3), i);
+  return {
+    sourcePart: {
+      partIndex: p.sourcePartIndex ?? partIndex,
+      geometryId: p.geometryId,
+      triangles: p.sourceTriangles,
+    },
+    positions,
+    // A prepared door still needs its original buffer for rendering after this transfer.
+    indices: retainDoorMesh ? p.indices.slice() : p.indices,
+    matrix: p.matrix,
+  };
 }

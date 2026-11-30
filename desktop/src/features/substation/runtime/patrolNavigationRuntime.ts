@@ -1,3 +1,4 @@
+import { inspectPassage, type DoorThreshold } from '../../../viewer/patrol/doorPassage.js';
 import { compilePatrolAssets } from './patrolSceneCompiler.js';
 import { usableAsset, usableManifest, type PatrolSceneManifest } from './patrolSceneCache.js';
 import { Box3, Matrix4, Vector3 } from 'three';
@@ -47,7 +48,9 @@ const codec = [
   DEV_SHAPE_POLICY,
   'z-up-m-v1',
   'outdoor-walk-surfaces-v1',
-  'mapped-panels-v1',
+  'door-descriptor-v1',
+  'door-geometry-partition-v1',
+  'door-collision-v1',
   'bvh-v1',
   'grid-' + size,
 ].join('/');
@@ -89,7 +92,18 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
   private readonly large: PreparedSource[] = [];
   private readonly placements = new Map<string, PlacedAsset>();
   private readonly builder = new PatrolAssetBuilder();
-  lastDoorCheck?: { id: string; open: boolean; leafCount: number };
+  doorAudit: NonNullable<PatrolSceneManifest['doorAudit']> = [];
+  private readonly doorCatalogs = new Map<string, IfcNavigationCatalog>();
+  private readonly doorOwners: Array<() => void> = [];
+  lastBlocker?: Record<string, unknown>;
+  lastDoorCheck?: {
+    id: string;
+    open: boolean;
+    leafCount: number;
+    passage?: unknown;
+    thresholdSources?: string[];
+  };
+  private readonly thresholds = new Map<string, DoorThreshold>();
   readonly metrics = {
     estimatedSectionOccurrences: 0,
     assetHits: 0,
@@ -142,19 +156,10 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
         unknown.push(entry.path);
         continue;
       }
-      const catalogKey = this.key + '/ifc-directory/' + entry.path;
-      let directory = await readPatrolCache<IfcNavigationCatalog>('coverage', catalogKey);
-      this.check(signal);
+      const directory = await this.ifcDoorCatalog(entry.path, runtime, signal);
       if (!directory) {
-        try {
-          directory = await runtime.patrolSource('patrol-catalog', signal);
-          this.check(signal);
-          await writePatrolCache('coverage', catalogKey, directory, this.cachePrefix);
-        } catch {
-          this.check(signal);
-          unknown.push(entry.path);
-          continue;
-        }
+        unknown.push(entry.path);
+        continue;
       }
       for (const id of directory.unknown) unknown.push(entry.path + '#' + id);
       for (const product of directory.products) {
@@ -202,6 +207,28 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
       center: site.isEmpty() ? undefined : stationCenter.toArray(),
       approaches: gateApproaches(gates, site),
     };
+  }
+
+  private async ifcDoorCatalog(
+    path: string,
+    runtime: import('../../../viewer/ifcRegionalRuntime.js').IfcRegionalRuntime,
+    signal: AbortSignal,
+  ) {
+    const catalogKey = this.key + '/ifc-directory/' + path;
+    let directory = await readPatrolCache<IfcNavigationCatalog>('coverage', catalogKey);
+    this.check(signal);
+    if (!directory) {
+      try {
+        directory = await runtime.patrolSource('patrol-catalog', signal);
+        this.check(signal);
+        await writePatrolCache('coverage', catalogKey, directory, this.cachePrefix);
+      } catch {
+        this.check(signal);
+        return undefined;
+      }
+    }
+    if (directory.products.some((p) => p.doorDescriptor)) this.doorCatalogs.set(path, directory);
+    return directory;
   }
 
   prepareScene(signal: AbortSignal, progress: Progress = () => {}): Promise<void> {
@@ -268,6 +295,11 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
       progress,
     );
     const manifest: PatrolSceneManifest = {
+      doorAudit: [...this.doorCatalogs].flatMap(([path, d]) =>
+        d.products.flatMap((p) =>
+          p.doorDescriptor ? [{ path, descriptor: p.doorDescriptor }] : [],
+        ),
+      ),
       sources: catalog.sources.map((row) => cachedPatrolSource(row, assets)),
       unknown: catalog.unknown,
       unavailable: [...unavailable],
@@ -329,6 +361,7 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
         asset,
       });
     }
+    this.doorAudit = manifest.doorAudit ?? [];
     this.siteCenter = manifest.center ? new Vector3(...manifest.center) : undefined;
     this.approaches = manifest.approaches.map((row) => ({
       point: new Vector3(...row.point),
@@ -408,6 +441,8 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
       for (let y = Math.floor(box.min.y / size); y <= Math.floor(box.max.y / size); y++)
         for (const row of this.grid.get(xy(x, y)) ?? []) include(row);
     for (const row of this.large) include(row);
+    for (const t of this.thresholds.values())
+      if (t.bounds.intersectsBox(box)) rows.set(t.asset.id, t.asset);
     return rows;
   }
 
@@ -419,15 +454,38 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
       const missing = this.unavailable.size ? new Set<string>() : undefined;
       const rows = this.inBounds(box, missing);
       const result = solvePatrolStep(rows, box, from, to);
+      if ('reason' in result && result.blockerId) {
+        const source = this.sourcesById.get(result.blockerId);
+        result.sourceName = source?.sourceIdentity?.name ?? source?.assetKey.replace(/^dev:/, '');
+        if (
+          this.lastBlocker?.blockerId !== result.blockerId ||
+          this.lastBlocker?.triangleIndex !== result.triangleIndex ||
+          this.lastBlocker?.door !== this.lastDoorCheck
+        )
+          this.lastBlocker = {
+            ...result,
+            source: source?.sourceIdentity ?? {
+              occurrence: result.blockerId,
+              path: result.sourceName,
+            },
+            feet: from.toArray(),
+            destination: to.toArray(),
+            door: this.lastDoorCheck,
+          };
+      }
       if (missing?.size) {
         this.metrics.missingSweepSteps++;
         result.estimated = true;
       }
       if ('feet' in result) this.metrics.residentSweepSteps++;
-      if (this.hasEstimatedSources) {
+      if (this.hasEstimatedSources || this.thresholds.size) {
         for (const id of rows.keys()) {
           const source = this.sourcesById.get(id);
-          if (source?.estimatedSteelSections || source?.approximate) {
+          if (
+            id.startsWith('threshold:') ||
+            source?.estimatedSteelSections ||
+            source?.approximate
+          ) {
             result.estimated = true;
             break;
           }
@@ -438,6 +496,54 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
       this.metrics.queryMs[this.metrics.queries++ % 4096] = performance.now() - start;
     }
   }
+  async activateDoors(signal: AbortSignal) {
+    try {
+      for (const path of new Set(
+        this.doorAudit.filter((d) => d.descriptor.status === 'operable').map((d) => d.path),
+      )) {
+        const entry = this.state.currentIfcEntries.find((e) => e.path === path);
+        const rt = entry && this.state.ifc.regionalRuntimes.get(entry.modelId);
+        if (!rt) continue;
+        const key = this.key + '/ifc-directory/' + path;
+        const catalog =
+          this.doorCatalogs.get(path) ??
+          (await readPatrolCache<IfcNavigationCatalog>('coverage', key)) ??
+          (await rt.patrolSource('patrol-catalog', signal));
+        this.check(signal);
+        for (const product of catalog.products) {
+          if (!product.preparedDoor) continue;
+          try {
+            const release = await rt.preparePatrolDoor(product.preparedDoor, signal);
+            this.doorOwners.push(release);
+            this.check(signal);
+          } catch (error) {
+            this.check(signal);
+            const id = path + '#' + product.expressId;
+            for (const key of this.doors.keys())
+              if (key === id || key.startsWith(id + '/leaf/')) this.trustedDoors.delete(key);
+            const record = this.doorAudit.find(
+              (d) => d.path === path && d.descriptor.expressId === product.expressId,
+            );
+            if (record)
+              record.descriptor = {
+                ...record.descriptor,
+                status: 'recognized',
+                reason: String(error),
+              };
+          }
+        }
+      }
+    } catch (error) {
+      this.releasePreparedDoors();
+      throw error;
+    } finally {
+      this.doorCatalogs.clear();
+    }
+  }
+  private releasePreparedDoors() {
+    for (const release of this.doorOwners.splice(0)) release();
+  }
+
   get hasDoors() {
     return this.trustedDoors.size > 0;
   }
@@ -484,16 +590,23 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
     const frame = this.state.projectSourceToViewerMatrix;
     if (!runtime || !frame) return '门扇显示暂不可用';
     this.check(signal);
-    const leaves = descriptor.evidence.includes('paired-swing-gate')
-      ? [...this.doors.values()].filter(
-          (other) =>
-            other.doorAddress?.path === address.path &&
-            other.doorAddress.expressId === address.expressId &&
-            other.door?.evidence.includes('paired-swing-gate'),
-        )
-      : [row];
-    if (descriptor.evidence.includes('paired-swing-gate') && leaves.length !== 2)
-      return '双扇门的部件表示不完整';
+    const paired = descriptor.evidence.some((e) =>
+      ['paired-swing-gate', 'paired-swing-door'].includes(e),
+    );
+    const leaves =
+      paired || descriptor.assembly
+        ? [...this.doors.values()].filter(
+            (other) =>
+              other.doorAddress?.path === address.path &&
+              other.doorAddress.expressId === address.expressId &&
+              (descriptor.assembly
+                ? other.door?.assembly === descriptor.assembly
+                : other.door?.evidence.some(
+                    (e) => descriptor.evidence.includes(e) && e.startsWith('paired-swing'),
+                  )),
+          )
+        : [row];
+    if (paired && leaves.length !== 2) return '双扇门的部件表示不完整';
     const opened = this.opened.get(id);
     if (opened) {
       const box = sweepBounds(feet, feet);
@@ -504,7 +617,10 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
       )
         return '请离开门洞后关门';
       opened.close();
-      for (const leaf of leaves) this.opened.delete(leaf.id);
+      for (const leaf of leaves) {
+        this.opened.delete(leaf.id);
+        this.thresholds.delete(leaf.id);
+      }
     } else {
       const poses = leaves.map((leaf) => ({
         motion: doorTransform(leaf.door!, leaf.door!.openAngle),
@@ -523,12 +639,47 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
       });
     }
     this.lastDoorCheck = { id, open: !opened, leafCount: leaves.length };
+    if (!opened) this.recordPassage(id, leaves, feet);
     return opened ? '门已关闭' : '门已开启';
   }
+  private recordPassage(id: string, leaves: PreparedSource[], feet: Vector3) {
+    if (!this.lastDoorCheck) return;
+    const test = (from: Vector3, to: Vector3) => {
+      const previous = this.lastBlocker;
+      const hit = this.step(from, to);
+      this.lastBlocker = previous;
+      return hit;
+    };
+    const { threshold, ...initial } = inspectPassage(
+      id,
+      leaves.map((l) => l.door!),
+      feet,
+      test,
+    );
+    this.lastDoorCheck.passage = initial;
+    if (!threshold) return;
+    const key = leaves[0].id;
+    this.thresholds.set(key, threshold);
+    const { threshold: unused, ...verified } = inspectPassage(
+      id,
+      leaves.map((l) => l.door!),
+      feet,
+      test,
+    );
+    if (unused || verified.status !== 'collision-verified') {
+      this.thresholds.delete(key);
+      return;
+    }
+    this.lastDoorCheck.passage = verified;
+    this.lastDoorCheck.thresholdSources = threshold.supportIds;
+  }
+
   leave() {
     const closers = new Set([...this.opened.values()].map((leaf) => leaf.close));
     for (const close of closers) close();
     this.opened.clear();
+    this.thresholds.clear();
+    this.releasePreparedDoors();
     if (this.metrics.persisted || this.memoryRepair) this.clearScene();
   }
   dispose() {
@@ -543,6 +694,10 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
   private clearScene() {
     this.prepared = false;
     this.doors.clear();
+    this.doorCatalogs.clear();
+    this.doorAudit = [];
+    this.lastBlocker = undefined;
+    this.lastDoorCheck = undefined;
     this.trustedDoors.clear();
     this.sourcesById.clear();
     this.unavailable.clear();
@@ -562,6 +717,7 @@ function cachedPatrolSource(
     id: row.id,
     assetKey: row.assetKey,
     support: row.support,
+    sourceIdentity: row.sourceIdentity,
     surfaceOnly: row.surfaceOnly,
     groundFitting: row.groundFitting,
     estimatedSteelSections: row.estimatedSteelSections,

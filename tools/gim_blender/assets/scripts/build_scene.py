@@ -78,8 +78,8 @@ def site_center():
 MATS = {}
 
 
-def material(name, rgba, metallic=0.0, roughness=0.7, double_sided=True):
-    key = (name, tuple(rgba), metallic, roughness, double_sided)
+def material(name, rgba, metallic=0.0, roughness=0.7, double_sided=True, source_linear=False):
+    key = (name, tuple(rgba), metallic, roughness, double_sided, source_linear)
     if key in MATS:
         return MATS[key]
     m = bpy.data.materials.new(name)
@@ -87,7 +87,8 @@ def material(name, rgba, metallic=0.0, roughness=0.7, double_sided=True):
     nt = m.node_tree
     bsdf = nt.nodes.get('Principled BSDF')
     r, g, b, a = rgba
-    lin = (srgb_to_linear(r), srgb_to_linear(g), srgb_to_linear(b), 1.0)
+    rgb = tuple(c / 255 for c in (r, g, b)) if source_linear else tuple(srgb_to_linear(c) for c in (r, g, b))
+    lin = (*rgb, 1.0)
     bsdf.inputs['Base Color'].default_value = lin
     bsdf.inputs['Metallic'].default_value = float(metallic)
     bsdf.inputs['Roughness'].default_value = float(roughness)
@@ -382,7 +383,17 @@ class BoxAcc:
 # doors / gate / steps
 
 
+def source_door_material(color):
+    if not color or len(color) != 4:
+        return None
+    alpha = color[3] / 255
+    return material('Source_Door', (*color[:3], alpha), .0, 1.0, source_linear=True)
+
+
 def door_material(d):
+    source = source_door_material(d.get('sourceColor'))
+    if source is not None:
+        return source
     kind = d.get('material')
     if kind == 'wood':
         return wood_material()
@@ -424,8 +435,8 @@ def add_leaf(leaf, door, door_coll):
         pos = np.asarray(g['pos'], dtype=np.float32).reshape(-1, 3) - hinge
         nor = np.asarray(g['nor'], dtype=np.float32).reshape(-1, 3)
         idx = np.asarray(g['idx'], dtype=np.uint32).reshape(-1, 3)
-        color = leaf.get('color', [120,120,120,255]); alpha = color[3]/255 if color[3]>1 else color[3]
-        obj = create_mesh(leaf['name'],pos,nor,idx,material('Source_Door',(*color[:3],alpha),.2,.6),door_coll,
+        mat = source_door_material(leaf.get('color')) or door_material(door)
+        obj = create_mesh(leaf['name'],pos,nor,idx,mat,door_coll,
             {'kind':'swing','door_id':str(door['id']),'source_id':door.get('sourceId',''),'source_part':leaf.get('sourceGeometryId','')})
         obj.location = hinge.tolist()
         return
@@ -451,7 +462,7 @@ def add_leaf(leaf, door, door_coll):
         acc.add_oriented(origin, u, normal, w, width, thickness, height)
         obj_origin = [door['center'][0], door['center'][1], door['bottom']]
         extras = {'kind': 'rollup', 'door_id': str(door['id']), 'move_z': float(height * 0.92)}
-        mat = door_metal_material()
+        mat = door_material(door)
     else:
         width = max(0.4, float(leaf.get('width', door['width'])))
         height = max(0.4, float(leaf.get('height', door['height'])))
@@ -503,7 +514,7 @@ def add_gate_leaf(leaf, door_coll):
     arr = acc.arrays(origin=hinge.tolist())
     if arr is None:
         return
-    obj = create_mesh(leaf['name'], arr[0], arr[1], arr[2], steel_material(), door_coll, {
+    obj = create_mesh(leaf['name'], arr[0], arr[1], arr[2], source_door_material(leaf.get('sourceColor')) or steel_material(), door_coll, {
         'kind': 'gate',
         'door_id': 'GATE',
         'open_angle': float(leaf.get('angle', 0.0)),

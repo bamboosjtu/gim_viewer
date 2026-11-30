@@ -245,7 +245,11 @@ export class FirstPersonController {
         }
       }
       if ('reason' in result) {
-        this.commands.set('walking', result.reason, !!result.estimated);
+        this.commands.set(
+          'walking',
+          result.sourceName ? result.reason + ' · ' + result.sourceName : result.reason,
+          !!result.estimated,
+        );
         advance = false;
       } else {
         this.feet.copy(result.feet);

@@ -1,3 +1,7 @@
+import {
+  usableDoorDescriptor,
+  type DoorDescriptor,
+} from '../../../viewer/patrol/doorDescriptor.js';
 import { isUsableAffineMatrix } from '../../../gim/geometry/affineMatrix.js';
 import type { PatrolSource } from '../../../viewer/patrol/navigationQueryPort.js';
 import type { PatrolAsset } from '../../../shared/patrolSpatialAsset.js';
@@ -7,6 +11,7 @@ type CachedSource = Omit<PatrolSource, 'load' | 'bounds' | 'matrix'> & {
   matrix: number[];
 };
 export interface PatrolSceneManifest {
+  doorAudit?: Array<{ path: string; descriptor: DoorDescriptor }>;
   center?: Vec3;
   sources: CachedSource[];
   unknown: string[];
@@ -20,6 +25,10 @@ const strings = (v: unknown) => Array.isArray(v) && v.every((s) => typeof s === 
 export function usableManifest(v: PatrolSceneManifest | undefined): v is PatrolSceneManifest {
   return (
     !!v &&
+    Array.isArray(v.doorAudit) &&
+    v.doorAudit.every(
+      (d) => d && typeof d.path === 'string' && usableDoorDescriptor(d.descriptor),
+    ) &&
     (!v.center || vector(v.center, 3)) &&
     Array.isArray(v.sources) &&
     v.sources.every(

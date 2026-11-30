@@ -95,6 +95,9 @@ export class PatrolSession {
     return {
       mode: port.mode,
       door: nav.lastDoorCheck,
+      lastBlocker: nav.lastBlocker,
+      sourceSha256: this.state.currentSourceSha256,
+      doorAudit: nav.doorAudit,
       coverageMs,
       startKind: planned,
       feet: walker?.feet.toArray(),

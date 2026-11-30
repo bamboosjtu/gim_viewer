@@ -3,6 +3,9 @@ import type { IfcAPI } from 'web-ifc';
 import type { Vec3 } from '../../shared/viewerCommands.js';
 
 export interface DoorMotionDescriptor {
+  kind?: 'swing' | 'rollup';
+  travel?: number;
+  assembly?: string;
   sourceId: string;
   leafRepresentationId: string;
   hingePosition: Vec3;
@@ -152,6 +155,8 @@ export function readDoorMotion(
   }
 }
 export function doorTransform(d: DoorMotionDescriptor, angle: number) {
+  if (d.kind === 'rollup')
+    return new Matrix4().makeTranslation(0, 0, (d.travel ?? 0) * (angle / d.openAngle));
   const [x, y, z] = d.hingePosition;
   return new Matrix4()
     .makeTranslation(x, y, z)

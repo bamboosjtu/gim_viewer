@@ -2,6 +2,8 @@ import type { IfcCoordinateFrame, IfcObjectInput } from '@gim/gim-sdk/geometry';
 import type { IfcAPI } from 'web-ifc';
 
 export interface ObjectFinePart {
+  sourcePartIndex?: number;
+  sourceTriangles?: number[];
   geometryId?: number;
   vertices: Float32Array;
   indices: Uint32Array;

@@ -46,43 +46,71 @@ export function solvePatrolStep(
     }
   }
   if (!sourceId) return { reason: '无连续落脚面' };
+  if (!continuousSupport(intervals)) return { reason: '无连续落脚面' };
+  const onRoad = floor - roadFloor <= profile.stepUp;
+  const feet = to.clone().setZ(floor),
+    blocked = testBody(rows, box, from, feet, treads, onRoad);
+  if (!blocked) return { feet, sourceId };
+  // A premature lift can hit the underside of the next landing. Prefer the centre-supported route.
+  // Only retry a reached tread of the obstructing support, sweeping the full capsule again.
+  if (footprintFloor > floor && blocked.blockerId === footprintSource) {
+    const lifted = to.clone().setZ(footprintFloor);
+    if (!testBody(rows, box, from, lifted, treads, onRoad))
+      return { feet: lifted, sourceId: footprintSource };
+  }
+  return blocked;
+}
+
+function continuousSupport(intervals: [number, number][]) {
   intervals.sort((a, b) => a[0] - b[0]);
   let covered = 0;
   for (const [start, end] of intervals) {
     if (start > covered + 1e-8) break;
     covered = Math.max(covered, end);
   }
-  if (covered < 1 - 1e-8) return { reason: '无连续落脚面' };
-  const onRoad = floor - roadFloor <= profile.stepUp;
-  const testBody = (feet: Vector3) => {
-    for (const row of rows.values()) {
-      if (row.surfaceOnly || (onRoad && row.groundFitting)) continue;
-      const tread = treads.get(row.id);
-      let overhead = false;
-      let contactNormal: Vector3 | undefined;
-      if (
-        visitTriangles(row, box, (t, index) => {
-          if (tread?.faces.has(index) || !bodyHits(t, from, feet) || tread?.allowsContact(t))
-            return false;
-          contactNormal = t.getNormal(new Vector3());
-          overhead =
-            Math.min(t.a.z, t.b.z, t.c.z) >=
-            Math.max(from.z, feet.z) + profile.eyeHeight - profile.radius;
-          return true;
-        })
-      )
-        return { reason: overhead ? '头顶净空不足' : '前方受阻', blockerId: row.id, contactNormal };
+  return covered >= 1 - 1e-8;
+}
+
+function testBody(
+  rows: ReadonlyMap<string, PlacedAsset>,
+  box: Box3,
+  from: Vector3,
+  feet: Vector3,
+  treads: Map<string, TreadContacts>,
+  onRoad: boolean,
+) {
+  for (const row of rows.values()) {
+    if (row.surfaceOnly || (onRoad && row.groundFitting)) continue;
+    const tread = treads.get(row.id);
+    let overhead = false,
+      triangleIndex = -1;
+    let contactNormal: Vector3 | undefined;
+    if (
+      visitTriangles(row, box, (t, index) => {
+        if (tread?.faces.has(index) || !bodyHits(t, from, feet) || tread?.allowsContact(t))
+          return false;
+        triangleIndex = index;
+        contactNormal = t.getNormal(new Vector3());
+        overhead =
+          Math.min(t.a.z, t.b.z, t.c.z) >=
+          Math.max(from.z, feet.z) + profile.eyeHeight - profile.radius;
+        return true;
+      })
+    ) {
+      const part = row.asset.partRanges?.find(
+        (p) => p.first <= triangleIndex && triangleIndex < p.end,
+      );
+      return {
+        reason: overhead ? '头顶净空不足' : '前方受阻',
+        blockerId: row.id,
+        triangleIndex:
+          part?.triangles?.[triangleIndex - part.first] ??
+          (part ? triangleIndex - part.first : triangleIndex),
+        partIndex: part?.partIndex,
+        geometryId: part?.geometryId,
+        contactNormal,
+      };
     }
-    return undefined;
-  };
-  const feet = to.clone().setZ(floor),
-    blocked = testBody(feet);
-  if (!blocked) return { feet, sourceId };
-  // A premature lift can hit the underside of the next landing. Prefer the centre-supported route.
-  // Only retry a reached tread of the obstructing support, sweeping the full capsule again.
-  if (footprintFloor > floor && blocked.blockerId === footprintSource) {
-    const lifted = to.clone().setZ(footprintFloor);
-    if (!testBody(lifted)) return { feet: lifted, sourceId: footprintSource };
   }
-  return blocked;
+  return undefined;
 }

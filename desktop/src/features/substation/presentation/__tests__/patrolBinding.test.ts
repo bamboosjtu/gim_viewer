@@ -47,6 +47,7 @@ vi.mock('../../runtime/patrolNavigationRuntime.js', () => ({
   PatrolNavigationRuntime: class {
     metrics = { estimatedSectionOccurrences: 0, queryMs: [] };
     hasDoors = true;
+    activateDoors = async () => {};
     toggleDoor = f.toggle;
     leave = vi.fn();
     dispose = vi.fn();

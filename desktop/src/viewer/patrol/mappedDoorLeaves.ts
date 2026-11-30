@@ -81,10 +81,14 @@ function panel(shape: Shape) {
   return { shape, width, left: end(min), right: end(max) };
 }
 export function canInspectDoorPanels(type: string, label: string) {
+  if (/^(?:门洞|门框|柜门|箱门)|cabinet|door[ _]?(?:frame|opening)|门[柱杆]|矩形柱/i.test(label))
+    return false;
+  if (/^IFC(?:DOOR(?:STANDARDCASE)?|GATE)$/.test(type)) return true;
+  if (/防爆墙|百叶(?:墙|围护)|幕墙/.test(label))
+    return /^IFC(?:WALL(?:STANDARDCASE)?|CURTAINWALL|BUILDINGELEMENTPROXY)$/.test(type);
   return (
-    /^(IFCDOOR(?:STANDARDCASE)?|IFCBUILDINGELEMENTPROXY|IFCGATE)$/.test(type) &&
-    (/平开大门|swing gate/i.test(label) ||
-      (/^IFCDOOR/.test(type) && /嵌板木门|单扇|双扇|single.leaf|double.leaf/i.test(label)))
+    type === 'IFCBUILDINGELEMENTPROXY' &&
+    /建筑门定位|防火门|钢门|木门|金属门|卷帘门|平开门|平开大门|\b(?:door|swing gate)\b/i.test(label)
   );
 }
 /** Resolve only a separately identifiable panel of this product. The swing is a browsing approximation. */
@@ -95,8 +99,12 @@ export function mappedDoorLeaves(
 ): MappedDoorLeaf[] {
   const gate = /平开大门|swing gate/i.test(label);
   if (!canInspectDoorPanels(type, label)) return [];
-  const shapes = parts.map(partShape),
-    candidates = shapes.map(panel).filter((p) => p !== undefined);
+  const shapes = parts.map(partShape);
+  if (/卷帘|roll[ -]?(?:up|ing)|shutter/i.test(label)) return rollupLeaves(shapes, parts);
+  const candidates = shapes.map(panel).filter((p) => p !== undefined);
+  const composite = /防爆墙|百叶(?:墙|围护)|幕墙/.test(label);
+  if (composite) return framedLeaves(shapes, candidates, parts);
+
   // Rebated frames can have broad face plates. A door panel lies between the larger trim faces.
   const panels = gate
     ? candidates
@@ -107,7 +115,7 @@ export function mappedDoorLeaves(
           ),
       );
 
-  if (!panels.length || panels.length > 2 || (gate && panels.length !== 2)) return [];
+  if (!panels.length || panels.length > 2) return [];
   if (panels.length === 2) {
     const [a, b] = panels,
       along = a.right.clone().sub(a.left).normalize(),
@@ -119,6 +127,15 @@ export function mappedDoorLeaves(
     )
       return [];
   }
+  return hingedLeaves(panels, shapes, parts, gate);
+}
+
+function hingedLeaves(
+  panels: Panel[],
+  shapes: Shape[],
+  parts: readonly ObjectFinePart[],
+  gate: boolean,
+) {
   const result: MappedDoorLeaf[] = [];
   for (const p of panels) {
     const others = shapes.filter(
@@ -138,7 +155,10 @@ export function mappedDoorLeaves(
     );
     const peer = panels.find((q) => q !== p);
     const reference = peer?.shape.center ?? others[0]?.center;
-    if (!reference) return [];
+    if (!reference) {
+      const framed = framedLeaves(shapes, panels, parts);
+      return framed;
+    }
     const hinge =
         p.left.distanceToSquared(reference) > p.right.distanceToSquared(reference)
           ? p.left
@@ -161,11 +181,133 @@ export function mappedDoorLeaves(
         openAngle: Math.PI / 2,
         evidence: [
           'same-product-panel',
-          gate ? 'paired-swing-gate' : 'latch-opposite-edge',
+          gate && peer ? 'paired-swing-gate' : peer ? 'paired-swing-door' : 'latch-opposite-edge',
           'preview-swing',
         ],
       },
     });
   }
   return result;
+}
+
+type Panel = NonNullable<ReturnType<typeof panel>>;
+
+function framedLeaves(shapes: Shape[], panels: Panel[], parts: readonly ObjectFinePart[]) {
+  const leaves: MappedDoorLeaf[] = [];
+  const claimed = new Set<number>();
+  for (const frame of shapes) {
+    const axis = frame.size.x > frame.size.y ? 'x' : 'y';
+    const width = frame.size[axis];
+    if (
+      width < 0.6 ||
+      width > 4 ||
+      frame.size.z < 1.65 ||
+      frame.size.z > 4 ||
+      Math.min(frame.size.x, frame.size.y) > 0.65
+    )
+      continue;
+    const inside = panels.filter(
+      (p) =>
+        p.shape !== frame &&
+        !claimed.has(p.shape.index) &&
+        frame.box.clone().expandByScalar(0.003).containsBox(p.shape.box) &&
+        p.shape.size.z > frame.size.z * 0.78,
+    );
+    if (!inside.length || inside.length > 2) continue;
+    inside.sort((a, b) => a.shape.center[axis] - b.shape.center[axis]);
+    if (inside.reduce((n, p) => n + p.width, 0) < width * 0.76) continue;
+    // The frame must have a genuine hole. Test points across the panel face in the
+    // frame plane; a solid wall, even with an overlapping door-shaped part, stays static.
+    const face = (v: Vector3) => new Vector3(v[axis], v.z, 0);
+    const samples = inside.flatMap((p) =>
+      [0.25, 0.5, 0.75].map((f) => face(p.left.clone().lerp(p.right, f).setZ(p.shape.center.z))),
+    );
+    let covered = false;
+    for (let i = 0; i < frame.indices.length && !covered; i += 3) {
+      const t = new Triangle(
+        ...([0, 1, 2].map((k) => face(frame.vertices[frame.indices[i + k]])) as [
+          Vector3,
+          Vector3,
+          Vector3,
+        ]),
+      );
+      covered = t.getArea() > 1e-8 && samples.some((v) => t.containsPoint(v));
+    }
+    if (covered) continue;
+    for (const [i, p] of inside.entries()) {
+      const [lo, hi] = [p.left, p.right].sort((a, b) => a[axis] - b[axis]);
+      const hinge = i === 0 ? lo : hi,
+        tip = i === 0 ? hi : lo;
+      leaves.push({
+        parts: [p.shape.index],
+        bounds: [...p.shape.box.min.toArray(), ...p.shape.box.max.toArray()],
+        motion: {
+          sourceId: '',
+          kind: 'swing',
+          assembly: 'frame/' + frame.index,
+          leafRepresentationId: String(parts[p.shape.index].geometryId ?? p.shape.index),
+          hingePosition: hinge.toArray(),
+          closedTip: tip.toArray(),
+          hingeAxis: [0, 0, 1],
+          radius: p.width,
+          closedAngle: 0,
+          openAngle: Math.PI / 2,
+          evidence: ['same-product-hollow-frame', 'separate-panel', 'preview-swing'],
+        },
+      });
+      claimed.add(p.shape.index);
+    }
+  }
+  return leaves;
+}
+
+function rollupLeaves(shapes: Shape[], parts: readonly ObjectFinePart[]): MappedDoorLeaf[] {
+  const horizontal = shapes.filter(
+    (s) => Math.max(s.size.x, s.size.y) >= 0.6 && Math.min(s.size.x, s.size.y) <= 0.25,
+  );
+  const blade = horizontal.filter((s) => s.size.z >= 1.65 && panel(s));
+  let slats = blade.length === 1 ? blade : [];
+  if (!slats.length) {
+    const groups = new Map<string, Shape[]>();
+    for (const s of horizontal.filter((s) => s.size.z >= 0.025 && s.size.z < 0.3)) {
+      const key = [s.box.min.x, s.box.max.x, s.box.min.y, s.box.max.y]
+        .map((v) => Math.round(v * 100))
+        .join('/');
+      const group = groups.get(key) ?? [];
+      group.push(s);
+      groups.set(key, group);
+    }
+    const curtains = [...groups.values()].filter(
+      (g) =>
+        g.length >= 5 &&
+        g
+          .sort((a, b) => a.box.min.z - b.box.min.z)
+          .every((s, i) => !i || Math.abs(s.box.min.z - g[i - 1].box.max.z) < 0.015),
+    );
+    if (curtains.length === 1) slats = curtains[0];
+  }
+  if (!slats.length) return [];
+  const box = new Box3();
+  for (const s of slats) box.union(s.box);
+  const h = box.max.z - box.min.z;
+  if (h < 1.65 || h > 8) return [];
+  return [
+    {
+      parts: slats.map((s) => s.index),
+      bounds: [...box.min.toArray(), ...box.max.toArray()],
+      motion: {
+        sourceId: '',
+        leafRepresentationId: String(parts[slats[0].index].geometryId ?? slats[0].index),
+        kind: 'rollup',
+        travel: h,
+        hingePosition: box.min.toArray(),
+        hingeAxis: [0, 0, 1],
+        closedTip: box.max.toArray(),
+        radius: Math.max(box.max.x - box.min.x, box.max.y - box.min.y) / 2,
+        closedAngle: 0,
+        openAngle: 1,
+        evidence: ['declared-rollup', 'separate-curtain'],
+      },
+    },
+  ];
 }

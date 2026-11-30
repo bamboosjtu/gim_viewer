@@ -102,6 +102,9 @@ export class PatrolEntry {
         }
       });
       if (!eligible()) return;
+      port.set('preparing', '正在绑定门扇场景…');
+      await session.nav.activateDoors(signal);
+      if (!eligible()) return;
       port.compiling = false;
       port.unknownSourceCount = session.nav.unknownSourceCount;
       await this.findStart(started, signal, eligible);

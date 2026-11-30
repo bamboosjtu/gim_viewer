@@ -63,7 +63,8 @@ export function mountPatrolOverlay(
   const measure = button(actions, '两点测量', 'measure');
   const home = button(actions, '返回巡视入口', 'return');
   const cancel = button(actions, '取消操作', 'pause');
-  const exit = button(actions, '退出巡视', 'exit');
+  const exit = button(actions, '退出巡视', 'exit'),
+    audit = mountDoorAudit(actions, port);
   start.className = resume.className = 'patrol-primary';
   hud.append(walking, backdrop, panel);
   const preparation = mountPatrolPreparation(hud, port, tools);
@@ -104,15 +105,7 @@ export function mountPatrolOverlay(
     title.textContent =
       mode === 'paused' ? '巡视暂停' : mode === 'inspecting' && !port.measuring ? '检查对象' : '';
     title.hidden = !title.textContent;
-    status.textContent = isWalking
-      ? activeMessage
-      : port.message || (mode === 'paused' ? '继续从当前位置巡视' : '');
-    if ((isWalking || mode === 'paused') && port.estimated)
-      status.textContent = [status.textContent, '附近使用近似碰撞模型'].filter(Boolean).join(' · ');
-    if ((mode === 'paused' || mode === 'ready') && port.unknownSourceCount)
-      status.textContent = [status.textContent, `${port.unknownSourceCount} 个来源的碰撞范围未知`]
-        .filter(Boolean)
-        .join(' · ');
+    renderPatrolStatus(status, port, isWalking, mode, activeMessage);
     enter.setAttribute('aria-pressed', String(active));
     enter.setAttribute('aria-label', active ? '退出巡视' : '进入巡视');
     enter.dataset.tip = active ? '退出巡视，恢复自由浏览视角' : '进入第一人称巡视';
@@ -122,6 +115,7 @@ export function mountPatrolOverlay(
     home.textContent = port.gateHome ? '返回大门' : '返回巡视入口';
     resume.hidden = !acceptsNavigationAction(mode, 'resume');
     home.hidden = !acceptsNavigationAction(mode, 'return');
+    audit.hidden = mode !== 'paused';
     cancel.hidden = !['returning', 'pickingDevice'].includes(mode);
     exit.hidden = isWalking || !acceptsNavigationAction(mode, 'exit');
     enter.disabled = mode === 'exiting';
@@ -163,4 +157,52 @@ export function mountPatrolOverlay(
       hud.remove();
     },
   };
+}
+
+function mountDoorAudit(actions: HTMLElement, port: ViewerNavigationCommands) {
+  const audit = document.createElement('button');
+  audit.textContent = '导出门诊断';
+  actions.append(audit);
+  audit.onclick = () => {
+    const e = port.evidence?.();
+    if (!e) return;
+    const url = URL.createObjectURL(
+      new Blob(
+        [
+          JSON.stringify({
+            schemaVersion: 1,
+            sourceSha256: e.sourceSha256,
+            doors: e.doorAudit,
+            lastBlocker: e.lastBlocker,
+            door: e.door,
+          }),
+        ],
+        { type: 'application/json' },
+      ),
+    );
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'door-audit.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  return audit;
+}
+
+function renderPatrolStatus(
+  status: HTMLElement,
+  port: ViewerNavigationCommands,
+  isWalking: boolean,
+  mode: ViewerNavigationCommands['mode'],
+  activeMessage: string,
+) {
+  status.textContent = isWalking
+    ? activeMessage
+    : port.message || (mode === 'paused' ? '继续从当前位置巡视' : '');
+  if ((isWalking || mode === 'paused') && port.estimated)
+    status.textContent = [status.textContent, '附近使用近似碰撞模型'].filter(Boolean).join(' · ');
+  if ((mode === 'paused' || mode === 'ready') && port.unknownSourceCount)
+    status.textContent = [status.textContent, `${port.unknownSourceCount} 个来源的碰撞范围未知`]
+      .filter(Boolean)
+      .join(' · ');
 }

@@ -734,6 +734,7 @@ export class IfcRegionalRuntime {
   private async acquireFine(
     object: RegionalObject,
     owner: 'selection' | symbol,
+    prepared?: ObjectFineResult,
   ): Promise<THREE.Group | undefined> {
     const id = object.expressId;
     const existing = this.finePending.get(id);
@@ -748,15 +749,16 @@ export class IfcRegionalRuntime {
     let result: THREE.Group | undefined;
     const generation = (this.fineGeneration.get(object.expressId) ?? 0) + 1;
     this.fineGeneration.set(object.expressId, generation);
-    const meshRequest = owner === 'selection' ? undefined : new AbortController();
+    const meshRequest = owner === 'selection' || prepared ? undefined : new AbortController();
     if (meshRequest) this.patrolMeshRequests.set(id, meshRequest);
     const run = async (): Promise<void> => {
       const mesh = meshRequest
         ? await this.patrolSource('patrol-mesh', meshRequest.signal, object)
         : undefined;
-      result = await this.refineObject(object, generation, mesh);
+      result = await this.refineObject(object, generation, prepared ?? mesh);
     };
     const queued =
+      !prepared &&
       !meshRequest &&
       this.options.fineQueue?.enqueueUserIfcFine(
         `ifc:${this.modelId.toLowerCase()}:${object.expressId}`,
@@ -796,28 +798,8 @@ export class IfcRegionalRuntime {
     const existing = this.groups.get(object.expressId);
     if (existing?.userData.lod === 2) return existing;
     if (this.memoryPressure === 'critical') throw Error('当前内存压力过高，暂不能加载更多精细模型');
-    if (!patrolResult && !this.fineRuntime) {
-      this.fineRuntime = new IfcObjectFineRuntime({
-        sourcePath: this.sourcePath,
-        wasm: { ...this.options.ctx.ifcLoader.settings.wasm },
-        readBytes: this.options.readBytes,
-        webIfcSettings: undefined,
-        onTiming: (data) => {
-          if (data.stage === 'object')
-            this.diagnostics.regionMs = Number(data.geometryMs) || this.diagnostics.regionMs;
-        },
-      });
-    }
-    const identity: IfcObjectIdentity = {
-      key: `ifc:${this.modelId.toLowerCase()}:object:${object.expressId}`,
-      modelId: this.modelId,
-      sourcePath: this.sourcePath,
-      expressId: object.expressId,
-      globalId: object.globalId,
-      ifcType: object.ifcType,
-      name: object.name,
-      provider: 'ifc-object-fine',
-    };
+    if (!patrolResult) this.ensureFineRuntime();
+    const identity = this.fineIdentity(object);
     const result = patrolResult ?? (await this.fineRuntime!.load(identity));
     // Selection may have moved while the isolated IFC worker was evaluating.
     // Do not let a late result resurrect L2 after the user returned to the
@@ -833,6 +815,7 @@ export class IfcRegionalRuntime {
       2,
     );
     if (!group.children.length) return undefined;
+    group.userData.patrolPartition = patrolResult?.parts.length;
     group.userData.lod = 2;
     group.userData.approximate = false;
     setRenderVisibility(group, this.permits(object.expressId));
@@ -878,6 +861,60 @@ export class IfcRegionalRuntime {
     });
     return group;
   }
+  private ensureFineRuntime() {
+    if (!this.fineRuntime) {
+      this.fineRuntime = new IfcObjectFineRuntime({
+        sourcePath: this.sourcePath,
+        wasm: { ...this.options.ctx.ifcLoader.settings.wasm },
+        readBytes: this.options.readBytes,
+        webIfcSettings: undefined,
+        onTiming: (data) => {
+          if (data.stage === 'object')
+            this.diagnostics.regionMs = Number(data.geometryMs) || this.diagnostics.regionMs;
+        },
+      });
+    }
+  }
+  private fineIdentity(object: RegionalObject): IfcObjectIdentity {
+    return {
+      key: `ifc:${this.modelId.toLowerCase()}:object:${object.expressId}`,
+      modelId: this.modelId,
+      sourcePath: this.sourcePath,
+      expressId: object.expressId,
+      globalId: object.globalId,
+      ifcType: object.ifcType,
+      name: object.name,
+      provider: 'ifc-object-fine',
+    };
+  }
+  async preparePatrolDoor(mesh: ObjectFineResult, signal: AbortSignal): Promise<() => void> {
+    signal.throwIfAborted();
+    const object = this.index.objects.find(
+      (o) => o.expressId === mesh.expressId && o.globalId === mesh.globalId,
+    );
+    if (!object) throw Error('门来源身份与当前工程不匹配');
+    const owner = Symbol('prepared patrol door'),
+      release = () => this.releaseOwner(object.expressId, owner);
+    signal.addEventListener('abort', release, { once: true });
+    try {
+      const group = await this.acquireFine(object, owner, mesh);
+      signal.throwIfAborted();
+      if (!group || !this.current() || this.groups.get(object.expressId) !== group)
+        throw Error('门扇表示已变更');
+      if (
+        mesh.parts.some((p) => p.sourceTriangles) &&
+        group.userData.patrolPartition !== mesh.parts.length
+      )
+        throw Error('当前精细表示无法绑定门扇子网格');
+      return release;
+    } catch (e) {
+      release();
+      throw e;
+    } finally {
+      signal.removeEventListener('abort', release);
+    }
+  }
+
   /** An articulated source leaf owns an exact, unbatched representation while open. */
   async movePatrolDoor(
     id: number,

@@ -139,7 +139,7 @@ def convert(home, source):
                     'PYTHONDONTWRITEBYTECODE': '1', 'PYTHONIOENCODING': 'utf-8',
                     'GIM_BLENDER_BUILD': str(work/'build'), 'GIM_BLENDER_WEB': str(work/'web'),
                     'GIM_BLENDER_RENDERS': str(work/'renders'), 'GIM_BLENDER_GIM_LOD': '0',
-                    'GIM_BLENDER_SOURCE_NAME': rec['sourceName'], 'GIM_BLENDER_SKIP_RENDERS': '1',
+                    'GIM_BLENDER_SOURCE_NAME': rec['sourceName'], 'GIM_BLENDER_SOURCE_SHA': rec['id'], 'GIM_BLENDER_SKIP_RENDERS': '1',
                     'GIM_BLENDER_PROFILE': str(work/'build/profile.json'),
                     'BLENDER_USER_CONFIG': str(work/'blender/config'), 'BLENDER_USER_SCRIPTS': str(work/'blender/scripts'),
                     'BLENDER_USER_DATAFILES': str(work/'blender/datafiles'), 'BLENDER_USER_EXTENSIONS': str(work/'blender/extensions')})

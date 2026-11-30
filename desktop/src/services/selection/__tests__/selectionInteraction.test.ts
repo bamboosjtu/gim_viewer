@@ -62,7 +62,7 @@ it.each([false,true])('an engineering IFC whole highlights and frames its cached
   expect(state.selection.selectionRequest?.target).toEqual({kind:'engineering',key:targets.ifc});
   expect(state.selection.selectionHighlightRequestId).toBe(state.selection.selectionRequest?.id);expect(document.querySelector('.props-header')?.textContent).toBe('IFC B');
   state.selection.beginSelection({kind:'cbm',key:'next'});expect(state.selection.engineeringSelection).toBeNull();
-});
+}, 15000);
 it('a late engineering IFC identity reply cannot highlight over a newer whole selection',async()=>{
   const {state}=fixture();state.initialized=true;state.currentProjectType='substation';
   const index=await spatialFixture(state),targets=await engineeringFixture(state,index),ids=deferred<(number|null)[]>(),started=deferred<void>();

@@ -1,4 +1,6 @@
-import { canInspectDoorPanels, mappedDoorLeaves, type MappedDoorLeaf } from './mappedDoorLeaves.js';
+import { inspectDoorCandidate, type DoorDescriptor } from './doorDescriptor.js';
+import type { ObjectFineResult } from '../ifcObjectFineData.js';
+import { type MappedDoorLeaf } from './mappedDoorLeaves.js';
 import { readDoorMotion, type DoorMotionDescriptor } from './doorMotion.js';
 import { IFCPRODUCT, type IfcAPI } from 'web-ifc';
 import { Box3, Matrix4, Vector3 } from 'three';
@@ -14,6 +16,8 @@ export interface NavigationProduct {
   door?: DoorMotionDescriptor;
   leaves?: MappedDoorLeaf[];
   allPartsMovable?: boolean;
+  doorDescriptor?: DoorDescriptor;
+  preparedDoor?: ObjectFineResult;
 }
 export interface IfcNavigationCatalog {
   products: NavigationProduct[];
@@ -69,19 +73,7 @@ export function navigationCatalog(
           throw Error('来源身份或范围未知');
         const label = [line.Name?.value, line.ObjectType?.value].filter(Boolean).join(' ');
         const door = readDoorMotion(api, model, id, type, label, index.unitScale);
-        let leaves: MappedDoorLeaf[] | undefined,
-          allPartsMovable = false;
-        if (!door && canInspectDoorPanels(type, label)) {
-          try {
-            const result = read();
-            leaves = mappedDoorLeaves(type, label, result.parts);
-            allPartsMovable =
-              leaves.length > 0 &&
-              new Set(leaves.flatMap((l) => l.parts)).size === result.parts.length;
-          } catch {
-            /* The source still participates as static collision. */
-          }
-        }
+        const candidate = inspectDoorCandidate(type, label, id, globalId, read, door);
         products.push({
           expressId: id,
           globalId,
@@ -89,8 +81,10 @@ export function navigationCatalog(
           label,
           bounds: box,
           door,
-          leaves,
-          allPartsMovable,
+          leaves: candidate?.leaves,
+          allPartsMovable: candidate?.allPartsMovable,
+          doorDescriptor: candidate?.descriptor,
+          preparedDoor: candidate?.mesh,
         });
       } catch {
         unknown.push(String(id));

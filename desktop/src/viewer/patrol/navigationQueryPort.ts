@@ -21,6 +21,13 @@ export interface PatrolSource {
   bounds: Box3;
   matrix: Matrix4;
   support: boolean;
+  sourceIdentity?: {
+    path: string;
+    expressId?: number;
+    globalId?: string;
+    ifcType?: string;
+    name?: string;
+  };
   surfaceOnly?: boolean;
   groundFitting?: boolean;
   estimatedSteelSections?: number;
@@ -45,7 +52,16 @@ export interface PatrolPose {
 }
 export type StepResult =
   | { feet: Vector3; sourceId: string; estimated?: boolean }
-  | { reason: string; blockerId?: string; contactNormal?: Vector3; estimated?: boolean };
+  | {
+      reason: string;
+      blockerId?: string;
+      triangleIndex?: number;
+      partIndex?: number;
+      geometryId?: number;
+      sourceName?: string;
+      contactNormal?: Vector3;
+      estimated?: boolean;
+    };
 export interface NavigationQueryPort {
   step(from: Vector3, to: Vector3): StepResult;
 }

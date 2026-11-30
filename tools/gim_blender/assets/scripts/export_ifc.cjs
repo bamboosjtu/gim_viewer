@@ -374,7 +374,8 @@ async function main() {
   const chunks = [];
   const doors = [];
   const compositeDoors = [];
-  let gateBox = null;
+  let gateBox = null, gateSourceColor;
+  const gateSources=[];
   const nav = new NavGrid();
   const fileBBoxes = {};
   const interiorAreas = [];
@@ -465,7 +466,7 @@ async function main() {
           idx[t * 3 + 1] = rawIdx[t * 3 + 1];
           idx[t * 3 + 2] = rawIdx[t * 3 + 2];
         }
-        geoms.push({ pos, nor, idx, sourceGeometryId: String(placed.geometryExpressID)+'@'+createHash('sha256').update(JSON.stringify(Array.from(m))).digest('hex').slice(0,16) });
+        geoms.push({ pos, nor, idx, color:lineColor(placed), sourceGeometryId: String(placed.geometryExpressID)+'@'+createHash('sha256').update(JSON.stringify(Array.from(m))).digest('hex').slice(0,16) });
         if (minx < objBox[0]) objBox[0] = minx;
         if (miny < objBox[1]) objBox[1] = miny;
         if (minz < objBox[2]) objBox[2] = minz;
@@ -482,16 +483,16 @@ async function main() {
 
       const compositeBarrier = role === 'wall' && /防爆墙|百叶墙|百叶围护|幕墙/.test(String(name));
       if (compositeBarrier) {
-        const split = splitCompositeDoors(geoms, objBox, {id:fm.expressID,file,name:String(name),type:typeName,category,
+        const split = splitCompositeDoors(geoms, objBox, {id:fm.expressID,file,name:String(name),type:typeName,category,globalId:String(line?.GlobalId?.value??""),
           sourceId:`${file}#${fm.expressID}`,siteCenter:[(NAV.x0+NAV.x1)/2,(NAV.y0+NAV.y1)/2],
-          color:lineColor(fm.geometries.get(0), DEFAULT_COLOR)});
+          color:geoms[0].color});
         geoms = split.geoms;
         compositeDoors.push(...split.doors);
       }
 
       if (isDoor) {
-        const rec = doorMap.get(fm.expressID) || { id: fm.expressID, sourceExpressId:fm.expressID,
-          sourceFile:file, sourceId:`${file}#${fm.expressID}`, sourceType:typeName, roleEvidence:adapted.evidence, name, category, bbox: [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity] };
+        const rec = doorMap.get(fm.expressID) || { id: fm.expressID, sourceExpressId:fm.expressID, globalId:String(line?.GlobalId?.value??""),
+          sourceFile:file, sourceId:`${file}#${fm.expressID}`, sourceType:typeName, roleEvidence:adapted.evidence, name, category, color:[...geoms].sort((a,b)=>b.idx.length-a.idx.length)[0].color, bbox: [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity] };
         for (let k = 0; k < 3; k++) {
           rec.bbox[k] = Math.min(rec.bbox[k], objBox[k]);
           rec.bbox[k + 3] = Math.max(rec.bbox[k + 3], objBox[k + 3]);
@@ -500,6 +501,8 @@ async function main() {
         return;
       }
       if (isGate) {
+        gateSources.push({sourceFile:file,id:fm.expressID,globalId:String(line?.GlobalId?.value??''),parts:geoms.map(g=>g.sourceGeometryId),sourceColor:geoms[0].color});
+        gateSourceColor??=geoms[0].color;
         if (!gateBox) gateBox = objBox.slice();
         else for (let k = 0; k < 3; k++) {
           gateBox[k] = Math.min(gateBox[k], objBox[k]);
@@ -688,7 +691,7 @@ async function main() {
     }
     doorOut.push({
       id: rec.id,
-      sourceExpressId:rec.sourceExpressId, sourceFile:rec.sourceFile, sourceId:rec.sourceId, sourceType:rec.sourceType, roleEvidence:rec.roleEvidence,
+      sourceExpressId:rec.sourceExpressId, globalId:rec.globalId, sourceFile:rec.sourceFile, sourceId:rec.sourceId, sourceType:rec.sourceType, roleEvidence:rec.roleEvidence,
       name,
       category: rec.category,
       kind: isRollup ? 'rollup' : 'swing',
@@ -699,6 +702,7 @@ async function main() {
       bottom: b[2],
       top: b[5],
       material: isRollup ? 'metal' : isWood ? 'wood' : 'paint',
+      sourceColor: rec.color,
       leaves,
     });
   }
@@ -729,7 +733,7 @@ async function main() {
     const hinge=gateAxis==='x'?[b[0]+.35,side<0?b[1]+.25:b[4]-.25,b[2]]:[side<0?b[0]+.25:b[3]-.25,b[1]+.35,b[2]];
     const closed=gateAxis==='x'?[0,-side]:[-side,0];
     const inward=gateAxis==='x'?[Math.sign((NAV.x0+NAV.x1)/2-center[0])||1,0]:[0,Math.sign((NAV.y0+NAV.y1)/2-center[1])||1];
-    return {name:i?'GATE_R':'GATE_L',hinge,width:((gateAxis==='x'?b[4]-b[1]:b[3]-b[0])/2)-.25,
+    return {name:i?'GATE_R':'GATE_L',hinge,sourceColor:gateSources[i]?.sourceColor??gateSourceColor,width:((gateAxis==='x'?b[4]-b[1]:b[3]-b[0])/2)-.25,
       height:b[5]-b[2],thickness:.08,closedDir:closed,angle:Math.atan2(closed[0]*inward[1]-closed[1]*inward[0],closed[0]*inward[0]+closed[1]*inward[1]),side};
   }) : [];
   const gateOut = {
@@ -776,6 +780,10 @@ async function main() {
     obstacles: nav.encodeObstacles(),
     floor: nav.encodeFloor(),
   }));
+  const auditedDoors=doorOut.map(({leaves,...door})=>({...door,representation:door.sourceGeometryDoor?'source-parts':'preview',
+    leaves:leaves.map(({geometry,...leaf})=>leaf)}));
+  fs.writeFileSync(path.join(BUILD,'door-audit.json'),JSON.stringify({schemaVersion:1,
+    sourceSha256:process.env.GIM_BLENDER_SOURCE_SHA??null,doors:auditedDoors,gateSources},null,2));
   console.log('chunks', chunks.length, 'tris', meta.counts.triangles, 'doors', doorOut.length);
   console.log('nav cells', NAV.w * NAV.h);
 }

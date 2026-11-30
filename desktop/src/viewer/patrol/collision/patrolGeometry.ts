@@ -20,8 +20,15 @@ export function buildPatrolAsset(parts: PatrolPart[]): PatrolAsset {
   const centers = new Float64Array(count),
     nodes: Branch[] = [];
   const point = v();
+  const partRanges: NonNullable<PatrolAsset['partRanges']> = [];
   let offset = 0;
   for (const part of parts) {
+    if (part.sourcePart)
+      partRanges.push({
+        first: offset / 9,
+        end: (offset / 3 + part.indices.length) / 3,
+        ...part.sourcePart,
+      });
     const matrix = new Matrix4().fromArray(part.matrix);
     const mirror = matrix.determinant() < 0;
     for (let i = 0; i < part.indices.length; i++) {
@@ -57,7 +64,7 @@ export function buildPatrolAsset(parts: PatrolPart[]): PatrolAsset {
   }
   split(0, order.length);
   const previewShapes = [...new Set(parts.flatMap((p) => p.previewShapes ?? []))];
-  return { vertices, order, nodes, ...(previewShapes.length ? { previewShapes } : {}) };
+  return { partRanges, vertices, order, nodes, ...(previewShapes.length ? { previewShapes } : {}) };
 }
 
 export interface PlacedAsset {

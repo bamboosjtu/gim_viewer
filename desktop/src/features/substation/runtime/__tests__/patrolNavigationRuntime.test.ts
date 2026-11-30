@@ -532,3 +532,19 @@ it('walks through the side of a road junction and stops at an independent wall',
     expect(rt.step(p(3.7,2),p(3.9,2))).toMatchObject({blockerId:'fixed-wall'});
   }finally{rt.dispose();}
 });
+
+it('gives the collision worker its own indices when the visual door reuses prepared IFC geometry', async()=>{
+ const {appendPatrolProduct}=await import('../patrolIfcSources.js');
+ const indices=new Uint32Array([0,1,2]);
+ const mesh={expressId:10,globalId:'prepared',ifcType:'IFCDOOR',parts:[{geometryId:1,indices,
+  vertices:new Float32Array([0,0,0,0,1,0,1,0,0,0,1,0,0,1,0,0,1,0]),matrix:new Matrix4().toArray(),color:[.1,.2,.3,1]}],coordinationMatrix:new Matrix4().toArray(),geometryMs:0,wasmHeapBytes:0};
+ const rows:PatrolSource[]=[];
+ const path='entrance.ifc',box=new Box3(new Vector3(),new Vector3(1,1,1));
+ const reopen=vi.fn();
+ appendPatrolProduct(rows,{patrolSource:reopen},path,path+'#10',
+   {expressId:10,globalId:'prepared',type:'IFCDOOR',label:'门扇',bounds:[0,0,0,1,1,1],preparedDoor:mesh},box,new Matrix4());
+ const payload=await rows[0].load(new AbortController().signal);
+ structuredClone(payload,{transfer:[payload[0].indices.buffer as ArrayBuffer]});
+ expect([...indices]).toEqual([0,1,2]);
+ expect(reopen).not.toHaveBeenCalled();
+});
