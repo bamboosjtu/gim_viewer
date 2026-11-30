@@ -78,11 +78,20 @@ export function inspectDoorCandidate(
     // the visual group and the patrol descriptor use the same colour.
     if (!explicit && /^IFCDOOR/.test(type)) {
       const leaf = doorPaintColor(label);
+      // Authored panel colours are source facts and stay verbatim (the source-panel
+      // regression covers this). Only the neutral/white door material is replaced.
+      const authored = (color: number[]) =>
+        color[3] > 0.5 && color.slice(0, 3).some((channel) => channel < 0.9);
       mesh = {
         ...mesh,
         parts: mesh.parts.map((part, i) => ({
           ...part,
-          color: used.has(i) ? [...leaf] : [...DOOR_PAINT],
+          color:
+            used.has(i) && authored(part.color)
+              ? [...part.color]
+              : used.has(i)
+                ? [...leaf]
+                : [...DOOR_PAINT],
         })),
       };
     }
