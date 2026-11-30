@@ -1,9 +1,4 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { resolve, relative, isAbsolute, basename } from 'node:path';
-import { createHash } from 'node:crypto';
-import { artifactFile } from './batch-input.mjs';
-const hash = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
 export function systemCapabilities() {
   if (process.platform !== 'win32')
     return { availability: 'unsupported', reason: 'windows-required' };
@@ -149,38 +144,4 @@ export class SystemCapture {
   async stop() {
     return { ...this.result, endedAtMs: performance.now() };
   }
-}
-export async function exportSystemTables(root, out, etl, config) {
-  const capability = systemCapabilities(),
-    exporter = config.exporter ?? capability.wpaExporter;
-  if (!exporter || !config.wpaProfile)
-    return { availability: 'unavailable', reason: 'wpa-exporter-or-frozen-profile-missing' };
-  if (basename(exporter).toLowerCase() !== 'wpaexporter.exe') throw Error('invalid-wpa-exporter');
-  const profile = resolve(config.wpaProfile);
-  artifactFile(root, profile);
-  if (hash(profile) !== config.profileSha256) throw Error('wpa-profile-changed');
-  if (!existsSync(etl) || statSync(etl).size > 512 * 1024 * 1024)
-    throw Error('etl-missing-or-over-budget');
-  const result = spawnSync(exporter, ['-i', etl, '-profile', profile, '-outputfolder', out], {
-    windowsHide: true,
-    timeout: 30000,
-    env: { ...process.env, TEMP: out, TMP: out, TMPDIR: out, _NT_SYMBOL_PATH: out },
-    encoding: 'utf8',
-    maxBuffer: 1024 * 1024,
-  });
-  if (result.status !== 0) return { availability: 'unavailable', reason: 'wpa-export-failed' };
-  return {
-    availability: 'available',
-    tables: (config.tables ?? []).map((table) => {
-      const file = resolve(out, table.file);
-      if (relative(out, file).startsWith('..') || isAbsolute(relative(out, file)))
-        throw Error('wpa-table-outside-output');
-      artifactFile(root, file);
-      if (statSync(file).size > 128 * 1024 * 1024) throw Error('wpa-table-over-budget');
-      return {
-        name: table.name,
-        ...summarizeSystemRows(parseCsv(readFileSync(file)), table, config.ownedProcesses ?? []),
-      };
-    }),
-  };
 }
