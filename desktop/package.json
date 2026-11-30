@@ -18,10 +18,10 @@
     "prebuild": "node ../contracts/generate-native.mjs --check && node scripts/check-desktop-version.mjs && node scripts/copy-web-ifc-wasm.mjs",
     "build": "node ../scripts/with-workspace-temp.mjs node_modules/typescript/bin/tsc && node ../scripts/with-workspace-temp.mjs node_modules/vite/bin/vite.js build",
     "preview": "vite preview",
-    "pretauri:dev": "node scripts/check-desktop-version.mjs && node scripts/copy-web-ifc-wasm.mjs",
+    "pretauri:dev": "node scripts/check-desktop-version.mjs && node scripts/copy-web-ifc-wasm.mjs && npm run validation:prepare",
     "tauri:dev": "node scripts/tauri-wrapper.mjs dev",
     "webview2:prepare": "node scripts/prepare-webview2-fixed-runtime.mjs",
-    "pretauri:build": "node ../contracts/generate-native.mjs --check && node scripts/check-desktop-version.mjs && node scripts/copy-web-ifc-wasm.mjs && node scripts/prepare-webview2-fixed-runtime.mjs",
+    "pretauri:build": "node ../contracts/generate-native.mjs --check && node scripts/check-desktop-version.mjs && node scripts/copy-web-ifc-wasm.mjs && node scripts/prepare-webview2-fixed-runtime.mjs && npm run validation:prepare -- --release",
     "tauri:build": "node scripts/tauri-wrapper.mjs build",
     "posttauri:build": "node scripts/package-portable.mjs",
     "test": "node ../scripts/with-workspace-temp.mjs node_modules/vitest/vitest.mjs run",
@@ -50,7 +50,8 @@
     "test:format-config": "node ../scripts/with-workspace-temp.mjs --test scripts/format-architecture.test.mjs",
     "sdk:build": "npm --prefix ../packages/gim-sdk run build",
     "pretest:sdk": "npm run sdk:build",
-    "test:sdk": "node ../scripts/with-workspace-temp.mjs ../packages/gim-sdk/test-consumer.mjs"
+    "test:sdk": "node ../scripts/with-workspace-temp.mjs ../packages/gim-sdk/test-consumer.mjs",
+    "validation:prepare": "node scripts/prepare-validation-cli.mjs"
   },
   "author": "bamboosjtu",
   "license": "MIT",

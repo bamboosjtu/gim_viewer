@@ -12,6 +12,8 @@ node dist/command.js line.gim --model generic --scope line-basic --entity-type l
 
 构建产物包含当前操作系统的 Rust 归档读取器。设置 `VALIDATE_RELEASE=1` 可构建优化版读取器。`npm pack` 将 dist 打入本地 npm 包，安装后命令名为 `validateCLI`。JSON 报告可放在工程旁，文件名采用 `<工程文件主名>-validation.json`。
 
+`--expected-sha256` 可绑定待校验的源文件身份；身份不符时返回退出码 2 并保留原报告。
+
 内置范围为 `substation-basic` 和 `line-basic`，也能传入 v1 项目配置 JSON。可重复指定 `--entity-type` 或 `--dimension`。`local-full` 保留工程路径、原始值和证据地址。报告走标准输出或指定文件，运行诊断走标准错误。
 
 | 退出码 | 含义 |
@@ -30,7 +32,7 @@ node dist/command.js line.gim --model generic --scope line-basic --entity-type l
 | `src/adapters/` | 将变电、线路和 IFC 的原始字段、引用、几何与局部覆盖组装为校验快照。离线 IFC 几何求值使用构建时随包复制的本地 WASM。 |
 | `src/report.js`、`src/output.js` | 从同一次判定生成 local-full JSON 或 CSV，处理退出码和文件发布。 |
 
-规则执行与规则目录归 Validate Core。桌面打开「校验报警」后通过 JSON 导入结果。[Validate Core](../validate-core/README.md) · [报告 Schema](../../contracts/validation-report-v1.schema.json) · [桌面面板](../../docs/desktop/ui.md#校验报警)
+规则执行与规则目录归 Validate Core。桌面工具栏可启动随包 CLI，在报告对话框中自动展示结果。[Validate Core](../validate-core/README.md) · [报告 Schema](../../contracts/validation-report-v1.schema.json) · [桌面面板](../../docs/desktop/ui.md#校验报告)
 
 ## 识别与取证
 

@@ -367,6 +367,8 @@ jobs:
           try {
             $prefix = [IO.Path]::GetFileNameWithoutExtension($zip.Name)
             foreach ($entry in @('GIM-Reader.exe', 'portable-manifest.json', '使用说明.txt',
+                'validation-cli/node.exe', 'validation-cli/command.js', 'validation-cli/gim-archive-reader.exe',
+                'validation-cli/ifc/web-ifc-api-node.cjs', 'validation-cli/ifc/web-ifc-node.wasm',
                 'webview2-fixed-runtime/msedgewebview2.exe', 'webview2-fixed-runtime/msedge.dll',
                 'webview2-fixed-runtime/icudtl.dat', 'webview2-fixed-runtime/resources.pak')) {
               $archived = $archive.GetEntry("$prefix/$entry")

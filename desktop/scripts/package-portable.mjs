@@ -120,6 +120,19 @@ async function main() {
     );
   }
 
+  const validationRuntime = join(projectRoot, 'src-tauri', 'validation-cli');
+  for (const asset of [
+    'node.exe',
+    'command.js',
+    'package.json',
+    'gim-archive-reader.exe',
+    'ifc/web-ifc-api-node.cjs',
+    'ifc/web-ifc-node.wasm',
+    'NODE-LICENSE.txt',
+  ]) {
+    if (!existsSync(join(validationRuntime, asset)))
+      throw Error('缺少离线校验资源 ' + asset + '，请先执行 npm run validation:prepare');
+  }
   assertInsideWorkspace(outputDir);
   assertInsideWorkspace(outputZip);
   rmSync(outputDir, { recursive: true, force: true });
@@ -128,6 +141,9 @@ async function main() {
   mkdirSync(outputDir, { recursive: true });
   cpSync(sourceExe, join(outputDir, 'GIM-Reader.exe'));
   cpSync(join(projectRoot, '..', 'LICENSE'), join(outputDir, 'LICENSE'));
+  cpSync(validationRuntime, join(outputDir, 'validation-cli'), {
+    recursive: true,
+  });
   cpSync(sourceRuntime, join(outputDir, 'webview2-fixed-runtime'), { recursive: true });
   prepareFixedRuntimeSecurity(projectRoot, join(outputDir, 'webview2-fixed-runtime'));
 

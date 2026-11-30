@@ -10,6 +10,7 @@ use syn::{
 const DESKTOP: &[(&str, &str)] = &[
     ("lib.rs", include_str!("lib.rs")),
     ("validation_report.rs", include_str!("validation_report.rs")),
+    ("validation_run.rs", include_str!("validation_run.rs")),
     ("benchmark.rs", include_str!("benchmark.rs")),
     ("tree_export.rs", include_str!("tree_export.rs")),
     (

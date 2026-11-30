@@ -11,6 +11,12 @@ foreach ($name in 'TEMP','TMP','TMPDIR','LOCALAPPDATA','APPDATA','WEBVIEW2_USER_
     $null = New-Item -ItemType Directory -Path $path
     [Environment]::SetEnvironmentVariable($name,$path,'Process')
 }
+$validator = Join-Path $package 'validation-cli'
+foreach ($asset in 'node.exe','command.js','gim-archive-reader.exe','ifc/web-ifc-api-node.cjs','ifc/web-ifc-node.wasm') {
+    if (-not (Test-Path -LiteralPath (Join-Path $validator $asset) -PathType Leaf)) { throw "Missing validator asset: $asset" }
+}
+& (Join-Path $validator 'node.exe') (Join-Path $validator 'command.js') --version
+if ($LASTEXITCODE -ne 0) { throw 'Packaged validator did not start' }
 $exe = Join-Path $package $manifest.executable
 $child = Start-Process -FilePath $exe -WorkingDirectory $package -WindowStyle Hidden -PassThru
 try {

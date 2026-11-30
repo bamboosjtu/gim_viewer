@@ -64,3 +64,4 @@ app/src-tauri/gen/android/.tauri/
 crates/**/android/build/
 crates/**/target/
 app/test-results/
+/desktop/src-tauri/validation-cli/

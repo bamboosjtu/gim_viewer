@@ -9,4 +9,4 @@
 | `src/evidence.js`、`src/checks.js` | 按目标与载体取原始记录。缺项判定需要对应范围的完整性，几何断言使用规则指定的证据。 |
 | `src/evaluate.js`、`src/identity.js` | 执行断言、关联诊断、生成稳定结果 ID，分别统计运行完成状态和工程质量。 |
 
-在开发环境准备 Node 22 和 Python 3。在本目录执行 `npm ci` 和 `npm test` 可检查规则发布、目标身份、证据及判定。归档读取、命令参数、JSON／CSV 写出由 CLI 负责。桌面报告面板消费共享 JSON 契约。[Validate CLI](../validate-cli/README.md) · [桌面报告面板](../../docs/desktop/ui.md#校验报警)
+在开发环境准备 Node 22 和 Python 3。在本目录执行 `npm ci` 和 `npm test` 可检查规则发布、目标身份、证据及判定。归档读取、命令参数、JSON／CSV 写出由 CLI 负责。桌面报告面板消费共享 JSON 契约。[Validate CLI](../validate-cli/README.md) · [桌面报告面板](../../docs/desktop/ui.md#校验报告)

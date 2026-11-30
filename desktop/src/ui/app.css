@@ -708,15 +708,80 @@
 @media (prefers-reduced-motion:no-preference){.patrol-prep-title i{animation:patrol-spin 1.2s linear infinite}}
 @keyframes patrol-spin{to{transform:rotate(360deg)}}
 
-#validation-report-panel {position:fixed;right:12px;top:56px;bottom:16px;z-index:550;width:min(540px,calc(100vw - 24px));display:flex;flex-direction:column;gap:8px;padding:14px;background:var(--panel-bg,#fff);color:var(--text,#263442);border:1px solid #b6c3cb;border-radius:8px;box-shadow:0 4px 26px #17273733;font-size:13px;overflow:hidden}
-#validation-report-panel header,#validation-report-panel footer,#validation-report-panel nav,.validation-filters {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-#validation-report-panel h2 {margin:0 auto 0 0;font-size:18px}
-#validation-report-panel p {margin:3px 0;overflow-wrap:anywhere}
-#validation-report-panel button,#validation-report-panel select {max-width:100%;cursor:pointer}
-.validation-filters label {flex:1;min-width:60px;display:grid;gap:4px}
-.validation-results {overflow:auto;flex:1}
-.validation-results details {padding:6px 2px;border-bottom:1px solid #a1afb644}
-.validation-results summary {cursor:pointer;overflow-wrap:anywhere}
+
+/* Three-dimensional projects use the model ribbon; the project bar also serves line and patrol views. */
+#app:has(#viewport.has-3d-tools:not([data-patrol-active]):not([data-patrol-preparing]) #selection-toolbar [data-group="validation"]) #btn-validate-project {display:none}
+.viewer-tool-tabs:has([data-group="validation"]) {grid-template-columns:3fr 4fr 3fr 1.2fr 2fr minmax(45px,1fr)}
+.viewer-tool-tabs:has([data-group="validation"]):has([data-icon="patrol"]:not([hidden])) {grid-template-columns:3fr 4fr 3fr 1.2fr 3fr minmax(45px,1fr)}
+.viewer-ribbon-group[data-group="validation"] .viewer-group-heading {cursor:default}
+.viewer-ribbon-group[data-group="validation"] .viewer-group-heading::after {display:none}
+.validation-launch {display:inline-flex;gap:6px;align-items:center}
+.validation-launch svg {width:17px;height:17px}
+#validation-report-panel {box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(1050px,calc(100vw - 48px));height:min(780px,calc(100dvh - 64px));max-width:none;max-height:none;padding:0;border:1px solid var(--border);border-radius:12px;color:var(--text-1);background:var(--surface-1);box-shadow:0 18px 75px #18294040;font:inherit;font-size:13px;overflow:hidden}
+#validation-report-panel[open] {display:flex;flex-direction:column}
+#validation-report-panel::backdrop {background:rgb(23 40 60 / 36%)}
+#validation-report-panel header {display:flex;align-items:center;gap:12px;padding:20px 24px;border-bottom:1px solid var(--border)}
+#validation-report-panel header>div:first-child {margin-right:auto;min-width:0}
+#validation-report-panel h2 {margin:0;font-size:21px;letter-spacing:.02em}
+.validation-project,.validation-info {color:var(--text-2);overflow-wrap:anywhere}
+.validation-project {margin:4px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#validation-report-panel button,#validation-report-panel select {font:inherit;color:inherit;border:1px solid var(--border);border-radius:5px;background:var(--surface-1);padding:5px 10px;cursor:pointer}
+#validation-report-panel button:not(:disabled):hover {border-color:var(--primary);color:var(--primary)}
+#validation-report-panel :is(button,select):focus-visible {outline:2px solid var(--primary);outline-offset:2px}
+#validation-report-panel :disabled {opacity:.5;cursor:default}
+#validation-report-panel .validation-primary {color:white;background:var(--primary);border-color:var(--primary);font-weight:600}
+#validation-report-panel .validation-primary:hover:not(:disabled) {color:white;background:#1d4ed8}
+#validation-report-panel .validation-close {border:0;font-size:22px;line-height:1}
+.validation-match {color:var(--warning);font-weight:600;white-space:nowrap}
+.validation-match[data-matched="true"] {color:var(--success)}
+.validation-config,.validation-filters {display:flex;align-items:end;gap:12px;flex-wrap:wrap;padding:12px 24px}
+.validation-config {background:var(--surface-2);border-bottom:1px solid var(--border)}
+.validation-config label,.validation-filters label {display:grid;gap:4px;color:var(--text-2);font-size:12px}
+.validation-config select,.validation-filters select {height:32px;max-width:100%;min-width:0}
+.validation-config .validation-primary {margin-left:auto;min-width:94px;height:32px}
+.validation-notice {margin:8px 24px 0;color:var(--text-2);overflow-wrap:anywhere;max-height:64px;overflow:auto}
+.validation-notice:empty,.validation-metrics:empty,.validation-info:empty,#validation-report-panel nav:empty,.validation-filters:empty,#validation-report-panel footer:empty {display:none}
+.validation-metrics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 24px 0}
+#validation-report-panel .validation-metrics button {display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-left:3px solid var(--tone);text-align:left}
+.validation-metrics strong {font-size:22px;font-variant-numeric:tabular-nums}
+#validation-report-panel [data-status="FAIL"] {--tone:#ba3443;--wash:#fff0f1}
+#validation-report-panel [data-status="NEEDS_REVIEW"] {--tone:#9e5b10;--wash:#fff5e0}
+#validation-report-panel [data-status="PASS"] {--tone:#217251;--wash:#eaf7ef}
+#validation-report-panel [data-status="NOT_APPLICABLE"] {--tone:#606f80;--wash:#edf1f6}
+.validation-info {margin:8px 24px;font-size:12px;max-height:135px;overflow:auto}
+.validation-info summary {cursor:pointer;padding:4px 0}
+.validation-info dl {display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;margin:4px 0 8px}
+.validation-detail {display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 18px;margin:0 0 8px;padding:10px 14px;background:var(--surface-2);border-radius:6px}
+.validation-detail dt {color:var(--text-2)}.validation-detail dd{margin:0;overflow-wrap:anywhere}
+#validation-report-title:focus {outline:none}
+.validation-info dd {margin:0;color:var(--text-1);overflow-wrap:anywhere}
+#validation-report-panel .validation-metrics button[aria-pressed="true"] {background:var(--wash);outline:1px solid var(--tone)}
+#validation-report-panel[data-running="true"] .validation-notice {color:var(--primary)}
+.validation-match:not(:empty) {padding:3px 8px;border-radius:12px;background:var(--surface-3)}
+.validation-match[data-matched="true"]:not(:empty){background:#e9f6ee}
+#validation-report-panel[data-running="true"] .validation-empty::before {content:"";display:block;width:24px;height:24px;margin:0 auto 12px;border:2px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:validation-spin .9s linear infinite}
+@keyframes validation-spin {to {transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#validation-report-panel[data-running="true"] .validation-empty::before {animation:none}}
+#validation-report-panel nav {display:flex;gap:16px;padding:0 24px;border-bottom:1px solid var(--border)}
+#validation-report-panel nav button {border:0;border-bottom:2px solid transparent;border-radius:0;padding:9px 3px}
+#validation-report-panel nav button[aria-pressed="true"] {border-color:var(--primary);color:var(--primary);font-weight:600}
+.validation-filters label {flex:1;min-width:90px}.validation-filters label:nth-child(2){flex:2}
+.validation-results {flex:1;min-height:0;overflow:auto;padding:0 24px 12px}
+.validation-results details {border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+.validation-results summary {display:flex;align-items:center;gap:12px;padding:10px 0;cursor:pointer}
+.validation-results summary::after {content:'⌄';color:var(--text-2)}
+.validation-results details[open]>summary::after {transform:rotate(180deg)}
+.validation-results summary strong {flex:1;min-width:0}.validation-target {max-width:32%}.validation-target,.validation-dimension{color:var(--text-2)}
+.validation-status {flex:none;min-width:52px;padding:2px 7px;border-radius:4px;text-align:center;font-size:12px;color:var(--tone,var(--text-2));background:var(--wash,var(--surface-3))}
+.validation-results details p {margin:5px 0}.validation-results details button{margin:4px 6px 7px 0;text-align:left;max-width:100%;overflow-wrap:anywhere}
+.validation-empty {display:grid;align-content:center;justify-items:center;height:100%;color:var(--text-2)}
+.validation-empty strong {font-size:18px;color:var(--text-1)}.validation-empty p{margin:8px}
+#validation-report-panel footer {display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:10px 24px;border-top:1px solid var(--border);font-variant-numeric:tabular-nums}
+@media(max-width:720px),(max-height:560px) {
+ #validation-report-panel {width:calc(100vw - 16px);height:calc(100dvh - 16px);overflow:auto}
+ .validation-config,.validation-filters,#validation-report-panel header {padding:10px 14px;gap:8px}
+ .validation-results {min-height:120px;padding:0 14px}.validation-metrics {margin:8px 14px;gap:4px}
+}
 
 .search-box-wrap {
   position:relative;

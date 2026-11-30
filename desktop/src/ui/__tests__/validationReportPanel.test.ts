@@ -6,7 +6,13 @@ import { decodeValidationReport } from '../../infrastructure/workers/validationR
 it('filters all four dimensions, shows independent diagnostics and preserves two IFC candidates', () => {
   const report = decodeValidationReport(new TextEncoder().encode(JSON.stringify(fixture)));
   const locate = vi.fn(),
-    panel = mountValidationPanel({ choose: vi.fn(), close: vi.fn(), locate });
+    panel = mountValidationPanel({
+      choose: vi.fn(),
+      close: vi.fn(),
+      run: vi.fn(),
+      cancel: vi.fn(),
+      locate,
+    });
   try {
     panel.show(report, 'example.json', {
       projectId: 1,

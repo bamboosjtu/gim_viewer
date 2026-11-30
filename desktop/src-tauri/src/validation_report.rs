@@ -10,7 +10,7 @@ use tauri::{Emitter, Manager};
 use tauri_plugin_dialog::DialogExt;
 
 const MAX_MIB: u64 = 96;
-const MAX_BYTES: u64 = MAX_MIB * 1024 * 1024;
+pub(super) const MAX_BYTES: u64 = MAX_MIB * 1024 * 1024;
 #[derive(Default)]
 struct ReportSession {
     generation: u64,
@@ -35,12 +35,19 @@ pub struct Selection {
     path: String,
 }
 
-fn project_location(
+pub(super) struct ReportProject {
+    pub source: PathBuf,
+    pub generated: PathBuf,
+    side: PathBuf,
+    binding: PathBuf,
+}
+
+pub(super) fn project_location(
     app: &tauri::AppHandle,
     id: i64,
     sha: &str,
     magic: &str,
-) -> Result<(PathBuf, PathBuf), NativeError> {
+) -> Result<ReportProject, NativeError> {
     if sha.len() != 64
         || !sha.bytes().all(|b| b.is_ascii_hexdigit())
         || !["GIMPKGS", "GIMPKGT", "GIMPKG", "zip", "7z"].contains(&magic)
@@ -65,19 +72,26 @@ fn project_location(
         .to_os_string();
     name.push("-validation.json");
     let side = source.with_file_name(name);
-    let binding = app
-        .path()
-        .app_local_data_dir()
-        .map_err(|e| e.to_string())?
-        .join("validation-reports-v1")
-        .join(format!("{sha}-{magic}.json"));
-    Ok((side, binding))
+    let home = if cfg!(feature = "benchmark") || option_env!("GIM_ACCEPTANCE_DATA_ROOT").is_some() {
+        crate::application_data_dir(app)?
+    } else {
+        app.path().app_local_data_dir().map_err(|e| e.to_string())?
+    };
+    let directory = home.join("validation-reports-v1");
+    let binding = directory.join(format!("{sha}-{magic}.json"));
+    Ok(ReportProject {
+        source,
+        side,
+        binding,
+        generated: directory.join(format!("{sha}-{magic}-validation.json")),
+    })
 }
 
 #[tauri::command]
 pub async fn open_validation_report(
     app_handle: tauri::AppHandle,
     pick: bool,
+    generated: Option<bool>,
     project_id: Option<i64>,
     sha256: Option<String>,
     magic: Option<String>,
@@ -102,12 +116,22 @@ pub async fn open_validation_report(
                 return Ok(None);
             };
             selected.into_path().map_err(|e| e.to_string())?
-        } else if let Some((side, binding)) = &source {
-            fs::read(binding)
-                .ok()
-                .and_then(|b| serde_json::from_slice::<PathBuf>(&b).ok())
-                .filter(|p| p.is_file())
-                .unwrap_or_else(|| side.clone())
+        } else if let Some(project) = &source {
+            if generated.unwrap_or(false) {
+                project.generated.clone()
+            } else {
+                fs::read(&project.binding)
+                    .ok()
+                    .and_then(|b| serde_json::from_slice::<PathBuf>(&b).ok())
+                    .filter(|p| p.is_file())
+                    .unwrap_or_else(|| {
+                        if project.generated.is_file() {
+                            project.generated.clone()
+                        } else {
+                            project.side.clone()
+                        }
+                    })
+            }
         } else {
             return Ok(None);
         };
@@ -154,7 +178,7 @@ pub async fn open_validation_report(
         s.active = Some(Active {
             ticket,
             path,
-            binding: source.map(|(_, b)| b),
+            binding: source.map(|p| p.binding),
             _watch: watcher,
         });
         Ok(Some(result))

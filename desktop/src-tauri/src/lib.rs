@@ -15,6 +15,7 @@ mod substation_extraction_profile;
 mod substation_parse_copy;
 mod tree_export;
 mod validation_report;
+mod validation_run;
 mod window_placement;
 
 use sha2::{Digest, Sha256};
@@ -508,12 +509,15 @@ pub fn run() {
         .on_window_event(|window, event| {
             window_placement::observe(window, event);
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                if substation_extraction_job::has_running_job() {
+                let validating = validation_run::cancel_active();
+                if validating || substation_extraction_job::has_running_job() {
                     api.prevent_close();
                     substation_extraction_job::cancel_all();
                     let window = window.clone();
                     tauri::async_runtime::spawn_blocking(move || {
-                        while substation_extraction_job::has_running_job() {
+                        while substation_extraction_job::has_running_job()
+                            || validation_run::is_running()
+                        {
                             std::thread::sleep(std::time::Duration::from_millis(25));
                         }
                         let _ = window.close();
@@ -532,6 +536,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             tree_export::save_engineering_tree_json,
+            validation_run::start_project_validation,
+            validation_run::poll_project_validation,
             validation_report::open_validation_report,
             validation_report::read_validation_report,
             validation_report::finish_validation_report,

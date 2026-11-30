@@ -6,13 +6,19 @@ import { publishReport } from "./output.js";
 import { readProfile, commandOptions } from "./options.js";
 const controller = new AbortController();
 const cancel = () => controller.abort(new Error("校验已取消"));
+// The desktop launcher owns this pipe. EOF also covers an unexpected host exit.
+const managed = process.env.GIM_VALIDATE_PARENT_PIPE === "1";
+if (managed) {
+  process.stdin.once("end", cancel);
+  process.stdin.resume();
+}
 process.once("SIGINT", cancel);
 process.once("SIGTERM", cancel);
 try {
   const args = commandOptions(process.argv.slice(2));
   if (args.help)
     console.log(
-      "validateCLI <工程.gim> [--stage preliminary|construction|as-built] [--model generic|product|assembly] [--scope ID|文件.json] [--dimension attribute|geometry] [--entity-type ID] [--format json|csv] [--out 路径]",
+      "validateCLI <工程.gim> [--expected-sha256 SHA256] [--stage preliminary|construction|as-built] [--model generic|product|assembly] [--scope ID|文件.json] [--dimension attribute|geometry] [--entity-type ID] [--format json|csv] [--out 路径]",
     );
   else if (args.version) console.log("validateCLI 0.1.0");
   else {
@@ -23,6 +29,8 @@ try {
       { defaults: args.defaults },
       { signal: controller.signal, filters: args.filters },
     );
+    if (args.expectedSha256 && project.input.sha256 !== args.expectedSha256)
+      throw new Error("源文件已变化，请重新打开工程后校验");
     if (
       profile?.input &&
       (profile.input.sha256 !== project.input.sha256 ||
@@ -69,6 +77,10 @@ try {
   console.error(error.message);
   process.exitCode = 2;
 } finally {
+  if (managed) {
+    process.stdin.off("end", cancel);
+    process.stdin.pause();
+  }
   process.off("SIGINT", cancel);
   process.off("SIGTERM", cancel);
 }

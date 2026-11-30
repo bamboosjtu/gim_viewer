@@ -6,6 +6,7 @@ const stages = ["preliminary", "construction", "as-built"],
   models = ["generic", "product", "assembly"];
 const options = {
   stage: { type: "string" },
+  "expected-sha256": { type: "string" },
   model: { type: "string" },
   scope: { type: "string" },
   format: { type: "string", default: "json" },
@@ -23,6 +24,11 @@ export function commandOptions(args) {
   });
   if (v.help || v.version) return { help: v.help, version: v.version };
   if (positionals.length !== 1) throw new Error("需要一个 GIM 输入文件");
+  if (
+    v["expected-sha256"] !== undefined &&
+    !/^[a-f0-9]{64}$/i.test(v["expected-sha256"])
+  )
+    throw new Error("无效的工程 SHA-256");
   if (v.stage && !stages.includes(v.stage)) throw new Error("未知设计阶段");
   if (v.model && !models.includes(v.model)) throw new Error("未知模型类型");
   if (!["json", "csv"].includes(v.format))
@@ -31,6 +37,7 @@ export function commandOptions(args) {
     throw new Error("未知校验维度");
   return {
     input: positionals[0],
+    expectedSha256: v["expected-sha256"]?.toLowerCase(),
     defaults: { stage: v.stage, modelType: v.model },
     format: v.format,
     out: v.out,

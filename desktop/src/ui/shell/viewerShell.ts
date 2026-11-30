@@ -1,3 +1,4 @@
+import { toolGlyph } from '../viewerToolIcons.js';
 import { logger } from '../../utils/logger.js';
 import { reportBackgroundError } from '../../utils/backgroundErrors.js';
 import type { AppState } from '../../app/state.js';
@@ -91,12 +92,55 @@ function renderRecentList(
   }
 }
 
+function bindValidationCommand(state: AppState, open?: (runNow: boolean) => void) {
+  const projectBar = document.querySelector<HTMLButtonElement>('#btn-validate-project');
+  if (!projectBar) return;
+  const buttons = [projectBar];
+  const ribbon = document.querySelector<HTMLElement>('#selection-toolbar .viewer-tool-tabs');
+  if (ribbon) {
+    const group = document.createElement('div'),
+      heading = document.createElement('span'),
+      actions = document.createElement('div'),
+      command = document.createElement('button');
+    group.className = 'viewer-ribbon-group';
+    group.dataset.group = 'validation';
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', '校验');
+    heading.className = 'viewer-group-heading';
+    heading.textContent = '校验';
+    actions.className = 'viewer-ribbon-actions';
+    command.type = 'button';
+    command.setAttribute('aria-haspopup', 'dialog');
+    toolGlyph(command, 'validation', '运行校验', '校验当前工程并查看报告');
+    actions.append(command);
+    group.append(heading, actions);
+    ribbon.append(group);
+    buttons.push(command);
+  }
+  const refresh = () => {
+    const available =
+      !!open &&
+      isTauri() &&
+      state.currentProjectId !== null &&
+      !!state.currentSourceSha256 &&
+      !!state.projectSession.currentSourceMagic;
+    for (const button of buttons) {
+      button.disabled = !available;
+      button.title = available ? '运行当前工程校验并查看报告' : '打开本地 GIM 工程后可运行校验';
+    }
+  };
+  for (const button of buttons) button.addEventListener('click', () => open?.(true));
+  state.projectSession.observeIdentity(refresh);
+  refresh();
+}
+
 export function setupViewerShell(
   state: AppState,
   openRecentProject: (projectId: number) => Promise<void>,
-  openValidationReport?: () => void,
+  openValidationReport?: (runNow: boolean) => void,
 ): void {
   setupSelectionToolbar(state);
+  bindValidationCommand(state, openValidationReport);
   const moreButton = document.getElementById('btn-more') as HTMLButtonElement | null;
   const menu = document.getElementById('more-menu');
   const menuRecent = document.getElementById('menu-recent-projects');
@@ -186,7 +230,7 @@ export function setupViewerShell(
 
   document.getElementById('menu-validation-report')?.addEventListener('click', () => {
     closeMenu();
-    openValidationReport?.();
+    openValidationReport?.(false);
   });
   document.getElementById('menu-attach-ifc')?.addEventListener('click', () => {
     closeMenu();

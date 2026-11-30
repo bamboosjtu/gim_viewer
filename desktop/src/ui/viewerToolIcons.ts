@@ -1,4 +1,5 @@
 const paths = {
+  validation: 'M12 3 4 6v6c0 4.2 3.4 7.1 8 9 4.6-1.9 8-4.8 8-9V6z M8.5 11.7l2.4 2.4 4.6-5',
   home: 'm2 11 10-8 10 8 M5 10v11h5v-7h4v7h5V10',
   orbit: 'M20 9a8 8 0 1 0 0 6 M20 4v5h-5 M10 10l4-2 4 2-4 2z M10 10v4l4 2 4-2v-4m-4 2v4',
   patrol:

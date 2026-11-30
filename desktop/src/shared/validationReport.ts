@@ -71,7 +71,10 @@ export interface LocalValidationReport {
   input: { sha256: string; magic: string; path: string };
   addressContract: { version: string; sdkVersion: string };
   ruleSet: { edition: string; version: string; fingerprint: string };
-  context: { deliveryProfile: { id: string } | null };
+  context: {
+    defaults?: { stage?: string; modelType?: string };
+    deliveryProfile: { id: string } | null;
+  };
   runStatus: 'COMPLETE' | 'PARTIAL';
   summary: { qualityStatus: string; byStatus: Record<ResultStatus, number> };
   coverage: {
@@ -106,4 +109,10 @@ export function canLocateReport(report: LocalValidationReport, source: ReportSou
   return (
     report.addressContract.version === 'gim-address-v1' && matchReport(report, source) === '已匹配'
   );
+}
+
+export interface ValidationOptions {
+  scope: 'substation-basic' | 'line-basic';
+  stage?: string;
+  model?: string;
 }

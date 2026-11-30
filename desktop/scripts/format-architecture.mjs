@@ -635,6 +635,7 @@ export const architectureModules = [
   'scripts/local-tests/patrol.mjs',
   'scripts/format-architecture.mjs',
   'scripts/package-portable.mjs',
+  'scripts/prepare-validation-cli.mjs',
   'scripts/lint.mjs',
   'scripts/engineering/check-worker-browser.mjs',
   'scripts/check-rust.mjs',

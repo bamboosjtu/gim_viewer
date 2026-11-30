@@ -20,13 +20,14 @@
         <input id="gim-file-input" class="hidden-input" type="file" accept=".gim" />
         <button id="btn-load-local" class="top-action top-overflow">附加 IFC</button>
         <input id="file-input" class="hidden-input" type="file" accept=".ifc" multiple />
+        <button id="btn-validate-project" class="top-action validation-launch" title="校验当前 GIM 工程" aria-haspopup="dialog" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 3 4 6v6c0 4.2 3.4 7.1 8 9 4.6-1.9 8-4.8 8-9V6z"/><path d="m8.5 11.7 2.4 2.4 4.6-5"/></svg>校验</button>
         <button id="btn-clear" class="top-action">关闭工程</button>
         <button id="btn-cache-manager" class="top-action top-overflow" title="缓存管理">缓存</button>
         <div id="more-menu-anchor">
           <button id="btn-more" class="top-action more-trigger" aria-expanded="false" aria-controls="more-menu">更多 ▾</button>
           <div id="more-menu" role="menu" hidden>
             <button id="menu-attach-ifc" role="menuitem">附加 IFC…</button>
-            <button id="menu-validation-report" role="menuitem">校验报警…</button>
+            <button id="menu-validation-report" role="menuitem">校验报告…</button>
             <button id="menu-cache" role="menuitem">缓存管理…</button>
             <button id="menu-ifc-detail" role="menuitem">IFC 细节设置…</button>
             <button id="menu-previous-view" role="menuitem" hidden>上一视角</button>

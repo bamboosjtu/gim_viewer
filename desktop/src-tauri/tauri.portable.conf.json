@@ -5,6 +5,9 @@
         "type": "fixedRuntime",
         "path": "./webview2-fixed-runtime"
       }
+    },
+    "resources": {
+      "validation-cli/": "validation-cli/"
     }
   }
 }

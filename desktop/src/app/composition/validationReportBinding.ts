@@ -9,11 +9,12 @@ import {
   type ReportSource,
   type ReportLocation,
   type ValidationResult,
+  type ValidationOptions,
 } from '../../shared/validationReport.js';
 import { mountValidationPanel } from '../../ui/validationReportPanel.js';
 import { navigateReportLocation } from './validationReportNavigation.js';
 
-let active: { dispose(): void } | undefined;
+let active: { run(): void } | undefined;
 function source(state: AppState): ReportSource | null {
   const magic = state.projectSession.currentSourceMagic;
   if (magic === null) return null;
@@ -25,8 +26,46 @@ function source(state: AppState): ReportSource | null {
   };
 }
 
-export function openValidationPanel(state: AppState) {
-  if (active) return;
+async function executeValidation(
+  project: ReportSource,
+  options: ValidationOptions,
+  signal: AbortSignal,
+) {
+  const host = await import('@desktop/validationReport.js');
+  signal.throwIfAborted();
+  if (project.projectId === null || !project.sha256) throw Error('工程身份尚未就绪');
+  const ticket = await host.startValidation(
+    project.projectId,
+    project.sha256,
+    project.magic,
+    options.scope,
+    options.stage,
+    options.model,
+  );
+  let settled = false;
+  try {
+    for (;;) {
+      const result = await host.pollValidation(ticket, signal.aborted);
+      if (result.state !== 'running') {
+        settled = true;
+        if (result.state === 'failed') throw Error(result.message);
+        if (result.state === 'cancelled' || signal.aborted)
+          throw new DOMException('已取消校验', 'AbortError');
+        return;
+      }
+      await new Promise<void>((resolve) => setTimeout(resolve, 500));
+    }
+  } finally {
+    if (!settled) await host.pollValidation(ticket, true);
+  }
+}
+
+export function openValidationPanel(state: AppState, runNow = false) {
+  if (active) {
+    if (runNow) active.run();
+    return;
+  }
+  let job: AbortController | undefined;
   let candidate: ReportFile | null = null,
     report: LocalValidationReport | undefined,
     selected = false,
@@ -41,6 +80,13 @@ export function openValidationPanel(state: AppState) {
   };
   const panel = mountValidationPanel({
     close: dispose,
+    run: (options) => {
+      void run(options).catch(fail);
+    },
+    cancel: () => {
+      job?.abort();
+      panel.message('正在取消校验…');
+    },
     choose: () => {
       void choose(true).catch(fail);
     },
@@ -48,7 +94,44 @@ export function openValidationPanel(state: AppState) {
       void locate(t, l).catch(fail);
     },
   });
-  active = { dispose };
+  const start = () => {
+    void run(panel.options()).catch(fail);
+  };
+  active = { run: start };
+  function refreshProject() {
+    const p = source(state);
+    panel.project(
+      state.projectName,
+      isTauri() && !!p?.sha256 && p.projectId !== null,
+      state.currentProjectType === 'transmission_line' || p?.magic === 'GIMPKGT'
+        ? 'line-basic'
+        : 'substation-basic',
+    );
+  }
+  async function run(options: ValidationOptions) {
+    const p = source(state);
+    if (job || !p || !p.sha256 || p.projectId === null || !isTauri()) return;
+    const controller = new AbortController();
+    job = controller;
+    next();
+    panel.busy(true);
+    panel.message('正在校验当前工程…');
+    const owns = () => !closed && state.projectGeneration === p.generation && job === controller;
+    try {
+      await executeValidation(p, options, controller.signal);
+      if (owns() && !controller.signal.aborted) {
+        panel.message('正在载入校验报告…');
+        await choose(false, true);
+      }
+    } catch (error) {
+      if (owns()) fail(controller.signal.aborted ? '已取消校验' : error);
+    } finally {
+      if (job === controller) {
+        job = undefined;
+        if (!closed) panel.busy(false);
+      }
+    }
+  }
   function next() {
     reading.abort();
     reading = new AbortController();
@@ -81,10 +164,11 @@ export function openValidationPanel(state: AppState) {
       )
         await host.releaseReport(file.ticket, true);
     } catch (err) {
-      if (valid(id)) fail(err);
+      if (valid(id))
+        panel.message((err instanceof Error ? err.message : String(err)) + ' · ' + file.path);
     }
   }
-  async function choose(pick: boolean) {
+  async function choose(pick: boolean, generated = false) {
     const id = next(),
       snapshot = source(state);
     if (!isTauri()) {
@@ -116,6 +200,7 @@ export function openValidationPanel(state: AppState) {
       snapshot?.projectId ?? null,
       snapshot?.sha256 ?? null,
       snapshot?.magic ?? null,
+      generated,
     );
     if (!valid(id)) {
       if (file) await host.releaseReport(file.ticket);
@@ -126,12 +211,14 @@ export function openValidationPanel(state: AppState) {
       return;
     }
     candidate = file;
-    selected = pick;
+    selected = pick || generated;
     await reload();
   }
   function changed() {
+    job?.abort();
     next();
     nav++;
+    refreshProject();
     panel.source(source(state));
     const previous = candidate;
     candidate = null;
@@ -148,14 +235,20 @@ export function openValidationPanel(state: AppState) {
     const guard = () =>
       !closed && token === nav && report === current && canLocateReport(current, source(state));
     const ok = await navigateReportLocation(state, target, loc, guard);
-    if (guard()) panel.message(ok ? '' : '当前位置尚无唯一的工程表示，仍可查看来源');
+    if (guard()) {
+      if (ok) dispose();
+      else panel.message('当前位置尚无唯一的工程表示，仍可查看来源');
+    }
   }
   function dispose() {
+    if (closed) return;
     closed = true;
+    job?.abort();
     next();
     nav++;
     clearTimeout(debounce);
     stopListen?.();
+    window.removeEventListener('pagehide', dispose);
     panel.dispose();
     active = undefined;
     stopIdentity();
@@ -167,11 +260,14 @@ export function openValidationPanel(state: AppState) {
     }
   }
   const stopIdentity = state.projectSession.observeIdentity(changed);
+  refreshProject();
+  window.addEventListener('pagehide', dispose, { once: true });
+  if (runNow) start();
   void (async () => {
     if (isTauri()) {
       const host = await import('@desktop/validationReport.js');
       const off = await host.observeReport((ticket) => {
-        if (ticket === candidate?.ticket && !closed) {
+        if (ticket === candidate?.ticket && !closed && !job) {
           clearTimeout(debounce);
           debounce = setTimeout(() => {
             void reload().catch(fail);
@@ -184,6 +280,6 @@ export function openValidationPanel(state: AppState) {
       }
       stopListen = off;
     }
-    if (!closed) await choose(false);
+    if (!closed && !job && !report && !selected) await choose(false);
   })().catch(fail);
 }

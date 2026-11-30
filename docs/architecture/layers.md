@@ -18,7 +18,7 @@
 
 | 运行面 | 入口 | 说明 |
 |---|---|---|
-| 离线校验 | `packages/validate-cli/`、`packages/validate-core/`、`crates/gim-archive-reader/` | CLI 组装快照，Core 执行规则。桌面通过本地报告读取结果。[模块契约](../../packages/validate-core/README.md) |
+| 离线校验 | `packages/validate-cli/`、`packages/validate-core/`、`crates/gim-archive-reader/` | CLI 组装快照，Core 执行规则。桌面通过原生命令启动随包 CLI，并通过本地报告读取结果。[模块契约](../../packages/validate-core/README.md) |
 | 桌面 Tauri | `desktop/` | 变电、线路、独立设备；Rust 负责 SQLite、SHA、解压和受权读取 |
 | Android | `app/` | 仅线路；独立 npm、私有 SQLite、SAF 导入 |
 | 共享线路 core | `packages/powerline-core/` | 线路图、领域投影、HNum 预览 |

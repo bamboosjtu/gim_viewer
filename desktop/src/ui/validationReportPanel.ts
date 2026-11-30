@@ -1,3 +1,4 @@
+import { createValidationDialog, el, button } from './validationReportDialog.js';
 import {
   canLocateReport,
   matchReport,
@@ -6,26 +7,15 @@ import {
   type ValidationResult,
   type ReportLocation,
   type ReportDiagnostic,
+  type ValidationOptions,
 } from '../shared/validationReport.js';
 type Row = ValidationResult | ReportDiagnostic;
 export interface ReportPanelActions {
   choose: () => void;
   close: () => void;
+  run: (options: ValidationOptions) => void;
+  cancel: () => void;
   locate: (target: ValidationResult['target'] | undefined, location?: ReportLocation) => void;
-}
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  text?: string,
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-function button(label: string, action: () => void) {
-  const b = el('button', label);
-  b.type = 'button';
-  b.addEventListener('click', action);
-  return b;
 }
 function selector(label: string, options: Map<string, string>, onChange: () => void) {
   const wrap = el('label', label),
@@ -47,28 +37,8 @@ const pretty = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v));
 const pageSize = 50;
 
 export function mountValidationPanel(actions: ReportPanelActions) {
-  const panel = el('section'),
-    head = el('header'),
-    info = el('p'),
-    notice = el('p'),
-    filters = el('div'),
-    tabs = el('nav'),
-    list = el('div'),
-    pager = el('footer');
-  panel.id = 'validation-report-panel';
-  panel.setAttribute('aria-label', '校验报警');
-  panel.setAttribute('role', 'region');
-  head.append(
-    el('h2', '校验报警'),
-    button('打开本地 JSON', actions.choose),
-    button('关闭', actions.close),
-  );
-  info.textContent = '尚未导入校验报告';
-  notice.setAttribute('role', 'status');
-  filters.className = 'validation-filters';
-  list.className = 'validation-results';
-  panel.append(head, info, notice, filters, tabs, list, pager);
-  document.body.append(panel);
+  const dialog = createValidationDialog(actions);
+  const { badge, info, metrics, notice, filters, tabs, list, pager } = dialog;
   let report: LocalValidationReport | undefined,
     source: ReportSource | null = null,
     path = '',
@@ -85,31 +55,76 @@ export function mountValidationPanel(actions: ReportPanelActions) {
   const allowed = () => !!report && canLocateReport(report, source);
   function showInfo() {
     if (!report) return;
-    const counts = Object.entries(report.summary.byStatus)
-      .map(([k, v]) => k + ' ' + v)
-      .join(' · ');
-    info.textContent = [
-      path,
-      match(),
-      report.runStatus,
-      report.summary.qualityStatus,
-      counts,
-      '未识别来源 ' +
-        report.coverage.unidentifiedSourceIds.length +
-        ' · 无规则类型/维度 ' +
-        report.coverage.unsupportedTypeDimensions.length +
-        ' · 未完成范围 ' +
-        report.coverage.incompleteScopeIds.length,
-      report.coverage.deferredAttributeRequirements?.length
-        ? '待覆盖属性要求 ' +
-          report.coverage.deferredAttributeRequirements.reduce((sum, row) => sum + row.count, 0)
-        : '',
-      '规则 ' + report.ruleSet.version,
-      '交付 ' + (report.context.deliveryProfile?.id ?? '未知'),
-      report.addressContract.version === 'gim-address-v1' ? '' : '地址版本不支持',
-    ]
-      .filter(Boolean)
-      .join('  ·  ');
+    const state = match();
+    badge.textContent = state;
+    badge.dataset.matched = String(state === '已匹配');
+    const summary = report.summary;
+    metrics.replaceChildren(
+      ...(['FAIL', 'NEEDS_REVIEW', 'PASS', 'NOT_APPLICABLE'] as const).map((status) => {
+        const card = button('', () => {
+          diagnostic = false;
+          controls[3].value = controls[3].value === status ? '' : status;
+          filter();
+        });
+        card.dataset.status = status;
+        card.append(
+          el('span', statusNames[status]),
+          el('strong', String(summary.byStatus[status])),
+        );
+        card.title = '筛选' + statusNames[status] + '项';
+        return card;
+      }),
+    );
+    const runLabel = report.runStatus === 'COMPLETE' ? '执行完整' : '部分完成';
+    const quality =
+      (
+        {
+          PASS: '通过',
+          HAS_FAILURES: '存在不满足项',
+          NEEDS_REVIEW: '待确认',
+          MIXED: '通过与待确认并存',
+        } as Record<string, string>
+      )[summary.qualityStatus] ?? summary.qualityStatus;
+    const meta = el('dl');
+    const fields = [
+      ['报告文件', path],
+      ['规则版本', report.ruleSet.version],
+      ['交付配置', report.context.deliveryProfile?.id ?? '未指定'],
+      [
+        '设计阶段',
+        (
+          { preliminary: '初步设计', construction: '施工图', 'as-built': '竣工' } as Record<
+            string,
+            string
+          >
+        )[report.context.defaults?.stage ?? ''] ?? '未指定',
+      ],
+      [
+        '模型类型',
+        (
+          { generic: '通用模型', product: '产品模型', assembly: '装配模型' } as Record<
+            string,
+            string
+          >
+        )[report.context.defaults?.modelType ?? ''] ?? '未指定',
+      ],
+      ['来源 SHA-256', report.input.sha256],
+      ['定位地址', report.addressContract.version],
+      ['未识别来源', String(report.coverage.unidentifiedSourceIds.length)],
+      ['无规则的类型 / 维度', String(report.coverage.unsupportedTypeDimensions.length)],
+      ['未完成证据范围', String(report.coverage.incompleteScopeIds.length)],
+      [
+        '待覆盖属性要求',
+        String(
+          report.coverage.deferredAttributeRequirements?.reduce((sum, row) => sum + row.count, 0) ??
+            0,
+        ),
+      ],
+    ];
+    for (const [label, value] of fields) meta.append(el('dt', label), el('dd', value));
+    const versionHint =
+      report.addressContract.version === 'gim-address-v1' ? '' : ' · 定位地址版本不支持';
+    info.replaceChildren(el('summary', `${runLabel} · ${quality}　报告信息${versionHint}`), meta);
   }
   function setupFilters() {
     if (!report) return;
@@ -158,10 +173,13 @@ export function mountValidationPanel(actions: ReportPanelActions) {
         (!dimension || dimension === r.dimension) &&
         (!status || status === r.status),
     );
-    const related = new Set(filtered.flatMap((r) => r.diagnosticIds));
+    for (const card of metrics.querySelectorAll<HTMLButtonElement>('button'))
+      card.setAttribute('aria-pressed', String(card.dataset.status === status));
+    const related =
+      diagnostic && onlyRelated ? new Set(filtered.flatMap((r) => r.diagnosticIds)) : undefined;
     rows = diagnostic
       ? onlyRelated
-        ? report.diagnostics.filter((d) => related.has(d.diagnosticId))
+        ? report.diagnostics.filter((d) => related?.has(d.diagnosticId))
         : report.diagnostics
       : filtered;
     start = 0;
@@ -208,24 +226,36 @@ export function mountValidationPanel(actions: ReportPanelActions) {
       summary = el('summary');
     if ('resultId' in row) {
       const r = row;
-      summary.textContent = [
-        statusNames[r.status],
-        r.target.name ?? r.target.id,
-        r.dimension === 'attribute' ? '属性' : '几何',
-        r.item,
-      ].join(' · ');
-      box.append(
-        summary,
-        el('p', r.reason),
-        el(
-          'p',
-          [r.sourceRef.workbook, r.sourceRef.sheet + '!' + r.sourceRef.row, r.ruleId]
-            .filter(Boolean)
-            .join(' · '),
-        ),
-        el('p', '期望 ' + pretty(r.expected)),
-        el('p', '原值 ' + pretty(r.actual)),
-      );
+      const status = el('span', statusNames[r.status]);
+      status.className = 'validation-status';
+      status.dataset.status = r.status;
+      const subject = el('strong', r.item),
+        target = el('span', r.target.name ?? r.target.id),
+        dim = el('span', r.dimension === 'attribute' ? '属性' : '几何');
+      target.className = 'validation-target';
+      dim.className = 'validation-dimension';
+      summary.append(status, subject, target, dim);
+      const fields = el('dl');
+      fields.className = 'validation-detail';
+      const level =
+        ({ template: '模板', instance: '实例', component: '部件' } as Record<string, string>)[
+          r.target.level
+        ] ?? r.target.level;
+      for (const [label, value] of [
+        ['判定依据', r.reason],
+        ['期望', pretty(r.expected)],
+        ['原值', r.actual === null ? '未提供（null）' : pretty(r.actual)],
+        ['检查对象', `${level} · ${r.entityTypeId}`],
+        ['规则出处', `${r.sourceRef.workbook} · ${r.sourceRef.sheet} · 第 ${r.sourceRef.row} 行`],
+        ['规则编号', r.ruleId],
+      ])
+        fields.append(el('dt', label), el('dd', value));
+      box.append(summary, fields);
+      if (r.target.level !== 'template') {
+        const locate = button('定位对象', () => actions.locate(r.target));
+        locate.disabled = !allowed();
+        box.append(locate);
+      }
       for (const e of r.evidence)
         box.append(
           position(e.locationId, r.target),
@@ -257,7 +287,9 @@ export function mountValidationPanel(actions: ReportPanelActions) {
         if (!box.open && allowed()) actions.locate(r.target);
       };
     } else {
-      summary.textContent = row.severity + ' · ' + row.message;
+      const level = el('span', row.severity);
+      level.className = 'validation-status';
+      summary.append(level, el('strong', row.message));
       box.append(summary, el('p', row.code));
       for (const id of row.locationIds) box.append(position(id));
       box.append(references(row.referenceIds));
@@ -276,6 +308,9 @@ export function mountValidationPanel(actions: ReportPanelActions) {
         onlyRelated = false;
         filter();
       }),
+    );
+    [...tabs.querySelectorAll('button')].forEach((b, i) =>
+      b.setAttribute('aria-pressed', String(i === (diagnostic ? 1 : 0))),
     );
     if (diagnostic)
       tabs.append(
@@ -311,6 +346,9 @@ export function mountValidationPanel(actions: ReportPanelActions) {
     );
   }
   return {
+    options: dialog.options,
+    project: dialog.project,
+    busy: dialog.busy,
     show(value: LocalValidationReport, file: string, current: ReportSource | null) {
       report = value;
       path = file;
@@ -320,6 +358,7 @@ export function mountValidationPanel(actions: ReportPanelActions) {
       diagnostics = new Map(value.diagnostics.map((d) => [d.diagnosticId, d]));
       notice.textContent = '';
       diagnostic = false;
+      dialog.loaded();
       setupFilters();
       showInfo();
       filter();
@@ -332,8 +371,6 @@ export function mountValidationPanel(actions: ReportPanelActions) {
     message(text: string) {
       notice.textContent = text;
     },
-    dispose() {
-      panel.remove();
-    },
+    dispose: dialog.dispose,
   };
 }

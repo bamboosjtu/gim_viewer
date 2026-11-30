@@ -22,9 +22,9 @@ export function bindProjectShell(state: AppState): void {
       showError('打开最近工程失败', error),
     );
   };
-  setupViewerShell(state, openRecent, () => {
+  setupViewerShell(state, openRecent, (runNow) => {
     void import('./validationReportBinding.js')
-      .then((m) => m.openValidationPanel(state))
+      .then((m) => m.openValidationPanel(state, runNow))
       .catch(reportBackgroundError);
   });
 

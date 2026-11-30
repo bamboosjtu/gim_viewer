@@ -174,6 +174,11 @@ export async function buildAcceptance(root, { benchmark = false } = {}) {
       stdio: 'inherit',
     });
   }
+  command(process.execPath, [join(desktop, 'scripts/prepare-validation-cli.mjs'), '--release'], {
+    cwd: desktop,
+    env,
+    stdio: 'inherit',
+  });
   // Tauri may reuse a previously built frontend. Build and attest the probe
   // explicitly before Rust embeds assets; do not publish a benchmark manifest
   // for an executable carrying the ordinary release frontend.
@@ -245,6 +250,9 @@ export async function buildAcceptance(root, { benchmark = false } = {}) {
     join(output, 'webview2-fixed-runtime'),
     { recursive: true },
   );
+  cpSync(join(desktop, 'src-tauri', 'validation-cli'), join(output, 'validation-cli'), {
+    recursive: true,
+  });
   const runtimeSecurity = prepareFixedRuntimeSecurity(root, join(output, 'webview2-fixed-runtime'));
   const manifest = {
     schemaVersion: 1,
