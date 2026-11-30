@@ -1,0 +1,46 @@
+{
+  "entityTypeId": "material:anchoringdevice",
+  "name": "锚固装置",
+  "category": "材料／金具",
+  "requirements": [
+    {
+      "id": "present.5b77ec0666a1b515556b",
+      "check": "present",
+      "sheet": "锚固装置",
+      "row": 4,
+      "item": "型号",
+      "key": "型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f66786444a4426e9eeef",
+      "check": "present",
+      "sheet": "锚固装置",
+      "row": 5,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.eacdacdf7a3b2d9bd432",
+      "check": "present",
+      "sheet": "锚固装置",
+      "row": 6,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

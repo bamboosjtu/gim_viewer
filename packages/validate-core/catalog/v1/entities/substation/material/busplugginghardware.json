@@ -1,0 +1,46 @@
+{
+  "entityTypeId": "material:busplugginghardware",
+  "name": "母线封堵金具",
+  "category": "材料／金具",
+  "requirements": [
+    {
+      "id": "present.394d4683f26f8cdf0651",
+      "check": "present",
+      "sheet": "母线封堵金具",
+      "row": 4,
+      "item": "型号",
+      "key": "型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.715acaf947d6823e36e2",
+      "check": "present",
+      "sheet": "母线封堵金具",
+      "row": 5,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.81b092546e370dbeaa49",
+      "check": "present",
+      "sheet": "母线封堵金具",
+      "row": 6,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

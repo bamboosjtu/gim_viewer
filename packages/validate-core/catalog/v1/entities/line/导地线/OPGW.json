@@ -1,0 +1,63 @@
+{
+  "entityTypeId": "line:OPGW",
+  "name": "OPGW",
+  "category": "导地线",
+  "requirements": [
+    {
+      "id": "present.349d87c41ccdbd31f436",
+      "check": "present",
+      "sheet": "OPGW",
+      "row": 8,
+      "item": "最大使用张力",
+      "key": "maxtension",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6c777aeffff9c107d89c",
+      "check": "present",
+      "sheet": "OPGW",
+      "row": 10,
+      "item": "年平均运行张力",
+      "key": "everydayTension",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.9aa4ddc0c0d40ae7d71d",
+      "check": "present",
+      "sheet": "OPGW",
+      "row": 11,
+      "item": "最大使用张力安全系数",
+      "key": "safetyCoefficientMaxtension",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.c5a327e4cdc130973461",
+      "check": "present",
+      "sheet": "OPGW",
+      "row": 12,
+      "item": "年平均张力安全系数",
+      "key": "safetyCoefficientEverydayTension",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

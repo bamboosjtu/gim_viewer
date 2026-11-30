@@ -1,0 +1,77 @@
+{
+  "entityTypeId": "construction:stationoutroadways",
+  "name": "进站道路",
+  "category": "构件／场地设施",
+  "requirements": [
+    {
+      "id": "present.519fa91ba4931cc242d1",
+      "check": "present",
+      "sheet": "进站道路",
+      "row": 5,
+      "item": "道路／类型",
+      "key": "类型",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.cb97cccca332c43d8928",
+      "check": "present",
+      "sheet": "进站道路",
+      "row": 6,
+      "item": "道路／路面宽度",
+      "key": "路面宽度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6664e1ec7f9601acb563",
+      "check": "present",
+      "sheet": "进站道路",
+      "row": 7,
+      "item": "道路／纵坡",
+      "key": "纵坡",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.21817d3bf4ac9f26f665",
+      "check": "present",
+      "sheet": "进站道路",
+      "row": 8,
+      "item": "道路／路面材质",
+      "key": "路面材质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b6a3fc5df9278533d9fa",
+      "check": "present",
+      "sheet": "进站道路",
+      "row": 9,
+      "item": "道路／路面厚度",
+      "key": "路面厚度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

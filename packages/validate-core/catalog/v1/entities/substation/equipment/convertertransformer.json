@@ -1,0 +1,392 @@
+{
+  "entityTypeId": "equipment:convertertransformer",
+  "name": "换流变压器",
+  "category": "设备／变压器",
+  "requirements": [
+    {
+      "id": "present.59db3b78d811a4102697",
+      "check": "present",
+      "sheet": "换流变压器",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7e599e735ace8489c705",
+      "check": "present",
+      "sheet": "换流变压器",
+      "row": 5,
+      "item": "设备型式",
+      "key": "设备型式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.53fb5f2ea8cc7d4355cd",
+      "check": "present",
+      "sheet": "换流变压器",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.4112a7b59b91afdcf0e3",
+      "check": "present",
+      "sheet": "换流变压器",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.2b4cda58d836cb807c7a",
+      "check": "present",
+      "sheet": "换流变压器",
+      "row": 8,
+      "item": "计量单位",
+      "key": "计量单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f443ec88753bbf1cf871",
+      "check": "present",
+      "sheet": "换流变压器",
+      "row": 10,
+      "item": "相数",
+      "key": "相数",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.63e1235c399a95c26487",
+      "check": "present",
+      "sheet": "换流变压器",
+      "row": 11,
+      "item": "容量",
+      "key": "容量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.882b43aba3b2b691b917",
+      "check": "present",
+      "sheet": "换流变压器",
+      "row": 12,
+      "item": "高压侧容量",
+      "key": "高压侧容量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7d1b29ca3d8b0c050e76",
+      "check": "present",
+      "sheet": "换流变压器",
+      "row": 13,
+      "item": "中压侧容量",
+      "key": "中压侧容量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.270d6f481041e292392b",
+      "check": "present",
+      "sheet": "换流变压器",
+      "row": 14,
+      "item": "低压侧容量",
+      "key": "低压侧容量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f904999e5846bdca5162",
+      "check": "present",
+      "sheet": "换流变压器",
+      "row": 15,
+      "item": "高压侧电压",
+      "key": "高压侧电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.242fce6b614133042f2b",
+      "check": "present",
+      "sheet": "换流变压器",
+      "row": 16,
+      "item": "中压侧电压",
+      "key": "中压侧电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ce53df6411e9efb7df59",
+      "check": "present",
+      "sheet": "换流变压器",
+      "row": 17,
+      "item": "低压侧电压",
+      "key": "低压侧电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.dff5c7b82dbf5ec48ce6",
+      "check": "present",
+      "sheet": "换流变压器",
+      "row": 18,
+      "item": "调压方式",
+      "key": "调压方式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.386d7a16b0601bc3edbf",
+      "check": "present",
+      "sheet": "换流变压器",
+      "row": 19,
+      "item": "调压变比",
+      "key": "调压变比",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7cf14a816356d10b1842",
+      "check": "present",
+      "sheet": "换流变压器",
+      "row": 20,
+      "item": "中性点接地方式",
+      "key": "中性点接地方式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ebdffc8c73541432fedc",
+      "check": "present",
+      "sheet": "换流变压器",
+      "row": 21,
+      "item": "短路阻抗（高压-中压）",
+      "key": "短路阻抗（高压-中压）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.83d88fa76472820601e1",
+      "check": "present",
+      "sheet": "换流变压器",
+      "row": 22,
+      "item": "短路阻抗（高压-低压）",
+      "key": "短路阻抗（高压-低压）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.55f1782179c62d61d51a",
+      "check": "present",
+      "sheet": "换流变压器",
+      "row": 23,
+      "item": "短路阻抗（中压-低压）",
+      "key": "短路阻抗（中压-低压）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.30e2d4a1373b576d6aa2",
+      "check": "present",
+      "sheet": "换流变压器",
+      "row": 24,
+      "item": "冷却方式",
+      "key": "冷却方式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.9d2d1c10a321d5cd1e22",
+      "check": "present",
+      "sheet": "换流变压器",
+      "row": 25,
+      "item": "污秽等级",
+      "key": "污秽等级",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.19eb8ccd390cea4042cb",
+      "check": "present",
+      "sheet": "换流变压器",
+      "row": 26,
+      "item": "联结组标号",
+      "key": "联结组标号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.2924c1d66edbc33d9f14",
+      "check": "present",
+      "sheet": "换流变压器",
+      "row": 27,
+      "item": "噪声水平",
+      "key": "噪声水平",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.5af785300663635d2c7f",
+      "check": "present",
+      "sheet": "换流变压器",
+      "row": 30,
+      "item": "器身质量",
+      "key": "器身质量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.c61f165d8ad6e1b72473",
+      "check": "present",
+      "sheet": "换流变压器",
+      "row": 31,
+      "item": "油质量（含10%备用）",
+      "key": "油质量（含10%备用）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.3f086cd39078f76bccca",
+      "check": "present",
+      "sheet": "换流变压器",
+      "row": 32,
+      "item": "总质量",
+      "key": "总质量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7d46a365aa43589c524b",
+      "check": "present",
+      "sheet": "换流变压器",
+      "row": 33,
+      "item": "运输质量",
+      "key": "运输质量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.9094b26d79bc76da1d96",
+      "check": "present",
+      "sheet": "换流变压器",
+      "row": 53,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

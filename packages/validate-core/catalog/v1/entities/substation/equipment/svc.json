@@ -1,0 +1,21 @@
+{
+  "entityTypeId": "equipment:svc",
+  "name": "SVC",
+  "category": "设备／电容器",
+  "requirements": [
+    {
+      "id": "present.365cc6bd50a6f75aa087",
+      "check": "present",
+      "sheet": "SVC",
+      "row": 8,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "entityTypeId": "component:density_relay",
+  "name": "密度继电器",
+  "category": "部件",
+  "requirements": [
+    {
+      "id": "present.dbef6e243e1c3ba93037",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 114,
+      "item": "密度继电器／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.48aed99cf94ac7b086fd",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 98,
+      "item": "密度继电器／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    }
+  ]
+}

@@ -1,0 +1,229 @@
+{
+  "entityTypeId": "equipment:lvswitchcabinet",
+  "name": "低压开关柜",
+  "category": "设备／开关柜",
+  "requirements": [
+    {
+      "id": "present.4707126430d6068f8270",
+      "check": "present",
+      "sheet": "低压开关柜",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.c74bedfa5cff971c3c34",
+      "check": "present",
+      "sheet": "低压开关柜",
+      "row": 5,
+      "item": "设备形式",
+      "key": "设备形式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.197d90a87e8e616c9f91",
+      "check": "present",
+      "sheet": "低压开关柜",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.2a95da620370295ea445",
+      "check": "present",
+      "sheet": "低压开关柜",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.5afbde2b2aaa2dfff520",
+      "check": "present",
+      "sheet": "低压开关柜",
+      "row": 8,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.64c9c676a0db911cbc28",
+      "check": "present",
+      "sheet": "低压开关柜",
+      "row": 9,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f004ae01012206f5d59d",
+      "check": "present",
+      "sheet": "低压开关柜",
+      "row": 10,
+      "item": "通用/标准设备编号",
+      "key": "通用/标准设备编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.0087bf8d72d372e3234c",
+      "check": "present",
+      "sheet": "低压开关柜",
+      "row": 11,
+      "item": "相数",
+      "key": "相数",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.5a87ccda74e3a0c680b4",
+      "check": "present",
+      "sheet": "低压开关柜",
+      "row": 12,
+      "item": "额定电压",
+      "key": "额定电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a5801b8446980aa01903",
+      "check": "present",
+      "sheet": "低压开关柜",
+      "row": 13,
+      "item": "额定电流",
+      "key": "额定电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b485c76d42a8c00c53e4",
+      "check": "present",
+      "sheet": "低压开关柜",
+      "row": 14,
+      "item": "设备最高电压",
+      "key": "设备最高电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a8e652ee9f42a0e9b4da",
+      "check": "present",
+      "sheet": "低压开关柜",
+      "row": 15,
+      "item": "电源的频率",
+      "key": "电源的频率",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.e5336bd9adb35aa778b5",
+      "check": "present",
+      "sheet": "低压开关柜",
+      "row": 16,
+      "item": "柜宽",
+      "key": "柜宽",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.815d6650b8e7cca18e46",
+      "check": "present",
+      "sheet": "低压开关柜",
+      "row": 17,
+      "item": "柜深",
+      "key": "柜深",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.2b8893463877d053057b",
+      "check": "present",
+      "sheet": "低压开关柜",
+      "row": 18,
+      "item": "柜高",
+      "key": "柜高",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6ce0f65a8b43d7cd0ff5",
+      "check": "present",
+      "sheet": "低压开关柜",
+      "row": 22,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

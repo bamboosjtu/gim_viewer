@@ -1,0 +1,170 @@
+{
+  "entityTypeId": "equipment:insulatedgatebipolartransistor",
+  "name": "IGBT 阀",
+  "category": "设备／换流阀",
+  "requirements": [
+    {
+      "id": "present.2bf46c24f97d18044182",
+      "check": "present",
+      "sheet": "IGBT 阀",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.25cc4076b4bcf72f995d",
+      "check": "present",
+      "sheet": "IGBT 阀",
+      "row": 5,
+      "item": "设备型式",
+      "key": "设备型式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.bc5c3ad2adeb2ef654ae",
+      "check": "present",
+      "sheet": "IGBT 阀",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ab9566afc6bf897d2d1d",
+      "check": "present",
+      "sheet": "IGBT 阀",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a023e7445e1b4cb858f7",
+      "check": "present",
+      "sheet": "IGBT 阀",
+      "row": 8,
+      "item": "计量单位",
+      "key": "计量单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.45fd2d9b18b99a9c330b",
+      "check": "present",
+      "sheet": "IGBT 阀",
+      "row": 10,
+      "item": "IGBT 器件额定电压",
+      "key": "IGBT 器件额定电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.2930e797213b7f1bcbfb",
+      "check": "present",
+      "sheet": "IGBT 阀",
+      "row": 12,
+      "item": "额定工作电压",
+      "key": "额定工作电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.bbf65fd9f077e5476bef",
+      "check": "present",
+      "sheet": "IGBT 阀",
+      "row": 13,
+      "item": "额定工作电流",
+      "key": "额定工作电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f23647f8e9ff7c88a50c",
+      "check": "present",
+      "sheet": "IGBT 阀",
+      "row": 14,
+      "item": "电压裕度",
+      "key": "电压裕度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.3ec69e90b4536ac9a38c",
+      "check": "present",
+      "sheet": "IGBT 阀",
+      "row": 15,
+      "item": "污秽等级",
+      "key": "污秽等级",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.4351ebdbf6b500c2de35",
+      "check": "present",
+      "sheet": "IGBT 阀",
+      "row": 16,
+      "item": "总质量",
+      "key": "总质量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.fe5776398fbc199afa83",
+      "check": "present",
+      "sheet": "IGBT 阀",
+      "row": 24,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

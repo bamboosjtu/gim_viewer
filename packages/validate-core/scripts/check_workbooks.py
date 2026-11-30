@@ -3,7 +3,6 @@
 import json
 import posixpath
 import sys
-from collections import defaultdict
 from pathlib import Path
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
@@ -13,19 +12,6 @@ BOOKS = PACKAGE.parents[1] / "docs/validateCLI"
 CATALOG = PACKAGE / "catalog/v1"
 NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 REL = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
-
-
-def released_rows():
-    rows = defaultdict(set)
-    for rule in json.loads((CATALOG / "rules.json").read_text(encoding="utf8"))["rules"]:
-        ref = rule["sourceRef"]
-        for loc in [ref, *(b["sourceRef"] for b in rule.get("bindings", []))]:
-            rows[ref["workbook"], loc["sheet"], loc["row"]].add(rule["ruleId"])
-    data = json.loads((CATALOG / "attribute-coverage.json").read_text(encoding="utf8"))
-    for key, suffix in [("rows", ""), ("partialRows", "/layout")]:
-        for sheet, n, *_ in data[key]:
-            rows["GIM实体属性细度表.xlsx", sheet, n].add(f"attribute.v1/{sheet}/{n}{suffix}")
-    return rows
 
 
 def worksheet_rows(xml, strings):
@@ -42,77 +28,95 @@ def worksheet_rows(xml, strings):
         yield int(row.attrib["r"]), values
 
 
-def verify(path, released):
+ENTITY_HEADERS = ("检查项", "字段键", "通用", "产品", "设计冻结",
+                  "类型与单位／模型标记", "基本要求与适用条件", "是否启用")
+
+
+def read_workbook(path):
     with ZipFile(path) as archive:
-        strings = []
-        if "xl/sharedStrings.xml" in archive.namelist():
-            strings = ["".join(t.text or "" for t in si.iter(NS+"t"))
-                       for si in ET.fromstring(archive.read("xl/sharedStrings.xml"))]
-        rels = {r.get("Id"): r.get("Target") for r in ET.fromstring(archive.read("xl/_rels/workbook.xml.rels"))}
-        sheets = list(ET.fromstring(archive.read("xl/workbook.xml")).iter(NS+"sheet"))
-        names = [s.attrib["name"] for s in sheets]
-        if names[0] != "封面" or names[-1] != "需进一步分析":
+        strings = (["".join(t.text or "" for t in si.iter(NS + "t"))
+                    for si in ET.fromstring(archive.read("xl/sharedStrings.xml"))]
+                   if "xl/sharedStrings.xml" in archive.namelist() else [])
+        rels = {r.get("Id"): r.get("Target") for r in
+                ET.fromstring(archive.read("xl/_rels/workbook.xml.rels"))}
+        sheets = list(ET.fromstring(archive.read("xl/workbook.xml")).iter(NS + "sheet"))
+        if sheets[0].get("name") != "封面" or sheets[-1].get("name") != "需进一步分析":
             raise ValueError(f"{path.name} 缺少封面或末页")
-        count = 0
         for sheet in sheets[1:-1]:
-            name = sheet.get("name")
             target = posixpath.join("xl", rels[sheet.get(REL)]).lstrip("/")
-            for n, values in worksheet_rows(archive.read(target), strings):
-                if n < 4:
-                    continue
-                if not values.get("A"):
-                    continue
-                expected = released.pop((path.name, name, n), set())
-                if set(values.get("G", "").splitlines()) != expected:
-                    raise ValueError(f"{path.name} · {name}!{n} 的已发布检查与规则目录不一致")
-                count += 1
-    print(f"{path.name}: {len(names)-2} entity sheets, {count} entries")
-    return names[1:-1]
+            values = dict(worksheet_rows(archive.read(target), strings))
+            name = sheet.get("name")
+            header = {v:k for k,v in values[3].items()}
+            if set(header) != set(ENTITY_HEADERS):
+                raise ValueError(f"{path.name} · {name}!3 表头不一致")
+            type_id = values[2]["A"].split("·")[-1].strip()
+            rows = {n:{k:v.get(col, "") for k,col in header.items()}
+                    for n,v in values.items() if n >= 4 and v.get(header["检查项"])}
+            yield name, type_id, rows
 
 
-def coverage_inventory():
-    """Index published requirements by sheet for coverage gaps. This does not create executable rules."""
-    output = {}
+def reviewed_rows():
+    enabled, sheets = {}, {}
     for path in sorted(BOOKS.glob("*.xlsx")):
-        dimension = "attribute" if "属性" in path.name else "geometry"
-        with ZipFile(path) as archive:
-            strings = ["".join(t.text or "" for t in si.iter(NS+"t"))
-                       for si in ET.fromstring(archive.read("xl/sharedStrings.xml"))] if "xl/sharedStrings.xml" in archive.namelist() else []
-            rels = {r.get("Id"): r.get("Target") for r in ET.fromstring(archive.read("xl/_rels/workbook.xml.rels"))}
-            sheets = list(ET.fromstring(archive.read("xl/workbook.xml")).iter(NS+"sheet"))
-            for sheet in sheets[1:-1]:
-                name = sheet.get("name")
-                rows = dict(worksheet_rows(archive.read(posixpath.join("xl", rels[sheet.get(REL)]).lstrip("/")), strings))
-                parts = rows[2]["A"].split("·")
-                type_id = parts[-1].strip()
-                if ":" not in type_id:
+        geometry = "几何" in path.name
+        directory = {}
+        for name, type_id, rows in read_workbook(path):
+            directory[name] = type_id
+            for n, row in rows.items():
+                marks = [row[k] for k in ("通用","产品")]
+                flag = row["是否启用"]
+                at = f"{path.name} · {name}!{n}"
+                if flag not in ("是","否") or not set(marks) <= {"√","—","待核"}:
+                    raise ValueError(f"{at} 启用或阶段标记无效")
+                if row["设计冻结"] not in ("√","—","待核",""):
+                    raise ValueError(f"{at} 冻结标记无效")
+                if flag == "否":
                     continue
-                entry = output.setdefault(type_id, {"name": rows[1]["A"], "sheets": {}})
-                gaps = []
-                for n, row in rows.items():
-                    if n < 4 or not row.get("A") or row.get("G"):
-                        continue
-                    if dimension == "attribute" and "必填" not in row.get("E", ""):
-                        continue
-                    if dimension == "geometry" and row.get("E", "").startswith(("宜", "可选", "选填")):
-                        continue
-                    scope = row.get("C", "")
-                    stages = [k for k, label in [("preliminary", "通用"), ("construction", "产品")]
-                              if label in scope and label+"=—" not in scope and label+"=×" not in scope and label+"=空" not in scope]
-                    gaps.append([n, row["A"], stages])
-                entry["sheets"].setdefault(dimension, []).append([name, gaps])
-    return output
+                if geometry or "待核" in marks or "√" not in marks:
+                    raise ValueError(f"{at} 尚不可执行")
+                stages = [v for v,m in zip(("preliminary","construction"),marks) if m=="√"]
+                enabled[name,n] = (type_id, row["检查项"],row["字段键"],stages)
+        if sheets and sheets != directory:
+            raise ValueError("两本工作簿的实体页或类型 ID 不一致")
+        sheets = directory
+    return enabled, sheets
+
+
+def compile_rules(enabled, sheets, root):
+    index, ids, covered = {}, set(), set()
+    for file in sorted(root.rglob("*.json")):
+        entry = json.loads(file.read_text(encoding="utf8"))
+        typ = entry["entityTypeId"]
+        if typ in index:
+            raise ValueError(f"{file}: 重复类型 {typ}")
+        for rule in entry["requirements"]:
+            loc = (rule["sheet"],rule["row"])
+            at = f"{file.name} · {loc[0]}!{loc[1]}"
+            if loc not in enabled:
+                raise ValueError(f"{at}: 条目未启用或行不存在")
+            primary, label, key, stages = enabled[loc]
+            if (rule["id"] in ids or rule["check"] != "present" or rule["item"] != label
+                    or rule["stages"] != stages or not rule["key"]
+                    or (key and key != rule["key"])
+                    or rule["level"] not in ("instance","component")
+                    or (rule.get("parentTypeId") or typ) != primary):
+                raise ValueError(f"{at}: 标识、来源、阶段或受检对象冲突")
+            ids.add(rule["id"])
+            covered.add(loc)
+        index[typ] = entry
+    if covered != set(enabled) or set(sheets.values()) - index.keys():
+        raise ValueError(f"缺少实体或已启用的映射: {sorted(set(enabled)-covered)[:10]}")
+    return index
+
 
 if __name__ == "__main__":
-    # Keep workbook names readable when Windows CI redirects stdout to a log.
     sys.stdout.reconfigure(encoding="utf-8")
-    released = released_rows()
-    attributes = verify(BOOKS / "GIM实体属性细度表.xlsx", released)
-    geometry = verify(BOOKS / "GIM实体几何细度表.xlsx", released)
-    if set(attributes) != set(geometry) or released:
-        raise ValueError("实体页目录不一致，或发布规则缺少对应的工作簿行")
-    inventory = CATALOG / "entity-coverage.json"
+    enabled, sheets = reviewed_rows()
+    index = compile_rules(enabled, sheets, CATALOG / "entities")
+    output = CATALOG / "entity-coverage.json"
     if "--write-coverage" in sys.argv:
-        inventory.write_text(json.dumps(coverage_inventory(), ensure_ascii=False, separators=(",", ":"))+"\n",encoding="utf8")
-    elif json.loads(inventory.read_text(encoding="utf8")) != coverage_inventory():
-        raise ValueError("实体覆盖目录与工作簿不一致，请运行 --write-coverage")
+        output.write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":"))+"\n", encoding="utf8")
+    elif json.loads(output.read_text(encoding="utf8")) != index:
+        raise ValueError("生成的实体规则目录已过期，请运行 --write-coverage")
+    print(f"{len(sheets)} entity sheets per workbook, {len(enabled)} enabled attribute rows, "
+          f"{sum(len(e['requirements']) for e in index.values())} bindings; geometry disabled")

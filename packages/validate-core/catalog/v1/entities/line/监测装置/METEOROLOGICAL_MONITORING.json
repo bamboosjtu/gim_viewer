@@ -1,0 +1,6 @@
+{
+  "entityTypeId": "line:METEOROLOGICAL_MONITORING",
+  "name": "气象监测装置",
+  "category": "监测装置",
+  "requirements": []
+}

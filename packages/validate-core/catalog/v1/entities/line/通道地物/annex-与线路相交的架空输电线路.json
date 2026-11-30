@@ -1,0 +1,6 @@
+{
+  "entityTypeId": "line:annex:与线路相交的架空输电线路",
+  "name": "与线路相交的架空输电线路",
+  "category": "通道地物",
+  "requirements": []
+}

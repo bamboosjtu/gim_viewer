@@ -1,0 +1,46 @@
+{
+  "entityTypeId": "material:tconnectionfittings",
+  "name": "T接金具",
+  "category": "材料／金具",
+  "requirements": [
+    {
+      "id": "present.29bcfa27677fed5ea2e9",
+      "check": "present",
+      "sheet": "T接金具",
+      "row": 4,
+      "item": "型号",
+      "key": "型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.00789a359659cc09b11b",
+      "check": "present",
+      "sheet": "T接金具",
+      "row": 5,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ea4a138d85174bb54d24",
+      "check": "present",
+      "sheet": "T接金具",
+      "row": 6,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

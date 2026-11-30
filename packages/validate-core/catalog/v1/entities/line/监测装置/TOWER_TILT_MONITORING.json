@@ -1,0 +1,6 @@
+{
+  "entityTypeId": "line:TOWER_TILT_MONITORING",
+  "name": "杆塔倾斜监测装置",
+  "category": "监测装置",
+  "requirements": []
+}

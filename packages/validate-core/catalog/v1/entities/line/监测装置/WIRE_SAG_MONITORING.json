@@ -1,0 +1,6 @@
+{
+  "entityTypeId": "line:WIRE_SAG_MONITORING",
+  "name": "导线弧垂监测装置",
+  "category": "监测装置",
+  "requirements": []
+}

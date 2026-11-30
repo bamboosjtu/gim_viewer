@@ -1,0 +1,65 @@
+{
+  "entityTypeId": "component:neutral_bushing",
+  "name": "中性点套管",
+  "category": "部件",
+  "requirements": [
+    {
+      "id": "present.aea809c5f0c2612df135",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 41,
+      "item": "高压套管/中压套管/低压套管/中性点套管／型式",
+      "key": "型式",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:oilimmersedtransformer"
+    },
+    {
+      "id": "present.d079c6d7881b736555f3",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 44,
+      "item": "高压套管/中压套管/低压套管/中性点套管／额定电流",
+      "key": "额定电流",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:oilimmersedtransformer"
+    },
+    {
+      "id": "present.b50689c90a242d269b38",
+      "check": "present",
+      "sheet": "换流变压器",
+      "row": 34,
+      "item": "高压套管/中压套管/低压套管/中性点套管／型式",
+      "key": "型式",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:convertertransformer"
+    },
+    {
+      "id": "present.1bedba20603927540d88",
+      "check": "present",
+      "sheet": "换流变压器",
+      "row": 37,
+      "item": "高压套管/中压套管/低压套管/中性点套管／额定电流",
+      "key": "额定电流",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:convertertransformer"
+    }
+  ]
+}

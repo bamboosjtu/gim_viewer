@@ -1,5 +1,5 @@
 import { entityKey, rollupEngineeringEntities } from "./entityRollup.js";
-import inventory from "../catalog/v1/entity-coverage.json" with { type: "json" };
+import inventory from "../catalog/v1/legacy-entity-coverage.json" with { type: "json" };
 import { fingerprint } from "./identity.js";
 import { evaluateObservation } from "./checks.js";
 
@@ -103,9 +103,9 @@ export class EntityAssessment {
       });
     return row;
   }
-  describe(e, key, issues) {
+  describe(e, key, issues, typeDirectory = inventory) {
     const displayTypeName =
-      inventory[e.entityTypeId]?.name ||
+      typeDirectory[e.entityTypeId]?.name ||
       e.displayTypeName ||
       (e.entityTypeId ? "工程实体" : "未识别类型");
     const parent = this.targets.get(this.parents.get(e.id));

@@ -1,0 +1,72 @@
+{
+  "entityTypeId": "material:plug",
+  "name": "插座",
+  "category": "材料／照明及动力",
+  "requirements": [
+    {
+      "id": "present.2d242e0a5203a11710ce",
+      "check": "present",
+      "sheet": "插座",
+      "row": 4,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.86505487016088255778",
+      "check": "present",
+      "sheet": "插座",
+      "row": 5,
+      "item": "类型",
+      "key": "类型",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.128bd57b9c9ec8da9574",
+      "check": "present",
+      "sheet": "插座",
+      "row": 6,
+      "item": "相数",
+      "key": "相数",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.02a48244bfde8df2d5a3",
+      "check": "present",
+      "sheet": "插座",
+      "row": 7,
+      "item": "额定电流",
+      "key": "额定电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6cbd791a98d30948b217",
+      "check": "present",
+      "sheet": "插座",
+      "row": 8,
+      "item": "孔数",
+      "key": "孔数",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

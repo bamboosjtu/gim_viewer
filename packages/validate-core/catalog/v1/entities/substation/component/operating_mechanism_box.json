@@ -1,0 +1,248 @@
+{
+  "entityTypeId": "component:operating_mechanism_box",
+  "name": "操作机构箱",
+  "category": "部件",
+  "requirements": [
+    {
+      "id": "present.92de5ac20a9b0cb20a78",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 38,
+      "item": "操作机构箱／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:acporcelaincircuitbreaker"
+    },
+    {
+      "id": "present.a55a3a19cbda911d202b",
+      "check": "present",
+      "sheet": "直流旁路开关",
+      "row": 16,
+      "item": "操作机构箱（如有）／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:dcbypassswitch"
+    },
+    {
+      "id": "present.cea08b0f7166fb542ba1",
+      "check": "present",
+      "sheet": "直流旁路开关",
+      "row": 17,
+      "item": "操作机构箱（如有）／操作机构型式",
+      "key": "操作机构型式",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:dcbypassswitch"
+    },
+    {
+      "id": "present.ded1b83566f61e64e0be",
+      "check": "present",
+      "sheet": "直流旁路开关",
+      "row": 18,
+      "item": "操作机构箱（如有）／辅助触点数量（常开）",
+      "key": "辅助触点数量（常开）",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:dcbypassswitch"
+    },
+    {
+      "id": "present.bfd42ddbe191258c4c52",
+      "check": "present",
+      "sheet": "直流旁路开关",
+      "row": 19,
+      "item": "操作机构箱（如有）／辅助触点数量（常闭）",
+      "key": "辅助触点数量（常闭）",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:dcbypassswitch"
+    },
+    {
+      "id": "present.b616d7221d733ec7969c",
+      "check": "present",
+      "sheet": "直流转换开关",
+      "row": 15,
+      "item": "操作机构箱（如有）／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:dcconversionswitch"
+    },
+    {
+      "id": "present.4f7de20238da5abcc44b",
+      "check": "present",
+      "sheet": "直流转换开关",
+      "row": 16,
+      "item": "操作机构箱（如有）／操作机构型式",
+      "key": "操作机构型式",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:dcconversionswitch"
+    },
+    {
+      "id": "present.afb46aea2ccda924be75",
+      "check": "present",
+      "sheet": "直流转换开关",
+      "row": 17,
+      "item": "操作机构箱（如有）／辅助触点数量（常开）",
+      "key": "辅助触点数量（常开）",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:dcconversionswitch"
+    },
+    {
+      "id": "present.143b274fc2cd1731456c",
+      "check": "present",
+      "sheet": "直流转换开关",
+      "row": 18,
+      "item": "操作机构箱（如有）／辅助触点数量（常闭）",
+      "key": "辅助触点数量（常闭）",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:dcconversionswitch"
+    },
+    {
+      "id": "present.25355deeda5168fedd89",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 38,
+      "item": "操作机构箱／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:acgroundswitch"
+    },
+    {
+      "id": "present.a44585bb902ee729703f",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 39,
+      "item": "操作机构箱／操作机构型式",
+      "key": "操作机构型式",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:acgroundswitch"
+    },
+    {
+      "id": "present.abfc36639fa6c2f74616",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 40,
+      "item": "操作机构箱／辅助触点数量（常开）",
+      "key": "辅助触点数量（常开）",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:acgroundswitch"
+    },
+    {
+      "id": "present.f915a893a1e3f3a2dbe3",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 41,
+      "item": "操作机构箱／辅助触点数量（常闭）",
+      "key": "辅助触点数量（常闭）",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:acgroundswitch"
+    },
+    {
+      "id": "present.28316d4b6f17ce8d859b",
+      "check": "present",
+      "sheet": "直流接地开关",
+      "row": 15,
+      "item": "操作机构箱／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:dcgroundswitch"
+    },
+    {
+      "id": "present.f03396ce0b174224f95d",
+      "check": "present",
+      "sheet": "直流接地开关",
+      "row": 16,
+      "item": "操作机构箱／操作机构型式",
+      "key": "操作机构型式",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:dcgroundswitch"
+    },
+    {
+      "id": "present.23ee606b3002c0c1709c",
+      "check": "present",
+      "sheet": "直流接地开关",
+      "row": 17,
+      "item": "操作机构箱／辅助触点数量（常开）",
+      "key": "辅助触点数量（常开）",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:dcgroundswitch"
+    },
+    {
+      "id": "present.10511ea1b86a815a1d4d",
+      "check": "present",
+      "sheet": "直流接地开关",
+      "row": 18,
+      "item": "操作机构箱／辅助触点数量（常闭）",
+      "key": "辅助触点数量（常闭）",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:dcgroundswitch"
+    }
+  ]
+}

@@ -1,0 +1,175 @@
+{
+  "entityTypeId": "material:flexiblecircuitconductor",
+  "name": "软导线",
+  "category": "材料／导体",
+  "requirements": [
+    {
+      "id": "present.7605c43f72bc2b481198",
+      "check": "present",
+      "sheet": "软导线",
+      "row": 4,
+      "item": "型号",
+      "key": "型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.c644a0f9b55b62218373",
+      "check": "present",
+      "sheet": "软导线",
+      "row": 5,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.e8264f9222d27630a82f",
+      "check": "present",
+      "sheet": "软导线",
+      "row": 6,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.bfb4bccee7bd9464a18c",
+      "check": "present",
+      "sheet": "软导线",
+      "row": 7,
+      "item": "比热容",
+      "key": "比热容",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.c5e0e0a1d8221b18fb8b",
+      "check": "present",
+      "sheet": "软导线",
+      "row": 8,
+      "item": "热导率",
+      "key": "热导率",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.09b0be6f852ee56c0292",
+      "check": "present",
+      "sheet": "软导线",
+      "row": 9,
+      "item": "温度线膨胀系数",
+      "key": "温度线膨胀系数",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a497d80333f293cc4772",
+      "check": "present",
+      "sheet": "软导线",
+      "row": 10,
+      "item": "抗拉强度",
+      "key": "抗拉强度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.312eece4ab136b14039a",
+      "check": "present",
+      "sheet": "软导线",
+      "row": 11,
+      "item": "拉伸率",
+      "key": "拉伸率",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.36fc705ee941e6970a18",
+      "check": "present",
+      "sheet": "软导线",
+      "row": 12,
+      "item": "弹性模量",
+      "key": "弹性模量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.c16948144c4175bab853",
+      "check": "present",
+      "sheet": "软导线",
+      "row": 13,
+      "item": "最大允许应力",
+      "key": "最大允许应力",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.3d1b90bc703dd22e2f56",
+      "check": "present",
+      "sheet": "软导线",
+      "row": 14,
+      "item": "允许最高加热温度",
+      "key": "允许最高加热温度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a6f095db8f59a858fe7a",
+      "check": "present",
+      "sheet": "软导线",
+      "row": 15,
+      "item": "载流量",
+      "key": "载流量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

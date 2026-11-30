@@ -1,0 +1,46 @@
+{
+  "entityTypeId": "material:switch",
+  "name": "开关",
+  "category": "材料／照明及动力",
+  "requirements": [
+    {
+      "id": "present.aadaf606428c333a1f66",
+      "check": "present",
+      "sheet": "开关",
+      "row": 4,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.3fa01707830acc53ba2b",
+      "check": "present",
+      "sheet": "开关",
+      "row": 5,
+      "item": "类型",
+      "key": "类型",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f762ff7a6a544c182db0",
+      "check": "present",
+      "sheet": "开关",
+      "row": 6,
+      "item": "规格",
+      "key": "规格",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

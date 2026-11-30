@@ -1,0 +1,501 @@
+{
+  "entityTypeId": "equipment:drytypetransformer",
+  "name": "干式变压器",
+  "category": "设备／变压器",
+  "requirements": [
+    {
+      "id": "present.5dba168c73e6bc2efd66",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6b41190bd33cc1b7ecc1",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 5,
+      "item": "设备形式",
+      "key": "设备形式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.fd635bd0a29542af0a9e",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f7df33c7a1dea96a5a12",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.3b604bd8d43a00374141",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 8,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.08b474e978edc6e1a493",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 9,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.62b4c1cf79d3cf092a55",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 10,
+      "item": "通用/标准设备编号",
+      "key": "通用/标准设备编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.e32191dee91863374522",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 11,
+      "item": "绝缘方式",
+      "key": "绝缘方式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.78efdf130eb4e603595a",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 12,
+      "item": "冷却方式",
+      "key": "冷却方式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.61293af71f4ff0006c62",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 13,
+      "item": "相数",
+      "key": "相数",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6906a1d4547306bedb9b",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 14,
+      "item": "联结组标号",
+      "key": "联结组标号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.01a546bc2bcadd8657e9",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 15,
+      "item": "额定频率",
+      "key": "额定频率",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.12284cf2ba25f6275167",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 16,
+      "item": "高压侧容量",
+      "key": "高压侧容量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f351aa1bc4753c896509",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 17,
+      "item": "中压侧容量",
+      "key": "中压侧容量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7b64e268d1ebe6f26344",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 18,
+      "item": "低压侧容量",
+      "key": "低压侧容量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.0060b2fce97661db8aa7",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 19,
+      "item": "高压侧电压",
+      "key": "高压侧电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.cd46c6e0bff53eb55ce8",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 20,
+      "item": "中压侧电压",
+      "key": "中压侧电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.bf6f6efe6b648c76e947",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 21,
+      "item": "低压侧电压",
+      "key": "低压侧电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.5fb1583b8c4ae79d73aa",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 22,
+      "item": "调压方式",
+      "key": "调压方式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6bffa6226e4efd8ec58d",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 23,
+      "item": "调压位置",
+      "key": "调压位置",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.16b7e3c132ead9f640b5",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 24,
+      "item": "调压范围",
+      "key": "调压范围",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b7a05068edae0dc8ae8c",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 25,
+      "item": "中性点接地方式",
+      "key": "中性点接地方式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.e15ce7ae3378311e2dcf",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 26,
+      "item": "安装尺寸（长×宽×高）",
+      "key": "安装尺寸（长×宽×高）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a384f646b0e8efb62906",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 27,
+      "item": "运输尺寸（长×宽×高）",
+      "key": "运输尺寸（长×宽×高）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a0ae1386829a31f94819",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 28,
+      "item": "器身质量",
+      "key": "器身质量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.97c1c72bc2402253ccf9",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 29,
+      "item": "总质量",
+      "key": "总质量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.9a240c78a9822262f578",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 30,
+      "item": "短路阻抗（高压—中压）",
+      "key": "短路阻抗（高压—中压）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.fd8c9bcc1ab30ddb2f2f",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 31,
+      "item": "短路阻抗（高压—低压）",
+      "key": "短路阻抗（高压—低压）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a39e242d6828b2d0fdce",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 32,
+      "item": "短路阻抗（中压—低压）",
+      "key": "短路阻抗（中压—低压）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d07fc1af96fe03ad0fc4",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 33,
+      "item": "噪声水平（自然冷却）",
+      "key": "噪声水平（自然冷却）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.5b77216c80f39c885dbe",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 34,
+      "item": "噪声水平（100%强迫风冷）",
+      "key": "噪声水平（100%强迫风冷）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.814a555846ece8e88ef4",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 35,
+      "item": "高压绕组2 s 对称短路耐受电流",
+      "key": "高压绕组2 s 对称短路耐受电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.5fa756b8f11e4e24e46e",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 36,
+      "item": "中压绕组2 s 对称短路耐受电流",
+      "key": "中压绕组2 s 对称短路耐受电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.baf386bb5090713411cc",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 37,
+      "item": "低压绕组2 s 对称短路耐受电流",
+      "key": "低压绕组2 s 对称短路耐受电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.651366cf4e44b540ea7d",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 38,
+      "item": "直流偏磁",
+      "key": "直流偏磁",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f4a4e8a733c850e9c294",
+      "check": "present",
+      "sheet": "干式变压器",
+      "row": 50,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

@@ -4,3 +4,4 @@ export { applicability } from "./applicability.js";
 export { validateCatalog, catalog, profiles, types } from "./catalog.js";
 export { evaluateObservation } from "./checks.js";
 export { default as lineTemplateTypes } from "../catalog/v1/line-template-types.json" with { type: "json" };
+export { evaluatePresence, presenceTargetTypes } from "./presence.js";

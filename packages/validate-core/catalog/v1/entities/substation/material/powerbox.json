@@ -1,0 +1,102 @@
+{
+  "entityTypeId": "material:powerbox",
+  "name": "动力箱",
+  "category": "材料／照明及动力",
+  "requirements": [
+    {
+      "id": "present.497355d7fcad2ccbd1e8",
+      "check": "present",
+      "sheet": "动力箱",
+      "row": 4,
+      "item": "型号",
+      "key": "型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.dc9dc92d0f1d327b56ec",
+      "check": "present",
+      "sheet": "动力箱",
+      "row": 5,
+      "item": "名称",
+      "key": "名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.5ec35f3faa2e8a9b93d1",
+      "check": "present",
+      "sheet": "动力箱",
+      "row": 6,
+      "item": "防护等级",
+      "key": "防护等级",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7ee7e2529f889946d862",
+      "check": "present",
+      "sheet": "动力箱",
+      "row": 7,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f1c4978d628fbf4cc555",
+      "check": "present",
+      "sheet": "动力箱",
+      "row": 8,
+      "item": "使用环境",
+      "key": "使用环境",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ee3233de771e8ca83090",
+      "check": "present",
+      "sheet": "动力箱",
+      "row": 9,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d22d9a0ef8d89772fb45",
+      "check": "present",
+      "sheet": "动力箱",
+      "row": 10,
+      "item": "装配模型编号",
+      "key": "装配模型编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

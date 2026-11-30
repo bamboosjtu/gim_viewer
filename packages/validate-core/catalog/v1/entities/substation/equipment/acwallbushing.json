@@ -1,0 +1,310 @@
+{
+  "entityTypeId": "equipment:acwallbushing",
+  "name": "交流穿墙套管",
+  "category": "设备／穿墙套管",
+  "requirements": [
+    {
+      "id": "present.1cbfb841b75e9fe863c3",
+      "check": "present",
+      "sheet": "交流穿墙套管",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.bb095789b5c71d7ffb8d",
+      "check": "present",
+      "sheet": "交流穿墙套管",
+      "row": 5,
+      "item": "设备形式",
+      "key": "设备形式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.5f801d14af2545d334c1",
+      "check": "present",
+      "sheet": "交流穿墙套管",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.5741ef61e6a60cd05e01",
+      "check": "present",
+      "sheet": "交流穿墙套管",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.cfd218aa73e785325555",
+      "check": "present",
+      "sheet": "交流穿墙套管",
+      "row": 8,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.8623abf9ee0c2df255cb",
+      "check": "present",
+      "sheet": "交流穿墙套管",
+      "row": 9,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.0752dbfcf4ab158e4663",
+      "check": "present",
+      "sheet": "交流穿墙套管",
+      "row": 10,
+      "item": "通用/标准设备编号",
+      "key": "通用/标准设备编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.accd1dbe57043c80efd0",
+      "check": "present",
+      "sheet": "交流穿墙套管",
+      "row": 11,
+      "item": "外绝缘材质",
+      "key": "外绝缘材质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.685c43d3b790261cf7da",
+      "check": "present",
+      "sheet": "交流穿墙套管",
+      "row": 12,
+      "item": "接线端子板材质",
+      "key": "接线端子板材质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.85c496991bb572efa173",
+      "check": "present",
+      "sheet": "交流穿墙套管",
+      "row": 13,
+      "item": "额定电压",
+      "key": "额定电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b74036afca48acfab071",
+      "check": "present",
+      "sheet": "交流穿墙套管",
+      "row": 14,
+      "item": "设备最高电压Um",
+      "key": "设备最高电压Um",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.59eff628bbfc89e8c280",
+      "check": "present",
+      "sheet": "交流穿墙套管",
+      "row": 15,
+      "item": "额定频率",
+      "key": "额定频率",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.4cf097d9ff68f1018529",
+      "check": "present",
+      "sheet": "交流穿墙套管",
+      "row": 16,
+      "item": "额定电流",
+      "key": "额定电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a8d3f29179a5fb29a272",
+      "check": "present",
+      "sheet": "交流穿墙套管",
+      "row": 17,
+      "item": "是否带TA",
+      "key": "是否带TA",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.8c70118c2c39fe392606",
+      "check": "present",
+      "sheet": "交流穿墙套管",
+      "row": 18,
+      "item": "导体材质",
+      "key": "导体材质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.1e7373fd1b55ea67eca8",
+      "check": "present",
+      "sheet": "交流穿墙套管",
+      "row": 20,
+      "item": "端子机械强度（静态）",
+      "key": "端子机械强度（静态）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7a8cb0aa1bea18f32f3c",
+      "check": "present",
+      "sheet": "交流穿墙套管",
+      "row": 21,
+      "item": "弯曲耐受负荷",
+      "key": "弯曲耐受负荷",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.0205b89516e8f9e83bfe",
+      "check": "present",
+      "sheet": "交流穿墙套管",
+      "row": 22,
+      "item": "平均直径",
+      "key": "平均直径",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f3a14f0a9f8289fa4753",
+      "check": "present",
+      "sheet": "交流穿墙套管",
+      "row": 23,
+      "item": "爬电距离（户外）",
+      "key": "爬电距离（户外）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a5e9ee3b66c67ece9779",
+      "check": "present",
+      "sheet": "交流穿墙套管",
+      "row": 24,
+      "item": "爬电距离（户内）",
+      "key": "爬电距离（户内）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f34c2018970496518260",
+      "check": "present",
+      "sheet": "交流穿墙套管",
+      "row": 25,
+      "item": "持续时间（短时热电流耐受及持续时间）",
+      "key": "持续时间（短时热电流耐受及持续时间）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.e932e037fc308a3ebc71",
+      "check": "present",
+      "sheet": "交流穿墙套管",
+      "row": 29,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

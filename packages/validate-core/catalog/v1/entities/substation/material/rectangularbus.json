@@ -1,0 +1,175 @@
+{
+  "entityTypeId": "material:rectangularbus",
+  "name": "矩形母线",
+  "category": "材料／导体",
+  "requirements": [
+    {
+      "id": "present.3db5fc65d77e9430f9be",
+      "check": "present",
+      "sheet": "矩形母线",
+      "row": 4,
+      "item": "型号",
+      "key": "型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.acef44246754c142e00b",
+      "check": "present",
+      "sheet": "矩形母线",
+      "row": 5,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.0f31e429039c837ed01b",
+      "check": "present",
+      "sheet": "矩形母线",
+      "row": 6,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.4bb710bfeed2e962b1c9",
+      "check": "present",
+      "sheet": "矩形母线",
+      "row": 7,
+      "item": "载流量",
+      "key": "载流量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.75b3a442fab83f775048",
+      "check": "present",
+      "sheet": "矩形母线",
+      "row": 8,
+      "item": "比热容",
+      "key": "比热容",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.9f9a5ff332f56992d7b6",
+      "check": "present",
+      "sheet": "矩形母线",
+      "row": 9,
+      "item": "热导率",
+      "key": "热导率",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.8aa06f99b7a61b4a87c6",
+      "check": "present",
+      "sheet": "矩形母线",
+      "row": 10,
+      "item": "温度线膨胀系数",
+      "key": "温度线膨胀系数",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.3d0febffe14ce8896158",
+      "check": "present",
+      "sheet": "矩形母线",
+      "row": 11,
+      "item": "抗拉强度",
+      "key": "抗拉强度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.0f6278a90a7e70d708fd",
+      "check": "present",
+      "sheet": "矩形母线",
+      "row": 12,
+      "item": "拉伸率",
+      "key": "拉伸率",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.bf0a84f75ebb80a4415e",
+      "check": "present",
+      "sheet": "矩形母线",
+      "row": 13,
+      "item": "弹性模量",
+      "key": "弹性模量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.eb0710e24127e74c6baa",
+      "check": "present",
+      "sheet": "矩形母线",
+      "row": 14,
+      "item": "最大允许应力",
+      "key": "最大允许应力",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.458134a0dee1f1f9d10f",
+      "check": "present",
+      "sheet": "矩形母线",
+      "row": 15,
+      "item": "允许最高加热温度",
+      "key": "允许最高加热温度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

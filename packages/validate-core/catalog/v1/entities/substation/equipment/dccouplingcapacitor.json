@@ -1,0 +1,129 @@
+{
+  "entityTypeId": "equipment:dccouplingcapacitor",
+  "name": "直流耦合电容器",
+  "category": "设备／电容器",
+  "requirements": [
+    {
+      "id": "present.229fbdf72f40b1f223e9",
+      "check": "present",
+      "sheet": "直流耦合电容器",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.77243a2f2577d6303b81",
+      "check": "present",
+      "sheet": "直流耦合电容器",
+      "row": 5,
+      "item": "设备型式",
+      "key": "设备型式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.0b1eb9b810cf0bb8e6ed",
+      "check": "present",
+      "sheet": "直流耦合电容器",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a795d7094d4b0c000ef4",
+      "check": "present",
+      "sheet": "直流耦合电容器",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.03dc0a33672255307eb5",
+      "check": "present",
+      "sheet": "直流耦合电容器",
+      "row": 8,
+      "item": "计量单位",
+      "key": "计量单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d1228a7086a97336f0c2",
+      "check": "present",
+      "sheet": "直流耦合电容器",
+      "row": 11,
+      "item": "电容器额定运行电压",
+      "key": "电容器额定运行电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7385f53ceb368e556418",
+      "check": "present",
+      "sheet": "直流耦合电容器",
+      "row": 12,
+      "item": "污秽等级",
+      "key": "污秽等级",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.60d284b7547e708264c1",
+      "check": "present",
+      "sheet": "直流耦合电容器",
+      "row": 13,
+      "item": "总质量",
+      "key": "总质量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.5817f84936f536c617e9",
+      "check": "present",
+      "sheet": "直流耦合电容器",
+      "row": 21,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

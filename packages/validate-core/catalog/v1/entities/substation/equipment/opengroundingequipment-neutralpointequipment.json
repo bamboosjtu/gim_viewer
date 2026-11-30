@@ -1,0 +1,201 @@
+{
+  "entityTypeId": "equipment:opengroundingequipment/neutralpointequipment",
+  "name": "中性点成套设备",
+  "category": "设备／中性点成套设备",
+  "requirements": [
+    {
+      "id": "present.36a383286e4ed73baf9c",
+      "check": "present",
+      "sheet": "中性点成套设备",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.1f76596a00e48b71043a",
+      "check": "present",
+      "sheet": "中性点成套设备",
+      "row": 5,
+      "item": "设备形式",
+      "key": "设备形式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.4b1f2a2d75a61c4f3aed",
+      "check": "present",
+      "sheet": "中性点成套设备",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.42d51eb8ef3e630f7752",
+      "check": "present",
+      "sheet": "中性点成套设备",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.979aff9724753e46f235",
+      "check": "present",
+      "sheet": "中性点成套设备",
+      "row": 8,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.09ee90364266e3d55300",
+      "check": "present",
+      "sheet": "中性点成套设备",
+      "row": 9,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.4ad694c5e3778a80184b",
+      "check": "present",
+      "sheet": "中性点成套设备",
+      "row": 10,
+      "item": "通用/标准设备编号",
+      "key": "通用/标准设备编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.99e72c740d7c8b45ddbe",
+      "check": "present",
+      "sheet": "中性点成套设备",
+      "row": 11,
+      "item": "电压",
+      "key": "电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.4e520f4e797f507999ad",
+      "check": "present",
+      "sheet": "中性点成套设备",
+      "row": 12,
+      "item": "电流互感器套管材质",
+      "key": "电流互感器套管材质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.99e29404954e07d0444b",
+      "check": "present",
+      "sheet": "中性点成套设备",
+      "row": 13,
+      "item": "隔离开关电压",
+      "key": "隔离开关电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.3f7e5dfe4b3a736ccfa4",
+      "check": "present",
+      "sheet": "中性点成套设备",
+      "row": 14,
+      "item": "支柱绝缘子",
+      "key": "支柱绝缘子",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.db9846730876c5783838",
+      "check": "present",
+      "sheet": "中性点成套设备",
+      "row": 15,
+      "item": "避雷器",
+      "key": "避雷器",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.8ce7c32c8db8b5d3e4ca",
+      "check": "present",
+      "sheet": "中性点成套设备",
+      "row": 16,
+      "item": "使用环境",
+      "key": "使用环境",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.4c28018b32e56586dce9",
+      "check": "present",
+      "sheet": "中性点成套设备",
+      "row": 29,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

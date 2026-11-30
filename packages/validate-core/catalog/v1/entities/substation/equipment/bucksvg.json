@@ -1,0 +1,169 @@
+{
+  "entityTypeId": "equipment:bucksvg",
+  "name": "降压式 SVG",
+  "category": "设备／电容器",
+  "requirements": [
+    {
+      "id": "present.ac8e6a9a70d519e80a6d",
+      "check": "present",
+      "sheet": "降压式 SVG",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.74ca1723332822b3286c",
+      "check": "present",
+      "sheet": "降压式 SVG",
+      "row": 5,
+      "item": "设备形式",
+      "key": "设备形式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.c4919d7ffad9d2d14010",
+      "check": "present",
+      "sheet": "降压式 SVG",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.bef1a5863094e7d10855",
+      "check": "present",
+      "sheet": "降压式 SVG",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.bb5bdce6440b9a9358ae",
+      "check": "present",
+      "sheet": "降压式 SVG",
+      "row": 8,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.1d72d1d71438b66ad07b",
+      "check": "present",
+      "sheet": "降压式 SVG",
+      "row": 9,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.61c317e013245cc50477",
+      "check": "present",
+      "sheet": "降压式 SVG",
+      "row": 10,
+      "item": "通用/标准设备编号",
+      "key": "通用/标准设备编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.2781347ce269988a2ce4",
+      "check": "present",
+      "sheet": "降压式 SVG",
+      "row": 11,
+      "item": "额定电压",
+      "key": "额定电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.de4dd9d9fa546f1b625c",
+      "check": "present",
+      "sheet": "降压式 SVG",
+      "row": 12,
+      "item": "安装方式",
+      "key": "安装方式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ec8e2e92319e6e8ce9f5",
+      "check": "present",
+      "sheet": "降压式 SVG",
+      "row": 13,
+      "item": "电网标识系统编码",
+      "key": "电网标识系统编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.88d0133ff067c8c5f8f2",
+      "check": "present",
+      "sheet": "降压式 SVG",
+      "row": 14,
+      "item": "调度编码",
+      "key": "调度编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.2da271bcfa067f174503",
+      "check": "present",
+      "sheet": "降压式 SVG",
+      "row": 18,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

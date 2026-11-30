@@ -1,0 +1,1063 @@
+{
+  "entityTypeId": "equipment:electromagneticta",
+  "name": "电磁式电流互感器",
+  "category": "设备／电流互感器",
+  "requirements": [
+    {
+      "id": "present.67614a282899c195646b",
+      "check": "present",
+      "sheet": "电磁式电流互感器",
+      "row": 5,
+      "item": "设备形式",
+      "key": "设备形式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.46fa9db343199e97bac1",
+      "check": "present",
+      "sheet": "电磁式电流互感器",
+      "row": 8,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ddcd6e7cdd075bcd5043",
+      "check": "present",
+      "sheet": "电磁式电流互感器",
+      "row": 9,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.42d43f942aab5c7f25da",
+      "check": "present",
+      "sheet": "电磁式电流互感器",
+      "row": 10,
+      "item": "通用/标准设备编号",
+      "key": "通用/标准设备编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.2760cd5fb1e5ee0063be",
+      "check": "present",
+      "sheet": "电磁式电流互感器",
+      "row": 11,
+      "item": "额定频率",
+      "key": "额定频率",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.86d85ab12d14a25af0b1",
+      "check": "present",
+      "sheet": "电磁式电流互感器",
+      "row": 13,
+      "item": "额定电压",
+      "key": "额定电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.994ce147da2f9e612aff",
+      "check": "present",
+      "sheet": "电磁式电流互感器",
+      "row": 14,
+      "item": "设备最高电压Um",
+      "key": "设备最高电压Um",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6adb069a9aff727ef8b1",
+      "check": "present",
+      "sheet": "电磁式电流互感器",
+      "row": 15,
+      "item": "额定一次电流",
+      "key": "额定一次电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.0fcb461c2b3116dc8749",
+      "check": "present",
+      "sheet": "电磁式电流互感器",
+      "row": 16,
+      "item": "额定二次电流",
+      "key": "额定二次电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.556383c4762f6d9a4127",
+      "check": "present",
+      "sheet": "电磁式电流互感器",
+      "row": 17,
+      "item": "额定电流比（测量级）",
+      "key": "额定电流比（测量级）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.5a89a142022c28bfb91a",
+      "check": "present",
+      "sheet": "电磁式电流互感器",
+      "row": 18,
+      "item": "额定电流比（测量级抽头）",
+      "key": "额定电流比（测量级抽头）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.297a073c9d3e84374416",
+      "check": "present",
+      "sheet": "电磁式电流互感器",
+      "row": 19,
+      "item": "额定电流比（保护级）",
+      "key": "额定电流比（保护级）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ed0c1886112243a9cb37",
+      "check": "present",
+      "sheet": "电磁式电流互感器",
+      "row": 20,
+      "item": "准确级组合（P 级含准确限值系数ALF）",
+      "key": "准确级组合（P 级含准确限值系数ALF）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.c704f5890fc364cfb774",
+      "check": "present",
+      "sheet": "电磁式电流互感器",
+      "row": 21,
+      "item": "级次（额定输出）",
+      "key": "级次（额定输出）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.8e210b71844d0932a737",
+      "check": "present",
+      "sheet": "电磁式电流互感器",
+      "row": 22,
+      "item": "级次（测量级抽头额定输出）",
+      "key": "级次（测量级抽头额定输出）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.429b330bf19268524008",
+      "check": "present",
+      "sheet": "电磁式电流互感器",
+      "row": 23,
+      "item": "安装方式",
+      "key": "安装方式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a7ae1aaa39866cd889ad",
+      "check": "present",
+      "sheet": "电磁式电流互感器",
+      "row": 24,
+      "item": "一次接线端子静态机械强度",
+      "key": "一次接线端子静态机械强度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.dfb40798e4fb43b45727",
+      "check": "present",
+      "sheet": "电磁式电流互感器",
+      "row": 25,
+      "item": "总质量",
+      "key": "总质量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.8af12720be3ec1e0242a",
+      "check": "present",
+      "sheet": "电磁式电流互感器",
+      "row": 26,
+      "item": "组装完毕总高度",
+      "key": "组装完毕总高度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6aca79dc4c7ac9bef0a4",
+      "check": "present",
+      "sheet": "电磁式电流互感器",
+      "row": 27,
+      "item": "接线端子板材质",
+      "key": "接线端子板材质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.df6a8dfc95e146f31c61",
+      "check": "present",
+      "sheet": "电磁式电流互感器",
+      "row": 28,
+      "item": "套管材质",
+      "key": "套管材质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6d1680962fa8af48fc97",
+      "check": "present",
+      "sheet": "电磁式电流互感器",
+      "row": 29,
+      "item": "对称短路电流倍数Kssc",
+      "key": "对称短路电流倍数Kssc",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.0cd7c38bd4f66042d0bd",
+      "check": "present",
+      "sheet": "电磁式电流互感器",
+      "row": 32,
+      "item": "热稳定电流持续时间",
+      "key": "热稳定电流持续时间",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.3f8363bd14410d28d7a3",
+      "check": "present",
+      "sheet": "电磁式电流互感器",
+      "row": 34,
+      "item": "额定动稳定电流（一次绕组串联时）",
+      "key": "额定动稳定电流（一次绕组串联时）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.33c899b2f76fc314af1a",
+      "check": "present",
+      "sheet": "电磁式电流互感器",
+      "row": 60,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.2e43b0cac53fd76c1ef4",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 60,
+      "item": "常规电流互感器／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.837d1d467b25c2d11581",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 61,
+      "item": "常规电流互感器／电流互感器电流比",
+      "key": "电流互感器电流比",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.e492165890e24a6598df",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 62,
+      "item": "常规电流互感器／电流互感器准确级组合",
+      "key": "电流互感器准确级组合",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.b1d3d307d9230b902e95",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 63,
+      "item": "常规电流互感器／电流互感器二次容量组合",
+      "key": "电流互感器二次容量组合",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.4ee5c583cbecc549a06a",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 57,
+      "item": "常规电流互感器／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.9c6bf998191ca78b395d",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 58,
+      "item": "常规电流互感器／电流互感器电流比",
+      "key": "电流互感器电流比",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.8dfbee660877c3232a12",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 59,
+      "item": "常规电流互感器／电流互感器准确级组合",
+      "key": "电流互感器准确级组合",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.cfc2d713581cb720e17a",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 60,
+      "item": "常规电流互感器／电流互感器二次容量组合",
+      "key": "电流互感器二次容量组合",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.10118f8bc17e85c61166",
+      "check": "present",
+      "sheet": "交流罐式断路器",
+      "row": 36,
+      "item": "电流互感器／电流互感器形式",
+      "key": "电流互感器形式",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:actankbreaker"
+    },
+    {
+      "id": "present.55616459dd9aa72c2b0f",
+      "check": "present",
+      "sheet": "交流罐式断路器",
+      "row": 37,
+      "item": "电流互感器／绕组类型1(额定电流比)",
+      "key": "绕组类型1(额定电流比)",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:actankbreaker"
+    },
+    {
+      "id": "present.ca7306929a8ded72503b",
+      "check": "present",
+      "sheet": "交流罐式断路器",
+      "row": 38,
+      "item": "电流互感器／绕组类型1(额定负荷)",
+      "key": "绕组类型1(额定负荷)",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:actankbreaker"
+    },
+    {
+      "id": "present.3a9a3666d6dc1cc4cdcd",
+      "check": "present",
+      "sheet": "交流罐式断路器",
+      "row": 40,
+      "item": "电流互感器／绕组类型2(额定电流比)",
+      "key": "绕组类型2(额定电流比)",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:actankbreaker"
+    },
+    {
+      "id": "present.c236a5e3003c6491a860",
+      "check": "present",
+      "sheet": "交流罐式断路器",
+      "row": 41,
+      "item": "电流互感器／绕组类型2(额定负荷)",
+      "key": "绕组类型2(额定负荷)",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:actankbreaker"
+    },
+    {
+      "id": "present.e7a5bd8e0e85b19552c2",
+      "check": "present",
+      "sheet": "交流罐式断路器",
+      "row": 43,
+      "item": "电流互感器／绕组类型3(额定电流比)",
+      "key": "绕组类型3(额定电流比)",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:actankbreaker"
+    },
+    {
+      "id": "present.9942c7a0a6b96b66e709",
+      "check": "present",
+      "sheet": "交流罐式断路器",
+      "row": 44,
+      "item": "电流互感器／绕组类型3(额定负荷)",
+      "key": "绕组类型3(额定负荷)",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:actankbreaker"
+    },
+    {
+      "id": "present.e57b1037047e7f3e1163",
+      "check": "present",
+      "sheet": "交流罐式断路器",
+      "row": 45,
+      "item": "电流互感器／绕组类型3(准确级)",
+      "key": "绕组类型3(准确级)",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:actankbreaker"
+    },
+    {
+      "id": "present.5688a32e98321e898a52",
+      "check": "present",
+      "sheet": "交流罐式断路器",
+      "row": 46,
+      "item": "电流互感器／绕组类型4(额定电流比)",
+      "key": "绕组类型4(额定电流比)",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:actankbreaker"
+    },
+    {
+      "id": "present.5523dc32544f25bdc196",
+      "check": "present",
+      "sheet": "交流罐式断路器",
+      "row": 47,
+      "item": "电流互感器／绕组类型4(额定负荷)",
+      "key": "绕组类型4(额定负荷)",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:actankbreaker"
+    },
+    {
+      "id": "present.951744a0d2147c279c95",
+      "check": "present",
+      "sheet": "交流罐式断路器",
+      "row": 48,
+      "item": "电流互感器／绕组类型4(准确级)",
+      "key": "绕组类型4(准确级)",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:actankbreaker"
+    },
+    {
+      "id": "present.d3f5de1efffb6637f97c",
+      "check": "present",
+      "sheet": "交流罐式断路器",
+      "row": 50,
+      "item": "电流互感器／绕组类型4(时间常数)",
+      "key": "绕组类型4(时间常数)",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:actankbreaker"
+    },
+    {
+      "id": "present.5c10e3ddbd9c2bf6b844",
+      "check": "present",
+      "sheet": "交流罐式断路器",
+      "row": 51,
+      "item": "电流互感器／绕组类型4(直流分量偏磁)",
+      "key": "绕组类型4(直流分量偏磁)",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:actankbreaker"
+    },
+    {
+      "id": "present.d1ff6994ed83b7fcd80b",
+      "check": "present",
+      "sheet": "交流罐式断路器",
+      "row": 52,
+      "item": "电流互感器／形式或型号",
+      "key": "形式或型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:actankbreaker"
+    },
+    {
+      "id": "present.b1bb67e7ee1fbeb2a876",
+      "check": "present",
+      "sheet": "交流罐式断路器",
+      "row": 54,
+      "item": "电流互感器／额定一次电流",
+      "key": "额定一次电流",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:actankbreaker"
+    },
+    {
+      "id": "present.7b61c04ea627436a8680",
+      "check": "present",
+      "sheet": "交流罐式断路器",
+      "row": 57,
+      "item": "电流互感器／防护等级",
+      "key": "防护等级",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:actankbreaker"
+    },
+    {
+      "id": "present.f37258cfffc31850ac9a",
+      "check": "present",
+      "sheet": "交流罐式断路器",
+      "row": 58,
+      "item": "电流互感器／操作机构形式或型号",
+      "key": "操作机构形式或型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:actankbreaker"
+    },
+    {
+      "id": "present.4036d4d83f669814440b",
+      "check": "present",
+      "sheet": "交流罐式断路器",
+      "row": 59,
+      "item": "电流互感器／操作方式",
+      "key": "操作方式",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:actankbreaker"
+    },
+    {
+      "id": "present.877945022a1af022beaa",
+      "check": "present",
+      "sheet": "直流转换开关",
+      "row": 24,
+      "item": "电流互感器／生产厂家",
+      "key": "生产厂家",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:dcconversionswitch"
+    },
+    {
+      "id": "present.ba2284324670438514b1",
+      "check": "present",
+      "sheet": "直流转换开关",
+      "row": 25,
+      "item": "电流互感器／电流互感器准确级",
+      "key": "电流互感器准确级",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:dcconversionswitch"
+    },
+    {
+      "id": "present.deb527e48763bdfc7d25",
+      "check": "present",
+      "sheet": "直流转换开关",
+      "row": 26,
+      "item": "电流互感器／电流互感器电流比",
+      "key": "电流互感器电流比",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:dcconversionswitch"
+    },
+    {
+      "id": "present.f7f24774e88bf7ccd588",
+      "check": "present",
+      "sheet": "直流转换开关",
+      "row": 27,
+      "item": "电流互感器／电流互感器二次容量",
+      "key": "电流互感器二次容量",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:dcconversionswitch"
+    },
+    {
+      "id": "present.2063c3064f657d765bab",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 36,
+      "item": "电流互感器／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:groundresistance"
+    },
+    {
+      "id": "present.7637b2748f6b6e7b9480",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 37,
+      "item": "电流互感器／额定电流比组合",
+      "key": "额定电流比组合",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:groundresistance"
+    },
+    {
+      "id": "present.bdb9b130f8b0aa2239a2",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 38,
+      "item": "电流互感器／二次绕组额定容量",
+      "key": "二次绕组额定容量",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:groundresistance"
+    },
+    {
+      "id": "present.1bf6cf1e5235224579e4",
+      "check": "present",
+      "sheet": "隔直装置",
+      "row": 40,
+      "item": "电流互感器／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:dcblockingdevice"
+    },
+    {
+      "id": "present.ed3202e9078edfe2ec5c",
+      "check": "present",
+      "sheet": "隔直装置",
+      "row": 41,
+      "item": "电流互感器／额定电流比组合",
+      "key": "额定电流比组合",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:dcblockingdevice"
+    },
+    {
+      "id": "present.e7fbb11feb489fc4c5cd",
+      "check": "present",
+      "sheet": "隔直装置",
+      "row": 42,
+      "item": "电流互感器／二次绕组额定容量",
+      "key": "二次绕组额定容量",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:dcblockingdevice"
+    },
+    {
+      "id": "present.7698517847b967e49532",
+      "check": "present",
+      "sheet": "电容器组",
+      "row": 37,
+      "item": "电流互感器／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:framecapacitor"
+    },
+    {
+      "id": "present.e58b71d4486183d51e24",
+      "check": "present",
+      "sheet": "电容器组",
+      "row": 38,
+      "item": "电流互感器／电流互感器电流比",
+      "key": "电流互感器电流比",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:framecapacitor"
+    },
+    {
+      "id": "present.1ea18bff78387c7819b1",
+      "check": "present",
+      "sheet": "电容器组",
+      "row": 39,
+      "item": "电流互感器／电流互感器准确级组合",
+      "key": "电流互感器准确级组合",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:framecapacitor"
+    },
+    {
+      "id": "present.5f9fc70ce6827d4f2a5e",
+      "check": "present",
+      "sheet": "电容器组",
+      "row": 40,
+      "item": "电流互感器／电流互感器二次容量组合",
+      "key": "电流互感器二次容量组合",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:framecapacitor"
+    },
+    {
+      "id": "present.e9c79bd9803c003ec388",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 29,
+      "item": "电流互感器／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:collectivecapacitor"
+    },
+    {
+      "id": "present.10ed6cb81c1b82799634",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 30,
+      "item": "电流互感器／电流互感器电流比",
+      "key": "电流互感器电流比",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:collectivecapacitor"
+    },
+    {
+      "id": "present.19edc98ae968f440f0a9",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 31,
+      "item": "电流互感器／电流互感器准确级组合",
+      "key": "电流互感器准确级组合",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:collectivecapacitor"
+    },
+    {
+      "id": "present.0b7d3094b071b62eae82",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 32,
+      "item": "电流互感器／电流互感器二次容量组合",
+      "key": "电流互感器二次容量组合",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:collectivecapacitor"
+    },
+    {
+      "id": "present.c9deb585afdf77a29f65",
+      "check": "present",
+      "sheet": "高压开关柜",
+      "row": 42,
+      "item": "电流互感器／电流互感器型号",
+      "key": "电流互感器型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:hvswitchcabinet"
+    },
+    {
+      "id": "present.2de8960321717464e04f",
+      "check": "present",
+      "sheet": "高压开关柜",
+      "row": 43,
+      "item": "电流互感器／电流互感器电流比",
+      "key": "电流互感器电流比",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:hvswitchcabinet"
+    },
+    {
+      "id": "present.49b0353a81bf6c3929b1",
+      "check": "present",
+      "sheet": "高压开关柜",
+      "row": 44,
+      "item": "电流互感器／电流互感器准确级组合",
+      "key": "电流互感器准确级组合",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:hvswitchcabinet"
+    },
+    {
+      "id": "present.af933921de42ff23207d",
+      "check": "present",
+      "sheet": "高压开关柜",
+      "row": 45,
+      "item": "电流互感器／电流互感器二次容量组合",
+      "key": "电流互感器二次容量组合",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:hvswitchcabinet"
+    }
+  ]
+}

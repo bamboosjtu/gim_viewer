@@ -1,0 +1,89 @@
+{
+  "entityTypeId": "construction:lightingwiretower",
+  "name": "避雷线塔",
+  "category": "构件／避雷针/避雷线塔",
+  "requirements": [
+    {
+      "id": "present.fb2921aa93b7d5ea2002",
+      "check": "present",
+      "sheet": "避雷线塔",
+      "row": 4,
+      "item": "避雷针/避雷线塔／名称",
+      "key": "名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f9cd5ef3de06f00d1581",
+      "check": "present",
+      "sheet": "避雷线塔",
+      "row": 5,
+      "item": "避雷针/避雷线塔／类型",
+      "key": "类型",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.71b840d1f97514b80e6e",
+      "check": "present",
+      "sheet": "避雷线塔",
+      "row": 6,
+      "item": "避雷针/避雷线塔／顶部标高",
+      "key": "顶部标高",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.8734fe78bfa4fc7686e8",
+      "check": "present",
+      "sheet": "避雷线塔",
+      "row": 7,
+      "item": "避雷针/避雷线塔／材质",
+      "key": "材质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f5a5c18ced7992c9f5a2",
+      "check": "present",
+      "sheet": "避雷线塔",
+      "row": 8,
+      "item": "避雷针/避雷线塔／主材强度",
+      "key": "主材强度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.abe1c98539f93a95a008",
+      "check": "present",
+      "sheet": "避雷线塔",
+      "row": 9,
+      "item": "避雷针/避雷线塔／防腐处理",
+      "key": "防腐处理",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,267 @@
+{
+  "entityTypeId": "equipment:couplingcapacitor",
+  "name": "耦合电容器",
+  "category": "设备／电压互感器",
+  "requirements": [
+    {
+      "id": "present.15e80e5f33804e9cc080",
+      "check": "present",
+      "sheet": "耦合电容器",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.fd12802fcc6895aa2160",
+      "check": "present",
+      "sheet": "耦合电容器",
+      "row": 5,
+      "item": "设备形式",
+      "key": "设备形式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.8f9a150cfae3f5f9edf5",
+      "check": "present",
+      "sheet": "耦合电容器",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.c8f09701bc59e9abaa12",
+      "check": "present",
+      "sheet": "耦合电容器",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.158ce7c26c6af4377d86",
+      "check": "present",
+      "sheet": "耦合电容器",
+      "row": 8,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.3174c34b69a288fc1695",
+      "check": "present",
+      "sheet": "耦合电容器",
+      "row": 9,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.94a28c9ed519ae9ae5f6",
+      "check": "present",
+      "sheet": "耦合电容器",
+      "row": 10,
+      "item": "通用/标准设备编号",
+      "key": "通用/标准设备编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.32700baecfb25bfd91f5",
+      "check": "present",
+      "sheet": "耦合电容器",
+      "row": 11,
+      "item": "绝缘介质",
+      "key": "绝缘介质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.0d1cd8ca76e1ed5aefdd",
+      "check": "present",
+      "sheet": "耦合电容器",
+      "row": 12,
+      "item": "额定电压",
+      "key": "额定电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.8063eb79ee1b0d62437c",
+      "check": "present",
+      "sheet": "耦合电容器",
+      "row": 13,
+      "item": "额定频率",
+      "key": "额定频率",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.2d41aac3866a925bda1d",
+      "check": "present",
+      "sheet": "耦合电容器",
+      "row": 14,
+      "item": "额定电容",
+      "key": "额定电容",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ac5674e8144b79b91291",
+      "check": "present",
+      "sheet": "耦合电容器",
+      "row": 15,
+      "item": "端子机械强度(静态)",
+      "key": "端子机械强度(静态)",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.90d6087f6d6986df8046",
+      "check": "present",
+      "sheet": "耦合电容器",
+      "row": 16,
+      "item": "总质量",
+      "key": "总质量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.773a9cbbfbaf833a5c5a",
+      "check": "present",
+      "sheet": "耦合电容器",
+      "row": 17,
+      "item": "不包括附件的质量",
+      "key": "不包括附件的质量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.85f7c84eb7ae96857302",
+      "check": "present",
+      "sheet": "耦合电容器",
+      "row": 18,
+      "item": "组装完毕总高度",
+      "key": "组装完毕总高度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b51274dad1dbe6a07704",
+      "check": "present",
+      "sheet": "耦合电容器",
+      "row": 19,
+      "item": "接线端子板材质",
+      "key": "接线端子板材质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.871154802790aff503b3",
+      "check": "present",
+      "sheet": "耦合电容器",
+      "row": 20,
+      "item": "安装方式",
+      "key": "安装方式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.73332914757d63ab3b54",
+      "check": "present",
+      "sheet": "耦合电容器",
+      "row": 21,
+      "item": "套管材质",
+      "key": "套管材质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.1d970e1bd8b5ef91ad3d",
+      "check": "present",
+      "sheet": "耦合电容器",
+      "row": 29,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

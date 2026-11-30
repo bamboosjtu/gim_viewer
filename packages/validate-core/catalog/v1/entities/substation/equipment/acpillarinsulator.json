@@ -1,0 +1,412 @@
+{
+  "entityTypeId": "equipment:acpillarinsulator",
+  "name": "交流支柱绝缘子",
+  "category": "设备／支柱绝缘子",
+  "requirements": [
+    {
+      "id": "present.2664de2e51f8704a4819",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 42,
+      "item": "支柱绝缘子／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:acgroundswitch"
+    },
+    {
+      "id": "present.d9329eb76e6b1d88803d",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 33,
+      "item": "支柱绝缘子／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:groundresistance"
+    },
+    {
+      "id": "present.fc1ea0d33dd97df9160a",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 34,
+      "item": "支柱绝缘子／额定电压",
+      "key": "额定电压",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:groundresistance"
+    },
+    {
+      "id": "present.c3983873804d3452a848",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 35,
+      "item": "支柱绝缘子／爬电距离",
+      "key": "爬电距离",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:groundresistance"
+    },
+    {
+      "id": "present.70de48bbad8f7b4839ce",
+      "check": "present",
+      "sheet": "电容器组",
+      "row": 41,
+      "item": "支柱绝缘子／额定电压",
+      "key": "额定电压",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:framecapacitor"
+    },
+    {
+      "id": "present.7a96ced4fc55fa3b54ff",
+      "check": "present",
+      "sheet": "电容器组",
+      "row": 42,
+      "item": "支柱绝缘子／爬电距离",
+      "key": "爬电距离",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:framecapacitor"
+    },
+    {
+      "id": "present.0a86f5f388b1d4a23ad0",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 33,
+      "item": "支柱绝缘子／额定电压",
+      "key": "额定电压",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:collectivecapacitor"
+    },
+    {
+      "id": "present.90b2b7e6ff26082dbb6f",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 34,
+      "item": "支柱绝缘子／爬电距离",
+      "key": "爬电距离",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:collectivecapacitor"
+    },
+    {
+      "id": "present.04a5604e0c377845339c",
+      "check": "present",
+      "sheet": "交流支柱绝缘子",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d5c913ea06b694e4f569",
+      "check": "present",
+      "sheet": "交流支柱绝缘子",
+      "row": 5,
+      "item": "设备形式",
+      "key": "设备形式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f3aed928718d18aa68e5",
+      "check": "present",
+      "sheet": "交流支柱绝缘子",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.76933396ae9d73298a8f",
+      "check": "present",
+      "sheet": "交流支柱绝缘子",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.3cf0e6033a8a255a0ab7",
+      "check": "present",
+      "sheet": "交流支柱绝缘子",
+      "row": 8,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.bb8abbe87a00898aece8",
+      "check": "present",
+      "sheet": "交流支柱绝缘子",
+      "row": 9,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.516b84b24b146b8f5b7c",
+      "check": "present",
+      "sheet": "交流支柱绝缘子",
+      "row": 10,
+      "item": "通用/标准设备编号",
+      "key": "通用/标准设备编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.384b3a5111396d670169",
+      "check": "present",
+      "sheet": "交流支柱绝缘子",
+      "row": 11,
+      "item": "系统标称电压",
+      "key": "系统标称电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a9759fd1c5e0188babb3",
+      "check": "present",
+      "sheet": "交流支柱绝缘子",
+      "row": 12,
+      "item": "设备最高电压",
+      "key": "设备最高电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.bb258bf57f3cab0d0e34",
+      "check": "present",
+      "sheet": "交流支柱绝缘子",
+      "row": 13,
+      "item": "电源的频率",
+      "key": "电源的频率",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.540d4848eedcc1d11043",
+      "check": "present",
+      "sheet": "交流支柱绝缘子",
+      "row": 14,
+      "item": "系统接地方式",
+      "key": "系统接地方式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.17ab44d75cf2beedaf58",
+      "check": "present",
+      "sheet": "交流支柱绝缘子",
+      "row": 15,
+      "item": "形式或型号",
+      "key": "形式或型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b576a1e5844ef4d76016",
+      "check": "present",
+      "sheet": "交流支柱绝缘子",
+      "row": 16,
+      "item": "额定电压",
+      "key": "额定电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a6e0c104e1b7620499ae",
+      "check": "present",
+      "sheet": "交流支柱绝缘子",
+      "row": 17,
+      "item": "材质",
+      "key": "材质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.54c4248ef9ce50ccc8d2",
+      "check": "present",
+      "sheet": "交流支柱绝缘子",
+      "row": 18,
+      "item": "使用环境",
+      "key": "使用环境",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b92a67b3d6fb348b8c81",
+      "check": "present",
+      "sheet": "交流支柱绝缘子",
+      "row": 19,
+      "item": "是否磁性",
+      "key": "是否磁性",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.493c352edea798c8f7cf",
+      "check": "present",
+      "sheet": "交流支柱绝缘子",
+      "row": 20,
+      "item": "绝缘子高度",
+      "key": "绝缘子高度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.317845d89986d539a715",
+      "check": "present",
+      "sheet": "交流支柱绝缘子",
+      "row": 21,
+      "item": "上、下附件安装尺寸",
+      "key": "上、下附件安装尺寸",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.cfcd480489e4ac268b2a",
+      "check": "present",
+      "sheet": "交流支柱绝缘子",
+      "row": 22,
+      "item": "额定弯曲破坏负荷",
+      "key": "额定弯曲破坏负荷",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.63cb758ba0a438399dc5",
+      "check": "present",
+      "sheet": "交流支柱绝缘子",
+      "row": 23,
+      "item": "额定扭转破坏负荷",
+      "key": "额定扭转破坏负荷",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.96f3e11b8837cd484c42",
+      "check": "present",
+      "sheet": "交流支柱绝缘子",
+      "row": 27,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

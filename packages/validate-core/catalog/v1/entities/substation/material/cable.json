@@ -1,0 +1,113 @@
+{
+  "entityTypeId": "material:cable",
+  "name": "电缆",
+  "category": "材料／电缆及其附件",
+  "requirements": [
+    {
+      "id": "present.1fb7a856bad2b272ee32",
+      "check": "present",
+      "sheet": "电缆",
+      "row": 4,
+      "item": "型号",
+      "key": "型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a89876b448ccb8425de7",
+      "check": "present",
+      "sheet": "电缆",
+      "row": 5,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.cd5fbb11a7ca81af0a24",
+      "check": "present",
+      "sheet": "电缆",
+      "row": 6,
+      "item": "电压",
+      "key": "电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6abe1a79a8a111dc9cc0",
+      "check": "present",
+      "sheet": "电缆",
+      "row": 8,
+      "item": "载流量",
+      "key": "载流量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ae5265349afd10b261e3",
+      "check": "present",
+      "sheet": "电缆",
+      "row": 9,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d1408d89fa2cf9af763a",
+      "check": "present",
+      "sheet": "电缆",
+      "row": 10,
+      "item": "起点位置",
+      "key": "起点位置",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d3e2410b964ae278f9e3",
+      "check": "present",
+      "sheet": "电缆",
+      "row": 11,
+      "item": "终点位置",
+      "key": "终点位置",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.dd1da0ad0575dbc0e2d0",
+      "check": "present",
+      "sheet": "电缆",
+      "row": 12,
+      "item": "电缆编号",
+      "key": "电缆编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

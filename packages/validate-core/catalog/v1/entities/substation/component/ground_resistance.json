@@ -1,0 +1,167 @@
+{
+  "entityTypeId": "component:ground_resistance",
+  "name": "接地电阻",
+  "category": "部件",
+  "requirements": [
+    {
+      "id": "present.978d3c58534bcf266665",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 19,
+      "item": "接地电阻／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:groundresistance"
+    },
+    {
+      "id": "present.4c4d787f05eab8a89d0b",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 20,
+      "item": "接地电阻／形式",
+      "key": "形式",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:groundresistance"
+    },
+    {
+      "id": "present.ff32f4dcb3fba0880a18",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 21,
+      "item": "接地电阻／额定电压",
+      "key": "额定电压",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:groundresistance"
+    },
+    {
+      "id": "present.edd12f6ebba2d4348583",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 22,
+      "item": "接地电阻／长期允许电流",
+      "key": "长期允许电流",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:groundresistance"
+    },
+    {
+      "id": "present.f7d536366b73afd249ae",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 23,
+      "item": "接地电阻／最高工作电压",
+      "key": "最高工作电压",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:groundresistance"
+    },
+    {
+      "id": "present.6f608917c3c50b4218fd",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 24,
+      "item": "接地电阻／电阻值",
+      "key": "电阻值",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:groundresistance"
+    },
+    {
+      "id": "present.21d8283f2593d7b92d91",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 25,
+      "item": "接地电阻／通流时间",
+      "key": "通流时间",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:groundresistance"
+    },
+    {
+      "id": "present.a878f44800a6b3c23f28",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 26,
+      "item": "接地电阻／允许温升",
+      "key": "允许温升",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:groundresistance"
+    },
+    {
+      "id": "present.2cd75a90a74194cb8d18",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 27,
+      "item": "接地电阻／外壳最高允许温度",
+      "key": "外壳最高允许温度",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:groundresistance"
+    },
+    {
+      "id": "present.8d7024738f724f011dab",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 28,
+      "item": "接地电阻／电阻材料",
+      "key": "电阻材料",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:groundresistance"
+    },
+    {
+      "id": "present.bbab72c587830c261b1b",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 29,
+      "item": "接地电阻／冷却方式",
+      "key": "冷却方式",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:groundresistance"
+    }
+  ]
+}

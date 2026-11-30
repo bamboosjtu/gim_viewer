@@ -1,0 +1,98 @@
+{
+  "entityTypeId": "material:metalfence",
+  "name": "金属围栏",
+  "category": "材料／安装材料",
+  "requirements": [
+    {
+      "id": "present.4117579798121710687c",
+      "check": "present",
+      "sheet": "金属围栏",
+      "row": 4,
+      "item": "型号",
+      "key": "型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.5fa5bc26f6109cc3f2bf",
+      "check": "present",
+      "sheet": "金属围栏",
+      "row": 5,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.72d9e5822de7fcb08b5a",
+      "check": "present",
+      "sheet": "金属围栏",
+      "row": 6,
+      "item": "网孔大小",
+      "key": "网孔大小",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.4f764dd92fd875f66f61",
+      "check": "present",
+      "sheet": "金属围栏",
+      "row": 7,
+      "item": "丝径",
+      "key": "丝径",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.465e5a6d37234335f87c",
+      "check": "present",
+      "sheet": "金属围栏",
+      "row": 8,
+      "item": "围栏高度",
+      "key": "围栏高度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6b093bb981386a124947",
+      "check": "present",
+      "sheet": "金属围栏",
+      "row": 9,
+      "item": "开门方向",
+      "key": "开门方向",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ae928aa9cb3ec02c30c4",
+      "check": "present",
+      "sheet": "金属围栏",
+      "row": 10,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

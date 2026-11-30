@@ -1,0 +1,48 @@
+{
+  "entityTypeId": "material:equilibriumloadsshieldingdevice",
+  "name": "均压屏蔽装置",
+  "category": "材料／绝缘子串",
+  "requirements": [
+    {
+      "id": "present.c4019800e3b23ceb6f9e",
+      "check": "present",
+      "sheet": "均压屏蔽装置",
+      "row": 4,
+      "item": "型号",
+      "key": "型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.2d7812d9e729d297da44",
+      "check": "present",
+      "sheet": "均压屏蔽装置",
+      "row": 5,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.581efc9adce1fc51e047",
+      "check": "present",
+      "sheet": "均压屏蔽装置",
+      "row": 6,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "entityTypeId": "equipment:prefabricatedcabin",
+  "name": "预制舱体",
+  "category": "设备／预制舱体",
+  "requirements": [
+    {
+      "id": "present.f94de9fccbe16c3fecf1",
+      "check": "present",
+      "sheet": "预制舱体",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.e8f879076b98b79999d2",
+      "check": "present",
+      "sheet": "预制舱体",
+      "row": 5,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.8cd7aaf001dac7c70516",
+      "check": "present",
+      "sheet": "预制舱体",
+      "row": 6,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.58fcb333669cd3ac827a",
+      "check": "present",
+      "sheet": "预制舱体",
+      "row": 7,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7f7467415980cec566d0",
+      "check": "present",
+      "sheet": "预制舱体",
+      "row": 8,
+      "item": "通用/标准设备编号",
+      "key": "通用/标准设备编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.12f17f4f9df18af608a2",
+      "check": "present",
+      "sheet": "预制舱体",
+      "row": 12,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

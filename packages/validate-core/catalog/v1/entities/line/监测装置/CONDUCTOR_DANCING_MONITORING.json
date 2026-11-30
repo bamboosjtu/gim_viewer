@@ -1,0 +1,6 @@
+{
+  "entityTypeId": "line:CONDUCTOR_DANCING_MONITORING",
+  "name": "导线舞动监测装置",
+  "category": "监测装置",
+  "requirements": []
+}

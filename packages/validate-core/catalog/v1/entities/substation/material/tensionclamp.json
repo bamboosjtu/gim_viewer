@@ -1,0 +1,59 @@
+{
+  "entityTypeId": "material:tensionclamp",
+  "name": "耐张线夹",
+  "category": "材料／金具",
+  "requirements": [
+    {
+      "id": "present.4039b06557ee17b8426b",
+      "check": "present",
+      "sheet": "耐张线夹",
+      "row": 4,
+      "item": "型号",
+      "key": "型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.e864de3868ef787a566c",
+      "check": "present",
+      "sheet": "耐张线夹",
+      "row": 5,
+      "item": "握力",
+      "key": "握力",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a4ac7a0f5f3438bd2cb1",
+      "check": "present",
+      "sheet": "耐张线夹",
+      "row": 6,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.1281cafa1dfde4890f2c",
+      "check": "present",
+      "sheet": "耐张线夹",
+      "row": 7,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

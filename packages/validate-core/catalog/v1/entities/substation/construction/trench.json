@@ -1,0 +1,86 @@
+{
+  "entityTypeId": "construction:trench",
+  "name": "沟道",
+  "category": "构件／场地设施",
+  "requirements": [
+    {
+      "id": "present.f047846c74dc83c1a145",
+      "check": "present",
+      "sheet": "沟道",
+      "row": 4,
+      "item": "沟(隧）道／名称",
+      "key": "名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.eef6f71998332659c21c",
+      "check": "present",
+      "sheet": "沟道",
+      "row": 5,
+      "item": "沟(隧）道／沟（隧）道类型",
+      "key": "沟（隧）道类型",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d350fe77c5c4989c0ae9",
+      "check": "present",
+      "sheet": "沟道",
+      "row": 6,
+      "item": "沟(隧）道／盖（顶）板类型",
+      "key": "盖（顶）板类型",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b0a4a7b42a57e87e5031",
+      "check": "present",
+      "sheet": "沟道",
+      "row": 7,
+      "item": "沟(隧）道／沟（隧）道规格",
+      "key": "沟（隧）道规格",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f79f56b9f82fcf95000f",
+      "check": "present",
+      "sheet": "沟道",
+      "row": 8,
+      "item": "沟(隧）道／材质",
+      "key": "材质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.fc8dff587b7f8967b543",
+      "check": "present",
+      "sheet": "沟道",
+      "row": 9,
+      "item": "沟(隧）道／主材强度",
+      "key": "主材强度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

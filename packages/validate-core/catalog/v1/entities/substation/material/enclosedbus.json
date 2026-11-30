@@ -1,0 +1,75 @@
+{
+  "entityTypeId": "material:enclosedbus",
+  "name": "封闭母线",
+  "category": "材料／导体",
+  "requirements": [
+    {
+      "id": "present.bbf3e0b1a2cd9ef5371d",
+      "check": "present",
+      "sheet": "封闭母线",
+      "row": 4,
+      "item": "型号",
+      "key": "型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.4e2d4b71980a78b45770",
+      "check": "present",
+      "sheet": "封闭母线",
+      "row": 5,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.40eb1d2f54153a97b133",
+      "check": "present",
+      "sheet": "封闭母线",
+      "row": 6,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.9d699ab25c3767093ca0",
+      "check": "present",
+      "sheet": "封闭母线",
+      "row": 7,
+      "item": "尺寸",
+      "key": "尺寸",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7fccd3eae0ddf441bb98",
+      "check": "present",
+      "sheet": "封闭母线",
+      "row": 8,
+      "item": "载流量",
+      "key": "载流量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

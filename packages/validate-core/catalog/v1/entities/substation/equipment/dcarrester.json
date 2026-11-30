@@ -1,0 +1,572 @@
+{
+  "entityTypeId": "equipment:dcarrester",
+  "name": "直流避雷器",
+  "category": "设备／避雷器",
+  "requirements": [
+    {
+      "id": "present.15757a60c532371b008a",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 38,
+      "item": "避雷器（如有）／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:drytypereactor"
+    },
+    {
+      "id": "present.e8ab45a72cace0c529dc",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 39,
+      "item": "避雷器（如有）／额定电压",
+      "key": "额定电压",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:drytypereactor"
+    },
+    {
+      "id": "present.003e17ec0e6b018f9615",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 40,
+      "item": "避雷器（如有）／最大持续运行额定电压",
+      "key": "最大持续运行额定电压",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:drytypereactor"
+    },
+    {
+      "id": "present.b53f64d2cabcce5a36e8",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 42,
+      "item": "避雷器（如有）／2ms 方波通流容量",
+      "key": "2ms 方波通流容量",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:drytypereactor"
+    },
+    {
+      "id": "present.6a4f1687c6e3b3d14177",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 72,
+      "item": "避雷器／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.b30170fa2710b7eb4ff9",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 73,
+      "item": "避雷器／额定电压",
+      "key": "额定电压",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.73681e4468a7d1d3fa3e",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 74,
+      "item": "避雷器／最大持续运行额定电压",
+      "key": "最大持续运行额定电压",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.55a9373374374ff700e5",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 76,
+      "item": "避雷器／2ms 方波通流容量",
+      "key": "2ms 方波通流容量",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.8aa923cfc576093fdfea",
+      "check": "present",
+      "sheet": "直流转换开关",
+      "row": 19,
+      "item": "避雷器／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:dcconversionswitch"
+    },
+    {
+      "id": "present.d121e848c3f911e3024a",
+      "check": "present",
+      "sheet": "直流转换开关",
+      "row": 20,
+      "item": "避雷器／额定电压",
+      "key": "额定电压",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:dcconversionswitch"
+    },
+    {
+      "id": "present.bcef5cd075d662d21eb5",
+      "check": "present",
+      "sheet": "直流转换开关",
+      "row": 21,
+      "item": "避雷器／最大持续运行额定电压",
+      "key": "最大持续运行额定电压",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:dcconversionswitch"
+    },
+    {
+      "id": "present.0dbb64c5f3db1bca7706",
+      "check": "present",
+      "sheet": "直流转换开关",
+      "row": 23,
+      "item": "避雷器／2ms 方波通流容量",
+      "key": "2ms 方波通流容量",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:dcconversionswitch"
+    },
+    {
+      "id": "present.aa5159f5acba18bce8b2",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 30,
+      "item": "避雷器／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:groundresistance"
+    },
+    {
+      "id": "present.139b6f971e4bb65abf28",
+      "check": "present",
+      "sheet": "隔直装置",
+      "row": 33,
+      "item": "避雷器／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:dcblockingdevice"
+    },
+    {
+      "id": "present.f33bede2ed4315d6c49a",
+      "check": "present",
+      "sheet": "电容器组",
+      "row": 43,
+      "item": "避雷器／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:framecapacitor"
+    },
+    {
+      "id": "present.7516a666991ae1728182",
+      "check": "present",
+      "sheet": "电容器组",
+      "row": 44,
+      "item": "避雷器／额定电压",
+      "key": "额定电压",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:framecapacitor"
+    },
+    {
+      "id": "present.cb60b8038bb2028bc5a0",
+      "check": "present",
+      "sheet": "电容器组",
+      "row": 45,
+      "item": "避雷器／最大持续运行额定电压",
+      "key": "最大持续运行额定电压",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:framecapacitor"
+    },
+    {
+      "id": "present.a02955c1e23c40aaaf8c",
+      "check": "present",
+      "sheet": "电容器组",
+      "row": 47,
+      "item": "避雷器／2ms 方波通流容量",
+      "key": "2ms 方波通流容量",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:framecapacitor"
+    },
+    {
+      "id": "present.03a891985c4776375a48",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 35,
+      "item": "避雷器／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:collectivecapacitor"
+    },
+    {
+      "id": "present.edb5db64f7011b719fce",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 36,
+      "item": "避雷器／额定电压",
+      "key": "额定电压",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:collectivecapacitor"
+    },
+    {
+      "id": "present.3229bc50e3ef8b3e70de",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 37,
+      "item": "避雷器／最大持续运行额定电压",
+      "key": "最大持续运行额定电压",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:collectivecapacitor"
+    },
+    {
+      "id": "present.2ebf7b5489e6317f4760",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 39,
+      "item": "避雷器／2ms 方波通流容量",
+      "key": "2ms 方波通流容量",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:collectivecapacitor"
+    },
+    {
+      "id": "present.01fcaf452466738c6284",
+      "check": "present",
+      "sheet": "高压开关柜",
+      "row": 54,
+      "item": "避雷器／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:hvswitchcabinet"
+    },
+    {
+      "id": "present.225b5c6195c0840863cf",
+      "check": "present",
+      "sheet": "高压开关柜",
+      "row": 55,
+      "item": "避雷器／额定电压",
+      "key": "额定电压",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:hvswitchcabinet"
+    },
+    {
+      "id": "present.565facac71de3ec85a2d",
+      "check": "present",
+      "sheet": "高压开关柜",
+      "row": 56,
+      "item": "避雷器／最大持续运行额定电压",
+      "key": "最大持续运行额定电压",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:hvswitchcabinet"
+    },
+    {
+      "id": "present.b870ac86e6e60c32b145",
+      "check": "present",
+      "sheet": "高压开关柜",
+      "row": 58,
+      "item": "避雷器／2ms 方波通流容量",
+      "key": "2ms 方波通流容量",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:hvswitchcabinet"
+    },
+    {
+      "id": "present.d737e8595d732e7f5499",
+      "check": "present",
+      "sheet": "直流避雷器",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.e9985c8a0ecadd4d9099",
+      "check": "present",
+      "sheet": "直流避雷器",
+      "row": 5,
+      "item": "设备型式",
+      "key": "设备型式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.12d32ea32b052391eb3e",
+      "check": "present",
+      "sheet": "直流避雷器",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.1c36b2fd16fc8a421b66",
+      "check": "present",
+      "sheet": "直流避雷器",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6c9c759753ddf28f8765",
+      "check": "present",
+      "sheet": "直流避雷器",
+      "row": 8,
+      "item": "计量单位",
+      "key": "计量单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.2f2250e8dd4e426f94c1",
+      "check": "present",
+      "sheet": "直流避雷器",
+      "row": 10,
+      "item": "直流参考电压",
+      "key": "直流参考电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.4eb9eb35cfca23831c3e",
+      "check": "present",
+      "sheet": "直流避雷器",
+      "row": 11,
+      "item": "持续运行电压峰值",
+      "key": "持续运行电压峰值",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b97f8e096d5413674b35",
+      "check": "present",
+      "sheet": "直流避雷器",
+      "row": 12,
+      "item": "8/20us 雷电冲击电流下的最高残压",
+      "key": "8/20us 雷电冲击电流下的最高残压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b905784df4944aa3b945",
+      "check": "present",
+      "sheet": "直流避雷器",
+      "row": 13,
+      "item": "30/60us 操作冲击电流下最高残压",
+      "key": "30/60us 操作冲击电流下最高残压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.0471453d9d5afd8b63e7",
+      "check": "present",
+      "sheet": "直流避雷器",
+      "row": 14,
+      "item": "避雷器外套雷电冲击耐受水平",
+      "key": "避雷器外套雷电冲击耐受水平",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a9435ee5e2ae3fa620fc",
+      "check": "present",
+      "sheet": "直流避雷器",
+      "row": 15,
+      "item": "避雷器外套操作冲击耐受水平",
+      "key": "避雷器外套操作冲击耐受水平",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f55e2fe71c3b08c2b1e8",
+      "check": "present",
+      "sheet": "直流避雷器",
+      "row": 16,
+      "item": "污秽等级",
+      "key": "污秽等级",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.32ba7e2337d686c219a9",
+      "check": "present",
+      "sheet": "直流避雷器",
+      "row": 17,
+      "item": "总质量",
+      "key": "总质量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.4261ba10b4fb0feaa21d",
+      "check": "present",
+      "sheet": "直流避雷器",
+      "row": 52,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

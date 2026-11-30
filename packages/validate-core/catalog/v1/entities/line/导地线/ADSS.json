@@ -1,0 +1,63 @@
+{
+  "entityTypeId": "line:ADSS",
+  "name": "ADSS",
+  "category": "导地线",
+  "requirements": [
+    {
+      "id": "present.f6f0642d93497c68d3bb",
+      "check": "present",
+      "sheet": "ADSS",
+      "row": 7,
+      "item": "最大使用张力",
+      "key": "maxtension",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.78c7de5b1523abd81057",
+      "check": "present",
+      "sheet": "ADSS",
+      "row": 8,
+      "item": "年平均运行张力",
+      "key": "everydayTension",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6472ed93200cef9e7f89",
+      "check": "present",
+      "sheet": "ADSS",
+      "row": 9,
+      "item": "最大使用张力安全系数",
+      "key": "safetyCoefficientMaxtension",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.e2dabe0662f41f4d513f",
+      "check": "present",
+      "sheet": "ADSS",
+      "row": 10,
+      "item": "年平均张力安全系数",
+      "key": "safetyCoefficientEverydayTension",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

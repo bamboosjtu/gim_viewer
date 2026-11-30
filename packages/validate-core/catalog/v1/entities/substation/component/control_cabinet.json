@@ -1,0 +1,513 @@
+{
+  "entityTypeId": "component:control_cabinet",
+  "name": "汇控柜",
+  "category": "部件",
+  "requirements": [
+    {
+      "id": "present.321d6d5ddb6a3a4b7e15",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 88,
+      "item": "汇控柜／防护等级",
+      "key": "防护等级",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.d892ed96f2acb8be9db0",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 89,
+      "item": "汇控柜／合并单元型号",
+      "key": "合并单元型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.4f5c29d49332414c5433",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 90,
+      "item": "汇控柜／合并单元名称",
+      "key": "合并单元名称",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.6425705a765502ef72d5",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 91,
+      "item": "汇控柜／合并单元生产厂家",
+      "key": "合并单元生产厂家",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.a7fb711f739a28577e77",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 92,
+      "item": "汇控柜／智能终端型号",
+      "key": "智能终端型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.f3979f803ac5c966f3b1",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 93,
+      "item": "汇控柜／智能终端名称",
+      "key": "智能终端名称",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.e68bd0ebaf5daa3b6a77",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 94,
+      "item": "汇控柜／智能终端生产厂家",
+      "key": "智能终端生产厂家",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.5500c448105ac9e6ddd3",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 95,
+      "item": "汇控柜／保护装置型号",
+      "key": "保护装置型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.174dda455d5a4612327d",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 96,
+      "item": "汇控柜／保护装置名称",
+      "key": "保护装置名称",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.311432ad5fbd1ae96e44",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 97,
+      "item": "汇控柜／保护装置生产厂家",
+      "key": "保护装置生产厂家",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.2be63bea2c67c61ff8e4",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 98,
+      "item": "汇控柜／测控装置型号",
+      "key": "测控装置型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.ffaeb1b966a136ec6dd0",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 99,
+      "item": "汇控柜／测控装置名称",
+      "key": "测控装置名称",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.9947fb609ad396973a0f",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 100,
+      "item": "汇控柜／测控装置生产厂家",
+      "key": "测控装置生产厂家",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.cd4be38aa95127442b91",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 101,
+      "item": "汇控柜／保护测控装置型号",
+      "key": "保护测控装置型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.cbd117163172dd3360c0",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 102,
+      "item": "汇控柜／保护测控装置名称",
+      "key": "保护测控装置名称",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.02591cf850eebbd98a37",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 103,
+      "item": "汇控柜／保护测控装置生产厂家",
+      "key": "保护测控装置生产厂家",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.2119f849d9f623350d9f",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 104,
+      "item": "汇控柜／软件版本",
+      "key": "软件版本",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.990c9303956794a11674",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 105,
+      "item": "汇控柜／逻辑描述文件",
+      "key": "逻辑描述文件",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.980b6ba48dbe2323ace0",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 72,
+      "item": "汇控柜／防护等级",
+      "key": "防护等级",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.87878b06af9247aaae72",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 73,
+      "item": "汇控柜／合并单元型号",
+      "key": "合并单元型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.725ab3b86e524430e33a",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 74,
+      "item": "汇控柜／合并单元名称",
+      "key": "合并单元名称",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.3c0739271ed8ea3ea50f",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 75,
+      "item": "汇控柜／合并单元生产厂家",
+      "key": "合并单元生产厂家",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.2c0f89904132265bed91",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 76,
+      "item": "汇控柜／智能终端型号",
+      "key": "智能终端型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.c76d4888fb4c0dd1b21a",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 77,
+      "item": "汇控柜／智能终端名称",
+      "key": "智能终端名称",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.b1558cd69f06466b4f95",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 78,
+      "item": "汇控柜／智能终端生产厂家",
+      "key": "智能终端生产厂家",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.d78c76559cf5e74b9b3d",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 79,
+      "item": "汇控柜／保护装置型号",
+      "key": "保护装置型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.992876208fc34c19ecc2",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 80,
+      "item": "汇控柜／保护装置名称",
+      "key": "保护装置名称",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.a15a801029bc163250a5",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 81,
+      "item": "汇控柜／保护装置生产厂家",
+      "key": "保护装置生产厂家",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.59ea5325644872264ca1",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 82,
+      "item": "汇控柜／测控装置型号",
+      "key": "测控装置型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.e8a4d4d0e50391ddcff4",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 83,
+      "item": "汇控柜／测控装置名称",
+      "key": "测控装置名称",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.d716579668e3a5422ece",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 84,
+      "item": "汇控柜／测控装置生产厂家",
+      "key": "测控装置生产厂家",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.b123adc708386cd86a18",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 85,
+      "item": "汇控柜／保护测控装置型号",
+      "key": "保护测控装置型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.ba561d281bd612bfcf63",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 86,
+      "item": "汇控柜／保护测控装置名称",
+      "key": "保护测控装置名称",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.37ee25f7870ae7a6e938",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 87,
+      "item": "汇控柜／保护测控装置生产厂家",
+      "key": "保护测控装置生产厂家",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.71e1b15a94db1b1e344f",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 88,
+      "item": "汇控柜／软件版本",
+      "key": "软件版本",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.93b668b9b9f1ead5e4fb",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 89,
+      "item": "汇控柜／逻辑描述文件",
+      "key": "逻辑描述文件",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    }
+  ]
+}

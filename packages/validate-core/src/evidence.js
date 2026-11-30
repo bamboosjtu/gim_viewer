@@ -227,6 +227,43 @@ export function observations(index, entity, rule) {
       },
     ];
   }
+  return attributeObservation(
+    rule,
+    relevant,
+    closed,
+    dependencies,
+    referenceIds,
+  );
+}
+
+function attributeObservation(
+  rule,
+  relevant,
+  closed,
+  dependencies,
+  referenceIds,
+) {
+  if (rule.check === "present" && rule.presenceOnly) {
+    const value = relevant
+      .map((a) =>
+        Object.hasOwn(a, "normalizedValue") ? a.normalizedValue : a.raw,
+      )
+      .find((v) => v != null && (typeof v !== "string" || v.trim()));
+    return [
+      {
+        state: "found",
+        value,
+        complete: closed,
+        scopes: dependencies,
+        referenceIds,
+        evidence: relevant.map((a) => ({
+          locationId: a.locationId,
+          key: a.keys.at(-1),
+          raw: a.raw,
+        })),
+      },
+    ];
+  }
   const values = new Set(relevant.map((a) => a.normalizedValue ?? a.raw));
   const value = relevant[0].normalizedValue ?? relevant[0].raw;
   return [

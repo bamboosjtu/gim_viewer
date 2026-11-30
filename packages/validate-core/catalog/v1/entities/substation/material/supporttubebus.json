@@ -1,0 +1,47 @@
+{
+  "entityTypeId": "material:supporttubebus",
+  "name": "支持式管形母线",
+  "category": "材料／金具",
+  "requirements": [
+    {
+      "id": "present.b1d4ab315f8880941378",
+      "check": "present",
+      "sheet": "支持式管形母线",
+      "row": 4,
+      "item": "型号",
+      "key": "型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.0b0bb61c55d27d8d3aa6",
+      "check": "present",
+      "sheet": "支持式管形母线",
+      "row": 5,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.41c6e05699bbf9c3dcb7",
+      "check": "present",
+      "sheet": "支持式管形母线",
+      "row": 6,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

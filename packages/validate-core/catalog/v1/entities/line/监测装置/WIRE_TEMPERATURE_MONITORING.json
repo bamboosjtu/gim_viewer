@@ -1,0 +1,6 @@
+{
+  "entityTypeId": "line:WIRE_TEMPERATURE_MONITORING",
+  "name": "导线温度监测装置",
+  "category": "监测装置",
+  "requirements": []
+}

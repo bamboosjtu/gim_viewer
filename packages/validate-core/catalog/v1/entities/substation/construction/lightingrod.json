@@ -1,0 +1,89 @@
+{
+  "entityTypeId": "construction:lightingrod",
+  "name": "避雷针",
+  "category": "构件／避雷针/避雷线塔",
+  "requirements": [
+    {
+      "id": "present.fea7a36ead74b8fc55c8",
+      "check": "present",
+      "sheet": "避雷针",
+      "row": 4,
+      "item": "避雷针/避雷线塔／名称",
+      "key": "名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.af30539e0cf54eaa8291",
+      "check": "present",
+      "sheet": "避雷针",
+      "row": 5,
+      "item": "避雷针/避雷线塔／类型",
+      "key": "类型",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.cc92f101adeb7bc65463",
+      "check": "present",
+      "sheet": "避雷针",
+      "row": 6,
+      "item": "避雷针/避雷线塔／顶部标高",
+      "key": "顶部标高",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.dd9b84e62c51ac4b31c6",
+      "check": "present",
+      "sheet": "避雷针",
+      "row": 7,
+      "item": "避雷针/避雷线塔／材质",
+      "key": "材质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.e78c8d43e99e87bc363d",
+      "check": "present",
+      "sheet": "避雷针",
+      "row": 8,
+      "item": "避雷针/避雷线塔／主材强度",
+      "key": "主材强度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ba1718906a23a33f1bde",
+      "check": "present",
+      "sheet": "避雷针",
+      "row": 9,
+      "item": "避雷针/避雷线塔／防腐处理",
+      "key": "防腐处理",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "entityTypeId": "material:expansionjoint",
+  "name": "伸缩节",
+  "category": "材料／金具",
+  "requirements": [
+    {
+      "id": "present.eadad334aaf5b1b8b358",
+      "check": "present",
+      "sheet": "伸缩节",
+      "row": 4,
+      "item": "型号",
+      "key": "型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b1f4a47d4e786e9fe70c",
+      "check": "present",
+      "sheet": "伸缩节",
+      "row": 5,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ece9fcbea8ae2a345f61",
+      "check": "present",
+      "sheet": "伸缩节",
+      "row": 6,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

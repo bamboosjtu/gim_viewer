@@ -1,0 +1,47 @@
+{
+  "entityTypeId": "construction:pool",
+  "name": "水池",
+  "category": "构件／其他设施",
+  "requirements": [
+    {
+      "id": "present.9b1e216373952e9a901f",
+      "check": "present",
+      "sheet": "水池",
+      "row": 4,
+      "item": "水（油）池模型／名称",
+      "key": "名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.5bcdc76506d89aa00e42",
+      "check": "present",
+      "sheet": "水池",
+      "row": 6,
+      "item": "水（油）池模型／材质",
+      "key": "材质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.1c52087c39238328e12f",
+      "check": "present",
+      "sheet": "水池",
+      "row": 7,
+      "item": "水（油）池模型／主材强度",
+      "key": "主材强度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

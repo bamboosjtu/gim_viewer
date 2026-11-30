@@ -1,0 +1,61 @@
+{
+  "entityTypeId": "construction:equipmentfoundation",
+  "name": "设备基础",
+  "category": "构件／设备基础",
+  "requirements": [
+    {
+      "id": "present.b0358c87605a43b06b1e",
+      "check": "present",
+      "sheet": "设备基础",
+      "row": 4,
+      "item": "设备基础/搬运轨道基础/水暖设备基础／名称",
+      "key": "名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d3f0f5f0fc11fd1f9572",
+      "check": "present",
+      "sheet": "设备基础",
+      "row": 5,
+      "item": "设备基础/搬运轨道基础/水暖设备基础／类型",
+      "key": "类型",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d722ae35bfd37cbe378f",
+      "check": "present",
+      "sheet": "设备基础",
+      "row": 6,
+      "item": "设备基础/搬运轨道基础/水暖设备基础／材质",
+      "key": "材质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.0f30780bb27754df0975",
+      "check": "present",
+      "sheet": "设备基础",
+      "row": 7,
+      "item": "设备基础/搬运轨道基础/水暖设备基础／主材强度",
+      "key": "主材强度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

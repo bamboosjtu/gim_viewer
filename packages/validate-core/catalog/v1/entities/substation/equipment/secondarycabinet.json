@@ -1,0 +1,129 @@
+{
+  "entityTypeId": "equipment:secondarycabinet",
+  "name": "二次屏柜",
+  "category": "设备／二次屏柜",
+  "requirements": [
+    {
+      "id": "present.f008386ccac24d30018e",
+      "check": "present",
+      "sheet": "二次屏柜",
+      "row": 9,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.c939b694a9174c0b4fba",
+      "check": "present",
+      "sheet": "二次屏柜",
+      "row": 10,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f73e7406a0c7663e23da",
+      "check": "present",
+      "sheet": "二次屏柜",
+      "row": 11,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6921da74ae7f7cc0dffe",
+      "check": "present",
+      "sheet": "二次屏柜",
+      "row": 12,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.09b61e77efed18f973de",
+      "check": "present",
+      "sheet": "二次屏柜",
+      "row": 13,
+      "item": "逻辑描述文件",
+      "key": "逻辑描述文件",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.1b8f1e45e3ab3ea8f679",
+      "check": "present",
+      "sheet": "二次屏柜",
+      "row": 14,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.e61152db9f08af8bcdb3",
+      "check": "present",
+      "sheet": "二次屏柜",
+      "row": 15,
+      "item": "通用/标准设备编号",
+      "key": "通用/标准设备编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a9f49dcc61d8ad6ee7af",
+      "check": "present",
+      "sheet": "二次屏柜",
+      "row": 16,
+      "item": "额定电压",
+      "key": "额定电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.bba9552e46b99bbddc9b",
+      "check": "present",
+      "sheet": "二次屏柜",
+      "row": 17,
+      "item": "屏柜颜色",
+      "key": "屏柜颜色",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

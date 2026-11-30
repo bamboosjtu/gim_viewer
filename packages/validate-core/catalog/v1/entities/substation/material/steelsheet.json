@@ -1,0 +1,46 @@
+{
+  "entityTypeId": "material:steelsheet",
+  "name": "钢板",
+  "category": "材料／安装材料",
+  "requirements": [
+    {
+      "id": "present.ab92258bb0d29c5d0003",
+      "check": "present",
+      "sheet": "钢板",
+      "row": 4,
+      "item": "型号",
+      "key": "型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.654a895fb35cbc64cc77",
+      "check": "present",
+      "sheet": "钢板",
+      "row": 5,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.e6c0a582a05892987500",
+      "check": "present",
+      "sheet": "钢板",
+      "row": 6,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

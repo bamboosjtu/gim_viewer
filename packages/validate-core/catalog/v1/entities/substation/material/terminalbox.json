@@ -1,0 +1,74 @@
+{
+  "entityTypeId": "material:terminalbox",
+  "name": "端子箱",
+  "category": "材料／端子箱",
+  "requirements": [
+    {
+      "id": "present.c79ca369a3f526d4030f",
+      "check": "present",
+      "sheet": "端子箱",
+      "row": 4,
+      "item": "型号",
+      "key": "型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6e667c6dbaf6224334b1",
+      "check": "present",
+      "sheet": "端子箱",
+      "row": 5,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.c834b3041b1aaebb755a",
+      "check": "present",
+      "sheet": "端子箱",
+      "row": 7,
+      "item": "防护等级",
+      "key": "防护等级",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.104f3ceff94495582d4e",
+      "check": "present",
+      "sheet": "端子箱",
+      "row": 8,
+      "item": "安装方式",
+      "key": "安装方式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f19e52fef4d374cd2e27",
+      "check": "present",
+      "sheet": "端子箱",
+      "row": 9,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

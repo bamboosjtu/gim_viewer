@@ -1,0 +1,102 @@
+{
+  "entityTypeId": "material:maintenancebox",
+  "name": "检修箱",
+  "category": "材料／照明及动力",
+  "requirements": [
+    {
+      "id": "present.020d25c4a0ffb42d6dcc",
+      "check": "present",
+      "sheet": "检修箱",
+      "row": 4,
+      "item": "型号",
+      "key": "型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ab0a6f59e2a54ef1dfbd",
+      "check": "present",
+      "sheet": "检修箱",
+      "row": 5,
+      "item": "名称",
+      "key": "名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.1429e572207a09554bff",
+      "check": "present",
+      "sheet": "检修箱",
+      "row": 6,
+      "item": "防护等级",
+      "key": "防护等级",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ec4f51957a67ac169b86",
+      "check": "present",
+      "sheet": "检修箱",
+      "row": 7,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.76e06b33b9006c1d262f",
+      "check": "present",
+      "sheet": "检修箱",
+      "row": 8,
+      "item": "使用环境",
+      "key": "使用环境",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.35416f89ab0746beafc6",
+      "check": "present",
+      "sheet": "检修箱",
+      "row": 9,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ba8376fe819d6726568e",
+      "check": "present",
+      "sheet": "检修箱",
+      "row": 10,
+      "item": "装配模型编号",
+      "key": "装配模型编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

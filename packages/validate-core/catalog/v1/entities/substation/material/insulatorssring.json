@@ -1,0 +1,63 @@
+{
+  "entityTypeId": "material:insulatorssring",
+  "name": "绝缘子串",
+  "category": "材料／绝缘子串",
+  "requirements": [
+    {
+      "id": "present.d2d1d88591de21cd97d3",
+      "check": "present",
+      "sheet": "绝缘子串",
+      "row": 4,
+      "item": "名称",
+      "key": "名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.99aacd607117b4b94b5c",
+      "check": "present",
+      "sheet": "绝缘子串",
+      "row": 5,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ef31246019fd10d78573",
+      "check": "present",
+      "sheet": "绝缘子串",
+      "row": 6,
+      "item": "绝缘子片数",
+      "key": "绝缘子片数",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.52eb2088bb89473173e8",
+      "check": "present",
+      "sheet": "绝缘子串",
+      "row": 7,
+      "item": "绝缘子片机械破坏负荷",
+      "key": "绝缘子片机械破坏负荷",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

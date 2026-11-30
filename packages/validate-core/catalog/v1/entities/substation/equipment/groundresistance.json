@@ -1,0 +1,224 @@
+{
+  "entityTypeId": "equipment:groundresistance",
+  "name": "接地电阻成套装置",
+  "category": "设备／中性点成套设备",
+  "requirements": [
+    {
+      "id": "present.15c014aca99df7291b51",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.989c4100c68293af2b71",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 5,
+      "item": "设备形式",
+      "key": "设备形式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.18f542a4720f2da8bcbe",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.02ce257cddb68f24c786",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.c14e433bc710cd71d69d",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 8,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.21c18b8c22e97a80ca48",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 9,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.5ebdc131c25b64a21259",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 10,
+      "item": "通用/标准设备编号",
+      "key": "通用/标准设备编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.23be3fd4a3bf469eace3",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 11,
+      "item": "使用环境",
+      "key": "使用环境",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.73dd6eb285a7e6eac4e5",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 12,
+      "item": "额定电压",
+      "key": "额定电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6f679d6eeb04e7a6c1b1",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 13,
+      "item": "额定电流",
+      "key": "额定电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.0ff1956469c01946a234",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 14,
+      "item": "安装尺寸（长×宽×高）",
+      "key": "安装尺寸（长×宽×高）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.aa3b30296b2e569c5b3d",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 15,
+      "item": "运输尺寸（长×宽×高）",
+      "key": "运输尺寸（长×宽×高）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b203ccb64da9f25d5edc",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 16,
+      "item": "运输允许最大倾斜度",
+      "key": "运输允许最大倾斜度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.35637c08482d785777e3",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 17,
+      "item": "防护等级",
+      "key": "防护等级",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.fd1979386549f1095523",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 18,
+      "item": "正常使用寿命",
+      "key": "正常使用寿命",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.82f3ec68d82dcad1edde",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 46,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

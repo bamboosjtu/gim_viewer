@@ -1,0 +1,89 @@
+{
+  "entityTypeId": "material:cabletermination",
+  "name": "电缆终端",
+  "category": "材料／电缆及其附件",
+  "requirements": [
+    {
+      "id": "present.c3ff5347bec262d79b06",
+      "check": "present",
+      "sheet": "电缆终端",
+      "row": 4,
+      "item": "型号",
+      "key": "型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.c6904fa934b9c566ea23",
+      "check": "present",
+      "sheet": "电缆终端",
+      "row": 5,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.5320595497fef6aef359",
+      "check": "present",
+      "sheet": "电缆终端",
+      "row": 6,
+      "item": "电压等级",
+      "key": "电压等级",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.c46e97bf1fb9e082412c",
+      "check": "present",
+      "sheet": "电缆终端",
+      "row": 7,
+      "item": "使用环境",
+      "key": "使用环境",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.5041a2f7ab35e905a6bb",
+      "check": "present",
+      "sheet": "电缆终端",
+      "row": 8,
+      "item": "厂家",
+      "key": "厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.3bae18b3bcd6a29e5172",
+      "check": "present",
+      "sheet": "电缆终端",
+      "row": 9,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,447 @@
+{
+  "entityTypeId": "equipment:gis",
+  "name": "组合电器 GIS",
+  "category": "设备／组合电器",
+  "requirements": [
+    {
+      "id": "present.297dcea3406cd9ad4afe",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f0534507cf9a876d47df",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 5,
+      "item": "设备形式",
+      "key": "设备形式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.84f5c16136e70a63f08c",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.2344fe170eee35d15a5e",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.cebf687910e4a21735b6",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 8,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ed19374101e8523f6dbc",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 9,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.8495e8b89aaa4085c353",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 10,
+      "item": "通用/标准设备编号",
+      "key": "通用/标准设备编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.e3bb573b3e3cc1264f11",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 11,
+      "item": "接线类型",
+      "key": "接线类型",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.cbc3a42afdef26785c29",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 12,
+      "item": "气体介质",
+      "key": "气体介质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ea6790294c8cd3d81179",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 13,
+      "item": "额定电压",
+      "key": "额定电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.aa7e4d9d52a512f8ce2a",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 14,
+      "item": "额定电流(出线)",
+      "key": "额定电流(出线)",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a322bf2d2f41575a9335",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 15,
+      "item": "额定电流(进线)",
+      "key": "额定电流(进线)",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7440f8e6f6dc36ba4b12",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 16,
+      "item": "额定电流(主母线)",
+      "key": "额定电流(主母线)",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d92c9f666b97538e7fa8",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 17,
+      "item": "额定短路开断电流",
+      "key": "额定短路开断电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a429527b323df17102ba",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 18,
+      "item": "额定短路关合电流",
+      "key": "额定短路关合电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.eb4e238668f906deb09a",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 19,
+      "item": "额定短时耐受电流及持续时间",
+      "key": "额定短时耐受电流及持续时间",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.4efffda9d350ad892c8f",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 20,
+      "item": "额定峰值耐受电流",
+      "key": "额定峰值耐受电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.160b458e7fd2d8ee62b2",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 21,
+      "item": "辅助和控制回路短时工频耐受电压",
+      "key": "辅助和控制回路短时工频耐受电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7e8624206a70c271e1cd",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 22,
+      "item": "控制回路供电电源",
+      "key": "控制回路供电电源",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.0098c5bfa393b0ceac84",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 23,
+      "item": "辅助回路供电电源",
+      "key": "辅助回路供电电源",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b041fe038b70a86932ab",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 24,
+      "item": "断路器结构布置",
+      "key": "断路器结构布置",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.3c58595177a5b9c9d028",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 25,
+      "item": "母线结构布置",
+      "key": "母线结构布置",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d27f7d7313bbbbb194e9",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 26,
+      "item": "接线形式",
+      "key": "接线形式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.3869ee96332414616474",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 27,
+      "item": "出线形式",
+      "key": "出线形式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.64e86f00e63f5c29fe7f",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 28,
+      "item": "使用环境",
+      "key": "使用环境",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.fcabd634d798e0e1217a",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 29,
+      "item": "间隔单元",
+      "key": "间隔单元",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.1e8ef4fcfcc624a11982",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 30,
+      "item": "动荷载向下",
+      "key": "动荷载向下",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.63d62954cb1f42708e0a",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 31,
+      "item": "动荷载向上",
+      "key": "动荷载向上",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6fd217c742c51322c3c1",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 32,
+      "item": "设备的整体尺寸",
+      "key": "设备的整体尺寸",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.dad84f6c73acc3246404",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 33,
+      "item": "间隔尺寸",
+      "key": "间隔尺寸",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.dc5451082d2123e149c0",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 34,
+      "item": "安装尺寸（长×宽×高）",
+      "key": "安装尺寸（长×宽×高）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.99992d56b98831a31fb4",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 122,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

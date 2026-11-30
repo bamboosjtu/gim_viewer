@@ -1,0 +1,119 @@
+{
+  "entityTypeId": "line:GROUNDWIRE",
+  "name": "地线",
+  "category": "导地线",
+  "requirements": [
+    {
+      "id": "present.722211b150b6485c4991",
+      "check": "present",
+      "sheet": "地线",
+      "row": 9,
+      "item": "回路编号",
+      "key": "serialNumberOfCircuit",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f753ab4e696c06b05691",
+      "check": "present",
+      "sheet": "地线",
+      "row": 10,
+      "item": "相别",
+      "key": "phase",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.8ce4685f30eaa45c4317",
+      "check": "present",
+      "sheet": "地线",
+      "row": 11,
+      "item": "最大使用张力",
+      "key": "maxtension",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.8f83ebf147eac4a14744",
+      "check": "present",
+      "sheet": "地线",
+      "row": 14,
+      "item": "最大使用张力安全系数",
+      "key": "safetyCoefficientMaxtension",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.3b6281114521d23ff4dd",
+      "check": "present",
+      "sheet": "地线",
+      "row": 15,
+      "item": "年平均张力安全系数",
+      "key": "safetyCoefficientEverydayTension",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.cabddc1804e8b2a4c73f",
+      "check": "present",
+      "sheet": "地线",
+      "row": 16,
+      "item": "分裂数",
+      "key": "bundleNumber",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.dc9c2f23fe43cbdf5698",
+      "check": "present",
+      "sheet": "地线",
+      "row": 17,
+      "item": "分裂间距",
+      "key": "bundleSpacing",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.3ad379be8b607853be71",
+      "check": "present",
+      "sheet": "地线",
+      "row": 18,
+      "item": "分裂导线排列方式",
+      "key": "splitType",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

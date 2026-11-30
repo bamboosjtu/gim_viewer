@@ -1,0 +1,46 @@
+{
+  "entityTypeId": "material:busbarconnectionleadsdownhardware",
+  "name": "母线连接引下金具",
+  "category": "材料／金具",
+  "requirements": [
+    {
+      "id": "present.071711f4bef81eccaa26",
+      "check": "present",
+      "sheet": "母线连接引下金具",
+      "row": 4,
+      "item": "型号",
+      "key": "型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.aab034e608a32df33040",
+      "check": "present",
+      "sheet": "母线连接引下金具",
+      "row": 5,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.feead80974b4c6c2ee3d",
+      "check": "present",
+      "sheet": "母线连接引下金具",
+      "row": 6,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

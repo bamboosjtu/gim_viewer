@@ -1,0 +1,102 @@
+{
+  "entityTypeId": "material:plumbing",
+  "name": "水管",
+  "category": "材料／水暖材料",
+  "requirements": [
+    {
+      "id": "present.ec6db29db1918d396f01",
+      "check": "present",
+      "sheet": "水管",
+      "row": 4,
+      "item": "规格",
+      "key": "规格",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.39e037227c160f87d52d",
+      "check": "present",
+      "sheet": "水管",
+      "row": 5,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a6173f657606edc73bf6",
+      "check": "present",
+      "sheet": "水管",
+      "row": 6,
+      "item": "材质",
+      "key": "材质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.c2d48436fbbc78dee1b4",
+      "check": "present",
+      "sheet": "水管",
+      "row": 7,
+      "item": "壁厚",
+      "key": "壁厚",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f77f937522efa3f330fa",
+      "check": "present",
+      "sheet": "水管",
+      "row": 8,
+      "item": "质量",
+      "key": "质量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.697003e2894420be08d8",
+      "check": "present",
+      "sheet": "水管",
+      "row": 9,
+      "item": "承压",
+      "key": "承压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.dc779d7efbc6234d0bb4",
+      "check": "present",
+      "sheet": "水管",
+      "row": 10,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

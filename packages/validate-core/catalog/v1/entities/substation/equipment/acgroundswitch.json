@@ -1,0 +1,474 @@
+{
+  "entityTypeId": "equipment:acgroundswitch",
+  "name": "交流接地开关",
+  "category": "设备／隔离开关",
+  "requirements": [
+    {
+      "id": "present.b42c70161a3f163d83b0",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.48def5a5de792de31fb2",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 5,
+      "item": "设备形式",
+      "key": "设备形式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.99c3b1507802acf2bc8b",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.29fd46db9f28ff2bb9fc",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.c075d0ca8f0fc184b8b3",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 8,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.e06b33fc8878b47a1cd4",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 9,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.42d6876c40ad5a399c18",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 10,
+      "item": "通用/标准设备编号",
+      "key": "通用/标准设备编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.4ff5430ff728fa004c0c",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 11,
+      "item": "接地开关结构与形式",
+      "key": "接地开关结构与形式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7731e1fa7c2f57b94ffb",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 12,
+      "item": "操作方式",
+      "key": "操作方式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.566f49a99ff8385b39d1",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 13,
+      "item": "电动或手动",
+      "key": "电动或手动",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.2ce37fb591becbefedd4",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 14,
+      "item": "电动机电压",
+      "key": "电动机电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.43dbd0052cbb3678bc00",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 15,
+      "item": "控制电压",
+      "key": "控制电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.38b3394f72476109bb51",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 16,
+      "item": "辅助触点",
+      "key": "辅助触点",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.2e1ea6b72ac735da2762",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 17,
+      "item": "额定电压",
+      "key": "额定电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.9b158630642e8b1c673d",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 18,
+      "item": "额定电流",
+      "key": "额定电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.9185990c554280a40ce3",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 19,
+      "item": "额定频率",
+      "key": "额定频率",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.c888c077fe01451c0cf6",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 20,
+      "item": "使用环境",
+      "key": "使用环境",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.aadbcf116e248d778a9c",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 21,
+      "item": "相数",
+      "key": "相数",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.330578ba91390221fdf1",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 22,
+      "item": "接地方式",
+      "key": "接地方式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.60243ce05fae6820fd3c",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 23,
+      "item": "是否附带电显示装置",
+      "key": "是否附带电显示装置",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a54857e6b35f85aab68e",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 24,
+      "item": "端子静负荷（水平纵向）",
+      "key": "端子静负荷（水平纵向）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a2b001ebb9f245102d3d",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 25,
+      "item": "端子静负荷（水平横向）",
+      "key": "端子静负荷（水平横向）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.bc69cd5039890f902299",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 26,
+      "item": "端子静负荷（垂直）",
+      "key": "端子静负荷（垂直）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.67a4ace2fabfc9dd4bd3",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 27,
+      "item": "端子静负荷安全系数",
+      "key": "端子静负荷安全系数",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.2affaf528e6f99910cab",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 28,
+      "item": "端子动负荷安全系数",
+      "key": "端子动负荷安全系数",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.5ea4940773d10f42dc0d",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 29,
+      "item": "每相总质量",
+      "key": "每相总质量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d9aff570e34765ba3706",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 30,
+      "item": "隔离开关操作机构质量",
+      "key": "隔离开关操作机构质量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a2b41e1f7f452f757779",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 31,
+      "item": "接地开关操作机构质量",
+      "key": "接地开关操作机构质量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d3793e752475809e7ca8",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 32,
+      "item": "运输总质量",
+      "key": "运输总质量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.69c8c17c984cee094a03",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 34,
+      "item": "温升试验电流",
+      "key": "温升试验电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary"
+      ]
+    },
+    {
+      "id": "present.c7cd885704d59fddba19",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 35,
+      "item": "额定工频1 min 耐受电压",
+      "key": "额定工频1 min 耐受电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary"
+      ]
+    },
+    {
+      "id": "present.56b781dbe5488366fe7b",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 36,
+      "item": "额定短时耐受电流及持续时间",
+      "key": "额定短时耐受电流及持续时间",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ebf10bd6aaa4d21d107b",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 37,
+      "item": "额定峰值耐受电流",
+      "key": "额定峰值耐受电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.79f80e350eed69d825ec",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 54,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

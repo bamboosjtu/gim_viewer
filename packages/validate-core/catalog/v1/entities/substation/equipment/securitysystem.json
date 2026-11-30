@@ -1,0 +1,103 @@
+{
+  "entityTypeId": "equipment:securitysystem",
+  "name": "安防设备",
+  "category": "设备／安防设备",
+  "requirements": [
+    {
+      "id": "present.74ca1b4a00ccd48d6bbd",
+      "check": "present",
+      "sheet": "安防设备",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d9d6e11ec59ae111cf55",
+      "check": "present",
+      "sheet": "安防设备",
+      "row": 5,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.22a600701a49d3d3eac8",
+      "check": "present",
+      "sheet": "安防设备",
+      "row": 6,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b032ceb847612db83b51",
+      "check": "present",
+      "sheet": "安防设备",
+      "row": 7,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.11dcea5cc5e8cde01e0f",
+      "check": "present",
+      "sheet": "安防设备",
+      "row": 8,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.1ccf20eb29ec02a2f9a8",
+      "check": "present",
+      "sheet": "安防设备",
+      "row": 9,
+      "item": "通用/标准设备编号",
+      "key": "通用/标准设备编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.712981be8850546c99b5",
+      "check": "present",
+      "sheet": "安防设备",
+      "row": 13,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

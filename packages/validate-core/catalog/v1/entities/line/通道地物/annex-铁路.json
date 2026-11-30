@@ -1,0 +1,35 @@
+{
+  "entityTypeId": "line:annex:铁路",
+  "name": "铁路",
+  "category": "通道地物",
+  "requirements": [
+    {
+      "id": "present.138f8268ae370cb81f27",
+      "check": "present",
+      "sheet": "铁路",
+      "row": 4,
+      "item": "铁路名称",
+      "key": "name",
+      "section": "地物属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.2a16726b13ac26d5e450",
+      "check": "present",
+      "sheet": "铁路",
+      "row": 9,
+      "item": "里程信息",
+      "key": "distance",
+      "section": "地物属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

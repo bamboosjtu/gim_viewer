@@ -1,0 +1,323 @@
+{
+  "entityTypeId": "equipment:dcpillarinsulator",
+  "name": "直流支柱绝缘子",
+  "category": "设备／支柱绝缘子",
+  "requirements": [
+    {
+      "id": "present.8d617d0ece44e766603e",
+      "check": "present",
+      "sheet": "交流接地开关",
+      "row": 42,
+      "item": "支柱绝缘子／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:acgroundswitch"
+    },
+    {
+      "id": "present.7a54675764bf9bf97409",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 33,
+      "item": "支柱绝缘子／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:groundresistance"
+    },
+    {
+      "id": "present.3708c4a7f4f246eed074",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 34,
+      "item": "支柱绝缘子／额定电压",
+      "key": "额定电压",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:groundresistance"
+    },
+    {
+      "id": "present.f29640d4866e6ed6ab08",
+      "check": "present",
+      "sheet": "接地电阻成套装置",
+      "row": 35,
+      "item": "支柱绝缘子／爬电距离",
+      "key": "爬电距离",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:groundresistance"
+    },
+    {
+      "id": "present.317e8005eb217b63d846",
+      "check": "present",
+      "sheet": "电容器组",
+      "row": 41,
+      "item": "支柱绝缘子／额定电压",
+      "key": "额定电压",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:framecapacitor"
+    },
+    {
+      "id": "present.1a64cff621b92e385832",
+      "check": "present",
+      "sheet": "电容器组",
+      "row": 42,
+      "item": "支柱绝缘子／爬电距离",
+      "key": "爬电距离",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:framecapacitor"
+    },
+    {
+      "id": "present.0d9d2b70902f891260c2",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 33,
+      "item": "支柱绝缘子／额定电压",
+      "key": "额定电压",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:collectivecapacitor"
+    },
+    {
+      "id": "present.1c780a2c75efea91460f",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 34,
+      "item": "支柱绝缘子／爬电距离",
+      "key": "爬电距离",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:collectivecapacitor"
+    },
+    {
+      "id": "present.83a5ca2684df0ce1cceb",
+      "check": "present",
+      "sheet": "直流支柱绝缘子",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.cda43ef935222103b6ac",
+      "check": "present",
+      "sheet": "直流支柱绝缘子",
+      "row": 5,
+      "item": "设备型式",
+      "key": "设备型式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.757c2b6c651e697dac6f",
+      "check": "present",
+      "sheet": "直流支柱绝缘子",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.94a7e07e8ebce9a47982",
+      "check": "present",
+      "sheet": "直流支柱绝缘子",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.8340475dd897e69b5920",
+      "check": "present",
+      "sheet": "直流支柱绝缘子",
+      "row": 8,
+      "item": "计量单位",
+      "key": "计量单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f12007e23c207bd925f0",
+      "check": "present",
+      "sheet": "直流支柱绝缘子",
+      "row": 10,
+      "item": "额定电压",
+      "key": "额定电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d8a452cbb7229849b708",
+      "check": "present",
+      "sheet": "直流支柱绝缘子",
+      "row": 11,
+      "item": "最高运行电压",
+      "key": "最高运行电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d442ebdfbd84e988dac5",
+      "check": "present",
+      "sheet": "直流支柱绝缘子",
+      "row": 12,
+      "item": "抗扭破坏强度",
+      "key": "抗扭破坏强度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.367ec2adebfeb322fe36",
+      "check": "present",
+      "sheet": "直流支柱绝缘子",
+      "row": 13,
+      "item": "抗弯破坏强度",
+      "key": "抗弯破坏强度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.2139f72cc9bdf0cd7adc",
+      "check": "present",
+      "sheet": "直流支柱绝缘子",
+      "row": 14,
+      "item": "公称爬电距离",
+      "key": "公称爬电距离",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7b273b0bb84b9c622143",
+      "check": "present",
+      "sheet": "直流支柱绝缘子",
+      "row": 15,
+      "item": "总质量",
+      "key": "总质量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.cd850d45220566c44acb",
+      "check": "present",
+      "sheet": "直流支柱绝缘子",
+      "row": 16,
+      "item": "伞形",
+      "key": "伞形",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.534cdf513f335b40f514",
+      "check": "present",
+      "sheet": "直流支柱绝缘子",
+      "row": 17,
+      "item": "材质",
+      "key": "材质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.833ac4718b8a90b13be6",
+      "check": "present",
+      "sheet": "直流支柱绝缘子",
+      "row": 18,
+      "item": "污秽等级",
+      "key": "污秽等级",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.dba87c01e7e045ea2cea",
+      "check": "present",
+      "sheet": "直流支柱绝缘子",
+      "row": 22,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

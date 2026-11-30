@@ -1,0 +1,46 @@
+{
+  "entityTypeId": "material:voltageequalizationshieldingdevice",
+  "name": "均压屏蔽装置",
+  "category": "材料／金具",
+  "requirements": [
+    {
+      "id": "present.f1ceb49573f2bffb52cd",
+      "check": "present",
+      "sheet": "均压屏蔽装置_2",
+      "row": 4,
+      "item": "型号",
+      "key": "型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.4aadcd1cc905d5c9925a",
+      "check": "present",
+      "sheet": "均压屏蔽装置_2",
+      "row": 5,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.60b8f7ad2ef4cb93575b",
+      "check": "present",
+      "sheet": "均压屏蔽装置_2",
+      "row": 6,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

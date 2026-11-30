@@ -1,0 +1,49 @@
+{
+  "entityTypeId": "component:capacitor_unit",
+  "name": "电容器单元",
+  "category": "部件",
+  "requirements": [
+    {
+      "id": "present.19147e87c15494de3db1",
+      "check": "present",
+      "sheet": "电容器组",
+      "row": 27,
+      "item": "电容器单元／额定电压",
+      "key": "额定电压",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:framecapacitor"
+    },
+    {
+      "id": "present.5da3f692c5b756d7e19c",
+      "check": "present",
+      "sheet": "电容器组",
+      "row": 28,
+      "item": "电容器单元／额定容量",
+      "key": "额定容量",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:framecapacitor"
+    },
+    {
+      "id": "present.c2ba9f3cccb735b26614",
+      "check": "present",
+      "sheet": "电容器组",
+      "row": 29,
+      "item": "电容器单元／单台电容器允许过电压倍数",
+      "key": "单台电容器允许过电压倍数",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:framecapacitor"
+    }
+  ]
+}

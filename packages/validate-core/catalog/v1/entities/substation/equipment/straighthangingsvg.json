@@ -1,0 +1,208 @@
+{
+  "entityTypeId": "equipment:straighthangingsvg",
+  "name": "直挂式 SVG",
+  "category": "设备／电容器",
+  "requirements": [
+    {
+      "id": "present.28c53ce6fc1c6ad39d3b",
+      "check": "present",
+      "sheet": "直挂式 SVG",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.0be9303ab577b3d54fbb",
+      "check": "present",
+      "sheet": "直挂式 SVG",
+      "row": 5,
+      "item": "设备形式",
+      "key": "设备形式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.730e6720c9f16a9331f8",
+      "check": "present",
+      "sheet": "直挂式 SVG",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d872177ddd9b0ca62eb9",
+      "check": "present",
+      "sheet": "直挂式 SVG",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.2f5c2b39e618747c130a",
+      "check": "present",
+      "sheet": "直挂式 SVG",
+      "row": 8,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a20e5476fa4a7591ffe2",
+      "check": "present",
+      "sheet": "直挂式 SVG",
+      "row": 9,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.0631283291bf5ae34828",
+      "check": "present",
+      "sheet": "直挂式 SVG",
+      "row": 10,
+      "item": "通用/标准设备编号",
+      "key": "通用/标准设备编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7b5a33f49a8ea9677b92",
+      "check": "present",
+      "sheet": "直挂式 SVG",
+      "row": 11,
+      "item": "额定容量",
+      "key": "额定容量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.cfee753bbca70ddc0c2e",
+      "check": "present",
+      "sheet": "直挂式 SVG",
+      "row": 12,
+      "item": "额定电压",
+      "key": "额定电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.565bfd55d2bf8f7382e0",
+      "check": "present",
+      "sheet": "直挂式 SVG",
+      "row": 13,
+      "item": "额定电流",
+      "key": "额定电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.cebca5abeeb2bc1ac539",
+      "check": "present",
+      "sheet": "直挂式 SVG",
+      "row": 14,
+      "item": "安装方式",
+      "key": "安装方式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ef53fb5f332f502b00d7",
+      "check": "present",
+      "sheet": "直挂式 SVG",
+      "row": 15,
+      "item": "冷却方式",
+      "key": "冷却方式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ef2e7b192a5a65057bc8",
+      "check": "present",
+      "sheet": "直挂式 SVG",
+      "row": 24,
+      "item": "电网标识系统编码",
+      "key": "电网标识系统编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.185f3dcebc7a651764db",
+      "check": "present",
+      "sheet": "直挂式 SVG",
+      "row": 25,
+      "item": "调度编码",
+      "key": "调度编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ae87e7ee36a2d2ba579e",
+      "check": "present",
+      "sheet": "直挂式 SVG",
+      "row": 29,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,143 @@
+{
+  "entityTypeId": "equipment:voltagemeasuringdevice",
+  "name": "直流电压测量装置",
+  "category": "设备／电压互感器",
+  "requirements": [
+    {
+      "id": "present.5ad498f00edda2f854e7",
+      "check": "present",
+      "sheet": "直流电压测量装置",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6a0e4f5bf733a2e395d1",
+      "check": "present",
+      "sheet": "直流电压测量装置",
+      "row": 5,
+      "item": "设备型式",
+      "key": "设备型式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.070b0308e37c6aebc28b",
+      "check": "present",
+      "sheet": "直流电压测量装置",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.77e692e0efa1c5f61eab",
+      "check": "present",
+      "sheet": "直流电压测量装置",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b064c91cb0cb0213c748",
+      "check": "present",
+      "sheet": "直流电压测量装置",
+      "row": 8,
+      "item": "计量单位",
+      "key": "计量单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.dce61ab01df7cad5179d",
+      "check": "present",
+      "sheet": "直流电压测量装置",
+      "row": 10,
+      "item": "额定电压",
+      "key": "额定电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f5cfe18334e4ff85697f",
+      "check": "present",
+      "sheet": "直流电压测量装置",
+      "row": 12,
+      "item": "测量精度",
+      "key": "测量精度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.1493931d81d3d32b0e35",
+      "check": "present",
+      "sheet": "直流电压测量装置",
+      "row": 13,
+      "item": "总质量",
+      "key": "总质量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.05f0748f49ae9080fecb",
+      "check": "present",
+      "sheet": "直流电压测量装置",
+      "row": 15,
+      "item": "污秽等级",
+      "key": "污秽等级",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d77ab7d2bdd2ae6fa3ed",
+      "check": "present",
+      "sheet": "直流电压测量装置",
+      "row": 22,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "entityTypeId": "line:annex:房屋",
+  "name": "房屋",
+  "category": "通道地物",
+  "requirements": [
+    {
+      "id": "present.449fbc28320e6bf31e36",
+      "check": "present",
+      "sheet": "房屋",
+      "row": 5,
+      "item": "屋顶类型",
+      "key": "roofType",
+      "section": "地物属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.af413a95f753b2bb40fd",
+      "check": "present",
+      "sheet": "房屋",
+      "row": 6,
+      "item": "层数",
+      "key": "floor",
+      "section": "地物属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.0d6628476db7b7dc3bd9",
+      "check": "present",
+      "sheet": "房屋",
+      "row": 7,
+      "item": "房屋面积",
+      "key": "houseArea",
+      "section": "地物属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.433035964e54cf735f4a",
+      "check": "present",
+      "sheet": "房屋",
+      "row": 8,
+      "item": "房屋种类",
+      "key": "houseType",
+      "section": "地物属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

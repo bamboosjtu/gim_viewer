@@ -1,0 +1,468 @@
+{
+  "entityTypeId": "equipment:drytypereactor",
+  "name": "干式电抗器",
+  "category": "设备／电抗器",
+  "requirements": [
+    {
+      "id": "present.7601106555b1cf501ae6",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.12912908c9a31f7ba4e3",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 5,
+      "item": "设备形式",
+      "key": "设备形式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b7ba9fa631feb81a3c57",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.5e088eff02c05737282e",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b9269c7a2868d912316a",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 8,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.513c70a2c99fb12fba77",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 9,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.5d1ef9cd6c264729b2f2",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 10,
+      "item": "通用/标准设备编号",
+      "key": "通用/标准设备编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.016a585404cfa7a134f8",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 11,
+      "item": "额定谐振频率",
+      "key": "额定谐振频率",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.e98e165eba55609228dd",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 12,
+      "item": "谐振频率下的额定电感",
+      "key": "谐振频率下的额定电感",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.cd8f7693bd0f00ba8d20",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 13,
+      "item": "参数偏差",
+      "key": "参数偏差",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.25535831519a9ec0eda7",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 14,
+      "item": "调节范围",
+      "key": "调节范围",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.26ae054fbd2694690e29",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 15,
+      "item": "调节级差",
+      "key": "调节级差",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f3cc41ae497d323e96e0",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 16,
+      "item": "额定调谐频率时的Q—值",
+      "key": "额定调谐频率时的Q—值",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.dcee0d4b1b9ba94aec84",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 17,
+      "item": "额定电流",
+      "key": "额定电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.3274ed7e30d2b1739baf",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 18,
+      "item": "额定持续运行电流",
+      "key": "额定持续运行电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.45edc94a8ee56286744c",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 19,
+      "item": "额定持续运行电流主要谐波",
+      "key": "额定持续运行电流主要谐波",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.e169351616fd0baef28c",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 20,
+      "item": "最大暂时电流，在10 min",
+      "key": "最大暂时电流，在10 min",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.5a9966b7e988e37841a2",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 21,
+      "item": "最大暂时电流，在30 s",
+      "key": "最大暂时电流，在30 s",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.4dbda681779af8a3c7b1",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 22,
+      "item": "噪声计算用电流",
+      "key": "噪声计算用电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.c038e142c7959c2cdc64",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 23,
+      "item": "噪声计算用电流主要谐波",
+      "key": "噪声计算用电流主要谐波",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d718dbd9b3e0243efa9f",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 24,
+      "item": "最大噪声水平",
+      "key": "最大噪声水平",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.43327cf5babf7af06d48",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 25,
+      "item": "额定冲击电流（第1:峰值）",
+      "key": "额定冲击电流（第1:峰值）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.45cabba33f170e94b6da",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 26,
+      "item": "额定冲击电流（谐振频率）",
+      "key": "额定冲击电流（谐振频率）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f8474229415576d479c0",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 27,
+      "item": "额定冲击电流（时间常数）",
+      "key": "额定冲击电流（时间常数）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.c0e4f3cd38b2ffe71261",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 28,
+      "item": "爬距计算电压（高压端对地）",
+      "key": "爬距计算电压（高压端对地）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.695c353871049da1de8b",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 29,
+      "item": "爬距计算电压（两端间）",
+      "key": "爬距计算电压（两端间）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b887650cb1e42327c5d2",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 30,
+      "item": "爬距计算电压（低压端对地）",
+      "key": "爬距计算电压（低压端对地）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.099a86af345d9e5a29a6",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 31,
+      "item": "雷电波耐受水平（高压端对地）",
+      "key": "雷电波耐受水平（高压端对地）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f6b120dbe21ea4122ad7",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 32,
+      "item": "雷电波耐受水平（两端间）",
+      "key": "雷电波耐受水平（两端间）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b352e9516ba43c2c7824",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 33,
+      "item": "雷电波耐受水平（低压端对地）",
+      "key": "雷电波耐受水平（低压端对地）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.8195613c528b0b9dcf5e",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 34,
+      "item": "操作波耐受水平（高压端对地）",
+      "key": "操作波耐受水平（高压端对地）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.5b101ca2e480da918d00",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 35,
+      "item": "操作波耐受水平（两端间）",
+      "key": "操作波耐受水平（两端间）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.84278a0e8ef960ff2493",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 36,
+      "item": "操作波耐受水平（低压端对地）",
+      "key": "操作波耐受水平（低压端对地）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.1849c83f33088612a1c8",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 37,
+      "item": "预期寿命",
+      "key": "预期寿命",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.2e65dd96cb7dbbc22a00",
+      "check": "present",
+      "sheet": "干式电抗器",
+      "row": 50,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

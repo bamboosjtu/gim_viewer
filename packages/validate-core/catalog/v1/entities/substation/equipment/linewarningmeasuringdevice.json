@@ -1,0 +1,103 @@
+{
+  "entityTypeId": "equipment:linewarningmeasuringdevice",
+  "name": "线路故障测量装置",
+  "category": "设备／线路故障测量装置",
+  "requirements": [
+    {
+      "id": "present.bc706894bba4fb4866c2",
+      "check": "present",
+      "sheet": "线路故障测量装置",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.51285b0bce0d289535f6",
+      "check": "present",
+      "sheet": "线路故障测量装置",
+      "row": 5,
+      "item": "设备型式",
+      "key": "设备型式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.602f963c3cc371057adb",
+      "check": "present",
+      "sheet": "线路故障测量装置",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6b270fa268f2e30fb082",
+      "check": "present",
+      "sheet": "线路故障测量装置",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.374403bbd2435629fd06",
+      "check": "present",
+      "sheet": "线路故障测量装置",
+      "row": 8,
+      "item": "计量单位",
+      "key": "计量单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d631c81fad0cbe37fdd2",
+      "check": "present",
+      "sheet": "线路故障测量装置",
+      "row": 10,
+      "item": "额定电压",
+      "key": "额定电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.94910e60151bee0b1979",
+      "check": "present",
+      "sheet": "线路故障测量装置",
+      "row": 18,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

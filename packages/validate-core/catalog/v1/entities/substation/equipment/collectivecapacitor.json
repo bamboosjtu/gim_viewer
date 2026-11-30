@@ -1,0 +1,336 @@
+{
+  "entityTypeId": "equipment:collectivecapacitor",
+  "name": "集合式电容器组",
+  "category": "设备／电容器",
+  "requirements": [
+    {
+      "id": "present.b6b366625457dd034b82",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.79e0cb8ae0f9912d4053",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 5,
+      "item": "设备形式",
+      "key": "设备形式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.acf7778df42ff68a8c1a",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.05f422de663f2a04aa5e",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.9de186e8a01cea55c655",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 8,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d823d30113068741995a",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 9,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b1e524c6deb370dac526",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 10,
+      "item": "通用/标准设备编号",
+      "key": "通用/标准设备编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7685b870c7ec3721f096",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 11,
+      "item": "标称电压",
+      "key": "标称电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.26376cd5338a4688349f",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 12,
+      "item": "电容器最高运行电压",
+      "key": "电容器最高运行电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.5c3812580952f8f9136a",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 13,
+      "item": "额定频率",
+      "key": "额定频率",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7f709997b99bb3b183b7",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 14,
+      "item": "中性点接地方式",
+      "key": "中性点接地方式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.83ea6d9f6572a4db4af3",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 15,
+      "item": "安装点系统短路电流",
+      "key": "安装点系统短路电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.fe53dc53814f08cf4e5c",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 16,
+      "item": "安装环境",
+      "key": "安装环境",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.e2111449b17674b8cb24",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 17,
+      "item": "额定电压",
+      "key": "额定电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.75727edf289569526d48",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 18,
+      "item": "标称容量",
+      "key": "标称容量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.8af69a236b6f5781128c",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 19,
+      "item": "电抗率",
+      "key": "电抗率",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.57355ebaa9b7a555c31f",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 21,
+      "item": "每相电容器串联段数",
+      "key": "每相电容器串联段数",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.9d8a366522edb72c133a",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 22,
+      "item": "每相电容器并联台数",
+      "key": "每相电容器并联台数",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7081a09f86edd830a371",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 23,
+      "item": "保护方式",
+      "key": "保护方式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.cdf05c19bc93d0c70d50",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 24,
+      "item": "单台电容器保护方式",
+      "key": "单台电容器保护方式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.138097d6c7f1925b318a",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 25,
+      "item": "安装尺寸（长×宽×高）",
+      "key": "安装尺寸（长×宽×高）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b4e517244dc81816cbbf",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 27,
+      "item": "接线端子板材质",
+      "key": "接线端子板材质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.2d332025b69815292297",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 28,
+      "item": "使用环境",
+      "key": "使用环境",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.58463ba50c53d132174f",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 60,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

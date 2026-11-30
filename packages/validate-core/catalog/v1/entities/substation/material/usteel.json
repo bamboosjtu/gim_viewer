@@ -1,0 +1,46 @@
+{
+  "entityTypeId": "material:usteel",
+  "name": "槽钢",
+  "category": "材料／安装材料",
+  "requirements": [
+    {
+      "id": "present.8e780a16e38f5a22bd53",
+      "check": "present",
+      "sheet": "槽钢",
+      "row": 4,
+      "item": "型号",
+      "key": "型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.4e86b67ff6ba940f7e74",
+      "check": "present",
+      "sheet": "槽钢",
+      "row": 5,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.22bd75428e7f70f4a8bb",
+      "check": "present",
+      "sheet": "槽钢",
+      "row": 6,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

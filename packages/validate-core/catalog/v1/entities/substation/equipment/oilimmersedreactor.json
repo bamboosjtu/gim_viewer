@@ -1,0 +1,481 @@
+{
+  "entityTypeId": "equipment:oilimmersedreactor",
+  "name": "油浸式电抗器",
+  "category": "设备／电抗器",
+  "requirements": [
+    {
+      "id": "present.fd22c25f75dfb3649730",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.4dc4b571fd127c035170",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 5,
+      "item": "设备形式",
+      "key": "设备形式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a1093f7d437eb436a31a",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ce52fe522f8d5502a3d0",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.2132e4f01fe505ba8a93",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 8,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.67280b0eae598679e855",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 9,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b30793ec60c8d058a9f1",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 10,
+      "item": "通用/标准设备编号",
+      "key": "通用/标准设备编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.581f31ecce1e88e6917e",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 11,
+      "item": "额定谐振频率",
+      "key": "额定谐振频率",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.fae632f93a86397c6ef2",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 12,
+      "item": "谐振频率下的额定电感",
+      "key": "谐振频率下的额定电感",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.fbce5346427926e9affd",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 13,
+      "item": "参数偏差",
+      "key": "参数偏差",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a5f7bfddeaf4860bd7b5",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 14,
+      "item": "调节参数",
+      "key": "调节参数",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a38182ed9abd34120f25",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 15,
+      "item": "调节范围",
+      "key": "调节范围",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.bdaa4266ad7c83309596",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 16,
+      "item": "调节级差",
+      "key": "调节级差",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6479e0097f75520a0350",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 17,
+      "item": "额定调谐频率时的Q—值",
+      "key": "额定调谐频率时的Q—值",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.e2683fd1013adc7e3df3",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 18,
+      "item": "额定电流",
+      "key": "额定电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.925d206e355dfd00b1d7",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 19,
+      "item": "额定持续运行电流",
+      "key": "额定持续运行电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a1cbedda37402a55ebfa",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 20,
+      "item": "额定持续运行电流主要谐波",
+      "key": "额定持续运行电流主要谐波",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.0a849152466b6f771e07",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 21,
+      "item": "最大暂时电流，在10 min",
+      "key": "最大暂时电流，在10 min",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.aab23a67018c92584d73",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 22,
+      "item": "最大暂时电流，在30 s",
+      "key": "最大暂时电流，在30 s",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.0a9267d1180bd4b2fcc5",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 23,
+      "item": "噪声计算用电流",
+      "key": "噪声计算用电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d0345e8c908505a9f99d",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 24,
+      "item": "噪声计算用电流主要谐波",
+      "key": "噪声计算用电流主要谐波",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.18568e023870dec927af",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 25,
+      "item": "最大噪声水平",
+      "key": "最大噪声水平",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b8896a4ff63db5541ca1",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 26,
+      "item": "额定冲击电流（第1:峰值）",
+      "key": "额定冲击电流（第1:峰值）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.49eb378ce58dacbe745e",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 27,
+      "item": "额定冲击电流（谐振频率）",
+      "key": "额定冲击电流（谐振频率）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.32435cdf0668b84f2816",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 28,
+      "item": "额定冲击电流（时间常数）",
+      "key": "额定冲击电流（时间常数）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.de9342a770f225abebc6",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 29,
+      "item": "爬距计算电压（高压端对地）",
+      "key": "爬距计算电压（高压端对地）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.4b1aa046c69739b71c06",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 30,
+      "item": "爬距计算电压（两端间）",
+      "key": "爬距计算电压（两端间）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.67db2c652ea21d99ce7f",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 31,
+      "item": "爬距计算电压（低压端对地）",
+      "key": "爬距计算电压（低压端对地）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.aee3fbc1eca89b20fa2f",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 32,
+      "item": "雷电波耐受水平（高压端对地）",
+      "key": "雷电波耐受水平（高压端对地）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.9ec1e77e9dc36ffdbf55",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 33,
+      "item": "雷电波耐受水平（两端间）",
+      "key": "雷电波耐受水平（两端间）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.0428942658e6fd2512ed",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 34,
+      "item": "雷电波耐受水平（低压端对地）",
+      "key": "雷电波耐受水平（低压端对地）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.36d263aeb47ddb51bf95",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 35,
+      "item": "操作波耐受水平（高压端对地）",
+      "key": "操作波耐受水平（高压端对地）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.59bbd06bde7068db4d38",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 36,
+      "item": "操作波耐受水平（两端间）",
+      "key": "操作波耐受水平（两端间）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d0f1ebdba11a9f239d9a",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 37,
+      "item": "操作波耐受水平（低压端对地）",
+      "key": "操作波耐受水平（低压端对地）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f32d0fa8c160fc5d996c",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 38,
+      "item": "预期寿命",
+      "key": "预期寿命",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f547bf21676aaebe37e3",
+      "check": "present",
+      "sheet": "油浸式电抗器",
+      "row": 50,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

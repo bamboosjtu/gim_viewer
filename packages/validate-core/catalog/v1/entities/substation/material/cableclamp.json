@@ -1,0 +1,46 @@
+{
+  "entityTypeId": "material:cableclamp",
+  "name": "电缆卡具",
+  "category": "材料／金具",
+  "requirements": [
+    {
+      "id": "present.5502bb66e69d8d497091",
+      "check": "present",
+      "sheet": "电缆卡具",
+      "row": 4,
+      "item": "型号",
+      "key": "型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b29d6860457201319ab5",
+      "check": "present",
+      "sheet": "电缆卡具",
+      "row": 5,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b6dfb53e80ff7d33cb99",
+      "check": "present",
+      "sheet": "电缆卡具",
+      "row": 6,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

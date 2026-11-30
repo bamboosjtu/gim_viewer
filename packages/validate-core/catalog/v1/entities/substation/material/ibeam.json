@@ -1,0 +1,46 @@
+{
+  "entityTypeId": "material:ibeam",
+  "name": "工字钢",
+  "category": "材料／安装材料",
+  "requirements": [
+    {
+      "id": "present.450c768c9ec849dd12e9",
+      "check": "present",
+      "sheet": "工字钢",
+      "row": 4,
+      "item": "型号",
+      "key": "型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7f086085daef97be8cd0",
+      "check": "present",
+      "sheet": "工字钢",
+      "row": 5,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7bd4c4bd92139b4bf2c2",
+      "check": "present",
+      "sheet": "工字钢",
+      "row": 6,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

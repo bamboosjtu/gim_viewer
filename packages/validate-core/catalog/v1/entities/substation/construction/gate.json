@@ -1,0 +1,61 @@
+{
+  "entityTypeId": "construction:gate",
+  "name": "大门",
+  "category": "构件／场地设施",
+  "requirements": [
+    {
+      "id": "present.b585dcf6280b71e3ea1f",
+      "check": "present",
+      "sheet": "大门",
+      "row": 4,
+      "item": "大门／名称",
+      "key": "名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.0abd37e4145e289b9857",
+      "check": "present",
+      "sheet": "大门",
+      "row": 5,
+      "item": "大门／类型",
+      "key": "类型",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.723260722a7622515081",
+      "check": "present",
+      "sheet": "大门",
+      "row": 6,
+      "item": "大门／大门宽度",
+      "key": "大门宽度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.8ec1586614648d776b9e",
+      "check": "present",
+      "sheet": "大门",
+      "row": 7,
+      "item": "大门／大门高度",
+      "key": "大门高度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

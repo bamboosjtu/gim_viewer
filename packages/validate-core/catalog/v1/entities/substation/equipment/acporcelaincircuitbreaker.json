@@ -1,0 +1,836 @@
+{
+  "entityTypeId": "equipment:acporcelaincircuitbreaker",
+  "name": "交流瓷柱式断路器",
+  "category": "设备／断路器",
+  "requirements": [
+    {
+      "id": "present.dcc47f467c1c4489aa0e",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 35,
+      "item": "断路器／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.3fa42aed41638681ce66",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 36,
+      "item": "断路器／额定电流",
+      "key": "额定电流",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.0dad35d899b5b3fc42d1",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 37,
+      "item": "断路器／额定短路开断电流（有效值）",
+      "key": "额定短路开断电流（有效值）",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.7fe7a611b36722610d2b",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 38,
+      "item": "断路器／额定短路关合电流",
+      "key": "额定短路关合电流",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.0910ed7ed96bca995551",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 39,
+      "item": "断路器／额定短时耐受电流及持续时间",
+      "key": "额定短时耐受电流及持续时间",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.8136e687d46a421ea452",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 40,
+      "item": "断路器／额定峰值耐受电流",
+      "key": "额定峰值耐受电流",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.e8db8f506752e8d10b22",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 41,
+      "item": "断路器／合闸电阻",
+      "key": "合闸电阻",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.30b75e5ccad35af6fe74",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 42,
+      "item": "断路器／合闸电阻值",
+      "key": "合闸电阻值",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.7dc3ae2315ff3b2dca82",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 34,
+      "item": "断路器／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.a893f36b3effaae03509",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 35,
+      "item": "断路器／额定电流",
+      "key": "额定电流",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.32dffd208eae3c251397",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 36,
+      "item": "断路器／额定短路开断电流（有效值）",
+      "key": "额定短路开断电流（有效值）",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.4ff67b9ed77717ac9554",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 37,
+      "item": "断路器／额定短路关合电流",
+      "key": "额定短路关合电流",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.d7aaab35572c2617bbef",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 38,
+      "item": "断路器／额定短时耐受电流及持续时间",
+      "key": "额定短时耐受电流及持续时间",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.10c316787340769fff0d",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 39,
+      "item": "断路器／额定峰值耐受电流",
+      "key": "额定峰值耐受电流",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.65060c88be55c8ff7c16",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 40,
+      "item": "断路器／合闸电阻",
+      "key": "合闸电阻",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.608fa894b2b09ce2e560",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.95f4e6c5e9d179284a0f",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 5,
+      "item": "设备形式",
+      "key": "设备形式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.3ef085e179b6ea292528",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.50b528c0733f678beafa",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.45629735ed9ffdb7fd96",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 8,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.c20504b669f4633db91e",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 9,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.987c1eac88ae98ecffd4",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 10,
+      "item": "通用/标准设备编号",
+      "key": "通用/标准设备编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.26c8b72de4dc67edb601",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 11,
+      "item": "绝缘介质",
+      "key": "绝缘介质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f196ae6b1cb86f9334da",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 12,
+      "item": "断口数",
+      "key": "断口数",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7d854d6111f5233b5123",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 13,
+      "item": "额定电压",
+      "key": "额定电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.e98a202822986d0cf37e",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 14,
+      "item": "额定频率",
+      "key": "额定频率",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.1d4f173fee9f628ca5e7",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 15,
+      "item": "额定电流",
+      "key": "额定电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.5a90cf533ac00e3aa2b0",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 16,
+      "item": "使用环境",
+      "key": "使用环境",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.8bb4d070ac571fcfd2aa",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 17,
+      "item": "总质量",
+      "key": "总质量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ac2a7ac6ed7e8ba6a62d",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 18,
+      "item": "每相操作机构的质量",
+      "key": "每相操作机构的质量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.1ccdbe013987f890912b",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 19,
+      "item": "额定短路开断电流（交流分量有效值）",
+      "key": "额定短路开断电流（交流分量有效值）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a35bdf482ddff93c0ae7",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 20,
+      "item": "额定短路开断电流（开断次数）",
+      "key": "额定短路开断电流（开断次数）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b35b837d62f838cf2de4",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 21,
+      "item": "额定短路关合电流",
+      "key": "额定短路关合电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b7429f2843c6758b1b2a",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 22,
+      "item": "额定短时耐受电流及持续时间",
+      "key": "额定短时耐受电流及持续时间",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7690f8a61ccf648c12cc",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 23,
+      "item": "额定峰值耐受电流",
+      "key": "额定峰值耐受电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.87e2c9635b8d2abea8f5",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 24,
+      "item": "开合空载变压器容量",
+      "key": "开合空载变压器容量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.5064ba64ba68d9d5f5f5",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 25,
+      "item": "开合空载变压器励磁电流",
+      "key": "开合空载变压器励磁电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.0a30f7ca0d4f91dc4f87",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 26,
+      "item": "开合并联电抗器容量",
+      "key": "开合并联电抗器容量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.32f5620a5abd063279ca",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 27,
+      "item": "开合空载线路试验电流",
+      "key": "开合空载线路试验电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.1efe438e4406728456a0",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 28,
+      "item": "容性电流开合试验电流",
+      "key": "容性电流开合试验电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.cd8c82295794a618bca2",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 29,
+      "item": "容性电流开合试验操作顺序",
+      "key": "容性电流开合试验操作顺序",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f8ec0790dcc39ba111ee",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 30,
+      "item": "近区故障试验(L90)",
+      "key": "近区故障试验(L90)",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7e786e58b10460c08dc1",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 31,
+      "item": "故障试验(L75)",
+      "key": "故障试验(L75)",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.e9b7fdd8fe68f58b43d6",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 32,
+      "item": "故障试验(L60)",
+      "key": "故障试验(L60)",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6ef90321412b9ca65365",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 33,
+      "item": "开断电流（失步关合和开断试验）",
+      "key": "开断电流（失步关合和开断试验）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6d1144bbc62e9c6c805d",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 34,
+      "item": "合闸电阻值",
+      "key": "合闸电阻值",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.972a81eca2fb6bf6ead7",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 35,
+      "item": "端子静负荷（水平纵向）",
+      "key": "端子静负荷（水平纵向）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.89da1b0c49d59992685d",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 36,
+      "item": "端子静负荷（水平横向）",
+      "key": "端子静负荷（水平横向）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.4f78f14373304f561314",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 37,
+      "item": "端子静负荷（垂直）",
+      "key": "端子静负荷（垂直）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.0b0ccb95ab54d6d6bdb4",
+      "check": "present",
+      "sheet": "交流瓷柱式断路器",
+      "row": 49,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.00b9eae3b4dfc60ba1d6",
+      "check": "present",
+      "sheet": "高压开关柜",
+      "row": 29,
+      "item": "断路器／断路器型式",
+      "key": "断路器型式",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:hvswitchcabinet"
+    },
+    {
+      "id": "present.33311921ca9ef3fe7a64",
+      "check": "present",
+      "sheet": "高压开关柜",
+      "row": 30,
+      "item": "断路器／额定电压",
+      "key": "额定电压",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:hvswitchcabinet"
+    },
+    {
+      "id": "present.140ee0aae0c744f5986a",
+      "check": "present",
+      "sheet": "高压开关柜",
+      "row": 31,
+      "item": "断路器／额定电流",
+      "key": "额定电流",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:hvswitchcabinet"
+    },
+    {
+      "id": "present.1601767beee54891a02e",
+      "check": "present",
+      "sheet": "高压开关柜",
+      "row": 33,
+      "item": "断路器／额定短路关合电流",
+      "key": "额定短路关合电流",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:hvswitchcabinet"
+    },
+    {
+      "id": "present.d8b1c7d9167997aaf82d",
+      "check": "present",
+      "sheet": "高压开关柜",
+      "row": 36,
+      "item": "断路器／操作机构型式",
+      "key": "操作机构型式",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:hvswitchcabinet"
+    },
+    {
+      "id": "present.d7315348ed97e88f08ff",
+      "check": "present",
+      "sheet": "高压开关柜",
+      "row": 37,
+      "item": "断路器／操作方式",
+      "key": "操作方式",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:hvswitchcabinet"
+    },
+    {
+      "id": "present.4bdd2c998839acb66b7b",
+      "check": "present",
+      "sheet": "高压开关柜",
+      "row": 40,
+      "item": "断路器／操作机构型式或型号",
+      "key": "操作机构型式或型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:hvswitchcabinet"
+    },
+    {
+      "id": "present.3b9bb96414581d975759",
+      "check": "present",
+      "sheet": "高压开关柜",
+      "row": 41,
+      "item": "断路器／操作机构操作型式",
+      "key": "操作机构操作型式",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:hvswitchcabinet"
+    }
+  ]
+}

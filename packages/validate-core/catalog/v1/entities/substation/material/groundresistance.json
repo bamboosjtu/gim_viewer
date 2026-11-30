@@ -1,0 +1,6 @@
+{
+  "entityTypeId": "material:groundresistance",
+  "name": "接地电阻",
+  "category": "材料／接地材料",
+  "requirements": []
+}

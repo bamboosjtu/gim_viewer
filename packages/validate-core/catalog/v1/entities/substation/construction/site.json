@@ -1,0 +1,63 @@
+{
+  "entityTypeId": "construction:site",
+  "name": "场地",
+  "category": "构件／场地设施",
+  "requirements": [
+    {
+      "id": "present.281c095ed594520ca717",
+      "check": "present",
+      "sheet": "场地",
+      "row": 4,
+      "item": "场地／名称",
+      "key": "名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d5a95fcf45bdf977c58e",
+      "check": "present",
+      "sheet": "场地",
+      "row": 5,
+      "item": "场地／类型",
+      "key": "类型",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.9a8eb3746764084da614",
+      "check": "present",
+      "sheet": "场地",
+      "row": 6,
+      "item": "场地／面层材质",
+      "key": "面层材质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.51be9b9bcaed4902e34b",
+      "check": "present",
+      "sheet": "场地",
+      "row": 7,
+      "item": "场地／面层厚度",
+      "key": "面层厚度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

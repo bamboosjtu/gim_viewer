@@ -1,0 +1,477 @@
+{
+  "entityTypeId": "equipment:dcisolatingswitch",
+  "name": "直流隔离开关",
+  "category": "设备／隔离开关",
+  "requirements": [
+    {
+      "id": "present.4db2726433131f1d2083",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 43,
+      "item": "隔离开关／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.d0e7375d840f396029d7",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 44,
+      "item": "隔离开关／额定电流",
+      "key": "额定电流",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.d3e532521dd8e511ed29",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 45,
+      "item": "隔离开关／额定短时耐受电流及持续时间",
+      "key": "额定短时耐受电流及持续时间",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.129c9e756864d467375b",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 46,
+      "item": "隔离开关／额定峰值耐受电流",
+      "key": "额定峰值耐受电流",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.abd014e5a6672c919ece",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 47,
+      "item": "隔离开关／额定短路关合电流",
+      "key": "额定短路关合电流",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.5b178bea505ff33e5365",
+      "check": "present",
+      "sheet": "组合电器 GIS",
+      "row": 48,
+      "item": "隔离开关／合闸电阻（如有）",
+      "key": "合闸电阻（如有）",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:gis"
+    },
+    {
+      "id": "present.cfce4d9e035bb403d9db",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 41,
+      "item": "隔离开关／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.0d8f4d1c01dcc7103c0e",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 42,
+      "item": "隔离开关／额定电流",
+      "key": "额定电流",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.c149b704eb061dad70bb",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 43,
+      "item": "隔离开关／额定短时耐受电流及持续时间",
+      "key": "额定短时耐受电流及持续时间",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.15609668c81a4b5cbf7e",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 44,
+      "item": "隔离开关／额定峰值耐受电流",
+      "key": "额定峰值耐受电流",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.bf1b8dd503bc37470055",
+      "check": "present",
+      "sheet": "组合电器 HGIS",
+      "row": 45,
+      "item": "隔离开关／额定短路关合电流",
+      "key": "额定短路关合电流",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:hgis"
+    },
+    {
+      "id": "present.eaa9ff989a5398693f1d",
+      "check": "present",
+      "sheet": "直流隔离开关",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ad5b44992aa47ca5878a",
+      "check": "present",
+      "sheet": "直流隔离开关",
+      "row": 5,
+      "item": "设备型式",
+      "key": "设备型式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d8e33786a6bb9477ece1",
+      "check": "present",
+      "sheet": "直流隔离开关",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.fa82d48057d1af499d62",
+      "check": "present",
+      "sheet": "直流隔离开关",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.96a6ec9a3b5b8a637cbd",
+      "check": "present",
+      "sheet": "直流隔离开关",
+      "row": 8,
+      "item": "计量单位",
+      "key": "计量单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.28d71f3c52f0fbebbae9",
+      "check": "present",
+      "sheet": "直流隔离开关",
+      "row": 10,
+      "item": "额定电压",
+      "key": "额定电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.2977ea55eed31be3eb1a",
+      "check": "present",
+      "sheet": "直流隔离开关",
+      "row": 11,
+      "item": "隔离开关额定短时耐受电流（2s）",
+      "key": "隔离开关额定短时耐受电流（2s）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.3a6cec7ce0ca0d703f0a",
+      "check": "present",
+      "sheet": "直流隔离开关",
+      "row": 12,
+      "item": "隔离开关额定峰值耐受电流",
+      "key": "隔离开关额定峰值耐受电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.cadce972e937547526da",
+      "check": "present",
+      "sheet": "直流隔离开关",
+      "row": 13,
+      "item": "接地开关额定短时耐受电流（2s）",
+      "key": "接地开关额定短时耐受电流（2s）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.364fe71a3a17330e7130",
+      "check": "present",
+      "sheet": "直流隔离开关",
+      "row": 14,
+      "item": "接地开关额定峰值耐受电流",
+      "key": "接地开关额定峰值耐受电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.28dd70cf59c189816976",
+      "check": "present",
+      "sheet": "直流隔离开关",
+      "row": 15,
+      "item": "污秽等级",
+      "key": "污秽等级",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b69639af865aa3eec6fa",
+      "check": "present",
+      "sheet": "直流隔离开关",
+      "row": 16,
+      "item": "总质量",
+      "key": "总质量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7837f047dba43fb3e84c",
+      "check": "present",
+      "sheet": "直流隔离开关",
+      "row": 32,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.8d3818b3d724933975cd",
+      "check": "present",
+      "sheet": "隔直装置",
+      "row": 34,
+      "item": "隔离开关／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:dcblockingdevice"
+    },
+    {
+      "id": "present.6bf8cf59aa81d4fdca58",
+      "check": "present",
+      "sheet": "隔直装置",
+      "row": 35,
+      "item": "隔离开关／额定电压",
+      "key": "额定电压",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:dcblockingdevice"
+    },
+    {
+      "id": "present.27c6af0aae58e72dc8bd",
+      "check": "present",
+      "sheet": "电容器组",
+      "row": 48,
+      "item": "隔离开关／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:framecapacitor"
+    },
+    {
+      "id": "present.08582f9fe6b8b7590482",
+      "check": "present",
+      "sheet": "电容器组",
+      "row": 49,
+      "item": "隔离开关／额定电流",
+      "key": "额定电流",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:framecapacitor"
+    },
+    {
+      "id": "present.7e10292877e5c140a8dc",
+      "check": "present",
+      "sheet": "电容器组",
+      "row": 50,
+      "item": "隔离开关／额定短时耐受电流及持续时间",
+      "key": "额定短时耐受电流及持续时间",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:framecapacitor"
+    },
+    {
+      "id": "present.4f9ea291b56f2663e1fd",
+      "check": "present",
+      "sheet": "电容器组",
+      "row": 51,
+      "item": "隔离开关／额定峰值耐受电流",
+      "key": "额定峰值耐受电流",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:framecapacitor"
+    },
+    {
+      "id": "present.ca9a3262ef224307df65",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 40,
+      "item": "隔离开关／型号",
+      "key": "型号",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "construction"
+      ],
+      "parentTypeId": "equipment:collectivecapacitor"
+    },
+    {
+      "id": "present.e4d06c381f800391f157",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 41,
+      "item": "隔离开关／额定电流",
+      "key": "额定电流",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:collectivecapacitor"
+    },
+    {
+      "id": "present.dd6a4d10510ed1f41785",
+      "check": "present",
+      "sheet": "集合式电容器组",
+      "row": 43,
+      "item": "隔离开关／额定峰值耐受电流",
+      "key": "额定峰值耐受电流",
+      "section": "部件技术属性",
+      "level": "component",
+      "stages": [
+        "preliminary",
+        "construction"
+      ],
+      "parentTypeId": "equipment:collectivecapacitor"
+    }
+  ]
+}

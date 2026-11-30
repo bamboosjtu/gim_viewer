@@ -1,0 +1,46 @@
+{
+  "entityTypeId": "material:roadcrossinghardware",
+  "name": "跨道路金具",
+  "category": "材料／金具",
+  "requirements": [
+    {
+      "id": "present.6d65ca23cc331585c991",
+      "check": "present",
+      "sheet": "跨道路金具",
+      "row": 4,
+      "item": "型号",
+      "key": "型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.1f502d6910bcabb397ff",
+      "check": "present",
+      "sheet": "跨道路金具",
+      "row": 5,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.956420dca64309c6495b",
+      "check": "present",
+      "sheet": "跨道路金具",
+      "row": 6,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

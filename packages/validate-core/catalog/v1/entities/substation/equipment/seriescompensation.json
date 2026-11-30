@@ -1,0 +1,265 @@
+{
+  "entityTypeId": "equipment:seriescompensation",
+  "name": "串补电容器成套装置",
+  "category": "设备／电容器",
+  "requirements": [
+    {
+      "id": "present.ef15d18db6904dedac3d",
+      "check": "present",
+      "sheet": "串补电容器成套装置",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.cabc963f2593894b5588",
+      "check": "present",
+      "sheet": "串补电容器成套装置",
+      "row": 5,
+      "item": "设备形式",
+      "key": "设备形式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.1bc205900e03e12ddafa",
+      "check": "present",
+      "sheet": "串补电容器成套装置",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6ef6e231aea7d6f11a04",
+      "check": "present",
+      "sheet": "串补电容器成套装置",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d1cdb96b90a8fa0aacb5",
+      "check": "present",
+      "sheet": "串补电容器成套装置",
+      "row": 8,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.38e8d277e784f0fbd556",
+      "check": "present",
+      "sheet": "串补电容器成套装置",
+      "row": 9,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.1a7ca04b3394e77dd90c",
+      "check": "present",
+      "sheet": "串补电容器成套装置",
+      "row": 10,
+      "item": "通用/标准设备编号",
+      "key": "通用/标准设备编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d651f5113a9b917bfab0",
+      "check": "present",
+      "sheet": "串补电容器成套装置",
+      "row": 11,
+      "item": "额定电压",
+      "key": "额定电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.978158c3c1ae2bb03122",
+      "check": "present",
+      "sheet": "串补电容器成套装置",
+      "row": 12,
+      "item": "额定电流",
+      "key": "额定电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a48601c5bf3929f040cd",
+      "check": "present",
+      "sheet": "串补电容器成套装置",
+      "row": 13,
+      "item": "额定容量",
+      "key": "额定容量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.27dbacbaab0039e88613",
+      "check": "present",
+      "sheet": "串补电容器成套装置",
+      "row": 14,
+      "item": "热稳定电流",
+      "key": "热稳定电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ebcfaee5069453488bef",
+      "check": "present",
+      "sheet": "串补电容器成套装置",
+      "row": 15,
+      "item": "动稳定电流",
+      "key": "动稳定电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.79385eddbae443aa8514",
+      "check": "present",
+      "sheet": "串补电容器成套装置",
+      "row": 16,
+      "item": "补偿度",
+      "key": "补偿度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.db6754eb14f596dee65b",
+      "check": "present",
+      "sheet": "串补电容器成套装置",
+      "row": 17,
+      "item": "额定容抗",
+      "key": "额定容抗",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7f54dff7ec5039b849fc",
+      "check": "present",
+      "sheet": "串补电容器成套装置",
+      "row": 18,
+      "item": "过电压保护水平",
+      "key": "过电压保护水平",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.40ac4901cf06794ac37f",
+      "check": "present",
+      "sheet": "串补电容器成套装置",
+      "row": 19,
+      "item": "MOV 允许能耗水平",
+      "key": "MOV 允许能耗水平",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.79a9ad716fb9bc2a62f3",
+      "check": "present",
+      "sheet": "串补电容器成套装置",
+      "row": 20,
+      "item": "GAP 通流能力",
+      "key": "GAP 通流能力",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.fbf32e5c2891b188a79b",
+      "check": "present",
+      "sheet": "串补电容器成套装置",
+      "row": 21,
+      "item": "制造模型编号",
+      "key": "制造模型编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.83b0cab3174e537a1cfd",
+      "check": "present",
+      "sheet": "串补电容器成套装置",
+      "row": 25,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

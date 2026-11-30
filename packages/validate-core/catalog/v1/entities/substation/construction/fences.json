@@ -1,0 +1,88 @@
+{
+  "entityTypeId": "construction:fences",
+  "name": "围墙",
+  "category": "构件／场地设施",
+  "requirements": [
+    {
+      "id": "present.81c70be1bd336f6a1ba1",
+      "check": "present",
+      "sheet": "围墙",
+      "row": 4,
+      "item": "围墙／名称",
+      "key": "名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b6c8ac1d434ca1b97d48",
+      "check": "present",
+      "sheet": "围墙",
+      "row": 5,
+      "item": "围墙／类型",
+      "key": "类型",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a6be0ea6d99c6e8a0094",
+      "check": "present",
+      "sheet": "围墙",
+      "row": 6,
+      "item": "围墙／高度",
+      "key": "高度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.8d6593e71f15fbc6c746",
+      "check": "present",
+      "sheet": "围墙",
+      "row": 7,
+      "item": "围墙／材质",
+      "key": "材质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f990f06cb4ba4fe9be5e",
+      "check": "present",
+      "sheet": "围墙",
+      "row": 8,
+      "item": "围墙／基础类型",
+      "key": "基础类型",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.4208f63f0297c97244ca",
+      "check": "present",
+      "sheet": "围墙",
+      "row": 9,
+      "item": "围墙／基础材质",
+      "key": "基础材质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

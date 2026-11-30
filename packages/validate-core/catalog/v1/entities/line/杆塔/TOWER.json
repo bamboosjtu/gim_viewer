@@ -1,0 +1,245 @@
+{
+  "entityTypeId": "line:TOWER",
+  "name": "杆塔",
+  "category": "杆塔",
+  "requirements": [
+    {
+      "id": "present.2457b8c1f2dc193bd0c2",
+      "check": "present",
+      "sheet": "杆塔",
+      "row": 29,
+      "item": "杆塔编号",
+      "key": "towerNumber",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.756d3ee0c88f8f35cc53",
+      "check": "present",
+      "sheet": "杆塔",
+      "row": 30,
+      "item": "呼高",
+      "key": "nominalHeight",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.faa531f3ce9a973eb708",
+      "check": "present",
+      "sheet": "杆塔",
+      "row": 31,
+      "item": "杆塔高",
+      "key": "towerHeight",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f01c71c1735a4b87cee5",
+      "check": "present",
+      "sheet": "杆塔",
+      "row": 34,
+      "item": "地线保护角",
+      "key": "shieldingAngle",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.0ccfc7abd955b01bfbac",
+      "check": "present",
+      "sheet": "杆塔",
+      "row": 35,
+      "item": "海拔",
+      "key": "elevation",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.99640002e4cfaf2b2552",
+      "check": "present",
+      "sheet": "杆塔",
+      "row": 36,
+      "item": "档距",
+      "key": "span",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.4fdcd469014a75049042",
+      "check": "present",
+      "sheet": "杆塔",
+      "row": 37,
+      "item": "是否终端",
+      "key": "endTower",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.be43b36084f731663f77",
+      "check": "present",
+      "sheet": "杆塔",
+      "row": 38,
+      "item": "水平档距",
+      "key": "windSpan",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6462e806f043c302659a",
+      "check": "present",
+      "sheet": "杆塔",
+      "row": 39,
+      "item": "垂直档距",
+      "key": "weightSpan",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.2b85c104b674daabb048",
+      "check": "present",
+      "sheet": "杆塔",
+      "row": 40,
+      "item": "代表档距",
+      "key": "rulingSpan",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.bb3cda546d5974a150a3",
+      "check": "present",
+      "sheet": "杆塔",
+      "row": 41,
+      "item": "前侧代表档距",
+      "key": "frontRulingSpan",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.8d52f99cce0dd138eda6",
+      "check": "present",
+      "sheet": "杆塔",
+      "row": 42,
+      "item": "后侧代表档距",
+      "key": "backRulingSpan",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7265becdd6b1fbf3c3a8",
+      "check": "present",
+      "sheet": "杆塔",
+      "row": 43,
+      "item": "转角",
+      "key": "lineAngle",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.0491e038e7983981ff29",
+      "check": "present",
+      "sheet": "杆塔",
+      "row": 44,
+      "item": "Kv 值",
+      "key": "KV",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b8f4a7dc3573f3b37dce",
+      "check": "present",
+      "sheet": "杆塔",
+      "row": 45,
+      "item": "降基高度",
+      "key": "baseDown",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.4ab2df79225e530e57e3",
+      "check": "present",
+      "sheet": "杆塔",
+      "row": 46,
+      "item": "配腿",
+      "key": "leg",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.3a3bd0251d8e14af8609",
+      "check": "present",
+      "sheet": "杆塔",
+      "row": 48,
+      "item": "塔重",
+      "key": "towerWeight",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

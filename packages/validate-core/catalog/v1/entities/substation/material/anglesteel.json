@@ -1,0 +1,46 @@
+{
+  "entityTypeId": "material:anglesteel",
+  "name": "角钢",
+  "category": "材料／安装材料",
+  "requirements": [
+    {
+      "id": "present.e45a20c01b823080ec40",
+      "check": "present",
+      "sheet": "角钢",
+      "row": 4,
+      "item": "型号",
+      "key": "型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.03c96e360b4bd9ff4803",
+      "check": "present",
+      "sheet": "角钢",
+      "row": 5,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.27a6099be9008751aff0",
+      "check": "present",
+      "sheet": "角钢",
+      "row": 6,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

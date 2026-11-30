@@ -1,0 +1,86 @@
+{
+  "entityTypeId": "construction:tunnel",
+  "name": "隧道",
+  "category": "构件／场地设施",
+  "requirements": [
+    {
+      "id": "present.1952733b7ce19852c955",
+      "check": "present",
+      "sheet": "隧道",
+      "row": 4,
+      "item": "沟(隧）道／名称",
+      "key": "名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.c8188a37bc75351a0f7d",
+      "check": "present",
+      "sheet": "隧道",
+      "row": 5,
+      "item": "沟(隧）道／沟（隧）道类型",
+      "key": "沟（隧）道类型",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.0013bb9783821a8dbb0e",
+      "check": "present",
+      "sheet": "隧道",
+      "row": 6,
+      "item": "沟(隧）道／盖（顶）板类型",
+      "key": "盖（顶）板类型",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.24d111887f2afcb1334d",
+      "check": "present",
+      "sheet": "隧道",
+      "row": 7,
+      "item": "沟(隧）道／沟（隧）道规格",
+      "key": "沟（隧）道规格",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.5777894a46f9d8753e4a",
+      "check": "present",
+      "sheet": "隧道",
+      "row": 8,
+      "item": "沟(隧）道／材质",
+      "key": "材质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.2059d928aa3892d1fc56",
+      "check": "present",
+      "sheet": "隧道",
+      "row": 9,
+      "item": "沟(隧）道／主材强度",
+      "key": "主材强度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

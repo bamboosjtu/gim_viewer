@@ -1,0 +1,103 @@
+{
+  "entityTypeId": "equipment:firealarmsystem",
+  "name": "火灾报警设备",
+  "category": "设备／火灾报警设备",
+  "requirements": [
+    {
+      "id": "present.954c5372b404c1ee4b96",
+      "check": "present",
+      "sheet": "火灾报警设备",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6d46109f0e4591fbc1d7",
+      "check": "present",
+      "sheet": "火灾报警设备",
+      "row": 5,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.741281bbbc9809d4c9c3",
+      "check": "present",
+      "sheet": "火灾报警设备",
+      "row": 6,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.041e5a035bdb92e8f3f7",
+      "check": "present",
+      "sheet": "火灾报警设备",
+      "row": 7,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.162509581c0f99bf30fc",
+      "check": "present",
+      "sheet": "火灾报警设备",
+      "row": 8,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b026c502b5b408e9cc71",
+      "check": "present",
+      "sheet": "火灾报警设备",
+      "row": 9,
+      "item": "通用/标准设备编号",
+      "key": "通用/标准设备编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.5aeae57b201903752448",
+      "check": "present",
+      "sheet": "火灾报警设备",
+      "row": 13,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

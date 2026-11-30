@@ -1,0 +1,215 @@
+{
+  "entityTypeId": "equipment:fuse",
+  "name": "熔断器",
+  "category": "设备／熔断器",
+  "requirements": [
+    {
+      "id": "present.58481d481e3cd24385a8",
+      "check": "present",
+      "sheet": "熔断器",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6963ae6bce7d4f8cae10",
+      "check": "present",
+      "sheet": "熔断器",
+      "row": 5,
+      "item": "设备形式",
+      "key": "设备形式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7caf29e5114a56a41507",
+      "check": "present",
+      "sheet": "熔断器",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f94739a78acac02e0134",
+      "check": "present",
+      "sheet": "熔断器",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.bc26b5ea749481d630e7",
+      "check": "present",
+      "sheet": "熔断器",
+      "row": 8,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.5513302d5051689bba03",
+      "check": "present",
+      "sheet": "熔断器",
+      "row": 9,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.e30e36a0954443292968",
+      "check": "present",
+      "sheet": "熔断器",
+      "row": 10,
+      "item": "通用/标准设备编号",
+      "key": "通用/标准设备编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.039a9d556925c6424b50",
+      "check": "present",
+      "sheet": "熔断器",
+      "row": 11,
+      "item": "相数",
+      "key": "相数",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.577c7565b72c0c1590d9",
+      "check": "present",
+      "sheet": "熔断器",
+      "row": 12,
+      "item": "设备额定电压",
+      "key": "设备额定电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.35460d4e754ad6b59211",
+      "check": "present",
+      "sheet": "熔断器",
+      "row": 13,
+      "item": "设备最高电压",
+      "key": "设备最高电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d6c29d01523aa6879536",
+      "check": "present",
+      "sheet": "熔断器",
+      "row": 14,
+      "item": "额定电流",
+      "key": "额定电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.50edd8e13bb950788eab",
+      "check": "present",
+      "sheet": "熔断器",
+      "row": 15,
+      "item": "额定开断电流",
+      "key": "额定开断电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.351f16a59ef402257be3",
+      "check": "present",
+      "sheet": "熔断器",
+      "row": 16,
+      "item": "额定频率",
+      "key": "额定频率",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.e5c217b339a74e7b17b3",
+      "check": "present",
+      "sheet": "熔断器",
+      "row": 17,
+      "item": "使用环境",
+      "key": "使用环境",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7b4051b02f89a1959a5e",
+      "check": "present",
+      "sheet": "熔断器",
+      "row": 21,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

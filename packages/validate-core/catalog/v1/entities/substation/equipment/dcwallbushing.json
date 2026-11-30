@@ -1,0 +1,181 @@
+{
+  "entityTypeId": "equipment:dcwallbushing",
+  "name": "直流穿墙套管",
+  "category": "设备／穿墙套管",
+  "requirements": [
+    {
+      "id": "present.3b72c58eadcfff6d31b5",
+      "check": "present",
+      "sheet": "直流穿墙套管",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7f133c654ab8b8c4597f",
+      "check": "present",
+      "sheet": "直流穿墙套管",
+      "row": 5,
+      "item": "设备型式",
+      "key": "设备型式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.fb0aa379df950f73d616",
+      "check": "present",
+      "sheet": "直流穿墙套管",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.35698b38d8efcf126ba5",
+      "check": "present",
+      "sheet": "直流穿墙套管",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.efc3116c33668cbec574",
+      "check": "present",
+      "sheet": "直流穿墙套管",
+      "row": 8,
+      "item": "计量单位",
+      "key": "计量单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.4a0b12b4180453248300",
+      "check": "present",
+      "sheet": "直流穿墙套管",
+      "row": 10,
+      "item": "短时耐受电流（1s）",
+      "key": "短时耐受电流（1s）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.23b28128501796d77a38",
+      "check": "present",
+      "sheet": "直流穿墙套管",
+      "row": 11,
+      "item": "峰值耐受电流",
+      "key": "峰值耐受电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f819cbdc01978a4aa50b",
+      "check": "present",
+      "sheet": "直流穿墙套管",
+      "row": 12,
+      "item": "额定直流电压，对地",
+      "key": "额定直流电压，对地",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.208161be671661ad3629",
+      "check": "present",
+      "sheet": "直流穿墙套管",
+      "row": 13,
+      "item": "爬电距离（户外）",
+      "key": "爬电距离（户外）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7fb244baa28ab4266544",
+      "check": "present",
+      "sheet": "直流穿墙套管",
+      "row": 14,
+      "item": "爬电距离（户内）",
+      "key": "爬电距离（户内）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.4867d0ed056e1fdaef95",
+      "check": "present",
+      "sheet": "直流穿墙套管",
+      "row": 15,
+      "item": "污秽等级",
+      "key": "污秽等级",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f032983e9d1df347ea8e",
+      "check": "present",
+      "sheet": "直流穿墙套管",
+      "row": 16,
+      "item": "总质量",
+      "key": "总质量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ab2893913ba04a02d31f",
+      "check": "present",
+      "sheet": "直流穿墙套管",
+      "row": 23,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

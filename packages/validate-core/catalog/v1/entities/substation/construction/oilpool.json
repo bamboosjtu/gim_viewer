@@ -1,0 +1,47 @@
+{
+  "entityTypeId": "construction:oilpool",
+  "name": "油池",
+  "category": "构件／其他设施",
+  "requirements": [
+    {
+      "id": "present.c77003024c8f633b518c",
+      "check": "present",
+      "sheet": "油池",
+      "row": 4,
+      "item": "水（油）池模型／名称",
+      "key": "名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.c9991be81dc27c77eb4b",
+      "check": "present",
+      "sheet": "油池",
+      "row": 6,
+      "item": "水（油）池模型／材质",
+      "key": "材质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ff33beacc006c45ead3f",
+      "check": "present",
+      "sheet": "油池",
+      "row": 7,
+      "item": "水（油）池模型／主材强度",
+      "key": "主材强度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

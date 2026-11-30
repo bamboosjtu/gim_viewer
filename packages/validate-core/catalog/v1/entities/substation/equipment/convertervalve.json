@@ -1,0 +1,155 @@
+{
+  "entityTypeId": "equipment:convertervalve",
+  "name": "换流阀",
+  "category": "设备／换流阀",
+  "requirements": [
+    {
+      "id": "present.abc78ae9c634c56db9d7",
+      "check": "present",
+      "sheet": "换流阀",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a88ce8a6cc11a3a460a0",
+      "check": "present",
+      "sheet": "换流阀",
+      "row": 5,
+      "item": "设备型式",
+      "key": "设备型式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ff9f41ae8f39eb8e6c01",
+      "check": "present",
+      "sheet": "换流阀",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.bde6eea8c35dcf23375e",
+      "check": "present",
+      "sheet": "换流阀",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6f19fc1e736438f8bbd7",
+      "check": "present",
+      "sheet": "换流阀",
+      "row": 8,
+      "item": "计量单位",
+      "key": "计量单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.4a3553623fb7ee69bf7c",
+      "check": "present",
+      "sheet": "换流阀",
+      "row": 10,
+      "item": "标称直流电流IdN",
+      "key": "标称直流电流IdN",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.8b629c8381deb0ec78d8",
+      "check": "present",
+      "sheet": "换流阀",
+      "row": 11,
+      "item": "额定运行时最大持续直流电压",
+      "key": "额定运行时最大持续直流电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.4f3d5d49746cf47faa68",
+      "check": "present",
+      "sheet": "换流阀",
+      "row": 12,
+      "item": "整流运行时触发角（标称值）",
+      "key": "整流运行时触发角（标称值）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ba293a402b5ca46ccdf2",
+      "check": "present",
+      "sheet": "换流阀",
+      "row": 13,
+      "item": "污秽等级",
+      "key": "污秽等级",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.cdd6ef77c3fd14d558cd",
+      "check": "present",
+      "sheet": "换流阀",
+      "row": 14,
+      "item": "总质量",
+      "key": "总质量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.0595c3d56cf4d0abaf62",
+      "check": "present",
+      "sheet": "换流阀",
+      "row": 26,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

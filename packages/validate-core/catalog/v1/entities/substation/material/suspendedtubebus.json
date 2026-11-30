@@ -1,0 +1,46 @@
+{
+  "entityTypeId": "material:suspendedtubebus",
+  "name": "悬挂式管形母线",
+  "category": "材料／金具",
+  "requirements": [
+    {
+      "id": "present.dc5c53a3a2c071c0572d",
+      "check": "present",
+      "sheet": "悬挂式管形母线",
+      "row": 4,
+      "item": "型号",
+      "key": "型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a545be463438022372b5",
+      "check": "present",
+      "sheet": "悬挂式管形母线",
+      "row": 5,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.c5f6287d5ae7b17ee5bc",
+      "check": "present",
+      "sheet": "悬挂式管形母线",
+      "row": 6,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

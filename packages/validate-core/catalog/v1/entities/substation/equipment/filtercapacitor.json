@@ -1,0 +1,403 @@
+{
+  "entityTypeId": "equipment:filtercapacitor",
+  "name": "滤波器电容器",
+  "category": "设备／电容器",
+  "requirements": [
+    {
+      "id": "present.c9cfaf4b75408cf6c53f",
+      "check": "present",
+      "sheet": "滤波器电容器",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f9447d1e58bb609cc392",
+      "check": "present",
+      "sheet": "滤波器电容器",
+      "row": 5,
+      "item": "设备形式",
+      "key": "设备形式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b15354e2419497e921eb",
+      "check": "present",
+      "sheet": "滤波器电容器",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.533cd8c40f34632c8963",
+      "check": "present",
+      "sheet": "滤波器电容器",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.bb40726ff4a2ead007c3",
+      "check": "present",
+      "sheet": "滤波器电容器",
+      "row": 8,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.55ace941874bde0bc0b1",
+      "check": "present",
+      "sheet": "滤波器电容器",
+      "row": 9,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.2d5b959ebb2efabe9964",
+      "check": "present",
+      "sheet": "滤波器电容器",
+      "row": 10,
+      "item": "通用/标准设备编号",
+      "key": "通用/标准设备编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.acbe9d6a50c6ae86a73a",
+      "check": "present",
+      "sheet": "滤波器电容器",
+      "row": 12,
+      "item": "电容量制造公差",
+      "key": "电容量制造公差",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b36856643e93c38ff681",
+      "check": "present",
+      "sheet": "滤波器电容器",
+      "row": 14,
+      "item": "最大持续运行电压UNb",
+      "key": "最大持续运行电压UNb",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.62f3d9fb90d0e3cd3283",
+      "check": "present",
+      "sheet": "滤波器电容器",
+      "row": 15,
+      "item": "主要谐波电压",
+      "key": "主要谐波电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7b93b0abde762370c702",
+      "check": "present",
+      "sheet": "滤波器电容器",
+      "row": 16,
+      "item": "最大暂时电压（持续30 min）",
+      "key": "最大暂时电压（持续30 min）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.cd3bacccf13d3d36bd6b",
+      "check": "present",
+      "sheet": "滤波器电容器",
+      "row": 17,
+      "item": "最大暂时电压（持续10 min）",
+      "key": "最大暂时电压（持续10 min）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.215ce24e29c3508269c5",
+      "check": "present",
+      "sheet": "滤波器电容器",
+      "row": 18,
+      "item": "最大暂时电压（持续30 s）",
+      "key": "最大暂时电压（持续30 s）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.00b2325183b1661751a7",
+      "check": "present",
+      "sheet": "滤波器电容器",
+      "row": 19,
+      "item": "最小持续电压（不包括谐波）",
+      "key": "最小持续电压（不包括谐波）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.12acefb23904c7285978",
+      "check": "present",
+      "sheet": "滤波器电容器",
+      "row": 20,
+      "item": "爬电距离（两端间）",
+      "key": "爬电距离（两端间）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ea21efe6572b60c545f3",
+      "check": "present",
+      "sheet": "滤波器电容器",
+      "row": 21,
+      "item": "爬电距离（高压端对地）",
+      "key": "爬电距离（高压端对地）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ea406a3a9cb98aff6b6b",
+      "check": "present",
+      "sheet": "滤波器电容器",
+      "row": 22,
+      "item": "爬电距离（低压端对地）",
+      "key": "爬电距离（低压端对地）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.09d9532fd51863f6451f",
+      "check": "present",
+      "sheet": "滤波器电容器",
+      "row": 23,
+      "item": "额定谐振频率",
+      "key": "额定谐振频率",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.459da780e8445c473060",
+      "check": "present",
+      "sheet": "滤波器电容器",
+      "row": 24,
+      "item": "最大电流",
+      "key": "最大电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.dc1bbc513d2c24a77d2f",
+      "check": "present",
+      "sheet": "滤波器电容器",
+      "row": 25,
+      "item": "噪声计算用谐波电流",
+      "key": "噪声计算用谐波电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d9787045f86b4083b7a7",
+      "check": "present",
+      "sheet": "滤波器电容器",
+      "row": 26,
+      "item": "主要谐波",
+      "key": "主要谐波",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b6433568f456fb470f93",
+      "check": "present",
+      "sheet": "滤波器电容器",
+      "row": 27,
+      "item": "最大噪声水平",
+      "key": "最大噪声水平",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.560dc9c77738dd716658",
+      "check": "present",
+      "sheet": "滤波器电容器",
+      "row": 28,
+      "item": "损耗角(tan)",
+      "key": "损耗角(tan)",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.331bfb4e9fd8bd9b97a0",
+      "check": "present",
+      "sheet": "滤波器电容器",
+      "row": 29,
+      "item": "高压端操作波耐受水平",
+      "key": "高压端操作波耐受水平",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.06e036bf8b1e6473b4d4",
+      "check": "present",
+      "sheet": "滤波器电容器",
+      "row": 30,
+      "item": "两端间操作波耐受水平",
+      "key": "两端间操作波耐受水平",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.62014aec3c5cc6b6e8bf",
+      "check": "present",
+      "sheet": "滤波器电容器",
+      "row": 31,
+      "item": "低压端操作波耐受水平",
+      "key": "低压端操作波耐受水平",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.187df3a8a5019e6e7102",
+      "check": "present",
+      "sheet": "滤波器电容器",
+      "row": 32,
+      "item": "高压端雷电波耐受水平",
+      "key": "高压端雷电波耐受水平",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.01af060d4ff965bd3704",
+      "check": "present",
+      "sheet": "滤波器电容器",
+      "row": 33,
+      "item": "低压端雷电波耐受水平",
+      "key": "低压端雷电波耐受水平",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.e7144501640dd667fb87",
+      "check": "present",
+      "sheet": "滤波器电容器",
+      "row": 34,
+      "item": "预期寿命",
+      "key": "预期寿命",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.39b8c0fb0974223e6882",
+      "check": "present",
+      "sheet": "滤波器电容器",
+      "row": 42,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

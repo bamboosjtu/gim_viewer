@@ -1,0 +1,98 @@
+{
+  "entityTypeId": "material:airduct",
+  "name": "风管",
+  "category": "材料／水暖材料",
+  "requirements": [
+    {
+      "id": "present.ac25e67f6f660eaa2981",
+      "check": "present",
+      "sheet": "风管",
+      "row": 4,
+      "item": "类型",
+      "key": "类型",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.9009b4a4f9b9ebbacf3b",
+      "check": "present",
+      "sheet": "风管",
+      "row": 5,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.90ba5ba1824391abbdb4",
+      "check": "present",
+      "sheet": "风管",
+      "row": 6,
+      "item": "材质",
+      "key": "材质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.2cf96644255a8e2c61f0",
+      "check": "present",
+      "sheet": "风管",
+      "row": 7,
+      "item": "壁厚",
+      "key": "壁厚",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.3ecb27c771afd6fc94d6",
+      "check": "present",
+      "sheet": "风管",
+      "row": 8,
+      "item": "质量",
+      "key": "质量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.514633ecf6f4740a2c68",
+      "check": "present",
+      "sheet": "风管",
+      "row": 9,
+      "item": "承压",
+      "key": "承压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.dd55f687aeaabedce458",
+      "check": "present",
+      "sheet": "风管",
+      "row": 10,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

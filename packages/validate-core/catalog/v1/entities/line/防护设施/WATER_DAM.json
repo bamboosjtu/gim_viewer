@@ -1,0 +1,6 @@
+{
+  "entityTypeId": "line:WATER_DAM",
+  "name": "挡水墙",
+  "category": "防护设施",
+  "requirements": []
+}

@@ -1,0 +1,224 @@
+{
+  "entityTypeId": "equipment:dcblockingdevice",
+  "name": "隔直装置",
+  "category": "设备／中性点成套设备",
+  "requirements": [
+    {
+      "id": "present.a9058b17d51c7d401f16",
+      "check": "present",
+      "sheet": "隔直装置",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.bab234489bc7ab8d5c50",
+      "check": "present",
+      "sheet": "隔直装置",
+      "row": 5,
+      "item": "设备形式",
+      "key": "设备形式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.43358e44e61ecf37d7ed",
+      "check": "present",
+      "sheet": "隔直装置",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.32b114bde414e0899a67",
+      "check": "present",
+      "sheet": "隔直装置",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6a94b80057a732d19396",
+      "check": "present",
+      "sheet": "隔直装置",
+      "row": 8,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.fb30f955e7ff5aa6e50c",
+      "check": "present",
+      "sheet": "隔直装置",
+      "row": 9,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.28583746627cb2eccd2e",
+      "check": "present",
+      "sheet": "隔直装置",
+      "row": 10,
+      "item": "通用/标准设备编号",
+      "key": "通用/标准设备编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b4659801e92a67d61ee4",
+      "check": "present",
+      "sheet": "隔直装置",
+      "row": 11,
+      "item": "使用环境",
+      "key": "使用环境",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.abf3df7db62f19c9a184",
+      "check": "present",
+      "sheet": "隔直装置",
+      "row": 12,
+      "item": "额定电压",
+      "key": "额定电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.93997d5cd04956449c12",
+      "check": "present",
+      "sheet": "隔直装置",
+      "row": 13,
+      "item": "额定电流",
+      "key": "额定电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7cfebc5f4f0967c5a026",
+      "check": "present",
+      "sheet": "隔直装置",
+      "row": 14,
+      "item": "安装尺寸（长×宽×高）",
+      "key": "安装尺寸（长×宽×高）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.66405ca8d2e1510eaa60",
+      "check": "present",
+      "sheet": "隔直装置",
+      "row": 15,
+      "item": "运输尺寸（长×宽×高）",
+      "key": "运输尺寸（长×宽×高）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.86ad0049e7fff9404333",
+      "check": "present",
+      "sheet": "隔直装置",
+      "row": 16,
+      "item": "运输允许最大倾斜度",
+      "key": "运输允许最大倾斜度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.542886f2bfcddc8aad00",
+      "check": "present",
+      "sheet": "隔直装置",
+      "row": 17,
+      "item": "防护等级",
+      "key": "防护等级",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.146c7ecd0328d177c63e",
+      "check": "present",
+      "sheet": "隔直装置",
+      "row": 18,
+      "item": "正常使用寿命",
+      "key": "正常使用寿命",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.415ee78f6c7de085d18b",
+      "check": "present",
+      "sheet": "隔直装置",
+      "row": 50,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

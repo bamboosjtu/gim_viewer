@@ -1,0 +1,59 @@
+{
+  "entityTypeId": "material:lamps",
+  "name": "灯具/照明灯/泛光灯/吊灯/投光灯/吸顶灯/格栅灯/路灯",
+  "category": "材料／照明及动力",
+  "requirements": [
+    {
+      "id": "present.86834e7c6e4ac15488ee",
+      "check": "present",
+      "sheet": "灯具·照明灯·泛光灯·吊灯·投光灯·吸顶灯·格栅",
+      "row": 4,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.51a9ec55590d500509cb",
+      "check": "present",
+      "sheet": "灯具·照明灯·泛光灯·吊灯·投光灯·吸顶灯·格栅",
+      "row": 5,
+      "item": "类型",
+      "key": "类型",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.73b3ee2e4df94a36793b",
+      "check": "present",
+      "sheet": "灯具·照明灯·泛光灯·吊灯·投光灯·吸顶灯·格栅",
+      "row": 6,
+      "item": "安装方式",
+      "key": "安装方式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a94af0b993c18995ea03",
+      "check": "present",
+      "sheet": "灯具·照明灯·泛光灯·吊灯·投光灯·吸顶灯·格栅",
+      "row": 7,
+      "item": "安装高度",
+      "key": "安装高度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

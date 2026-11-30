@@ -1,0 +1,21 @@
+{
+  "entityTypeId": "line:annex:河流",
+  "name": "河流",
+  "category": "通道地物",
+  "requirements": [
+    {
+      "id": "present.e7b3a59944aa0b3a6661",
+      "check": "present",
+      "sheet": "河流",
+      "row": 6,
+      "item": "是否通航",
+      "key": "boart",
+      "section": "地物属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

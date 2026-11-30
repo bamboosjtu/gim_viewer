@@ -1,0 +1,430 @@
+{
+  "entityTypeId": "equipment:resistor",
+  "name": "电阻器",
+  "category": "设备／电阻器",
+  "requirements": [
+    {
+      "id": "present.09c2c89e6fbf4b764e11",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.8f6f0710d4493b2128eb",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 5,
+      "item": "设备形式",
+      "key": "设备形式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.8f7b38c832c6820324cf",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.8fb273ec2c8dd31ddd4a",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.de5f35e2291810d5faf0",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 8,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.184606f8514988adb5d9",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 9,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b2f34d9a13ead742374b",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 10,
+      "item": "通用/标准设备编号",
+      "key": "通用/标准设备编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.dc1037afb7375eb45615",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 11,
+      "item": "25 C 电阻额定值",
+      "key": "25 C 电阻额定值",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.c0f60cd2dceff7f7c381",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 12,
+      "item": "冷却方式",
+      "key": "冷却方式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.2a0a47b3490f50109e3a",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 13,
+      "item": "正常工作电流下的电阻偏差",
+      "key": "正常工作电流下的电阻偏差",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.417f124834e517b726a0",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 14,
+      "item": "最大偏差",
+      "key": "最大偏差",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.4cc8897bf686a041ea68",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 15,
+      "item": "最大暂时电流（持续10 min）",
+      "key": "最大暂时电流（持续10 min）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.09562be48b0c68e2d215",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 16,
+      "item": "最大暂时电流（持续30 s）",
+      "key": "最大暂时电流（持续30 s）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.96e2f44d713029f7f657",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 17,
+      "item": "正常工作电流",
+      "key": "正常工作电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.5d3f803b5332881d9dd9",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 18,
+      "item": "最小电流",
+      "key": "最小电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7bcb3ae57ac236b9b574",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 19,
+      "item": "暂态电流",
+      "key": "暂态电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7be4c2fc6b49d0ab8d10",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 20,
+      "item": "暂态电流持续时间",
+      "key": "暂态电流持续时间",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.604fac5a10429e8d6e99",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 21,
+      "item": "雷电波耐受水平",
+      "key": "雷电波耐受水平",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.604fa14dbcfaa194590c",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 22,
+      "item": "雷电波耐受水平（高压端）",
+      "key": "雷电波耐受水平（高压端）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b63202f549665a999a66",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 23,
+      "item": "雷电波耐受水平（两端间）",
+      "key": "雷电波耐受水平（两端间）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.3e733520acd94e781585",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 24,
+      "item": "雷电波耐受水平（低压端）",
+      "key": "雷电波耐受水平（低压端）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.fd9a06b9ae92f90ac276",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 25,
+      "item": "操作波耐受水平（两端间）",
+      "key": "操作波耐受水平（两端间）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.8d60c6015fc88dd33df1",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 26,
+      "item": "爬距计算用电压",
+      "key": "爬距计算用电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ef8245f35617e7b9b3c1",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 27,
+      "item": "爬距计算用电压（高压端对地）",
+      "key": "爬距计算用电压（高压端对地）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.004834f1d5a60b67fd21",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 28,
+      "item": "爬距计算用电压（低压端对地）",
+      "key": "爬距计算用电压（低压端对地）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ead871721f0f96746fea",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 29,
+      "item": "爬距计算用电压（两端间）",
+      "key": "爬距计算用电压（两端间）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.e7deae18d076bc8b77d5",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 30,
+      "item": "预期寿命",
+      "key": "预期寿命",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.93c4cede197dac4d85b6",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 31,
+      "item": "谐振频率[1]",
+      "key": "谐振频率[1]",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f8346e90ef18957f2c0b",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 32,
+      "item": "谐振频率下的电感值*",
+      "key": "谐振频率下的电感值*",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.938fc82ca92832f10dff",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 34,
+      "item": "最大持续运行电流主要谐波*",
+      "key": "最大持续运行电流主要谐波*",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.07a1268d4512752f327a",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 35,
+      "item": "冲击能量*",
+      "key": "冲击能量*",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.76e5d692f5d82c471f1d",
+      "check": "present",
+      "sheet": "电阻器",
+      "row": 39,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

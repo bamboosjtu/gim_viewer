@@ -1,0 +1,59 @@
+{
+  "entityTypeId": "material:electricburiedpipe",
+  "name": "电气埋管",
+  "category": "材料／安装材料",
+  "requirements": [
+    {
+      "id": "present.b131d239ec301cdbf63d",
+      "check": "present",
+      "sheet": "电气埋管",
+      "row": 4,
+      "item": "规格",
+      "key": "规格",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.228f6dd43b9df52f986d",
+      "check": "present",
+      "sheet": "电气埋管",
+      "row": 5,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.13526adf722c4ab31214",
+      "check": "present",
+      "sheet": "电气埋管",
+      "row": 6,
+      "item": "材质",
+      "key": "材质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.8f0df00ca34010006cbf",
+      "check": "present",
+      "sheet": "电气埋管",
+      "row": 7,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

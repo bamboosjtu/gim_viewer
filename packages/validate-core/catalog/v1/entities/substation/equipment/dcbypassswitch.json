@@ -1,0 +1,168 @@
+{
+  "entityTypeId": "equipment:dcbypassswitch",
+  "name": "直流旁路开关",
+  "category": "设备／断路器",
+  "requirements": [
+    {
+      "id": "present.0702161fad6b63a52eac",
+      "check": "present",
+      "sheet": "直流旁路开关",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d73ee376ef24cc2b9330",
+      "check": "present",
+      "sheet": "直流旁路开关",
+      "row": 5,
+      "item": "设备型式",
+      "key": "设备型式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.4c1de6fd18f7739b7258",
+      "check": "present",
+      "sheet": "直流旁路开关",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f3953f967ea5adae43fa",
+      "check": "present",
+      "sheet": "直流旁路开关",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.c2107de2f87869585fb4",
+      "check": "present",
+      "sheet": "直流旁路开关",
+      "row": 8,
+      "item": "计量单位",
+      "key": "计量单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.fa346360e94e5b64e266",
+      "check": "present",
+      "sheet": "直流旁路开关",
+      "row": 10,
+      "item": "断口数",
+      "key": "断口数",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6b8f23d315724473d359",
+      "check": "present",
+      "sheet": "直流旁路开关",
+      "row": 11,
+      "item": "额定电压，对地",
+      "key": "额定电压，对地",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a82c88c9ec04a52d4d59",
+      "check": "present",
+      "sheet": "直流旁路开关",
+      "row": 12,
+      "item": "额定短时耐受电流（2s）",
+      "key": "额定短时耐受电流（2s）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d3a052a158aaeb6a0082",
+      "check": "present",
+      "sheet": "直流旁路开关",
+      "row": 13,
+      "item": "额定峰值耐受电流",
+      "key": "额定峰值耐受电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f7242b63e3db4a983e59",
+      "check": "present",
+      "sheet": "直流旁路开关",
+      "row": 14,
+      "item": "污秽等级",
+      "key": "污秽等级",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.45b6b5784732ba87104b",
+      "check": "present",
+      "sheet": "直流旁路开关",
+      "row": 15,
+      "item": "总质量",
+      "key": "总质量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.7faa1b9bb33ba3c3c867",
+      "check": "present",
+      "sheet": "直流旁路开关",
+      "row": 27,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,173 @@
+{
+  "entityTypeId": "equipment:groupbattery",
+  "name": "蓄电池组",
+  "category": "设备／蓄电池组",
+  "requirements": [
+    {
+      "id": "present.b435d052b898374d3353",
+      "check": "present",
+      "sheet": "蓄电池组",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.e6391383c2053511a940",
+      "check": "present",
+      "sheet": "蓄电池组",
+      "row": 5,
+      "item": "设备形式",
+      "key": "设备形式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b107b07c36ddd78a9550",
+      "check": "present",
+      "sheet": "蓄电池组",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.805158c6b74e3a410e10",
+      "check": "present",
+      "sheet": "蓄电池组",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.44e296a0d9c8859d5f1a",
+      "check": "present",
+      "sheet": "蓄电池组",
+      "row": 8,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.fd9da160fa4fbe3f4ca2",
+      "check": "present",
+      "sheet": "蓄电池组",
+      "row": 9,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.51b8c6ca7722a2aba810",
+      "check": "present",
+      "sheet": "蓄电池组",
+      "row": 10,
+      "item": "通用/标准设备编号",
+      "key": "通用/标准设备编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.830c32216dbb168b5aa1",
+      "check": "present",
+      "sheet": "蓄电池组",
+      "row": 11,
+      "item": "每组容量",
+      "key": "每组容量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a16ca7936ca6832bd608",
+      "check": "present",
+      "sheet": "蓄电池组",
+      "row": 12,
+      "item": "每组串联电池数",
+      "key": "每组串联电池数",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.c4ac907c65d917528eb8",
+      "check": "present",
+      "sheet": "蓄电池组",
+      "row": 13,
+      "item": "每只电池端电压",
+      "key": "每只电池端电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.3cd61bee44888da0f2f4",
+      "check": "present",
+      "sheet": "蓄电池组",
+      "row": 14,
+      "item": "蓄电池组额定电压",
+      "key": "蓄电池组额定电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d8d2acf13403f65bc659",
+      "check": "present",
+      "sheet": "蓄电池组",
+      "row": 18,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

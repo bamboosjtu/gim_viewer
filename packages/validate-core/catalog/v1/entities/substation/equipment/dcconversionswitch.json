@@ -1,0 +1,155 @@
+{
+  "entityTypeId": "equipment:dcconversionswitch",
+  "name": "直流转换开关",
+  "category": "设备／断路器",
+  "requirements": [
+    {
+      "id": "present.a7265d76c5b0b65b1167",
+      "check": "present",
+      "sheet": "直流转换开关",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.36931cea809f5b59d147",
+      "check": "present",
+      "sheet": "直流转换开关",
+      "row": 5,
+      "item": "设备型式",
+      "key": "设备型式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.dad62f395c0ea3b158d4",
+      "check": "present",
+      "sheet": "直流转换开关",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.83b23a18f9cea38bc28c",
+      "check": "present",
+      "sheet": "直流转换开关",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.1836aff30a97ed380145",
+      "check": "present",
+      "sheet": "直流转换开关",
+      "row": 8,
+      "item": "计量单位",
+      "key": "计量单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.552668b7eefe1cc8f39b",
+      "check": "present",
+      "sheet": "直流转换开关",
+      "row": 10,
+      "item": "额定电压",
+      "key": "额定电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b5408dcec4b87d8fe450",
+      "check": "present",
+      "sheet": "直流转换开关",
+      "row": 11,
+      "item": "额定运行电流",
+      "key": "额定运行电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.26d908d4e39c24c63362",
+      "check": "present",
+      "sheet": "直流转换开关",
+      "row": 12,
+      "item": "最大转换电流",
+      "key": "最大转换电流",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.dd450499bacad48fdae5",
+      "check": "present",
+      "sheet": "直流转换开关",
+      "row": 13,
+      "item": "污秽等级",
+      "key": "污秽等级",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.bd618d9f3be85d597df6",
+      "check": "present",
+      "sheet": "直流转换开关",
+      "row": 14,
+      "item": "总质量",
+      "key": "总质量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.28df171d8e05bda87e55",
+      "check": "present",
+      "sheet": "直流转换开关",
+      "row": 39,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

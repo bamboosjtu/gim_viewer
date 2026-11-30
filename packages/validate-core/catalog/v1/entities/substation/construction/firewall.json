@@ -1,0 +1,103 @@
+{
+  "entityTypeId": "construction:firewall",
+  "name": "防火墙（含基础）",
+  "category": "构件／其他设施",
+  "requirements": [
+    {
+      "id": "present.a1d244c3de31c488684f",
+      "check": "present",
+      "sheet": "防火墙（含基础）",
+      "row": 4,
+      "item": "防火墙／名称",
+      "key": "名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.68d4e5b21a5db1d7779d",
+      "check": "present",
+      "sheet": "防火墙（含基础）",
+      "row": 5,
+      "item": "防火墙／类型",
+      "key": "类型",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.1fa39e7df4ad319fd6f6",
+      "check": "present",
+      "sheet": "防火墙（含基础）",
+      "row": 6,
+      "item": "防火墙／厚度",
+      "key": "厚度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.0cf9b88d546560fd5082",
+      "check": "present",
+      "sheet": "防火墙（含基础）",
+      "row": 7,
+      "item": "防火墙／顶部标高",
+      "key": "顶部标高",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a548ac8bc7ddac221c87",
+      "check": "present",
+      "sheet": "防火墙（含基础）",
+      "row": 8,
+      "item": "防火墙／材质",
+      "key": "材质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.437ff97c4992745fd44d",
+      "check": "present",
+      "sheet": "防火墙（含基础）",
+      "row": 9,
+      "item": "防火墙／主材强度",
+      "key": "主材强度",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.c82dfaf78ca50ea6e5b5",
+      "check": "present",
+      "sheet": "防火墙（含基础）",
+      "row": 10,
+      "item": "防火墙／耐火极限",
+      "key": "耐火极限",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

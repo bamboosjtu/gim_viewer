@@ -1,0 +1,33 @@
+{
+  "entityTypeId": "material:cableditchfirewall",
+  "name": "电缆沟防火墙",
+  "category": "材料／防火材料",
+  "requirements": [
+    {
+      "id": "present.44446ba31ded2d17dff5",
+      "check": "present",
+      "sheet": "电缆沟防火墙",
+      "row": 4,
+      "item": "型号",
+      "key": "型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.279690424ba90cfc05db",
+      "check": "present",
+      "sheet": "电缆沟防火墙",
+      "row": 5,
+      "item": "材质",
+      "key": "材质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

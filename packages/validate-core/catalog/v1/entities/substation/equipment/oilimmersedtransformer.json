@@ -1,0 +1,531 @@
+{
+  "entityTypeId": "equipment:oilimmersedtransformer",
+  "name": "油浸式变压器",
+  "category": "设备／变压器",
+  "requirements": [
+    {
+      "id": "present.e5dcfe917c245ef0d67a",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 4,
+      "item": "设备名称",
+      "key": "设备名称",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.1031461029051f0f44d3",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 5,
+      "item": "设备形式",
+      "key": "设备形式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.04cfc62c4c1acd4757c4",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 6,
+      "item": "设备型号",
+      "key": "设备型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d37cde080f678216d7f8",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 7,
+      "item": "生产厂家",
+      "key": "生产厂家",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.41cea84d7f1af3b075ef",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 8,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.c8fde17917b71c0f25bb",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 9,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.e41e65e2caa673a154c4",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 10,
+      "item": "通用/标准设备编号",
+      "key": "通用/标准设备编号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.4c09f7c61c31e9598ceb",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 11,
+      "item": "结构形式",
+      "key": "结构形式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.8df151726a30e4a24bd7",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 12,
+      "item": "铁芯材质",
+      "key": "铁芯材质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6e4477a20fab67ef43cd",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 13,
+      "item": "容量",
+      "key": "容量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.e1b7fc6de309afede27b",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 14,
+      "item": "额定频率",
+      "key": "额定频率",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.e2712a26edd237b63eaa",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 15,
+      "item": "绝缘方式",
+      "key": "绝缘方式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.33b135877f811fa5639c",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 16,
+      "item": "高压侧容量",
+      "key": "高压侧容量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.cff14fccd0fedaad4153",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 17,
+      "item": "中压侧容量",
+      "key": "中压侧容量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a46e9f5ac73b83d80996",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 18,
+      "item": "低压侧容量",
+      "key": "低压侧容量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.6e7da78ee0f25f5bea40",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 19,
+      "item": "高压侧电压",
+      "key": "高压侧电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.11c1fb171a96471105d3",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 20,
+      "item": "中压侧电压",
+      "key": "中压侧电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.5dde0ca236d96a07cfc9",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 21,
+      "item": "低压侧电压",
+      "key": "低压侧电压",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.0687c7018fa7bcfe4098",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 22,
+      "item": "调压方式",
+      "key": "调压方式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.e2c16c3c2292e28258e9",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 23,
+      "item": "调压位置",
+      "key": "调压位置",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.325f686ff657fb2a199b",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 24,
+      "item": "调压范围",
+      "key": "调压范围",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.5a705eb627769913a85f",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 25,
+      "item": "中性点接地方式",
+      "key": "中性点接地方式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.13b5a86d730427b9c79a",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 26,
+      "item": "短路阻抗（高压—中压）",
+      "key": "短路阻抗（高压—中压）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.bf2935013d92dfbaa23e",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 27,
+      "item": "短路阻抗（高压—低压）",
+      "key": "短路阻抗（高压—低压）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.ebd1083ca75948f22797",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 28,
+      "item": "短路阻抗（中压—低压）",
+      "key": "短路阻抗（中压—低压）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f4bf218d314a96e251bc",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 29,
+      "item": "冷却方式",
+      "key": "冷却方式",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.668fb1f587d41bfab275",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 30,
+      "item": "相数",
+      "key": "相数",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.2706f390df944e139599",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 31,
+      "item": "联结组标号",
+      "key": "联结组标号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.35d4f7b7d540d86ba7dd",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 32,
+      "item": "声水平（风冷退出）",
+      "key": "声水平（风冷退出）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.59de200c5c6f6186b067",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 33,
+      "item": "噪声水平（风冷投入）",
+      "key": "噪声水平（风冷投入）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.806ddc3c8d0c3a23d39e",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 34,
+      "item": "直流偏磁",
+      "key": "直流偏磁",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    },
+    {
+      "id": "present.c4b21cd2c7faacac5444",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 35,
+      "item": "安装尺寸（长×宽×高）",
+      "key": "安装尺寸（长×宽×高）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.151eab96cd2f43c00024",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 36,
+      "item": "运输尺寸（长×宽×高）",
+      "key": "运输尺寸（长×宽×高）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.29cca974fed3fd69a0ef",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 37,
+      "item": "器身质量",
+      "key": "器身质量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.463c76d9340804906040",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 38,
+      "item": "油质量（含10%备用）",
+      "key": "油质量（含10%备用）",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.b7d94d664efe559d0ad2",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 39,
+      "item": "总质量",
+      "key": "总质量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.05aeed8360df0649c32a",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 40,
+      "item": "运输质量",
+      "key": "运输质量",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a7c5865085cdad1a3cc4",
+      "check": "present",
+      "sheet": "油浸式变压器",
+      "row": 61,
+      "item": "相序",
+      "key": "相序",
+      "section": "工程属性",
+      "level": "instance",
+      "stages": [
+        "preliminary",
+        "construction"
+      ]
+    }
+  ]
+}

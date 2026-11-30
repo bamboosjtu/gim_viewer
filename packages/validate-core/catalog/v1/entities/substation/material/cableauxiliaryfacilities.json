@@ -1,0 +1,59 @@
+{
+  "entityTypeId": "material:cableauxiliaryfacilities",
+  "name": "电缆辅助设施/电缆桥架/桥架",
+  "category": "材料／电缆及其附件",
+  "requirements": [
+    {
+      "id": "present.61a0eff444ea7847f404",
+      "check": "present",
+      "sheet": "电缆辅助设施·电缆桥架·桥架",
+      "row": 4,
+      "item": "型号",
+      "key": "型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.d582895c7f37b048aeb0",
+      "check": "present",
+      "sheet": "电缆辅助设施·电缆桥架·桥架",
+      "row": 5,
+      "item": "材质",
+      "key": "材质",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a92b5e8559a9e3bdbe28",
+      "check": "present",
+      "sheet": "电缆辅助设施·电缆桥架·桥架",
+      "row": 6,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.f71002c9b20080f8c9a8",
+      "check": "present",
+      "sheet": "电缆辅助设施·电缆桥架·桥架",
+      "row": 7,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}

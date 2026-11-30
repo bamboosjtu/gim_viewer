@@ -1,0 +1,6 @@
+{
+  "entityTypeId": "line:VEGETATION_RECOVERY",
+  "name": "植被恢复",
+  "category": "防护设施",
+  "requirements": []
+}

@@ -1,0 +1,46 @@
+{
+  "entityTypeId": "material:groundingmaterial",
+  "name": "接地材料",
+  "category": "材料／接地材料",
+  "requirements": [
+    {
+      "id": "present.83e19cd23bb78a1283cd",
+      "check": "present",
+      "sheet": "接地材料",
+      "row": 4,
+      "item": "型号",
+      "key": "型号",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.a919e2728c43f63f85a0",
+      "check": "present",
+      "sheet": "接地材料",
+      "row": 5,
+      "item": "单位",
+      "key": "单位",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    },
+    {
+      "id": "present.3dd15052d0714f452806",
+      "check": "present",
+      "sheet": "接地材料",
+      "row": 8,
+      "item": "物料编码",
+      "key": "物料编码",
+      "section": "技术属性",
+      "level": "instance",
+      "stages": [
+        "construction"
+      ]
+    }
+  ]
+}
