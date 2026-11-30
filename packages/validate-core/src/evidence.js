@@ -47,6 +47,8 @@ function physicalSection(scope, rule) {
     rule.dimension !== "attribute"
   )
     return false;
+  if (rule.presenceOnly && scope.selector.capability === "fam-attributes")
+    return true;
   if (section === "工程信息") return expected === "工程属性";
   return (
     section === "设计参数" &&

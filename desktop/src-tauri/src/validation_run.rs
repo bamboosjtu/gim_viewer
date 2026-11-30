@@ -499,7 +499,15 @@ mod tests {
         );
         assert!(matches!(timeout, RunStatus::Failed { message } if message.contains("30 分钟")));
         assert_eq!(fs::read(&report).unwrap(), bytes);
-        assert!(matches!(execute(&"0".repeat(64)), RunStatus::Failed { .. }));
+        assert!(launch(
+            &dir,
+            &source,
+            &report,
+            &"0".repeat(64),
+            "substation-basic",
+            &opts
+        )
+        .is_err());
         assert_eq!(fs::read(&report).unwrap(), bytes);
         run.cancel.store(true, Ordering::Release);
         assert!(matches!(execute(&sha), RunStatus::Cancelled));

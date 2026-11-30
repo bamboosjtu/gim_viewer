@@ -52,7 +52,7 @@ it('hides global isolation for an engineering target without a current member ra
   document.getElementById('menu-only-selected')!.click(); expect(state.selection.onlySelected).toBe(false);
 });
 
-it('enables the project toolbar command for an identified GIM and dispatches a run', async()=>{
+it('enables both toolbar commands only after the current engineering view has loaded', async()=>{
  const control=document.createElement('button');control.id='btn-validate-project';document.body.append(control);
  const ribbon=document.createElement('div');ribbon.id='selection-toolbar';ribbon.innerHTML='<div class="viewer-tool-tabs"></div>';document.body.append(ribbon);
  const start=vi.fn();const state=new AppState();
@@ -60,6 +60,14 @@ it('enables the project toolbar command for an identified GIM and dispatches a r
  setupViewerShell(state,service.open,start);
  expect(control.disabled).toBe(true);
  state.activateProject(4,'f'.repeat(64),'GIMPKGS');
+ expect(control.disabled).toBe(true);control.click();expect(start).not.toHaveBeenCalled();
+ const {extractEngineeringSourceGraph}=await import('@gim/gim-sdk/source');
+ const {assembleEngineeringView}=await import('../../services/engineering/engineeringAssembly.js');
+ const entries:Record<string,string>={'project.cbm':'OBJECTMODELPOINTER=a.dev','a.dev':'TYPE=GIS'};
+ const graph=await extractEngineeringSourceGraph({paths:Object.keys(entries),readText:async p=>entries[p]});
+ Object.assign(state.engineering,assembleEngineeringView(state.currentSourceSha256!,graph,[],[]),{status:'ready',treeStatus:'ready'});
+ state.notifyEngineeringChanged();expect(control.disabled).toBe(true);
+ state.projectSession.loaded=true;state.viewerCommands.notify();
  expect(control.disabled).toBe(false);control.click();expect(start).toHaveBeenCalledWith(true);
  const command=ribbon.querySelector<HTMLButtonElement>('[data-group="validation"] button')!;
  expect(command.disabled).toBe(false);command.click();expect(start).toHaveBeenCalledTimes(2);

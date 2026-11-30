@@ -97,6 +97,8 @@ test("V2 exports one row per issue and rejects broken entity counts and evidence
  const schema=new Ajv({strict:false}).compile(await json("validation-report-v2.schema.json"));
  assert.ok(schema(issues),JSON.stringify(schema.errors));verifyIssueReport(issues);
  const parsed=JSON.parse([...jsonChunks(issues)].join(""));
+ const withoutHierarchy = {...issues, modelHierarchy: undefined};
+ assert.ok(!("modelHierarchy" in JSON.parse([...jsonChunks(withoutHierarchy)].join(""))));
  assert.deepEqual(parsed,issues);assert.ok(!("results" in parsed));
  const rows=parse([...csvLines(issues)].join(""),{columns:true});
  assert.equal(rows.length,1);assert.equal(rows[0].entityId,issues.failedEntities[0].identity.id);

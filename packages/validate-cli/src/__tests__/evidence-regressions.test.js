@@ -6,7 +6,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
-import { catalog, evaluateProject } from "@gim/validate-core";
+import { catalog, evaluateProject, evaluatePresence } from "@gim/validate-core";
 
 const result = await build({
   stdin: {
@@ -498,4 +498,24 @@ test("desktop handoff keeps the published identities and reads only their owned 
  assert.equal(p.attributes[0].entityId,"viewer-id");
  assert.equal(p.attributes[0].raw,"0");
  await assert.rejects(inventoryEvidence(source,p,{inventory:{...inventory,magic:"GIMPKGS"}}),/不匹配/);
+});
+
+test("a fully read FAM proves an absent section, while a read or parse failure remains incomplete", async () => {
+  async function verify(readText) {
+    const p = snapshot({...identity, magic:"GIMPKGS"}, {discipline:"substation", defaults:{stage:"construction"}});
+    const inventory = {sha256:p.input.sha256, magic:p.input.magic, recognitionVersion:"sample", complete:true,
+      entities:[{id:"main", name:"一号主变", level:"instance", entityTypeId:"equipment:oilimmersedtransformer", sourceIds:["dev:1"]}],
+      families:[{sourceId:"dev:1",path:"body.fam"}], ownership:[["dev:1","main"]], blockedSources:[], pending:[], ifcPaths:[]};
+    await inventoryEvidence({input:p.input, readText},p,{inventory});
+    return evaluatePresence(p);
+  }
+  for (const text of ["", "[工程属性]\n工程中名称=PROJECTNAME=一号主变"]) {
+    const r = await verify(async () => text);
+    assert.ok(r.failedEntities[0].missingAttributes.includes("设备型号"));
+  }
+  for (const read of [async () => {throw Error("unreadable");}, async () => "[工程属性]\n[truncated"]) {
+    const r = await verify(read);
+    assert.equal(r.summary.failedEntityCount,0);
+    assert.equal(r.summary.incompleteEntityCount,1);
+  }
 });

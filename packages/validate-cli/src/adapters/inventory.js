@@ -115,7 +115,8 @@ async function readFamilies(reader, b, inventory, owners, station) {
     if (!cache.has(path)) {
       let parsed;
       try {
-        parsed = readFamily(await reader.readText(path), station);
+        const text = await reader.readText(path);
+        if (typeof text === "string") parsed = readFamily(text, station);
       } catch {
         /* Mark every affected owner below. */
       }
@@ -123,9 +124,18 @@ async function readFamilies(reader, b, inventory, owners, station) {
     }
     const parsed = cache.get(path);
     const groups = [...(parsed?.values() ?? [])];
-    if (!groups.length || groups.some((g) => !g.complete))
-      b.project.blockedOwners.add(owner);
+    const complete = !!parsed && groups.every((group) => group.complete);
+    if (!complete) b.project.blockedOwners.add(owner);
     if (station) {
+      b.scope(
+        sourceId,
+        path,
+        "FAM",
+        parsed ? "complete" : "failed",
+        complete ? "ok" : "partial",
+        owner,
+        { capability: "fam-attributes" },
+      );
       for (const [section, group] of parsed ?? [])
         recordFamily(
           b,
@@ -148,7 +158,7 @@ async function readFamilies(reader, b, inventory, owners, station) {
           : "工程属性",
         groups,
         !!parsed,
-        !!groups.length && groups.every((g) => g.complete),
+        complete,
       );
   }
 }

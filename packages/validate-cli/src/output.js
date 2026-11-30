@@ -138,6 +138,7 @@ export function* jsonChunks(r) {
   for (const [key, value] of Object.entries(
     r.schemaVersion === 2 ? r : packEntityTargets(r),
   )) {
+    if (value === undefined) continue;
     yield (first ? "" : ",") + JSON.stringify(key) + ":";
     first = false;
     if (!Array.isArray(value)) {
