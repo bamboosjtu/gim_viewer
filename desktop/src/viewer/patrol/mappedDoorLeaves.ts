@@ -81,11 +81,13 @@ function panel(shape: Shape) {
   return { shape, width, left: end(min), right: end(max) };
 }
 export function canInspectDoorPanels(type: string, label: string) {
+  // Blender splits a composite barrier before applying the opening-name rejection, so
+  // "防爆墙门洞" stays a door host while a proxy "门框" does not become a door.
+  if (/防爆墙|百叶(?:墙|围护)|幕墙/.test(label))
+    return /^IFC(?:WALL(?:STANDARDCASE)?|CURTAINWALL|BUILDINGELEMENTPROXY)$/.test(type);
   if (/(?:门洞|门框|柜门|箱门)|cabinet|door[ _]?(?:frame|opening)|门[柱杆]|矩形柱/i.test(label))
     return false;
   if (/^IFC(?:DOOR(?:STANDARDCASE)?|GATE)$/.test(type)) return true;
-  if (/防爆墙|百叶(?:墙|围护)|幕墙/.test(label))
-    return /^IFC(?:WALL(?:STANDARDCASE)?|CURTAINWALL|BUILDINGELEMENTPROXY)$/.test(type);
   return (
     type === 'IFCBUILDINGELEMENTPROXY' &&
     /建筑门定位|建筑门|防火门|钢门|木门|金属门|卷帘门|平开门|平开大门|检修门|大门|PBArchDoor|^门$|\b(?:door|swing gate)\b/i.test(
