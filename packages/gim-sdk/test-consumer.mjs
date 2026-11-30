@@ -1,5 +1,5 @@
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, resolve, join } from "node:path";
+import { dirname, resolve, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { build } from "esbuild";
@@ -11,9 +11,48 @@ const target = resolve(
   `${Date.now()}-${process.pid}`,
 );
 const installed = join(target, "node_modules/@gim/gim-sdk");
-mkdirSync(installed, { recursive: true });
-cpSync(join(root, "dist"), join(installed, "dist"), { recursive: true });
-cpSync(join(root, "package.json"), join(installed, "package.json"));
+mkdirSync(target, { recursive: true });
+writeFileSync(
+  join(target, "package.json"),
+  JSON.stringify({ private: true, type: "module" }),
+);
+const npmEnvironment = {
+  ...process.env,
+  npm_config_cache: join(target, "npm-cache"),
+  TEMP: target,
+  TMP: target,
+  TMPDIR: target,
+};
+function runNpm(args, cwd) {
+  const cli =
+    process.env.npm_execpath ??
+    (process.platform === "win32"
+      ? join(dirname(process.execPath), "node_modules/npm/bin/npm-cli.js")
+      : undefined);
+  const result = spawnSync(
+    cli ? process.execPath : "npm",
+    cli ? [cli, ...args] : args,
+    { cwd, encoding: "utf8", windowsHide: true, env: npmEnvironment },
+  );
+  if (result.error || result.status !== 0)
+    throw Error(result.error?.message ?? result.stderr + result.stdout);
+  return result.stdout;
+}
+// Test exactly the archive that npm would distribute.
+const packed = JSON.parse(
+  runNpm(["pack", "--json", "--pack-destination", target], root),
+)[0];
+runNpm(
+  [
+    "install",
+    "--offline",
+    "--ignore-scripts",
+    "--no-audit",
+    "--no-fund",
+    "./" + packed.filename,
+  ],
+  target,
+);
 const manifest = JSON.parse(
   readFileSync(join(installed, "dist/build-manifest.json"), "utf8"),
 );
@@ -119,6 +158,68 @@ await assert.rejects(source.extractEngineeringSourceGraph({paths:Object.keys(tex
 console.log(JSON.stringify({contract:'gim-sdk-consumer-v1',capabilities:5,entrypoints:8,entities:1,members:2,physicalRoots:1,views:3,windowAvailable:false}));
 `,
 );
+const typeTest = publicEntries
+  .map(
+    (entry, i) =>
+      `import * as cap${i} from "${entry === "." ? "@gim/gim-sdk" : "@gim/gim-sdk/" + entry.slice(2)}"; export type Surface${i}=typeof cap${i};`,
+  )
+  .join("\n");
+writeFileSync(
+  join(target, "consumer.ts"),
+  typeTest +
+    "\nimport {normalizeEngineeringModel} from '@gim/gim-sdk/semantic'; export const normalize=normalizeEngineeringModel;\n// @ts-expect-error Internal modules are outside package exports.\nimport type {} from '@gim/gim-sdk/dist/index.js';",
+);
+for (const [module, moduleResolution] of [
+  ["NodeNext", "NodeNext"],
+  ["ESNext", "Bundler"],
+]) {
+  writeFileSync(
+    join(target, "tsconfig.json"),
+    JSON.stringify({
+      compilerOptions: {
+        strict: true,
+        noEmit: true,
+        target: "ES2022",
+        module,
+        moduleResolution,
+        types: [],
+      },
+      files: ["consumer.ts"],
+    }),
+  );
+  const result = spawnSync(
+    process.execPath,
+    [
+      join(root, "node_modules/typescript/bin/tsc"),
+      "-p",
+      "tsconfig.json",
+      "--listFiles",
+    ],
+    { cwd: target, encoding: "utf8" },
+  );
+  if (result.error || result.status !== 0)
+    throw Error(
+      moduleResolution +
+        " consumer: " +
+        (result.error?.message ?? result.stdout + result.stderr),
+    );
+  const modules = result.stdout
+    .split(/\r?\n/)
+    .filter(
+      (line) =>
+        line &&
+        !line.replaceAll("\\", "/").includes("/node_modules/typescript/lib/"),
+    );
+  for (const path of modules) {
+    const file = resolve(target, path);
+    if (file === join(target, "consumer.ts")) continue;
+    if (
+      !file.startsWith(join(installed, "dist") + sep) ||
+      !file.endsWith(".d.ts")
+    )
+      throw Error("Consumer escaped the shipped declaration graph: " + path);
+  }
+}
 const child = spawnSync(process.execPath, ["consumer.mjs"], {
   cwd: target,
   encoding: "utf8",

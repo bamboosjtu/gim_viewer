@@ -11,6 +11,7 @@ export async function encodeSourceGeometryCache(
   scope: string,
   catalog: SourceGeometryOccurrenceCatalog,
 ): Promise<Uint8Array | undefined> {
+  if (catalog.truncated) return;
   const encoder = new TextEncoder(),
     strings: string[] = [],
     indices = new Map<string, number>();

@@ -1,0 +1,531 @@
+{
+  "contracts": {
+    "能力命名空间": {
+      "input": "通过 ESM 根入口导入",
+      "output": "七个与对应子路径一致的命名空间",
+      "units": "无",
+      "ownership": "包级只读绑定",
+      "failure": "导入时按包出口解析",
+      "consumer": "独立 Node 和浏览器宿主"
+    },
+    "来源与引用": {
+      "input": "提供源内路径、原始字段或可按路径读取的 reader",
+      "output": "目录、引用候选、来源图与读取诊断",
+      "units": "行号和来源地址，字段保留源单位",
+      "ownership": "一次提取共享索引与文档；调用方持有快照",
+      "failure": "按来源记录，根不可用或取消时拒绝",
+      "consumer": "Desktop 工程 Worker、Validate CLI"
+    },
+    "实体与成员": {
+      "input": "同一工程范围内的识别证据和稳定来源身份",
+      "output": "实体、成员、待归与诊断；assert 检查分区不变量",
+      "units": "身份和枚举无物理单位",
+      "ownership": "调用方持有语义快照",
+      "failure": "冲突按对象保留，分区不变量违反时抛错",
+      "consumer": "工程导航和独立 SDK 宿主"
+    },
+    "几何编译与分析": {
+      "input": "原始解析结果、局部参数或指定格式字节；应用相应预算",
+      "output": "局部模板、端口、范围覆盖、可用性与诊断",
+      "units": "局部坐标默认毫米，变换按列主序；角度见具体参数类型",
+      "ownership": "网格由结果持有，模板键只在结果内查找",
+      "failure": "按声明或来源分离非法、空、超限与部分可用",
+      "consumer": "Desktop DEV 编译器和 Worker"
+    },
+    "IFC 缓冲与坐标": {
+      "input": "带模型身份、坐标框架与单位说明的不可变 provider 缓冲",
+      "output": "多 part 模板、放置、范围与诊断",
+      "units": "provider 顶点为米；中立网格为毫米；MetreBox 为米",
+      "ownership": "调用方负责 WASM 生命周期和取得独立缓冲",
+      "failure": "坏 part 保留索引诊断，其余 part 可用",
+      "consumer": "Node IFC 适配器、Desktop 区域几何"
+    },
+    "线路选型与装配": {
+      "input": "线路记录及已选塔段、基础或导线参数",
+      "output": "选定装配、端点或局部几何及诊断",
+      "units": "局部几何毫米，测站地理角为度、标高为米",
+      "ownership": "结果由调用方持有",
+      "failure": "按所选组件或跨段降级",
+      "consumer": "线路地图和几何预览"
+    },
+    "Boolean 求值": {
+      "input": "不可变引用图、逐边矩阵和显式 backend",
+      "output": "有序操作数结果，空或带节点诊断的失败",
+      "units": "局部毫米，列主序仿射矩阵",
+      "ownership": "缓存随一次图与 backend 会话释放",
+      "failure": "按可见 root 或操作数诊断",
+      "consumer": "Desktop MOD LOD 编译"
+    },
+    "放置与转移": {
+      "input": "同一来源的模板、实例地址及外部变换",
+      "output": "可转移批次、传输列表或地址查询",
+      "units": "局部毫米与列主序变换",
+      "ownership": "retain 保留发送端，move 分离相关底层缓冲",
+      "failure": "非法放置按实例隔离",
+      "consumer": "Desktop、独立 Worker 消费者"
+    },
+    "来源表示绑定": {
+      "input": "同一工程的实体成员与有来源地址的几何表示",
+      "output": "按来源和实体查询的表示及证据状态",
+      "units": "沿用表示记录的单位",
+      "ownership": "绑定索引引用原有实体和表示",
+      "failure": "歧义和缺失保留证据状态",
+      "consumer": "Desktop 选择、定位与加载"
+    },
+    "只读投影": {
+      "input": "已建立的实体快照、来源声明和明确关联",
+      "output": "导航、组成、清册、查询索引与展示元数据",
+      "units": "标高及范围沿用各输入类型；名称为展示文本",
+      "ownership": "调用方持有投影；实体及来源身份独立",
+      "failure": "按域保留未分类或缺少依据的条目",
+      "consumer": "桌面工程树、属性与独立消费者"
+    },
+    "格式解析": {
+      "input": "按入口提供原始文本、字节、XML 适配器或记录",
+      "output": "原始字段、记录、来源地址和解析诊断",
+      "units": "保留源文档单位；偏移和行号按返回类型",
+      "ownership": "调用方保留源文档，宿主提供 XML 解析器",
+      "failure": "按字段、实体或文档报告；受解析预算限制",
+      "consumer": "来源图、几何编译及离线工具"
+    },
+    "识别适配": {
+      "input": "源图、对象记录及其声明字段",
+      "output": "绑定来源证据的对象输入或语义快照",
+      "units": "字段沿用来源单位",
+      "ownership": "复用来源与词典，调用方持有返回 DTO",
+      "failure": "缺失与冲突按来源或对象记录",
+      "consumer": "Desktop 工程 Worker、Validate CLI"
+    }
+  },
+  "entries": {
+    ".": {
+      "能力命名空间": {
+        "stable": [
+          "engineering",
+          "geometry",
+          "parser",
+          "projection",
+          "semantic",
+          "source",
+          "sourceAdapter"
+        ]
+      }
+    },
+    "./source": {
+      "来源与引用": {
+        "experimental": [
+          "CbmOccurrence",
+          "ENGINEERING_EVIDENCE_FIELDS",
+          "ENGINEERING_SOURCE_SCHEMA",
+          "ENGINEERING_SOURCE_VERSION",
+          "EngineeringSources",
+          "EntryIndex",
+          "EntryResolver",
+          "FamDocument",
+          "FamParseDiagnostics",
+          "FamSourceProperty",
+          "GIM_EMPTY_SENTINELS",
+          "GimKv",
+          "IfcPlacementSummary",
+          "IfcPropertyGroup",
+          "IfcPropertyValue",
+          "IfcSpatialContainment",
+          "IfcSpatialInheritanceKind",
+          "IfcSpatialNode",
+          "IfcSpatialObject",
+          "IfcSpatialRelationKind",
+          "MAX_EVIDENCE_RANGE_ENTRIES",
+          "ModelEvidenceProvider",
+          "RECOGNITION_FIELDS_FINGERPRINT",
+          "SourceConflictError",
+          "SourceDiagnostic",
+          "SourceDocument",
+          "SourceDocuments",
+          "SourceField",
+          "SourceFileReader",
+          "SourceProperty",
+          "SourceRecord",
+          "SourceReference",
+          "SpatialConfidence",
+          "SpatialEvidence",
+          "SpatialKind",
+          "SpatialModelSummary",
+          "SpatialPlacementKind",
+          "SpatialUnlocatedReason",
+          "cbmRelationKind",
+          "checkEvidenceRange",
+          "collectSourceComposition",
+          "createEntryResolver",
+          "createIfcModelId",
+          "engineeringSourceRecords",
+          "getCaseInsensitiveKv",
+          "getFileEntryIndex",
+          "getFileEntryResolver",
+          "getFirstNonEmptyKv",
+          "ifcSourceRecords",
+          "isGimEmptyValue",
+          "isIfcFeatureSourceType",
+          "isIfcInternalDefinitionType",
+          "isIfcNavigationObjectType",
+          "normalizeEntryPath",
+          "normalizeFilePath",
+          "parseFamSections",
+          "parseFamSectionsWithDiagnostics",
+          "parseSourceDocument",
+          "resolveBaseFamilyReference",
+          "resolveBaseFamilyReferences",
+          "resolveSubstationBusinessIdentity",
+          "sourceConflicts",
+          "sourceDiagnostic",
+          "sourceFields",
+          "sourceReferenceCandidates",
+          "sourceReferenceFields",
+          "sourceScalar",
+          "sourceScalarProperties"
+        ],
+        "stable": [
+          "EngineeringSourceGraph",
+          "collectEngineeringSources",
+          "createEntryIndex",
+          "extractEngineeringSourceGraph",
+          "materializeEngineeringFamilies",
+          "parseFamDocument"
+        ]
+      }
+    },
+    "./semantic": {
+      "实体与成员": {
+        "experimental": [
+          "AttributePayload",
+          "AttributeValue",
+          "CompositionEvidence",
+          "EntityRelationship",
+          "EvidenceInventory",
+          "EvidencePage",
+          "EvidenceQuery",
+          "EvidenceRange",
+          "EvidenceRef",
+          "EvidenceStatus",
+          "EvidenceValue",
+          "ObjectEvidence",
+          "ObjectInterpretation",
+          "ObjectNameEvidence",
+          "PendingWhole",
+          "SourceAlias",
+          "SourceAttribute",
+          "SourceAttributeAssignment",
+          "SourceMeaning",
+          "SourceMembership",
+          "StandardClassEvidence",
+          "TermInterpretation",
+          "VocabularyObservation",
+          "WholeAlias"
+        ],
+        "stable": [
+          "EngineeringEntity",
+          "EngineeringSnapshot",
+          "assertEngineeringPartition",
+          "normalizeEngineeringModel"
+        ]
+      }
+    },
+    "./geometry": {
+      "几何编译与分析": {
+        "experimental": [
+          "AnalysisGeometry",
+          "BoundsCoverage",
+          "BoundsPurpose",
+          "COMPLEX_TAGS",
+          "CanonicalPrimitive",
+          "CompiledGeometrySource",
+          "DEFAULT_GEOMETRY_LIMITS",
+          "GeometryAvailability",
+          "GeometryBounds",
+          "GeometryCompileResult",
+          "GeometryDocumentCompileResult",
+          "GeometryInterpretationResult",
+          "GeometryLod",
+          "GeometryObjectResult",
+          "GeometryOccurrence",
+          "GeometryPort",
+          "GeometryQuality",
+          "GeometryTemplate",
+          "LinePointMm",
+          "LineSegments3D",
+          "LocalGeometryObject",
+          "MeshTemplate",
+          "NamedGeometryPort",
+          "PROFILE_TAGS",
+          "Point3",
+          "STANDARD_PRIMITIVE_TAGS",
+          "SelectedPile",
+          "SelectedPileGroup",
+          "SelectedSolid",
+          "SourceGeometryOccurrence",
+          "StlCompileResult",
+          "StlFormat",
+          "WireEnd",
+          "WireLane",
+          "aggregateGeometryBounds",
+          "analyzePrimitive",
+          "collectSourceGeometryOccurrences",
+          "curveCenterline",
+          "interpretXmlModPrimitive",
+          "isUsableAffineMatrix",
+          "modMeshTemplate",
+          "placeGeometryRange",
+          "queryXmlModBounds",
+          "sourceGeometryLocations",
+          "unionGeometryBounds"
+        ],
+        "stable": [
+          "GeometryCompileOptions",
+          "GeometryDiagnostic",
+          "GeometryInput",
+          "GeometryLimits",
+          "MeshData",
+          "SourceGeometryOccurrenceCatalog",
+          "compileGeometrySource",
+          "compilePrimitive",
+          "compileStl",
+          "compileXmlModDocument",
+          "extractPhysicalOccurrences",
+          "queryGeometryRange",
+          "queryStlBounds"
+        ]
+      },
+      "Boolean 求值": {
+        "experimental": [
+          "BooleanGraph",
+          "BooleanInput",
+          "BooleanNode",
+          "BooleanOperation",
+          "BooleanResult",
+          "DetailedBooleanEvaluation",
+          "GeometryBooleanBackend",
+          "OutlineLeaf",
+          "SyncBooleanBackend",
+          "booleanFailure",
+          "outlinePartThresholdMm",
+          "visibleGeometryRoots"
+        ]
+      },
+      "放置与转移": {
+        "experimental": [
+          "DevRepresentationHint",
+          "GeometrySourceAddress",
+          "PlacedPart",
+          "RepresentationAddressIndex",
+          "SourceRepresentation",
+          "composePlacement",
+          "identityPlacement",
+          "primitiveRepresentationQuality"
+        ],
+        "stable": [
+          "GeometryBatch",
+          "geometryTransferList",
+          "placeGeometrySource"
+        ]
+      },
+      "IFC 缓冲与坐标": {
+        "experimental": [
+          "IfcCoordinateFrame",
+          "IfcMeshPart",
+          "IfcProductAddress",
+          "ifcLocalMetreBox",
+          "ifcLodQuality",
+          "ifcProductAddress",
+          "ifcSourceRestoration",
+          "includeIfcMetreBox",
+          "queryIfcIndexRange"
+        ],
+        "stable": [
+          "IfcObjectInput",
+          "compileIfcObject"
+        ]
+      },
+      "线路选型与装配": {
+        "experimental": [
+          "LineSpanInput",
+          "SelectedLineAssembly",
+          "SelectedTowerSection",
+          "SurveyFrame",
+          "SurveyPoint",
+          "TowerSkeletonSection",
+          "compileLineSpan",
+          "compileSelectedLineAssembly",
+          "compileTowerSkeleton",
+          "localSurveyPoint",
+          "selectedFoundationParts"
+        ]
+      }
+    },
+    "./engineering": {
+      "来源表示绑定": {
+        "experimental": [
+          "DevRepresentationHint",
+          "RepresentationEvidenceState",
+          "RepresentationResolution",
+          "SourceRepresentation",
+          "representationEvidenceState"
+        ],
+        "stable": [
+          "EngineeringRepresentationIndex"
+        ]
+      }
+    },
+    "./projection": {
+      "只读投影": {
+        "experimental": [
+          "CATALOG_DISPLAY_CONTENT",
+          "COMPONENT_CATALOG",
+          "CompositionAssignment",
+          "CompositionContextEvidence",
+          "CompositionDeclaration",
+          "CompositionGroup",
+          "CompositionNode",
+          "DeclaredSystemEvidence",
+          "ENGINEERING_CATALOG_VERSION",
+          "ENGINEERING_CATEGORIES",
+          "ENGINEERING_CATEGORY_LABELS",
+          "ENGINEERING_COMPOSITION_VERSION",
+          "ENGINEERING_NAVIGATION_VERSION",
+          "EngineeringComposition",
+          "EngineeringInventory",
+          "EngineeringNavigationData",
+          "EngineeringQuery",
+          "EngineeringSourceNode",
+          "INVENTORY_TEMPLATE",
+          "INVENTORY_TEMPLATE_VERSION",
+          "InventoryNode",
+          "MODEL_CATALOG_CATEGORIES",
+          "SOURCE_TREE_TEMPLATE_VERSION",
+          "SYSTEM_PURPOSE_CONTENT",
+          "SemanticTree",
+          "SemanticTreeNode",
+          "SourceCompositionEvidence",
+          "SystemPurpose",
+          "assignEngineeringComposition",
+          "buildingPaths",
+          "canonicalBuildingName",
+          "catalogLocation",
+          "catalogPathLabel",
+          "categoryLabel",
+          "classificationReasonLabel",
+          "collectCompositionEvidence",
+          "collectDeclaredCompositionContexts",
+          "componentDefinition",
+          "componentLabel",
+          "declaredEngineeringComposition",
+          "directoryDefinition",
+          "finalizeEngineeringComposition",
+          "inventoryNameTemplate",
+          "isRoomBuildingName",
+          "isStandaloneBuildingName",
+          "projectEngineeringSource",
+          "projectInventoryTemplate",
+          "recognitionCategory",
+          "supportTitle"
+        ],
+        "stable": [
+          "engineeringQuery",
+          "projectEngineeringComposition",
+          "projectEngineeringNavigation"
+        ]
+      }
+    },
+    "./parser": {
+      "格式解析": {
+        "experimental": [
+          "CbmDocumentRecord",
+          "DocumentParseInfo",
+          "FamDocument",
+          "FamParseDiagnostics",
+          "FamSourceProperty",
+          "FileDevRelationDocument",
+          "FileDevRelationFormat",
+          "FileDevRelationRecord",
+          "GIM_EMPTY_SENTINELS",
+          "MatrixLayout",
+          "ParseDiagnostic",
+          "ParseResult",
+          "ParseStatus",
+          "RawIfcEntity",
+          "RawPrimitiveSource",
+          "RawXmlModEntity",
+          "ScannedIfcEntity",
+          "ScannedIfcEntityCallback",
+          "SchEntry",
+          "SchEntryType",
+          "SldDocument",
+          "SldGroup",
+          "SldNode",
+          "SldUse",
+          "StdBay",
+          "StdConductingEquipment",
+          "StdDocument",
+          "StdGroup",
+          "StdNode",
+          "StdParameter",
+          "StdSubEquipment",
+          "StdSubstation",
+          "StdVoltageLevel",
+          "XmlAttribute",
+          "XmlDocument",
+          "XmlElement",
+          "XmlModDiagnostic",
+          "XmlModDocument",
+          "XmlModNode",
+          "XmlModReadContext",
+          "XmlParseAdapter",
+          "XmlPrimitiveMapper",
+          "classifyLineMod",
+          "decodeIfcString",
+          "isGimEmptyValue",
+          "isUsableAffineMatrix",
+          "materializeIfcEntity",
+          "parseCbmDocument",
+          "parseCbmResult",
+          "parseDevResult",
+          "parseFamSections",
+          "parseFamSectionsWithDiagnostics",
+          "parseFileDevRelationText",
+          "parseHNumCommaRecord",
+          "parseKeyValue",
+          "parsePhmResult",
+          "parsePointLine",
+          "parseSch",
+          "parseSectionKvRecord",
+          "parseXmlModEntityId",
+          "scanIfcEntityBoundaries",
+          "splitIfcArgs"
+        ],
+        "stable": [
+          "RawXmlModDocument",
+          "parseCbmText",
+          "parseDev",
+          "parseFamDocument",
+          "parseLineMod",
+          "parsePhm",
+          "parseSld",
+          "parseStd",
+          "parseXmlModRoot"
+        ]
+      }
+    },
+    "./source-adapter": {
+      "识别适配": {
+        "experimental": [
+          "ENGINEERING_EVIDENCE_FIELDS",
+          "ENGINEERING_RECOGNITION_VERSION",
+          "SourceProperty",
+          "SourceRecord"
+        ],
+        "stable": [
+          "normalizeEngineeringSources",
+          "toObjectEvidence"
+        ]
+      }
+    }
+  }
+}

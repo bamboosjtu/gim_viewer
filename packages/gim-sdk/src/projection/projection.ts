@@ -36,6 +36,7 @@ export {
   type EngineeringComposition,
   ENGINEERING_COMPOSITION_VERSION,
   SYSTEM_PURPOSE_CONTENT,
+  CATALOG_DISPLAY_CONTENT,
 } from "./composition.js";
 
 export {

@@ -16,7 +16,7 @@ GIM SDK 是仓库内的核心能力包，供桌面 Viewer 处理格式解析、�
 
 ## 构建与检查
 
-在本目录执行 `npm ci` 和 `npm run build`。默认 import 使用构建后的 ESM，桌面和测试通过 `gim-source` 使用当前源码。构建将 `powerline-core` 一并打包，并检查各能力入口的依赖边界。目录与识别策略按[实体目录](../../docs/engineering/catalogs/README.md)维护及同步。
+在本目录执行 `npm ci` 和 `npm run build`。默认 import 使用构建后的 ESM，桌面和测试通过 `gim-source` 使用当前源码。构建把 `gim-primitives` 和三角剖分依赖内联为 ESM，随包交付闭合的 `.d.ts` 类型图。内部开发使用 `gim-source`；外部 NodeNext 与 bundler 消费默认读取 `dist`。构建清单记录 Node、npm、TypeScript 版本；CI 在 Node 22/npm 10 和 Node 24/npm 11 运行真实 tarball 消费检查，覆盖率以 Node 22 的 V8 计量。目录与识别策略按[实体目录](../../docs/engineering/catalogs/README.md)维护及同步。
 
 `npm test` 执行包内单元测试。`npm run test:consumer` 使用工作区 `tmp/` 中的隔离 Node 消费项目验证构建产物。
 
@@ -72,3 +72,15 @@ const range = geometry.queryGeometryRange(input, { purpose: 'analytical' })
 STL 输入使用 `{ format: 'stl', sourceVersion, sourcePath, bytes }`。模板包含只读使用的局部毫米网格；实例携带独立地址、ID 和列主序的外部放置乘声明矩阵。对象的范围及具名端口在对象局部空间，单独查询的范围在来源文档空间。声明的可见性、诊断和可用性与部件质量分列。STL 的网格独立于 LOD，退化面继续按浏览规则跳过。G0 输出 MOD 叶子的网格；尚无中立网格的 Boolean 根保留声明与诊断，Desktop 的组合仍沿用生产求值路径。
 
 使用 `port.postMessage(batch, geometry.geometryTransferList(batch, 'retain'))` 可保留发送端模板，普通 ArrayBuffer 由消息通道复制。所有调用方都已放弃发送端缓冲时使用 `'move'`，每个底层 ArrayBuffer 仅出现在转移列表中一次。移交会分离发送端该来源及其他批次引用的同一缓冲。独立消费者用例见 [Node 与 Worker 验收](neutral-geometry-consumer.mjs)。
+
+八个入口的符号、稳定性、使用前提、所有权与消费者见 [API 清单](API.md)。
+
+## 输入与发布契约
+
+物理目录与来源图按分支记录深度限额，达到总 occurrence 预算时停止接纳，`truncated: true` 标记物理目录已返回的部分，来源图的限额诊断使工程来源 `complete` 为 `false`。来源读取取消会终止请求。默认 eager FAM 和显式延迟物化均保留可读取的兄弟，失败项按文件路径进入诊断。宿主可复用同一文档读取器。
+
+STL 按输入面计量，每面三个顶点（含退化面），同时遵守固定五百万面上限及调用方的 `maxVertices`。IFC provider 交付调用期间不可变的六值顶点与三角索引缓冲；SDK 在首次消费索引视图时核实最大索引，局部失败只剔除对应 part。Boolean 求值使用显式栈，达到本根的遍历或展开预算时给出根诊断。
+
+`templateKey` 用来查当前编译结果或其派生批次的 `templates`。跨请求可按模板对象身份缓存。不同预算可能生成不同网格，因此跨批次缓存不得只用键字符串。导航缓存自动跟随目录排序、标签与系统用途的内容指纹，几何仍由自身域控制；开发库结构变更时按[缓存域](../../docs/architecture/caches.md)重建。
+
+SLD 的 `safeSvgOuterHTML` 面向静态 SVG 图像。宿主用 `img.src = URL.createObjectURL(new Blob([svg], {type: "image/svg+xml"}))` 展示，在加载、失败或销毁后释放 URL。宿主负责隔离来源样式，勿把字符串赋给页面的 `innerHTML`。

@@ -105,6 +105,7 @@ function compileStlSource(
   const sourcePath = input.sourcePath;
   const result = compileStl(input.bytes, {
     format: input.stlFormat,
+    maxVertices: options.limits?.maxVertices,
     includeBounds: true,
   });
   const templateKey = JSON.stringify(["stl", sourceVersion, sourcePath]);

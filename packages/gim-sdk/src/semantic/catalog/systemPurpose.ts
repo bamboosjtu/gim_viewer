@@ -2,7 +2,7 @@ import policy from "./systemPurpose.json";
 import type { EngineeringEntity } from "../types.js";
 import type { EvidenceValue } from "../../shared/contracts.js";
 
-type NamedSystem = keyof typeof policy.systems;
+import type { NamedSystem } from "./policyFingerprints.js";
 export type SystemPurpose = NamedSystem | "distribution";
 export interface DeclaredSystemEvidence {
   purpose: SystemPurpose;

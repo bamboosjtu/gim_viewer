@@ -251,9 +251,13 @@ describe("independent engineering source graph", () => {
     expect(
       (await extractEngineeringSourceGraph(data)).diagnostics,
     ).toHaveLength(1);
-    await expect(
-      extractEngineeringSourceGraph(data, { maxOccurrences: 1 }),
-    ).rejects.toThrow("budget");
+    const limited = await extractEngineeringSourceGraph(data, {
+      maxOccurrences: 1,
+    });
+    expect(limited.cbmOccurrences).toHaveLength(1);
+    expect(limited.diagnostics).toContainEqual(
+      expect.objectContaining({ kind: "occurrence-limit" }),
+    );
     const controller = new AbortController();
     controller.abort();
     await expect(
@@ -268,9 +272,14 @@ describe("independent engineering source graph", () => {
       "part.dev": "SYMBOLNAME=部件",
       "bay.cbm": "ENTITYNAME=F2System",
     });
-    await expect(
-      extractEngineeringSourceGraph(input, { maxOccurrences: 3 }),
-    ).rejects.toThrow("Engineering source occurrence budget exceeded");
+    const limited = await extractEngineeringSourceGraph(input, {
+      maxOccurrences: 3,
+    });
+    expect(limited.records).toHaveLength(2);
+    expect(limited.cbmOccurrences).toHaveLength(1);
+    expect(limited.diagnostics).toContainEqual(
+      expect.objectContaining({ kind: "occurrence-limit" }),
+    );
     const graph = await extractEngineeringSourceGraph(input, {
       maxOccurrences: 4,
     });

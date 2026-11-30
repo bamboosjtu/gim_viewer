@@ -2,48 +2,56 @@ import { engineeringSourceRecords } from "../shared/sourceRecordSelectors.js";
 import { updateSourceNames } from "./graph/sourceRecordEvidence.js";
 import type { EngineeringSourceGraph } from "./sourceGraph.js";
 import type { SourceDocument } from "./sourceDocuments.js";
-import type { SourceProperty } from "./sourceEvidence.js";
+import type { SourceRecord } from "./sourceEvidence.js";
 import { parseFamSectionsWithDiagnostics } from "./famParser.js";
 import { resolveBaseFamilyReferences } from "./gimValueSemantics.js";
-
-export interface SourceFamilyHost {
-  readDocument(path: string): Promise<SourceDocument>;
-  resolveReference(owner: string, field: string, value: string): string | null;
-  deferFamilies?: boolean;
-}
 
 export interface FamilyAssignment {
   sourceId: string;
   path: string;
 }
 
-interface ParsedFamily {
-  document: SourceDocument;
-  sections: ReturnType<typeof parseFamSectionsWithDiagnostics>;
+function familyFields(
+  document: SourceDocument,
+  sections: ReturnType<typeof parseFamSectionsWithDiagnostics>,
+) {
+  document.attributeStatus = sections.diagnostics.malformedLineCount
+    ? "partial"
+    : "complete";
+  document.fields = sections.properties.map((property) => ({
+    path: document.path,
+    line: property.sourceLine,
+    keys: [...new Set([property.label, property.rawKey])],
+    value: property.rawValue,
+    rawLine: property.rawLine,
+    section: property.section,
+  }));
+  return document.fields;
 }
 
-/**
- * FAM demand is a source-graph side concern, not traversal.
- *
- * The index keeps the original document cache contract: one read per family
- * path, family fields replace the parsed document fields, and deferred mode
- * records assignments without opening FAM files.
- */
+/** Resolve references once per source document and deduplicate occurrence/file assignments.
+ * Only eager extraction retains owner references during traversal. */
 export class SourceFamilyIndex {
   readonly assignments: FamilyAssignment[] = [];
-  private readonly familyCache = new Map<string, Promise<SourceProperty[]>>();
-  private readonly parsedFamilies = new Map<string, Promise<ParsedFamily>>();
   private readonly familyPaths = new Map<string, string[]>();
   private readonly assigned = new Set<string>();
-
-  constructor(private readonly host: SourceFamilyHost) {}
-
-  assignFamilies(doc: SourceDocument, sourceId: string): void {
+  readonly owners = new Map<string, SourceRecord>();
+  constructor(
+    private readonly resolveReference: (
+      owner: string,
+      field: string,
+      value: string,
+    ) => string | null,
+    private readonly eager: boolean,
+  ) {}
+  assignFamilies(doc: SourceDocument, row: SourceRecord): void {
+    const sourceId = row.id;
     for (const path of this.referencedFamilies(doc)) {
       const key = JSON.stringify([sourceId, path]);
       if (this.assigned.has(key)) continue;
       this.assigned.add(key);
       this.assignments.push({ sourceId, path });
+      if (this.eager) this.owners.set(sourceId, row);
     }
   }
 
@@ -55,146 +63,136 @@ export class SourceFamilyIndex {
       for (const edge of resolveBaseFamilyReferences({
         [field.keys[0]]: field.value,
       })) {
-        const path = this.host.resolveReference(doc.path, edge.key, edge.path);
+        const path = this.resolveReference(doc.path, edge.key, edge.path);
         if (path && !paths.includes(path)) paths.push(path);
       }
     }
     this.familyPaths.set(doc.path, paths);
     return paths;
   }
-
-  family(doc: SourceDocument): Promise<SourceProperty[]> {
-    let promise = this.familyCache.get(doc.path);
-    if (!promise) {
-      promise = (async () => {
-        const properties: SourceProperty[] = [];
-        for (const path of this.referencedFamilies(doc)) {
-          if (this.host.deferFamilies) continue;
-          const { document, sections } = await this.parseFamily(path);
-          document.attributeStatus = sections.diagnostics.malformedLineCount
-            ? "partial"
-            : "complete";
-          // Keep each owner's mutable fields independent, as before.
-          const fields = sections.properties.map((property) => ({
-            path,
-            line: property.sourceLine,
-            keys: [...new Set([property.label, property.rawKey])],
-            value: property.rawValue,
-            rawLine: property.rawLine,
-            section: property.section,
-          }));
-          document.fields = fields;
-          properties.push(...fields);
-        }
-        return properties;
-      })();
-      this.familyCache.set(doc.path, promise);
-    }
-    return promise;
-  }
-
-  private parseFamily(path: string): Promise<ParsedFamily> {
-    let pending = this.parsedFamilies.get(path);
-    if (!pending) {
-      pending = (async () => {
-        const document = await this.host.readDocument(path);
-        return {
-          document,
-          sections: parseFamSectionsWithDiagnostics(
-            document.rawLines.join("\n"),
-            path,
-          ),
-        };
-      })();
-      this.parsedFamilies.set(path, pending);
-    }
-    return pending;
-  }
 }
 
-/** Explicit recognition demand, after the physical catalog has been published. */
-export async function materializeEngineeringFamilies(
+// Eager traversal already knows each affected owner and shares the document reader with CBM/DEV.
+export async function attachFamilyEvidence(
+  graph: EngineeringSourceGraph,
+  records: ReadonlyMap<string, SourceRecord>,
+  load: (path: string) => Promise<SourceDocument>,
+  publish: (doc: SourceDocument) => boolean,
+  signal?: AbortSignal,
+) {
+  const requested = new Map<string, SourceDocument | undefined>();
+  // Finish asynchronous reads before publishing. Cancellation leaves the previous revision intact.
+  for (const { path } of graph.familyAssignments ?? []) {
+    if (requested.has(path)) continue;
+    if (signal?.aborted)
+      throw new DOMException("Source extraction cancelled", "AbortError");
+    try {
+      requested.set(path, await load(path));
+    } catch (error) {
+      if ((error as Error)?.name === "AbortError") throw error;
+      requested.set(path, undefined);
+    }
+  }
+  if (signal?.aborted)
+    throw new DOMException("Source extraction cancelled", "AbortError");
+  let changed = false;
+  const previousFailures = new Set(
+    graph.diagnostics
+      .filter((d) => d.kind === "read-failed")
+      .map((d) => d.source),
+  );
+  if ([...previousFailures].some((path) => requested.get(path))) {
+    graph.diagnostics = graph.diagnostics.filter(
+      (d) => d.kind !== "read-failed" || !requested.get(d.source),
+    );
+    changed = true;
+  }
+  for (const [path, doc] of requested) {
+    if (!doc) {
+      if (!previousFailures.has(path)) {
+        graph.diagnostics.push({ kind: "read-failed", source: path });
+        changed = true;
+      }
+      continue;
+    }
+    if (publish(doc)) changed = true;
+    if (!doc.attributeStatus) {
+      familyFields(
+        doc,
+        parseFamSectionsWithDiagnostics(doc.rawLines.join("\n"), path),
+      );
+      changed = true;
+    }
+  }
+  const familiesByOwner = new Map<string, SourceDocument[]>();
+  for (const { sourceId, path } of graph.familyAssignments ?? []) {
+    const doc = requested.get(path);
+    if (!doc?.fields.length) continue;
+    const families = familiesByOwner.get(sourceId) ?? [];
+    families.push(doc);
+    familiesByOwner.set(sourceId, families);
+  }
+  for (const [sourceId, families] of familiesByOwner) {
+    const row = records.get(sourceId);
+    if (!row) continue;
+    const present = new Set(row.properties.map((property) => property.path));
+    if (families.every((doc) => present.has(doc.path))) continue;
+    const paths = new Set(families.map((doc) => doc.path));
+    const familyProperties = families.flatMap((doc) =>
+      doc.fields.map((field) => ({ ...field, keys: [...field.keys] })),
+    );
+    row.properties = [
+      ...familyProperties,
+      ...row.properties.filter(
+        (property) => !property.path || !paths.has(property.path),
+      ),
+    ];
+    updateSourceNames(row);
+    changed = true;
+  }
+  if (changed) graph.revision = (graph.revision ?? 0) + 1;
+}
+
+/** Read only referenced families. Publish new documents and owner properties after the read phase. */
+async function materialize(
   graph: EngineeringSourceGraph,
   readText: (path: string) => Promise<string>,
   parsedDocument?: (path: string) => SourceDocument | undefined,
 ): Promise<void> {
-  let changed = false;
-  const docs = new Map(graph.documents.map((d) => [d.path, d]));
-  const properties = new Map<string, SourceProperty[]>();
-  for (const { path } of graph.familyAssignments ?? []) {
-    if (properties.has(path)) continue;
-    let doc = docs.get(path);
-    if (!doc) {
-      doc = parsedDocument?.(path);
-      if (doc) {
-        docs.set(path, doc);
-        graph.documents.push(doc);
-        changed = true;
-      }
-    }
-    if (!doc) {
-      try {
-        const rawLines = (await readText(path)).split(/\r?\n/);
-        doc = { path, rawLines, fields: [] };
-        docs.set(path, doc);
-        graph.documents.push(doc);
-        changed = true;
-      } catch {
-        if (
-          !graph.diagnostics.some(
-            (d) => d.kind === "read-failed" && d.source === path,
-          )
-        ) {
-          graph.diagnostics.push({ kind: "read-failed", source: path });
-          changed = true;
-        }
-        properties.set(path, []);
-        continue;
-      }
-    }
-    const diagnostics = graph.diagnostics.filter(
-      (d) => !(d.kind === "read-failed" && d.source === path),
-    );
-    if (diagnostics.length !== graph.diagnostics.length) {
-      graph.diagnostics = diagnostics;
-      changed = true;
-    }
-    if (doc.attributeStatus) {
-      properties.set(path, doc.fields);
-      continue;
-    }
-    const parsed = parseFamSectionsWithDiagnostics(
-      doc.rawLines.join("\n"),
-      path,
-    );
-    doc.attributeStatus = parsed.diagnostics.malformedLineCount
-      ? "partial"
-      : "complete";
-    changed = true;
-    properties.set(
-      path,
-      parsed.properties.map((p) => ({
-        path,
-        line: p.sourceLine,
-        keys: [...new Set([p.label, p.rawKey])],
-        value: p.rawValue,
-        rawLine: p.rawLine,
-        section: p.section,
-      })),
-    );
-    if (!doc.fields.length)
-      doc.fields = properties
-        .get(path)!
-        .map((p) => ({ ...p, path, keys: p.keys ?? [] }));
-  }
-  const records = new Map(
-    engineeringSourceRecords(graph).map((r) => [r.id, r]),
+  if (!graph.familyAssignments?.length) return;
+  const docs = new Map(graph.documents.map((doc) => [doc.path, doc]));
+  const owners = new Map(
+    engineeringSourceRecords(graph).map((row) => [row.id, row]),
   );
-  for (const { sourceId, path } of graph.familyAssignments ?? []) {
-    const row = records.get(sourceId);
-    if (!row || row.properties.some((p) => p.path === path)) continue;
-    row.properties = [...row.properties, ...(properties.get(path) ?? [])];
-    updateSourceNames(row);
-  }
-  if (changed) graph.revision = (graph.revision ?? 0) + 1;
+  await attachFamilyEvidence(
+    graph,
+    owners,
+    async (path) =>
+      docs.get(path) ??
+      parsedDocument?.(path) ?? {
+        path,
+        rawLines: (await readText(path)).split(/\r?\n/),
+        fields: [],
+      },
+    (doc) => {
+      if (docs.has(doc.path)) return false;
+      graph.documents.push(doc);
+      return true;
+    },
+  );
+}
+
+const inFlight = new WeakMap<EngineeringSourceGraph, Promise<void>>();
+export function materializeEngineeringFamilies(
+  graph: EngineeringSourceGraph,
+  readText: (path: string) => Promise<string>,
+  parsedDocument?: (path: string) => SourceDocument | undefined,
+): Promise<void> {
+  const previous = inFlight.get(graph);
+  if (previous) return previous;
+  const task = materialize(graph, readText, parsedDocument).finally(() =>
+    inFlight.delete(graph),
+  );
+  inFlight.set(graph, task);
+  return task;
 }

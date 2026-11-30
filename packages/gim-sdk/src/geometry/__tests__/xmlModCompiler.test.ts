@@ -8,7 +8,10 @@ import {
 } from "../geometryBudget.js";
 import type { GeometryLimits } from "../primitiveContracts.js";
 
-function compileNodes(nodes: XmlModNode[]) {
+function compileNodes(
+  nodes: XmlModNode[],
+  options: Parameters<typeof compileXmlModDocument>[1] = {},
+) {
   const root = {
     tagName: "Device",
     attrs: {},
@@ -29,6 +32,7 @@ function compileNodes(nodes: XmlModNode[]) {
       sourcePath: "MOD/fixture.mod",
       matrixLayout: "project-column-major",
     }),
+    options,
   );
 }
 
@@ -101,4 +105,32 @@ describe("standard XML MOD compiler", () => {
       expect(() => checkGeometryBudget({}, { [name]: 0 })).toThrow(RangeError);
     },
   );
+});
+
+it("resolves wire template keys only in their producing batch", () => {
+  const nodes = [
+    {
+      tagName: "Wire",
+      attrs: {
+        D: "10",
+        Sag: "1",
+        StartCoord: "0,0,0",
+        EndCoord: "2000,0,0",
+        StartVector: "1,0,-1",
+        EndVector: "1,0,1",
+        FitCoordArray: "0,0,0;1000,0,-500;2000,0,0",
+      },
+      children: [],
+    },
+  ];
+  const mesh = (maxCurveSegments?: number) => {
+    const result = compileNodes(nodes, {
+      lod: 2,
+      limits: { maxCurveSegments },
+    });
+    return result.templates.get(result.entities[0].templateKey!)!.mesh!
+      .positions;
+  };
+  expect(mesh(4).length).toBeLessThan(mesh(256).length);
+  expect(mesh()).toEqual(mesh(DEFAULT_GEOMETRY_LIMITS.maxCurveSegments));
 });

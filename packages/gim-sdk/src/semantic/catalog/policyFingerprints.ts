@@ -2,3 +2,15 @@
 export const POLICY_CONTENT = "eb60a9de";
 export const VOCABULARY_CONTENT = "ed203fc70f5a696d";
 export const SYSTEM_PURPOSE_CONTENT = "712286fb5d0f8c0d";
+export const CATALOG_DISPLAY_CONTENT = "596f710c5a66e7f2";
+export type NamedSystem =
+  | "main"
+  | "reactive"
+  | "secondary"
+  | "auxiliary"
+  | "ground"
+  | "cables"
+  | "fire"
+  | "hvac"
+  | "water"
+  | "lighting";

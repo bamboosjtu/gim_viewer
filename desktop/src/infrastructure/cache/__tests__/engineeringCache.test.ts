@@ -56,7 +56,7 @@ describe('independent source and entity cache contracts', () => {
     expect(member.interpretation).toMatchObject({ meaning: 'part', membershipStatus: 'confirmed' });
     expect(member.ownerId).toBe(restored.entities[0].id);
   });
-  it.each(['inventory', 'declared system'])(
+  it.each(['inventory', 'declared system', 'catalog display'])(
     'invalidates navigation alone on a %s policy change under v1',
     async (policy) => {
       const model = await fixture(),
@@ -77,7 +77,9 @@ describe('independent source and entity cache contracts', () => {
         )),
         ...(policy === 'inventory'
           ? { INVENTORY_TEMPLATE: { ...INVENTORY_TEMPLATE, members: 'tree' } }
-          : { SYSTEM_PURPOSE_CONTENT: 'changed-system-dictionary' }),
+          : policy === 'catalog display'
+            ? { CATALOG_DISPLAY_CONTENT: 'changed-catalog-order-or-label' }
+            : { SYSTEM_PURPOSE_CONTENT: 'changed-system-dictionary' }),
       }));
       try {
         const next = await import('../engineeringCacheCodec.js'),

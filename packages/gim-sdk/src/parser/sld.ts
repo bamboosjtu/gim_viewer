@@ -48,7 +48,7 @@ export interface SldDocument extends DocumentParseInfo {
   groups: SldGroup[];
   /** gridId → SLD 节点索引（仅含 gridId 非空的节点） */
   gridIdIndex: Map<string, SldNode>;
-  /** 安全化处理后的 SVG outerHTML（用于 inline 嵌入） */
+  /** 静态图像用的净化 SVG；宿主应通过 img 与 Blob URL 隔离来源样式，禁止插入宿主 DOM。 */
   safeSvgOuterHTML: string;
 }
 

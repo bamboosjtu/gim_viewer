@@ -105,8 +105,6 @@ function repairNormals(
 }
 
 function localTemplate(p: IfcMeshPart, quality: MeshTemplate["quality"]) {
-  if (!p.vertices.length || p.vertices.length % 6 || p.indices.length % 3)
-    return;
   const positions = new Float32Array(p.vertices.length / 2),
     normals = new Float32Array(positions.length);
   let missing: Set<number> | undefined;
@@ -246,6 +244,8 @@ export function compileIfcObject(
     localBounds = new Map<string, GeometryBounds>();
   const parts: PlacedPart[] = [],
     diagnostics: GeometryDiagnostic[] = [];
+  // The input owns immutable buffers for this batch. Repeated placements reuse the index check.
+  const indexMaxima = new WeakMap<Uint32Array, number>();
   let total: GeometryBounds | undefined;
   const quality = ifcLodQuality(lod);
   let toNeutral: readonly number[] | undefined = C;
@@ -266,6 +266,29 @@ export function compileIfcObject(
   else
     for (const [partIndex, p] of input.parts.entries()) {
       if (!p.indices.length) continue;
+      if (!p.vertices.length || p.vertices.length % 6 || p.indices.length % 3) {
+        issue(
+          "invalid-ifc-part",
+          "Invalid IFC triangle buffer dimensions",
+          partIndex,
+        );
+        continue;
+      }
+      let largest = indexMaxima.get(p.indices);
+      if (largest === undefined) {
+        largest = 0;
+        for (let i = 0; i < p.indices.length; i++)
+          largest = Math.max(largest, p.indices[i]);
+        indexMaxima.set(p.indices, largest);
+      }
+      if (largest >= p.vertices.length / 6) {
+        issue(
+          "invalid-ifc-index",
+          "IFC index outside local vertex buffer",
+          partIndex,
+        );
+        continue;
+      }
       const matrix = composePlacement(
         composePlacement(toNeutral, p.matrix),
         inverseC,

@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { compileGeometrySource } from "../geometrySource.js";
 import { compileStl, queryStlBounds } from "../formats/stl.js";
 const facet =
   "facet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet";
@@ -139,3 +140,34 @@ it.each(["ascii", "binary"] as const)(
     expect(range.bounds).toMatchObject({ min: [0, 0, 0], max: [1, 1, 1] });
   },
 );
+
+it("enforces the caller vertex budget before retaining any STL template", () => {
+  const bytes = new Uint8Array(134),
+    v = new DataView(bytes.buffer);
+  v.setUint32(80, 1, true);
+  v.setFloat32(108, 1, true);
+  v.setFloat32(124, 1, true);
+  for (const data of [ascii(facet), bytes]) {
+    const input = {
+      format: "stl" as const,
+      sourcePath: "unit.stl",
+      sourceVersion: "v",
+      bytes: data,
+    };
+    expect(
+      compileGeometrySource(input, { limits: { maxVertices: 2 } }).objects[0],
+    ).toMatchObject({
+      availability: "unavailable",
+      diagnostics: [{ code: "capacity-exceeded" }],
+    });
+    expect(
+      compileGeometrySource(input, { limits: { maxVertices: 3 } }).templates
+        .size,
+    ).toBe(1);
+  }
+  expect(
+    compileStl(ascii(facet.replace("vertex 0 1 0", "vertex 2 0 0")), {
+      maxVertices: 3,
+    }).status,
+  ).toBe("empty");
+});

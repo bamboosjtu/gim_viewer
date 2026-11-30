@@ -28,7 +28,7 @@ export async function visitCbmOccurrence(
     check,
     physicalScopeIndex,
   } = context;
-  check(depth);
+  if (!check(depth, id, path)) return;
   if (ancestors.has(path)) {
     result.diagnostics.push({ kind: "cycle", source: id });
     return;
@@ -40,6 +40,7 @@ export async function visitCbmOccurrence(
     if (
       parentId === null ||
       options.signal?.aborted ||
+      (error as Error)?.name === "AbortError" ||
       /Engineering source unavailable/.test(String(error))
     )
       throw error;
@@ -87,13 +88,9 @@ export async function visitCbmOccurrence(
         });
         if (candidates.length === 1) {
           const row = candidates[0];
-          families.assignFamilies(doc, row.id);
+          families.assignFamilies(doc, row);
           row.sources = [...row.sources, path];
-          row.properties = [
-            ...row.properties,
-            ...(await families.family(doc)),
-            ...objectFields(doc),
-          ];
+          row.properties = [...row.properties, ...objectFields(doc)];
           updateSourceNames(row);
         }
         scopes = [
@@ -108,11 +105,16 @@ export async function visitCbmOccurrence(
           candidates: [],
         });
         const attributeId = `attribute:${id}:${target}`;
+        if (!check(depth, attributeId, target)) return;
         let targetDoc: SourceDocument;
         try {
           targetDoc = await document(target);
         } catch (error) {
-          if (options.signal?.aborted) throw error;
+          if (
+            options.signal?.aborted ||
+            (error as Error)?.name === "AbortError"
+          )
+            throw error;
           result.diagnostics.push({ kind: "read-failed", source: target });
           targetDoc = { path: target, rawLines: [], fields: [] };
         }
@@ -124,12 +126,7 @@ export async function visitCbmOccurrence(
             scalar(targetDoc, "TYPE") || scalar(targetDoc, "DEVICETYPE"),
           name: "",
           parent: "",
-          properties: [
-            ...(await families.family(doc)),
-            ...(await families.family(targetDoc)),
-            ...objectFields(targetDoc),
-            ...objectFields(doc),
-          ],
+          properties: [...objectFields(targetDoc), ...objectFields(doc)],
           sources: [path, target],
           context: [id],
           guid: "",
@@ -139,8 +136,8 @@ export async function visitCbmOccurrence(
         };
         updateSourceNames(row);
         (result.attributeRecords ??= []).push(row);
-        families.assignFamilies(doc, attributeId);
-        families.assignFamilies(targetDoc, attributeId);
+        families.assignFamilies(doc, row);
+        families.assignFamilies(targetDoc, row);
       } else {
         const subtree = await expandDevOccurrences(
           context,
@@ -167,7 +164,7 @@ export async function visitCbmOccurrence(
     const key = field.keys[0].toUpperCase();
     edgeCounts.set(key, (edgeCounts.get(key) ?? 0) + 1);
   }
-  for (let i = 0; i < edges.length; i++) {
+  for (let i = 0; !context.exhausted && i < edges.length; i++) {
     if (i > 0 && i % 128 === 0) prefetch(doc, edges, i);
     const field = edges[i];
     const child = resolve(path, field.keys[0], field.value);

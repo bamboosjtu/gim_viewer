@@ -1,3 +1,4 @@
+import { booleanPostorder, MAX_BOOLEAN_WORK } from "./traversal.js";
 import { composePlacement } from "../../affineMatrix.js";
 export type BooleanOperation = "Union" | "Difference" | "Intersection";
 export interface BooleanNode {
@@ -25,7 +26,6 @@ export function* visibleGeometryRoots<T extends { visible: boolean }>(
 /** Each plan is scoped to an immutable source document and one detail request. Hidden declarations remain operands. */
 export class BooleanGraph {
   private readonly outlines = new Map<number, OutlineLeaf[]>();
-  private readonly active = new Set<number>();
   readonly failures = new Map<number, string>();
   constructor(readonly node: (id: number) => BooleanNode | undefined) {}
   *outline(
@@ -33,36 +33,58 @@ export class BooleanGraph {
     leaf: (id: number) => boolean,
     simplified: (op: BooleanOperation) => void,
   ): Generator<void, OutlineLeaf[], void> {
-    const cached = this.outlines.get(id);
-    if (cached) return cached;
-    const node = this.node(id);
-    if (!node || this.active.has(id)) {
-      this.failures.set(id, node ? "cycle" : "missing-reference");
-      return [];
-    }
-    this.active.add(id);
-    try {
-      let pieces: OutlineLeaf[] = [];
-      const operation = node.operation;
-      if (!operation) {
-        if (leaf(id)) pieces = [{ id, matrix: node.localToParent }];
-      } else {
-        const first = yield* this.outline(operation.entity1, leaf, simplified);
-        const second =
-          operation.op === "Union"
-            ? yield* this.outline(operation.entity2, leaf, simplified)
-            : [];
-        pieces = [...first, ...second].map((p) => ({
+    const values: OutlineLeaf[][] = [];
+    const visits = booleanPostorder(
+      id,
+      this.node,
+      (key) => this.outlines.has(key),
+      true,
+    );
+    let expanded = 0;
+    for (let step = visits.next(); ; step = visits.next()) {
+      if (step.done) {
+        if (step.value) {
+          this.failures.set(id, step.value);
+          return [];
+        }
+        return values.pop()!;
+      }
+      const visit = step.value;
+      if (!visit) {
+        yield;
+        continue;
+      }
+      if (visit.kind === "cached") {
+        values.push(this.outlines.get(visit.id)!);
+        continue;
+      }
+      if (visit.kind === "failed") {
+        this.failures.set(visit.id, visit.reason);
+        values.push([]);
+        continue;
+      }
+      const { node } = visit;
+      let pieces: OutlineLeaf[];
+      if (node.operation) {
+        const second = node.operation.op === "Union" ? values.pop()! : [],
+          first = values.pop()!;
+        expanded += first.length + second.length;
+        if (expanded > MAX_BOOLEAN_WORK) {
+          this.failures.set(id, "boolean-expansion-limit");
+          return [];
+        }
+        pieces = first.concat(second).map((p) => ({
           id: p.id,
           matrix: composePlacement(node.localToParent, p.matrix),
         }));
-        simplified(operation.op);
-      }
-      this.outlines.set(id, pieces);
+        simplified(node.operation.op);
+      } else
+        pieces = leaf(visit.id)
+          ? [{ id: visit.id, matrix: node.localToParent }]
+          : [];
+      this.outlines.set(visit.id, pieces);
+      values.push(pieces);
       yield;
-      return pieces;
-    } finally {
-      this.active.delete(id);
     }
   }
   /** Include the skipped cutter in source diagnostics without evaluating its geometry. */
@@ -81,6 +103,10 @@ export class BooleanGraph {
         continue;
       }
       if (seen.has(id)) continue;
+      if (seen.size >= MAX_BOOLEAN_WORK) {
+        this.failures.set(root, "boolean-traversal-limit");
+        break;
+      }
       seen.add(id);
       const n = this.node(id);
       if (!n) {

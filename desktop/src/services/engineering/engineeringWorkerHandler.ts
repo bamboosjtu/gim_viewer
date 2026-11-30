@@ -446,6 +446,7 @@ export function createEngineeringWorkerHandler(
       });
       physicalCache =
         request.retainForCache &&
+        !catalog.truncated &&
         !catalog.diagnostics.some((d) => d.reason === 'source-read-failed')
           ? catalog
           : undefined;

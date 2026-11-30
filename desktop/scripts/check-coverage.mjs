@@ -9,6 +9,10 @@ const require = createRequire(import.meta.url),
 const desktop = fileURLToPath(new URL('..', import.meta.url)),
   repo = resolve(desktop, '..'),
   temp = workspaceTemp;
+if (process.versions.node.split('.')[0] !== '22')
+  throw Error(
+    'Use Node 22 for comparable V8 coverage gates. Run SDK package and consumer tests on Node 24.',
+  );
 const env = { ...process.env, TEMP: temp, TMP: temp, TMPDIR: temp };
 // Both the standalone SDK runner and the merged host/SDK gate use the same domain floors.
 const mergedThresholds = {

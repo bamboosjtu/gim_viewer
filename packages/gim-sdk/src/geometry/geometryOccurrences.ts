@@ -14,6 +14,8 @@ export interface SourceGeometryOccurrence {
   placementMatrix: number[];
 }
 export interface SourceGeometryOccurrenceCatalog {
+  /** A traversal quota prevented inspection of one or more branches. */
+  truncated?: true;
   occurrences: SourceGeometryOccurrence[];
   diagnostics: Array<{
     sourceContextId: string;
@@ -26,6 +28,8 @@ export interface SourceGeometryOccurrenceCatalog {
       | "invalid-source-matrix"
       | "invalid-cumulative-matrix"
       | "source-read-failed"
+      | "depth-limit"
+      | "occurrence-limit"
       | "source-cycle"
       | "missing-source-reference"
       | "ambiguous-source-reference";
@@ -115,7 +119,25 @@ export function collectSourceGeometryOccurrences(
       placementMatrix: placement(address.cbmOccurrenceId).slice(),
     });
   }
-  return { occurrences, diagnostics };
+  let truncated = false;
+  for (const diagnostic of graph.diagnostics) {
+    if (
+      diagnostic.kind !== "depth-limit" &&
+      diagnostic.kind !== "occurrence-limit"
+    )
+      continue;
+    truncated = true;
+    diagnostics.push({
+      sourceContextId: diagnostic.source,
+      documentPath: diagnostic.documentPath ?? "",
+      reason: diagnostic.kind,
+    });
+  }
+  return {
+    occurrences,
+    diagnostics,
+    ...(truncated ? { truncated: true as const } : {}),
+  };
 }
 
 /** Source Z-up metres used by composition projection. */

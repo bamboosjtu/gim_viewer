@@ -471,6 +471,8 @@ export const architectureModules = [
   '../packages/gim-sdk/src/adapters/sourceEvidenceReader.ts',
   '../packages/gim-sdk/src/semantic/recognition/sourceTypeDecision.ts',
   '../packages/gim-sdk/policy-fingerprints.mjs',
+  '../packages/gim-sdk/emit-declarations.mjs',
+  '../packages/gim-sdk/api-surface.mjs',
   '../packages/gim-sdk/src/semantic/catalog/policyFingerprints.ts',
   '../packages/gim-sdk/src/adapters/recognizeSource.ts',
   '../packages/gim-sdk/src/semantic/recognition/sourceTypePolicy.ts',

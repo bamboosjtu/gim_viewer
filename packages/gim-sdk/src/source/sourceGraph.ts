@@ -1,3 +1,4 @@
+import { attachFamilyEvidence } from "./sourceFamilyIndex.js";
 import type { SourceAlias } from "../shared/contracts.js";
 import type { EntryIndex } from "./entryResolver.js";
 import { visitCbmOccurrence } from "./graph/cbmOccurrenceTraversal.js";
@@ -43,8 +44,15 @@ export interface EngineeringSourceGraph {
   /** File discovery is independent of IFCGUID joins. */
   ifcPaths: string[];
   diagnostics: Array<{
-    kind: "cycle" | "missing-object-model" | "read-failed" | "ambiguous-field";
+    kind:
+      | "cycle"
+      | "missing-object-model"
+      | "read-failed"
+      | "ambiguous-field"
+      | "depth-limit"
+      | "occurrence-limit";
     source: string;
+    documentPath?: string;
     field?: string;
     lines?: number[];
   }>;
@@ -90,11 +98,19 @@ export async function extractEngineeringSourceGraph(
     [],
     0,
   );
+  result.familyAssignments = context.families.assignments;
+  if (!options.deferFamilies && result.familyAssignments.length)
+    await attachFamilyEvidence(
+      result,
+      context.families.owners,
+      context.document,
+      () => false,
+      options.signal,
+    );
   if (options.signal?.aborted)
     throw new DOMException("Source extraction cancelled", "AbortError");
   options.onProgress?.("source-sort");
   result.documents.sort((a, b) => compareSourcePaths(a.path, b.path));
   result.revision = 1;
-  result.familyAssignments!.push(...context.families.assignments);
   return result;
 }

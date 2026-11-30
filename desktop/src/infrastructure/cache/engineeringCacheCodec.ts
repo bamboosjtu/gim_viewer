@@ -14,6 +14,7 @@ import { SPATIAL_PROJECTION_POLICY } from '../../services/engineering/compositio
 import {
   ENGINEERING_COMPOSITION_VERSION,
   SYSTEM_PURPOSE_CONTENT,
+  CATALOG_DISPLAY_CONTENT,
 } from '../../engineering/composition.js';
 import {
   INVENTORY_TEMPLATE_VERSION,
@@ -70,7 +71,11 @@ const sha = async (bytes: Uint8Array) =>
   [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as BufferSource))]
     .map((v) => v.toString(16).padStart(2, '0'))
     .join('');
-const navigationPolicyContent = JSON.stringify([INVENTORY_TEMPLATE, SYSTEM_PURPOSE_CONTENT]);
+const navigationPolicyContent = JSON.stringify([
+  INVENTORY_TEMPLATE,
+  SYSTEM_PURPOSE_CONTENT,
+  CATALOG_DISPLAY_CONTENT,
+]);
 const contract = (kind: EngineeringCacheDomain) =>
   kind === 'sources'
     ? ENGINEERING_SOURCE_VERSION

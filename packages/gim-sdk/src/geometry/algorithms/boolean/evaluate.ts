@@ -1,3 +1,4 @@
+import { booleanPostorder, MAX_BOOLEAN_WORK } from "./traversal.js";
 import { identityPlacement, isUsableAffineMatrix } from "../../affineMatrix.js";
 import type { MeshData, GeometryDiagnostic } from "../../primitiveContracts.js";
 import { BooleanGraph, type BooleanOperation } from "./graph.js";
@@ -50,10 +51,7 @@ const operations: Record<BooleanOperation, BooleanInput["operation"]> = {
   Intersection: "intersection",
 };
 
-export function placeBooleanMesh(
-  mesh: MeshData,
-  m: readonly number[],
-): MeshData {
+function placeBooleanMesh(mesh: MeshData, m: readonly number[]): MeshData {
   if (m.every((v, i) => v === identityPlacement[i])) return mesh;
   const positions = new Float32Array(mesh.positions.length),
     normals = new Float32Array(mesh.normals.length);
@@ -129,29 +127,49 @@ export class DetailedBooleanEvaluation {
       op?.entity2,
     ]);
   }
-  private *plan(id: number, active: Set<number>): Plan {
-    const cached = this.completed.get(id);
-    if (cached) return cached;
-    const node = this.graph.node(id);
-    if (!node || active.has(id))
-      return booleanFailure(id, node ? "cycle" : "missing-reference");
-    if (!isUsableAffineMatrix(node.localToParent))
-      return booleanFailure(id, "invalid-source-matrix");
-    active.add(id);
-    try {
+  private *plan(root: number): Plan {
+    const visits = booleanPostorder(
+      root,
+      this.graph.node,
+      (key) => this.completed.has(key),
+      false,
+      (n) => !isUsableAffineMatrix(n.localToParent),
+    );
+    const values: BooleanResult[] = [];
+    let diagnosticWork = 0;
+    for (let step = visits.next(); ; step = visits.next()) {
+      if (step.done)
+        return step.value ? booleanFailure(root, step.value) : values.pop()!;
+      const visit = step.value;
+      if (!visit) {
+        yield;
+        continue;
+      }
+      const { id } = visit;
+      if (visit.kind === "cached") {
+        values.push(this.completed.get(id)!);
+        continue;
+      }
+      if (visit.kind === "failed") {
+        values.push(booleanFailure(id, visit.reason));
+        continue;
+      }
+      const { node } = visit;
       let r: BooleanResult;
-      if (!node.operation) {
-        r = this.leaf(id);
-      } else {
-        const { op, entity1, entity2 } = node.operation;
-        const a = yield* this.plan(entity1, active),
-          b = yield* this.plan(entity2, active);
+      if (!node.operation) r = this.leaf(id);
+      else {
+        const { op } = node.operation,
+          b = values.pop()!,
+          a = values.pop()!;
         if (a.status === "failed" || b.status === "failed") {
+          diagnosticWork += a.diagnostics.length + b.diagnostics.length + 1;
+          if (diagnosticWork > MAX_BOOLEAN_WORK)
+            return booleanFailure(root, "boolean-expansion-limit");
           const d: GeometryDiagnostic[] = [
             ...(a.status === "failed" ? a.diagnostics : []),
             ...(b.status === "failed" ? b.diagnostics : []),
           ];
-          return {
+          r = {
             status: "failed",
             diagnostics: [
               {
@@ -164,8 +182,7 @@ export class DetailedBooleanEvaluation {
               ...d,
             ],
           };
-        }
-        if (a.status === "empty" || b.status === "empty") {
+        } else if (a.status === "empty" || b.status === "empty") {
           r =
             op === "Intersection"
               ? empty
@@ -175,7 +192,7 @@ export class DetailedBooleanEvaluation {
                   ? b
                   : a;
         } else if (!this.backend) {
-          return booleanFailure(id, "boolean-backend-unavailable");
+          r = booleanFailure(id, "boolean-backend-unavailable");
         } else {
           r =
             (yield {
@@ -186,22 +203,20 @@ export class DetailedBooleanEvaluation {
       }
       if (r.status === "success") {
         if (!(r.mesh.indices?.length ?? r.mesh.positions.length))
-          return booleanFailure(
+          r = booleanFailure(
             id,
             "invalid-boolean-success",
             "A nonempty result needs triangles",
           );
-        r = { ...r, mesh: placeBooleanMesh(r.mesh, node.localToParent) };
+        else r = { ...r, mesh: placeBooleanMesh(r.mesh, node.localToParent) };
       }
       if (r.status !== "failed") this.completed.set(id, r);
+      values.push(r);
       yield;
-      return r;
-    } finally {
-      active.delete(id);
     }
   }
   *steps(id: number): Generator<void, BooleanResult, void> {
-    const gen = this.plan(id, new Set());
+    const gen = this.plan(id);
     let next = gen.next();
     while (!next.done) {
       const request = next.value;
@@ -223,7 +238,7 @@ export class DetailedBooleanEvaluation {
     return next.value;
   }
   async evaluate(id: number): Promise<BooleanResult> {
-    const gen = this.plan(id, new Set());
+    const gen = this.plan(id);
     let next = gen.next();
     while (!next.done) {
       const request = next.value;

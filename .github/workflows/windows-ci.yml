@@ -70,6 +70,22 @@ concurrency:
   cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 jobs:
+  sdk-node24:
+    name: SDK tarball · Node 24 / npm 11
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/gim-sdk
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --global npm@11.19.1
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:consumer
+
   frontend-and-rust:
     name: Frontend + Tauri Rust checks
     runs-on: windows-latest

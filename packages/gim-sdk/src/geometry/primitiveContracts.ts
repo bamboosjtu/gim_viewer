@@ -136,6 +136,7 @@ export interface GeometryDocumentCompileResult {
   readonly entities: readonly {
     readonly source: RawXmlModEntity;
     readonly interpretation: GeometryInterpretationResult;
+    /** Lookup in this result’s templates; compile options may differ across calls. */
     readonly templateKey?: string;
     readonly diagnostics: readonly GeometryDiagnostic[];
   }[];

@@ -35,16 +35,23 @@ export function createSourceGraphContext(
   const entryIndex =
     files.entryIndex ??
     createEntryIndex([...files.paths].sort(compareSourcePaths));
+  const remaining = () =>
+    maxOccurrences -
+    result.records.length -
+    result.cbmOccurrences.length -
+    (result.attributeRecords?.length ?? 0);
   const prefetch = (
     doc: SourceDocument,
     fields: SourceDocument["fields"],
     offset = 0,
   ) => {
     files.prefetchDocuments?.(
-      fields.slice(offset, offset + 256).flatMap((field) => {
-        const target = entryIndex.resolve(field.value, doc.path);
-        return target ? [target] : [];
-      }),
+      fields
+        .slice(offset, offset + Math.max(0, Math.min(256, remaining())))
+        .flatMap((field) => {
+          const target = entryIndex.resolve(field.value, doc.path);
+          return target ? [target] : [];
+        }),
     );
   };
   const references = createSourceReferenceResolver(
@@ -56,13 +63,13 @@ export function createSourceGraphContext(
   result.documents = reader.documents;
   const document = (path: string): Promise<SourceDocument> =>
     reader.document(path);
-  const families = new SourceFamilyIndex({
-    readDocument: document,
-    resolveReference: references.resolve,
-    deferFamilies: options.deferFamilies,
-  });
-  let lastProgressCount = 0;
-  function check(depth: number) {
+  const families = new SourceFamilyIndex(
+    references.resolve,
+    !options.deferFamilies,
+  );
+  let lastProgressCount = 0,
+    exhausted = false;
+  function check(depth: number, source: string, documentPath: string) {
     const count = result.records.length + result.cbmOccurrences.length;
     if (count - lastProgressCount >= 512) {
       lastProgressCount = count;
@@ -70,11 +77,18 @@ export function createSourceGraphContext(
     }
     if (options.signal?.aborted)
       throw new DOMException("Source extraction cancelled", "AbortError");
-    if (
-      depth > maxDepth ||
-      count + (result.attributeRecords?.length ?? 0) >= maxOccurrences
-    )
-      throw new Error("Engineering source occurrence budget exceeded");
+    const full = remaining() <= 0;
+    if (full || depth > maxDepth) {
+      if (!exhausted)
+        result.diagnostics.push({
+          kind: full ? "occurrence-limit" : "depth-limit",
+          source,
+          documentPath,
+        });
+      exhausted = full;
+      return false;
+    }
+    return true;
   }
   return {
     ...references,
@@ -84,6 +98,9 @@ export function createSourceGraphContext(
     prefetch,
     families,
     check,
+    get exhausted() {
+      return exhausted;
+    },
     physicalScopeIndex: new PhysicalScopeIndex(),
   };
 }

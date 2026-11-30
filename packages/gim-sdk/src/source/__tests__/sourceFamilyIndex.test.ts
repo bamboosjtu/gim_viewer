@@ -1,118 +1,103 @@
-import { describe, expect, it, vi } from "vitest";
-import { SourceDocumentReader } from "../sourceDocumentReader.js";
-import { SourceFamilyIndex } from "../sourceFamilyIndex.js";
-import { parseSourceDocument } from "../sourceDocuments.js";
+import {
+  extractEngineeringSourceGraph,
+  materializeEngineeringFamilies,
+} from "../sourceGraph.js";
+import { collectEngineeringSources } from "../buildSources.js";
+import { expect, it, vi } from "vitest";
 import * as famParser from "../famParser.js";
 
-function host(
-  options: {
-    deferFamilies?: boolean;
-    read?: (path: string) => Promise<string>;
-  } = {},
-) {
-  const reads: string[] = [];
-  const refs: string[] = [];
-  const reader = new SourceDocumentReader({
-    async readText(path) {
-      reads.push(path);
-      return options.read ? await options.read(path) : "[属性]\n设备型号=ABC\n";
-    },
-  });
-  return {
-    reads,
-    refs,
-    index: new SourceFamilyIndex({
-      deferFamilies: options.deferFamilies,
-      resolveReference(_owner, _field, value) {
-        refs.push(value);
-        return value === "base.fam" ? "FAM/base.fam" : null;
-      },
-      readDocument: (path) => reader.document(path),
-    }),
+it("shares a FAM read and parse across owners while each owns its mutable property rows", async () => {
+  const raw: Record<string, string> = {
+    "project.cbm": "SUBSYSTEM0=a.cbm\nSUBSYSTEM1=b.cbm",
+    "a.cbm": "OBJECTMODELPOINTER=a.dev",
+    "b.cbm": "OBJECTMODELPOINTER=b.dev",
+    "a.dev": "BASEFAMILY=base.fam",
+    "b.dev": "BASEFAMILY=base.fam",
+    "base.fam": "[产品]\n型号=TYPE=ABC",
   };
-}
-
-describe("SourceFamilyIndex", () => {
-  it("resolves references once per owner and assigns each source/path pair once", async () => {
-    const h = host();
-    const doc = parseSourceDocument(
-      "CBM/a.cbm",
-      "BASEFAMILY=base.fam\nBASEFAMILY=base.fam\n",
-    );
-    h.index.assignFamilies(doc, "a");
-    h.index.assignFamilies(doc, "a");
-    expect(h.index.assignments).toEqual([
-      { sourceId: "a", path: "FAM/base.fam" },
-    ]);
-    expect(h.reads).toEqual([]);
-    const paths = h.index.referencedFamilies(doc);
-    expect(h.index.referencedFamilies(doc)).toBe(paths);
-    expect(paths).toEqual(["FAM/base.fam"]);
-    expect(h.refs).toEqual(["base.fam", "base.fam"]);
-
-    const first = await h.index.family(doc);
-    const second = await h.index.family(doc);
-    expect(h.reads).toEqual(["FAM/base.fam"]);
-    expect(second).toBe(first);
-    expect(h.refs).toEqual(["base.fam", "base.fam"]);
-    expect(first[0]).toMatchObject({ path: "FAM/base.fam", value: "ABC" });
-  });
-
-  it("returns the same in-flight Promise for concurrent calls on one owner", async () => {
-    const h = host();
-    const doc = parseSourceDocument("a.dev", "BASEFAMILY=base.fam");
-    const first = h.index.family(doc);
-    expect(h.index.family(doc)).toBe(first);
-    expect(h.reads).toEqual(["FAM/base.fam"]);
-    await expect(first).resolves.toEqual([
-      expect.objectContaining({ path: "FAM/base.fam", value: "ABC" }),
-    ]);
-  });
-
-  it("shares one FAM read and one parse across concurrent owners", async () => {
-    const parse = vi.spyOn(famParser, "parseFamSectionsWithDiagnostics");
-    try {
-    const h = host();
-    const cbm = parseSourceDocument("a.cbm", "BASEFAMILY=base.fam");
-    const dev = parseSourceDocument("b.dev", "BASEFAMILYPOINTER=base.fam");
-    const first = h.index.family(cbm);
-    const second = h.index.family(dev);
-    expect(h.refs).toEqual(["base.fam", "base.fam"]);
-    expect(h.reads).toEqual(["FAM/base.fam"]);
-    const [fromCbm, fromDev] = await Promise.all([first, second]);
-    expect(fromCbm).toEqual(fromDev);
-    expect(fromCbm).not.toBe(fromDev);
-    expect(fromCbm[0]).not.toBe(fromDev[0]);
-    expect(fromCbm[0].keys).not.toBe(fromDev[0].keys);
-    expect(fromCbm).toHaveLength(1);
-    expect(h.reads).toEqual(["FAM/base.fam"]);
-    expect(parse).toHaveBeenCalledOnce();
-    } finally {
-      parse.mockRestore();
-    }
-  });
-
-  it("defers FAM IO while retaining assignments for later materialization", async () => {
-    const h = host({ deferFamilies: true });
-    const doc = parseSourceDocument("CBM/a.cbm", "BASEFAMILY=base.fam\n");
-    h.index.assignFamilies(doc, "a");
-    expect(h.index.assignments).toEqual([
-      { sourceId: "a", path: "FAM/base.fam" },
-    ]);
-    expect(await h.index.family(doc)).toEqual([]);
-    expect(h.reads).toEqual([]);
-  });
-
-  it("does not re-read the same source when a family is missing", async () => {
-    const h = host({
-      read: async () => {
-        throw new Error("missing");
-      },
+  const read = vi.fn(async (path: string) => raw[path]),
+    parse = vi.spyOn(famParser, "parseFamSectionsWithDiagnostics");
+  try {
+    const graph = await extractEngineeringSourceGraph({
+      paths: Object.keys(raw),
+      readText: read,
     });
-    const doc = parseSourceDocument("CBM/a.cbm", "BASEFAMILY=base.fam\n");
-    h.index.assignFamilies(doc, "a");
-    await expect(h.index.family(doc)).rejects.toThrow("missing");
-    await expect(h.index.family(doc)).rejects.toThrow("missing");
-    expect(h.reads).toEqual(["FAM/base.fam"]);
-  });
+    const [a, b] = graph.records.map((r) =>
+      r.properties.find((p) => p.path === "base.fam")!,
+    );
+    expect(read.mock.calls.filter(([p]) => p === "base.fam")).toHaveLength(1);
+    expect(parse).toHaveBeenCalledTimes(1);
+    expect(a).toEqual(b);
+    expect(a).not.toBe(b);
+    expect(a.keys).not.toBe(b.keys);
+  } finally {
+    parse.mockRestore();
+  }
 });
+
+it.each([false, true])(
+  "isolates a shared FAM failure in eager and deferred mode (healthy first: %s)",
+  async (healthyFirst) => {
+    const raw: Record<string, string> = {
+      "project.cbm": healthyFirst
+        ? "SUBSYSTEM0=b.cbm\nSUBSYSTEM1=a.cbm"
+        : "SUBSYSTEM0=a.cbm\nSUBSYSTEM1=b.cbm",
+      "a.cbm": "OBJECTMODELPOINTER=a.dev\nBASEFAMILY=bad.fam",
+      "b.cbm": "OBJECTMODELPOINTER=b.dev",
+      "a.dev": "BASEFAMILY=bad.fam",
+      "b.dev": "BASEFAMILY=ok.fam",
+      "ok.fam": "[设计]\n设备名称=DEVICENAME=good",
+    };
+    async function result(deferFamilies: boolean, abort = false) {
+      const calls = new Map<string, number>();
+      const read = async (path: string) => {
+        calls.set(path, (calls.get(path) ?? 0) + 1);
+        if (path === "bad.fam")
+          throw abort
+            ? new DOMException("cancel", "AbortError")
+            : Error("missing");
+        return raw[path];
+      };
+      const graph = await extractEngineeringSourceGraph(
+        { paths: [...Object.keys(raw), "bad.fam"], readText: read },
+        { deferFamilies },
+      );
+      if (deferFamilies) {
+        if (abort) {
+          const previous = structuredClone(graph);
+          try {
+            await materializeEngineeringFamilies(graph, read);
+          } finally {
+            expect(graph).toEqual(previous);
+          }
+        } else
+          await Promise.all([
+            materializeEngineeringFamilies(graph, read),
+            materializeEngineeringFamilies(graph, read),
+          ]);
+      }
+      expect(calls.get("bad.fam")).toBe(1);
+      expect(calls.get("ok.fam")).toBe(1);
+      expect(collectEngineeringSources(graph, [], []).complete).toBe(false);
+      return {
+        records: graph.records.map((r) => [
+          r.id,
+          r.name,
+          r.properties.filter((p) => p.path?.endsWith(".fam")),
+        ]),
+        diagnostics: graph.diagnostics,
+      };
+    }
+    const eager = await result(false);
+    expect(eager).toEqual(await result(true));
+    expect(eager.records).toHaveLength(2);
+    expect(eager.diagnostics).toContainEqual({
+      kind: "read-failed",
+      source: "bad.fam",
+    });
+    for (const deferred of [false, true])
+      await expect(result(deferred, true)).rejects.toMatchObject({
+        name: "AbortError",
+      });
+  },
+);

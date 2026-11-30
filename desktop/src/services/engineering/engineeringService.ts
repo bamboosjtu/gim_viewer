@@ -435,6 +435,7 @@ async function loadPhysicalCatalog(
     if (
       cache &&
       physicalRebuilt &&
+      !physical.truncated &&
       !physical.diagnostics.some((d) => d.reason === 'source-read-failed')
     ) {
       // Cache persistence is a background publication, never a render prerequisite.

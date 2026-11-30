@@ -7,7 +7,7 @@ import type {
   ObjectCandidates,
 } from "./objectEvidenceCandidates.js";
 
-interface KeywordSourceEvidence {
+export interface KeywordSourceEvidence {
   sheet: string;
   cell: string;
   workbookSha256: string;

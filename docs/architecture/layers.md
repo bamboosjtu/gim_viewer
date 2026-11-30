@@ -109,7 +109,7 @@ bootstrap
 
 `AppState.engineering` 持有工程事实与构建状态。`viewState` 持有导航、展开、相机意图和历史，并负责工程导航释放和全站视角命令。`sourceGeometry` 独立持有物理目录、就绪 Promise 与缓存状态，读取由所有者统一做会话前后校验，不等待语义。`ifcLoading` 持有 IFC 尾部 pending 与明确跳过清单，`properties` 直接持有属性 Map 并负责 reset。选择请求、取消、相机意图快照、反馈、IFC 与 MOD/STL 高亮索引均由 `selection` 持有。Viewer 通过窄端口清理高亮并释放材质副本，工程重置清空选择索引。AppState 根字段由工程边界检查核对所有者与释放登记。IFC 会话地址、模型与区域运行时由 `ifc` 注册表持有，登记和迟到删除在注册表内统一校验。新所有者通过窄运行时端口接线。应用组合根仍保留工程源数据与运行面协调状态。工程实体、导航、几何目录的构建由服务层启动，UI 通过订阅和回调刷新。工程切换后，旧 Worker、旧请求和旧投影必须释放或拒绝提交。
 
-共享包通过 package.json 声明依赖和 package exports 访问。名称、KV、资源限制和文本 MOD 解析使用 `gim-primitives` 的入口，线路跨越、属性和图类型使用 `powerline-core` 的入口。桌面 `lineCbmParserCore` 和 `lineMapData` 负责初始化日志接点。GIM SDK 默认入口使用构建后的 dist，独立消费者测试验证其公开能力和闭包。生产代码沿声明的包出口访问。
+共享包通过 package.json 声明依赖和 package exports 访问。名称、KV、资源限制和文本 MOD 解析使用 `gim-primitives` 的入口，线路跨越、属性和图类型使用 `powerline-core` 的入口。桌面 `lineCbmParserCore` 和 `lineMapData` 负责初始化日志接点。SDK 各公开入口、稳定性及支持工具链以 [SDK 使用说明](../../packages/gim-sdk/README.md) 和 [API 清单](../../packages/gim-sdk/API.md) 为准。独立消费者测试安装实际 tarball，验证 ESM、声明与 Worker 数据移交。生产代码沿声明的包出口访问。
 
 ## 五组能力入口
 

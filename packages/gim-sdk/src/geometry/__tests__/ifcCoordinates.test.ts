@@ -170,3 +170,26 @@ it("scopes equal Express IDs and geometry IDs by source model and isolates faile
     }).objects[0],
   ).toMatchObject({ availability: "empty", range: { coverage: "empty" } });
 });
+
+it("isolates out-of-bounds indices even after a valid placement with the same geometry ID", () => {
+  const bad = { ...part, indices: new Uint32Array([0, 1, 99]) };
+  for (const parts of [
+    [bad, part],
+    [part, bad],
+  ]) {
+    const batch = compileIfcObject({ ...source, parts });
+    expect(batch.objects[0]).toMatchObject({
+      availability: "partial",
+      range: { coverage: "unknown" },
+      diagnostics: [
+        {
+          code: "invalid-ifc-index",
+          location: { ordinal: parts.indexOf(bad) },
+        },
+      ],
+    });
+    expect(batch.objects[0].parts).toHaveLength(1);
+    expect(batch.templates.size).toBe(1);
+  }
+  expect(compileIfcObject({ ...source, parts: [bad] }).templates.size).toBe(0);
+});

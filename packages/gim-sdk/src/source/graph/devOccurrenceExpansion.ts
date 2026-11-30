@@ -26,7 +26,7 @@ export async function expandDevOccurrences(
     families,
     check,
   } = context;
-  check(depth);
+  if (!check(depth, id, path)) return [];
   if (ancestry.has(path)) {
     result.diagnostics.push({ kind: "cycle", source: id });
     return [];
@@ -37,6 +37,7 @@ export async function expandDevOccurrences(
   } catch (error) {
     if (
       options.signal?.aborted ||
+      (error as Error)?.name === "AbortError" ||
       /Engineering source unavailable/.test(String(error))
     )
       throw error;
@@ -48,11 +49,7 @@ export async function expandDevOccurrences(
   );
   prefetch(doc, edges);
   const cbmDoc = await document(cbm.documentPath);
-  families.assignFamilies(doc, id);
-  if (!parent) families.assignFamilies(cbmDoc, id);
   const props = [
-    ...(!parent ? await families.family(cbmDoc) : []),
-    ...(await families.family(doc)),
     ...objectFields(doc),
     ...(!parent ? objectFields(cbmDoc) : []),
   ];
@@ -69,6 +66,8 @@ export async function expandDevOccurrences(
     guid: "",
     devOccurrence: { rootSourceId, cbmOccurrenceId: cbm.id, assemblyPath },
   };
+  if (!parent) families.assignFamilies(cbmDoc, row);
+  families.assignFamilies(doc, row);
   updateSourceNames(row);
   result.records.push(row);
   const subtree = [row];
@@ -79,27 +78,27 @@ export async function expandDevOccurrences(
     const key = field.keys[0].toUpperCase();
     keyCounts.set(key, (keyCounts.get(key) ?? 0) + 1);
   }
-  for (let i = 0; i < edges.length; i++) {
+  for (let i = 0; !context.exhausted && i < edges.length; i++) {
     if (i > 0 && i % 128 === 0) prefetch(doc, edges, i);
     const field = edges[i];
     const target = resolve(path, field.keys[0], field.value);
     const duplicateKey = (keyCounts.get(field.keys[0].toUpperCase()) ?? 0) > 1;
     const edgeId = `${field.keys[0].toUpperCase()}${duplicateKey ? `@line:${field.line}` : ""}`;
     const step = `sub:${Number(field.keys[0].match(/\d+$/)![0])}`;
-    if (target)
-      subtree.push(
-        ...(await expandDevOccurrences(
-          context,
-          target,
-          `${id}/${edgeId}:${target}`,
-          id,
-          cbm,
-          next,
-          depth + 1,
-          rootSourceId,
-          assemblyPath ? `${assemblyPath}/${step}` : step,
-        )),
+    if (target) {
+      const descendants = await expandDevOccurrences(
+        context,
+        target,
+        `${id}/${edgeId}:${target}`,
+        id,
+        cbm,
+        next,
+        depth + 1,
+        rootSourceId,
+        assemblyPath ? `${assemblyPath}/${step}` : step,
       );
+      for (const child of descendants) subtree.push(child);
+    }
   }
   return subtree;
 }

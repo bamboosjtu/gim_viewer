@@ -19,7 +19,7 @@ type Sink = {
   finish: () => Pick<StlCompileResult, "mesh" | "bounds">;
 };
 
-function meshSink(knownCount?: number): Sink {
+function meshSink(faceLimit: number, knownCount?: number): Sink {
   type Chunk = { positions: Float32Array; normals: Float32Array; used: number };
   const chunks: Chunk[] = [];
   let size = 0;
@@ -33,7 +33,9 @@ function meshSink(knownCount?: number): Sink {
     put(normal, vertices) {
       let chunk = chunks[chunks.length - 1];
       if (!chunk || chunk.used === chunk.positions.length) {
-        chunk = allocate(Math.min(4096, Math.max(2, size / 9)));
+        chunk = allocate(
+          Math.min(faceLimit - size / 9, 4096, Math.max(2, size / 9)),
+        );
         chunks.push(chunk);
       }
       chunk.positions.set(vertices, chunk.used);
@@ -103,7 +105,17 @@ function decode(
   input: Input,
   mode: "mesh" | "bounds" | "mesh-and-bounds",
   expected?: StlFormat,
+  maxVertices?: number,
 ): StlCompileResult {
+  if (
+    maxVertices !== undefined &&
+    (!Number.isSafeInteger(maxVertices) || maxVertices <= 0)
+  )
+    throw new RangeError("Invalid geometry budget: maxVertices");
+  const faceLimit = Math.min(
+    MAX_TRIANGLES,
+    Math.floor((maxVertices ?? MAX_TRIANGLES * 3) / 3),
+  );
   const bytes = ArrayBuffer.isView(input)
     ? new Uint8Array(input.buffer, input.byteOffset, input.byteLength)
     : new Uint8Array(input);
@@ -172,11 +184,11 @@ function decode(
   });
   if (format === "binary") {
     if (bytes.length < 84) return fail("Missing binary STL header");
-    if (declared > MAX_TRIANGLES)
-      return fail("STL exceeds five million triangles", true);
+    if (declared > faceLimit)
+      return fail("STL input exceeds the facet or vertex budget", true);
     if (bytes.length < binaryLength)
       return fail("Binary STL record length mismatch");
-    const sink = meshRequested ? meshSink(declared) : rangeSink();
+    const sink = meshRequested ? meshSink(faceLimit, declared) : rangeSink();
     for (let start = 84; start < binaryLength; start += 50) {
       for (let i = 0; i < 3; i++)
         normal[i] = view.getFloat32(start + 4 * i, true);
@@ -204,15 +216,15 @@ function decode(
     }
     return true;
   };
-  const sink = meshRequested ? meshSink() : rangeSink();
+  const sink = meshRequested ? meshSink(faceLimit) : rangeSink();
   let keyword = token();
   if (keyword !== "solid") return fail("Invalid ASCII header");
   while (keyword === "solid") {
     skipName();
     keyword = token();
     while (keyword === "facet") {
-      if (count >= MAX_TRIANGLES)
-        return fail("STL exceeds five million triangles", true);
+      if (count >= faceLimit)
+        return fail("STL input exceeds the facet or vertex budget", true);
       if (
         token() !== "normal" ||
         !readVector(normal, 0) ||
@@ -237,12 +249,17 @@ function decode(
 }
 export function compileStl(
   input: Input,
-  options: { format?: StlFormat; includeBounds?: boolean } = {},
+  options: {
+    format?: StlFormat;
+    includeBounds?: boolean;
+    maxVertices?: number;
+  } = {},
 ): StlCompileResult {
   return decode(
     input,
     options.includeBounds ? "mesh-and-bounds" : "mesh",
     options.format,
+    options.maxVertices,
   );
 }
 export function queryStlBounds(

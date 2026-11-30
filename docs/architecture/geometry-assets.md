@@ -16,6 +16,7 @@
 
 - 模板身份使用规范化 DEV 路径；同一模板的多个 occurrence 只改变 placement，不复制几何。
 - 表示索引由 `engineeringRepresentationService.ts` 构建：DEV 使用 `sourceId/rootOccurrence/assemblyPath/devPath`，IFC 使用 `sourceId/modelId/expressId`。
+- SDK 的 `templateKey` 查找范围为本批次的 `templates`，跨请求复用按模板对象或宿主完整缓存身份处理，见[SDK 契约](../../packages/gim-sdk/README.md#输入与发布契约)。
 - 模型树不反向改变模板键；切换三视图、搜索和选择不能触发几何重编译。
 - 单 occurrence 与多 occurrence 使用同一条 DEV 模板路径。
 - 暖启动成本由**唯一 DEV 模板数 + placement 数**驱动，不按工程实体数计价；同一模板的多个实例只增加 placement，不增加模板读取/解析。

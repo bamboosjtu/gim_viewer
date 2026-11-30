@@ -50,6 +50,7 @@ export type GeometryTemplate = MeshTemplate | LineSegments3D;
 export interface PlacedPart {
   readonly instanceId: string;
   readonly address: GeometrySourceAddress;
+  /** Local address in the producing source/batch template map. Use the template object for cross-batch identity. */
   readonly templateKey: string;
   readonly localToParent: readonly number[];
   readonly quality: GeometryQuality;

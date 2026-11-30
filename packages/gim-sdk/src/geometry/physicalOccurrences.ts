@@ -14,6 +14,7 @@ import { isUsableAffineMatrix } from "./affineMatrix.js";
 const identity = () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 interface DevTree {
   path: string;
+  name: string;
   children: DevTree[];
 }
 interface Scope {
@@ -47,10 +48,12 @@ export async function extractPhysicalOccurrences(
     offset = 0,
   ) => {
     input.prefetchDocuments?.(
-      fields.slice(offset, offset + 256).flatMap((field) => {
-        const target = input.entryIndex.resolve(field.value, owner);
-        return target ? [target] : [];
-      }),
+      fields
+        .slice(offset, offset + Math.min(256, max - count))
+        .flatMap((field) => {
+          const target = input.entryIndex.resolve(field.value, owner);
+          return target ? [target] : [];
+        }),
     );
   };
   const ambiguous = (
@@ -90,16 +93,33 @@ export async function extractPhysicalOccurrences(
     lastYield = performance.now();
   const max = options.maxOccurrences ?? 500_000,
     maxDepth = options.maxDepth ?? 128;
-  const check = (depth: number) => {
+  let exhausted = false;
+  const checkAbort = () => {
     if (options.signal?.aborted)
       throw new DOMException(
         "Physical source extraction cancelled",
         "AbortError",
       );
-    if (depth > maxDepth || ++count > max)
-      throw Error("Physical source occurrence budget exceeded");
+  };
+  const admit = (path: string, context: string, depth: number) => {
+    checkAbort();
+    if (count >= max || depth > maxDepth) {
+      exhausted = count >= max;
+      catalog.truncated = true;
+      catalog.diagnostics.push({
+        sourceContextId: context,
+        documentPath: path,
+        reason: exhausted ? "occurrence-limit" : "depth-limit",
+      });
+      return false;
+    }
+    count++;
+    return true;
+  };
+  const shouldYield = () => {
     if (count % 256 === 0) {
       options.onProgress?.(count);
+      checkAbort();
       const now = performance.now();
       if (now - lastYield >= 8) {
         lastYield = now;
@@ -122,9 +142,13 @@ export async function extractPhysicalOccurrences(
   };
   const read = async (path: string, context: string) => {
     try {
-      return await input.readDocument(path);
+      checkAbort();
+      const document = await input.readDocument(path);
+      checkAbort();
+      return document;
     } catch (error) {
-      if (options.signal?.aborted) throw error;
+      if (options.signal?.aborted || (error as Error)?.name === "AbortError")
+        throw error;
       catalog.diagnostics.push({
         sourceContextId: context,
         documentPath: path,
@@ -138,7 +162,8 @@ export async function extractPhysicalOccurrences(
     ancestors: Set<string>,
     depth: number,
   ): Promise<DevTree | null> => {
-    if (check(depth))
+    if (!admit(path, path, depth)) return null;
+    if (shouldYield())
       await new Promise<void>((resolve) => setTimeout(resolve, 0));
     if (ancestors.has(path)) {
       catalog.diagnostics.push({
@@ -155,9 +180,13 @@ export async function extractPhysicalOccurrences(
     ).filter((p) => /\.dev$/i.test(p.value));
     const next = new Set(ancestors);
     next.add(path);
-    const node: DevTree = { path, children: [] };
-    for (let i = 0; i < edges.length; i++) {
-      if (i % 128 === 0) prefetch(path, edges, i);
+    const node: DevTree = {
+      path,
+      name: depth === 0 ? scalar(doc, "SYMBOLNAME") : "",
+      children: [],
+    };
+    for (let i = 0; !exhausted && i < edges.length; i++) {
+      if (depth < maxDepth && i % 128 === 0) prefetch(path, edges, i);
       const field = edges[i];
       const target = resolve(path, field.value, path);
       if (!target) continue;
@@ -171,15 +200,15 @@ export async function extractPhysicalOccurrences(
     // PARTINDEX requests many different paths in one assembly. Build the
     // descendant index once instead of rescanning that assembly per target.
     if (!scope.indexed) {
-      const index = (node: DevTree) => {
-        for (const child of node.children) {
-          const rows = scope.matches.get(child.path) ?? [];
-          rows.push(child);
-          scope.matches.set(child.path, rows);
-          index(child);
-        }
-      };
-      scope.roots.forEach(index);
+      const pending = scope.roots.flatMap((root) => root.children).reverse();
+      while (pending.length) {
+        const child = pending.pop()!;
+        const rows = scope.matches.get(child.path) ?? [];
+        rows.push(child);
+        scope.matches.set(child.path, rows);
+        for (let i = child.children.length - 1; i >= 0; i--)
+          pending.push(child.children[i]);
+      }
       scope.indexed = true;
     }
     return scope.matches.get(path) ?? [];
@@ -236,7 +265,8 @@ export async function extractPhysicalOccurrences(
     parent: number[],
     depth: number,
   ): Promise<void> => {
-    if (check(depth))
+    if (!admit(path, id, depth)) return;
+    if (shouldYield())
       await new Promise<void>((resolve) => setTimeout(resolve, 0));
     if (ancestors.has(path)) {
       catalog.diagnostics.push({
@@ -256,7 +286,7 @@ export async function extractPhysicalOccurrences(
       /^(?:SUBSYSTEM\d*|SUBDEVICE\d+)$/i,
       (key, fields) => ambiguous(doc, key, fields, id),
     ).filter((p) => /\.cbm$/i.test(p.value));
-    prefetch(path, edges);
+    if (depth < maxDepth) prefetch(path, edges);
     let matrix: number[] | undefined;
     const placed = () => (matrix ??= placement(doc, parent, id));
     const omp = scalar(doc, "OBJECTMODELPOINTER");
@@ -285,7 +315,7 @@ export async function extractPhysicalOccurrences(
               sourceContextId: id,
               devPath: target,
               name:
-                scalar(await input.readDocument(target), "SYMBOLNAME") ||
+                topology.name ||
                 scalar(doc, "SYMBOLNAME") ||
                 scalar(doc, "NAME"),
               placementMatrix: placed(),
@@ -305,8 +335,8 @@ export async function extractPhysicalOccurrences(
     }
     const next = new Set(ancestors);
     next.add(path);
-    for (let i = 0; i < edges.length; i++) {
-      if (i > 0 && i % 128 === 0) prefetch(path, edges, i);
+    for (let i = 0; !exhausted && i < edges.length; i++) {
+      if (depth < maxDepth && i > 0 && i % 128 === 0) prefetch(path, edges, i);
       const field = edges[i],
         target = resolve(path, field.value, id);
       if (!target) continue;
@@ -325,6 +355,7 @@ export async function extractPhysicalOccurrences(
   const root = input.entryIndex.resolve("project.cbm");
   if (!root) throw Error("Physical sources require a unique project.cbm");
   await visit(root, `cbm:${root}`, new Set(), [], identity(), 0);
+  checkAbort();
   options.onProgress?.(count);
   return catalog;
 }

@@ -2,7 +2,7 @@
  * SLD 电气单线图与 STD 拓扑展示视图。
  *
  * 阶段 3（UI 渲染）：
- * - 「单线图」模式：inline SVG 渲染 SLD，CSS 通过独立 `<style>` 标签注入（CSP 兼容）
+ * - 「单线图」模式：通过 img 和 Blob URL 静态显示 SLD，来源样式隔离在图像中
  * - 「拓扑列表」模式：树形展示 STD 层级（Substation → VoltageLevel → Bay → ConductingEquipment）
  * - 点击带 gridId 的元素（SVG `<g>` 或拓扑项）触发选中高亮，为阶段 4 联动预留入口
  *
@@ -219,7 +219,7 @@ function renderContent(
   return renderSvgDiagram(state, sld);
 }
 
-// ===== 单线图（inline SVG） =====
+// ===== 单线图（隔离的 SVG 图像） =====
 
 function renderSvgDiagram(_state: AppState, sld: SldDocument | null): HTMLElement {
   const wrap = document.createElement('div');

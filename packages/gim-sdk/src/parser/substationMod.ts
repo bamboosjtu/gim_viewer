@@ -11,7 +11,13 @@ import {
   type RawXmlModDocument,
   type XmlModReadContext,
 } from "./rawXmlMod.js";
-export type * from "./rawXmlMod.js";
+export type {
+  XmlModReadContext,
+  XmlModDiagnostic,
+  RawPrimitiveSource,
+  RawXmlModEntity,
+  RawXmlModDocument,
+} from "./rawXmlMod.js";
 export type { MatrixLayout } from "./xmlModValues.js";
 export { parseXmlModEntityId };
 

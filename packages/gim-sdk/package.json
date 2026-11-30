@@ -7,74 +7,69 @@
   "description": "Portable GIM source, semantic, geometry-address, binding and projection core",
   "exports": {
     ".": {
-      "types": "./src/index.ts",
       "gim-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
     "./source": {
-      "types": "./src/source/source.ts",
       "gim-source": "./src/source/source.ts",
+      "types": "./dist/source/source.d.ts",
       "import": "./dist/source/source.js"
     },
     "./semantic": {
-      "types": "./src/semantic/semantic.ts",
       "gim-source": "./src/semantic/semantic.ts",
+      "types": "./dist/semantic/semantic.d.ts",
       "import": "./dist/semantic/semantic.js"
     },
     "./geometry": {
-      "types": "./src/geometry/geometry.ts",
       "gim-source": "./src/geometry/geometry.ts",
+      "types": "./dist/geometry/geometry.d.ts",
       "import": "./dist/geometry/geometry.js"
     },
     "./engineering": {
-      "types": "./src/engineering/fusion.ts",
       "gim-source": "./src/engineering/fusion.ts",
+      "types": "./dist/engineering/fusion.d.ts",
       "import": "./dist/engineering/fusion.js"
     },
     "./projection": {
-      "types": "./src/projection/projection.ts",
       "gim-source": "./src/projection/projection.ts",
+      "types": "./dist/projection/projection.d.ts",
       "import": "./dist/projection/projection.js"
     },
     "./parser": {
-      "types": "./src/parser/parser.ts",
       "gim-source": "./src/parser/parser.ts",
+      "types": "./dist/parser/parser.d.ts",
       "import": "./dist/parser/parser.js"
     },
     "./source-adapter": {
-      "types": "./src/adapters/semanticAdapter.ts",
       "gim-source": "./src/adapters/semanticAdapter.ts",
+      "types": "./dist/adapters/semanticAdapter.d.ts",
       "import": "./dist/adapters/semanticAdapter.js"
     }
   },
   "files": [
     "dist",
-    "src/**/*.ts",
-    "src/**/*.json",
-    "!src/**/__tests__/**"
+    "API.md"
   ],
   "scripts": {
     "check": "node policy-fingerprints.mjs && tsc -p tsconfig.json && tsc -p tsconfig.test.json",
     "sync:policy": "node policy-fingerprints.mjs --write",
-    "build": "npm run check && node build.mjs",
+    "build": "npm run check && node build.mjs && node api-surface.mjs",
     "test": "tsc -p tsconfig.test.json && node ../../scripts/with-workspace-temp.mjs node_modules/vitest/vitest.mjs run",
     "test:consumer": "node test-consumer.mjs"
-  },
-  "dependencies": {
-    "@gim/gim-primitives": "file:../gim-primitives",
-    "earcut": "3.2.3"
   },
   "devDependencies": {
     "esbuild": "0.21.5",
     "fast-xml-parser": "5.7.2",
     "typescript": "5.9.3",
     "vitest": "2.0.0",
-    "@vitest/coverage-v8": "2.0.0"
+    "@vitest/coverage-v8": "2.0.0",
+    "@gim/gim-primitives": "file:../gim-primitives",
+    "earcut": "3.2.3",
+    "@types/node": "26.1.0"
   },
   "engines": {
-    "node": ">=22"
-  },
-  "bundledDependencies": [
-    "@gim/gim-primitives"
-  ]
+    "node": "^22.12.0 || ^24.0.0",
+    "npm": "^10.0.0 || ^11.0.0"
+  }
 }

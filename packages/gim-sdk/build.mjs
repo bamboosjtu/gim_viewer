@@ -1,4 +1,5 @@
 import { build } from "esbuild";
+import { emitDeclarations } from "./emit-declarations.mjs";
 import { verifyCapabilities } from "./verify-capabilities.mjs";
 import {
   readdirSync,
@@ -27,6 +28,11 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 const capabilities = await verifyCapabilities();
 const inputs = [...files(src)];
+emitDeclarations(
+  root,
+  out,
+  inputs.filter((p) => p.endsWith(".ts")),
+);
 await build({
   absWorkingDir: root,
   entryPoints: inputs.filter((p) => p.endsWith(".ts")),
@@ -56,6 +62,16 @@ await build({
         contract: "gim-sdk-build-v1",
         version: JSON.parse(readFileSync(join(root, "package.json"), "utf8"))
           .version,
+        toolchain: {
+          node: process.version,
+          npm: process.env.npm_config_user_agent?.split(" ")[0] ?? null,
+          typescript: JSON.parse(
+            readFileSync(
+              join(root, "node_modules/typescript/package.json"),
+              "utf8",
+            ),
+          ).version,
+        },
         entryCount: inputs.filter((p) => p.endsWith(".ts")).length,
         runtimeExternals: external,
         capabilities,

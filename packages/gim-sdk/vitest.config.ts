@@ -18,12 +18,15 @@ export default defineConfig({
       reportsDirectory: "../../output/coverage/sdk",
       include: ["src/**/*.ts"],
       exclude: ["src/**/__tests__/**", "src/**/*.d.ts"],
-      thresholds: Object.fromEntries(
-        Object.entries(policy).map(([domain, thresholds]) => [
-          `src/${domain}/**`,
-          thresholds,
-        ]),
-      ),
+      thresholds:
+        process.versions.node.split(".")[0] !== "22"
+          ? undefined
+          : Object.fromEntries(
+              Object.entries(policy).map(([domain, thresholds]) => [
+                `src/${domain}/**`,
+                thresholds,
+              ]),
+            ),
     },
     poolOptions: { forks: { minForks: 1, maxForks: 2 } },
   },
