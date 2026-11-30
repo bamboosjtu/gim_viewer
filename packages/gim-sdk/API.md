@@ -141,6 +141,14 @@
 - 实验 · 类型　`SourceProperty`、`SourceRecord`
 - 稳定 · 运行值　`normalizeEngineeringSources`、`toObjectEvidence`
 
+### 已识别对象清单
+
+| 输入前提 | 输出与状态 | 单位 | 所有权 | 失败粒度 | 消费者 |
+| --- | --- | --- | --- | --- | --- |
+| 同一识别批次的工程语义快照与来源 | 实体、部件、归属、层级与属性来源地址 | 身份和来源地址无物理单位 | 保留快照的实体和成员身份，调用方持有只读结果 | 保留未确认类型、待归对象与来源读取诊断 | Desktop 校验入口及独立 Validate CLI |
+
+- 实验 · 运行值　`engineeringInventory`
+
 ## 仅内部
 
 未列入八个公开入口的源码模块均属内部。包括 Boolean 遍历与放置函数 `booleanPostorder`、`placeBooleanMesh` 和 IFC 局部缓冲转换 `localTemplate`。宿主使用对应的几何能力入口。

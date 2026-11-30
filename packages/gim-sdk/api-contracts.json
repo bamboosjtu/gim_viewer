@@ -95,6 +95,14 @@
       "ownership": "复用来源与词典，调用方持有返回 DTO",
       "failure": "缺失与冲突按来源或对象记录",
       "consumer": "Desktop 工程 Worker、Validate CLI"
+    },
+    "已识别对象清单": {
+      "input": "同一识别批次的工程语义快照与来源",
+      "output": "实体、部件、归属、层级与属性来源地址",
+      "units": "身份和来源地址无物理单位",
+      "ownership": "保留快照的实体和成员身份，调用方持有只读结果",
+      "failure": "保留未确认类型、待归对象与来源读取诊断",
+      "consumer": "Desktop 校验入口及独立 Validate CLI"
     }
   },
   "entries": {
@@ -524,6 +532,11 @@
         "stable": [
           "normalizeEngineeringSources",
           "toObjectEvidence"
+        ]
+      },
+      "已识别对象清单": {
+        "experimental": [
+          "engineeringInventory"
         ]
       }
     }
