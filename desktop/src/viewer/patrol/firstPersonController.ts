@@ -205,6 +205,19 @@ export class FirstPersonController {
       this.frame = requestAnimationFrame(this.tick);
     }
   }
+  private stepWithSlide(delta: Vector3) {
+    const to = this.feet.clone().add(delta);
+    let result = this.nav.step(this.feet, to);
+    if ('reason' in result && result.contactNormal && Math.abs(result.contactNormal.z) < 0.2) {
+      const normal = result.contactNormal.clone().setZ(0).normalize();
+      const slide = delta.clone().addScaledVector(normal, -delta.dot(normal));
+      if (slide.lengthSq() > delta.lengthSq() * 0.01 && slide.distanceToSquared(delta) > 1e-12) {
+        const attempt = this.nav.step(this.feet, this.feet.clone().add(slide));
+        if ('feet' in attempt) result = attempt;
+      }
+    }
+    return result;
+  }
   private tick = (now: number) => {
     this.frame = 0;
     if (!this.valid()) {
@@ -234,16 +247,7 @@ export class FirstPersonController {
     while (advance && this.accumulator + 1e-10 >= 1 / 60) {
       const started = performance.now();
       this.accumulator -= 1 / 60;
-      const to = this.feet.clone().add(delta);
-      let result = this.nav.step(this.feet, to);
-      if ('reason' in result && result.contactNormal && Math.abs(result.contactNormal.z) < 0.2) {
-        const normal = result.contactNormal.clone().setZ(0).normalize();
-        const slide = delta.clone().addScaledVector(normal, -delta.dot(normal));
-        if (slide.lengthSq() > delta.lengthSq() * 0.01 && slide.distanceToSquared(delta) > 1e-12) {
-          const attempt = this.nav.step(this.feet, this.feet.clone().add(slide));
-          if ('feet' in attempt) result = attempt;
-        }
-      }
+      const result = this.stepWithSlide(delta);
       if ('reason' in result) {
         const blocker = result.blockerId ? ' [' + result.blockerId + ']' : '';
         this.commands.set(
