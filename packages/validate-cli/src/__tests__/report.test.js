@@ -1,3 +1,4 @@
+import {verifyIssueReport} from "../../../../contracts/validation-report-v2-links.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile, writeFile, mkdtemp } from "node:fs/promises";
@@ -89,4 +90,17 @@ test("failed or cancelled file publication preserves the previous report", async
     publishReport(report, { out, format: "json", signal: AbortSignal.abort() }),
   );
   assert.equal(await readFile(out, "utf8"), "previous");
+});
+
+test("V2 exports one row per issue and rejects broken entity counts and evidence links",async()=>{
+ const issues=await json("validation-report-v2.example.json");
+ const schema=new Ajv({strict:false}).compile(await json("validation-report-v2.schema.json"));
+ assert.ok(schema(issues),JSON.stringify(schema.errors));verifyIssueReport(issues);
+ const parsed=JSON.parse([...jsonChunks(issues)].join(""));
+ assert.deepEqual(parsed,issues);assert.ok(!("results" in parsed));
+ const rows=parse([...csvLines(issues)].join(""),{columns:true});
+ assert.equal(rows.length,1);assert.equal(rows[0].entityId,issues.failedEntities[0].identity.id);
+ assert.equal(exitStatus(issues),1);assert.equal(exitStatus({...issues,runStatus:"PARTIAL"}),3);
+ const invalid=structuredClone(issues);invalid.summary.issueCount++;assert.throws(()=>verifyIssueReport(invalid),/汇总/);
+ issues.failedEntities[0].issues[0].evidence[0].locationId="absent";assert.throws(()=>verifyIssueReport(issues),/关联/);
 });

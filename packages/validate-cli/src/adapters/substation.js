@@ -1,3 +1,4 @@
+import { substationHierarchy } from "./modelHierarchy.js";
 import { readFamily, recordFamily } from "./familyEvidence.js";
 import {
   collectEngineeringSources,
@@ -57,6 +58,7 @@ export async function substationEvidence(reader, project, options = {}) {
     semantic.memberships.map((m) => [m.sourceId, m.ownerId]),
   );
   addEntities(project, semantic);
+  project.modelHierarchy = substationHierarchy(originals);
   await addRecords(reader, b, project, graph, originals, owners);
   addReferences(b, graph, owners, ifcReferences);
   await bindIfcEvidence(reader, b, ifc.models, owners, options);
@@ -118,16 +120,30 @@ function addEntities(project, semantic) {
         origin: "standard-class:" + entityTypeId,
         conditions: { dcEquipment: electricalSystem.get(entityTypeId) },
       });
-    project.entities.push({
+    const candidate = {
       ...device,
       level: "instance",
       discipline: "substation",
       sourceIds: ent.sourceIds,
       devices: entityTypeId?.startsWith("equipment:") ? [device] : [],
-    });
-    if (!entityTypeId) project.unidentifiedSourceIds.push(...ent.sourceIds);
+      displayTypeName: ent.standardClass?.label,
+    };
+    if (entityTypeId) project.entities.push(candidate);
+    else {
+      project.unidentifiedEntities.push({
+        ...candidate,
+        identityReason: "实体没有唯一确认的标准分类",
+        identityCandidates: ent.standardClass ? [ent.standardClass] : [],
+      });
+      project.unidentifiedSourceIds.push(...ent.sourceIds);
+    }
   }
-  const known = new Map(project.entities.map((entity) => [entity.id, entity]));
+  const known = new Map(
+    [...project.entities, ...project.unidentifiedEntities].map((entity) => [
+      entity.id,
+      entity,
+    ]),
+  );
   const bySource = new Map(
     semantic.memberships.map((member) => [member.sourceId, member]),
   );

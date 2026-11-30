@@ -13,7 +13,65 @@ function csvCell(v) {
   const s = v == null ? "" : String(v);
   return /[",\r\n]/.test(s) ? '"' + s.replaceAll('"', '""') + '"' : s;
 }
+const issueColumns = [
+  "entityKey",
+  "entityId",
+  "displayName",
+  "displayTypeName",
+  "discipline",
+  "level",
+  "verdict",
+  "issueId",
+  "failureKind",
+  "dimension",
+  "item",
+  "ruleId",
+  "message",
+  "expected",
+  "actual",
+  "sourceRef",
+  "evidence",
+  "sourceIds",
+  "locations",
+  "references",
+];
+function* issueCsv(r) {
+  yield issueColumns.join(",") + "\r\n";
+  const locations = new Map(r.locations.map((l) => [l.locationId, l])),
+    refs = new Map(r.references.map((x) => [x.referenceId, x]));
+  for (const e of r.failedEntities)
+    for (const issue of e.issues) {
+      const row = {
+        ...e,
+        ...e.identity,
+        ...issue,
+        entityId: e.identity.id,
+        locations: [
+          ...new Set([
+            ...e.identity.locationIds,
+            ...issue.evidence.map((x) => x.locationId),
+          ]),
+        ].map((id) => locations.get(id)),
+        references: issue.referenceIds.map((id) => refs.get(id)),
+      };
+      yield (
+        issueColumns
+          .map((k) =>
+            csvCell(
+              typeof row[k] === "object"
+                ? JSON.stringify(row[k])
+                : (row[k] ?? ""),
+            ),
+          )
+          .join(",") + "\r\n"
+      );
+    }
+}
 export function* csvLines(r) {
+  if (r.schemaVersion === 2) {
+    yield* issueCsv(r);
+    return;
+  }
   yield columns.join(",") + "\r\n";
   const locations = new Map(r.locations.map((x) => [x.locationId, x]));
   const refs = new Map(r.references.map((x) => [x.referenceId, x]));
@@ -73,7 +131,9 @@ export function* csvLines(r) {
 export function* jsonChunks(r) {
   yield "{";
   let first = true;
-  for (const [key, value] of Object.entries(packEntityTargets(r))) {
+  for (const [key, value] of Object.entries(
+    r.schemaVersion === 2 ? r : packEntityTargets(r),
+  )) {
     yield (first ? "" : ",") + JSON.stringify(key) + ":";
     first = false;
     if (!Array.isArray(value)) {

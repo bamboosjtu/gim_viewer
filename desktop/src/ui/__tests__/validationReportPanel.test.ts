@@ -1,3 +1,4 @@
+import issues from '../../../../contracts/validation-report-v2.example.json';
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest';
 import fixture from '../../../../contracts/validation-report-v1.example.json';
@@ -5,6 +6,7 @@ import { mountValidationPanel } from '../validationReportPanel.js';
 import { decodeValidationReport } from '../../infrastructure/workers/validationReportReader.js';
 it('filters all four dimensions, shows independent diagnostics and preserves two IFC candidates', () => {
   const report = decodeValidationReport(new TextEncoder().encode(JSON.stringify(fixture)));
+  if(report.schemaVersion!==1) throw Error('Expected legacy report');
   const locate = vi.fn(),
     panel = mountValidationPanel({
       choose: vi.fn(),
@@ -48,4 +50,25 @@ it('filters all four dimensions, shows independent diagnostics and preserves two
   } finally {
     panel.dispose();
   }
+});
+
+it('keeps the viewport interactive and hides technical IDs until expanded in an issue report',()=>{
+ const sourceReport={...issues,modelHierarchy:[{id:'root',label:'主变系统',parentIds:[]},{id:'bank',label:'1号单元',parentIds:['root']}],
+  failedEntities:issues.failedEntities.map(e=>({...e,identity:{...e.identity,modelGroupIds:['bank']}}))};
+ const report=decodeValidationReport(new TextEncoder().encode(JSON.stringify(sourceReport)));
+ const locate=vi.fn(),panel=mountValidationPanel({choose:vi.fn(),close:vi.fn(),run:vi.fn(),cancel:vi.fn(),locate});
+ try{
+  panel.show(report,'issues.json',{projectId:1,generation:1,sha256:report.input.sha256,magic:report.input.magic});
+  const workbench=document.querySelector('#validation-report-panel')!;
+  expect(workbench.getAttribute('aria-modal')).toBe('false');
+  expect(workbench.querySelector('.issue-entity-choice strong')?.textContent).toBe('1号主变压器');
+  expect([...workbench.querySelectorAll('.validation-tree-branch > summary')].map(x=>x.textContent)).toEqual(['主变系统','1号单元']);
+  expect(workbench.querySelector('header .validation-config [aria-label="设计阶段"]')).toBeTruthy();
+  expect(workbench.querySelector('.issue-model-location')?.textContent).toBe('主变系统 / 1号单元');
+  expect(workbench.querySelector('.issue-row small')?.textContent).toBe('属性粒度');
+  expect(workbench.querySelector('article details[open]')).toBeNull();
+  [...workbench.querySelectorAll('button')].find(b=>b.textContent==='定位模型')?.click();
+  expect(locate).toHaveBeenCalledOnce();
+  panel.dock();expect(workbench.getAttribute('data-docked')).toBe('true');
+ }finally{panel.dispose();}
 });

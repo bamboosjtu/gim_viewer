@@ -78,14 +78,15 @@ for (const unavailable of [false, true]) {
       unavailable ? { assetDirectory: resolve("missing-ifc-engine") } : {},
     ),
     r = makeReport(p, { scope: "substation-basic" });
+  assert.equal(r.schemaVersion, 2);
+  assert.ok(r.summary.checkedRuleCount > 0);
   assert.ok(
-    r.results.some(
-      (row) => row.status === "PASS" && row.actual.raw.includes("示例主变"),
-    ),
-  );
-  assert.ok(
-    r.results.some(
-      (row) => row.dimension === "geometry" && row.status === "NEEDS_REVIEW",
+    r.failedEntities.some((entity) =>
+      entity.issues.some(
+        (issue) =>
+          issue.dimension === "geometry" &&
+          issue.failureKind !== "RULE_VIOLATION",
+      ),
     ),
   );
   if (unavailable)
@@ -104,7 +105,7 @@ for (const unavailable of [false, true]) {
       sha: p.input.sha256,
       provider: p.ifcProvider,
       runStatus: r.runStatus,
-      summary: r.summary.byStatus,
+      summary: r.summary,
     }),
   );
 }

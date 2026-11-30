@@ -93,7 +93,13 @@ export async function addPhysicalTemplates(builder, reader, source, signal) {
     ))
       pending.add(child);
     const declaration = declaredField(doc, "DEVICETYPE");
-    if (declaration.status === "ambiguous") {
+    if (
+      declaration.status === "ambiguous" ||
+      (declaration.status === "resolved" &&
+        !supported.has(declaration.value.trim().toUpperCase()) &&
+        !known.has(path))
+    ) {
+      collectUnidentifiedTemplate(builder, path);
       unknown.add(path);
       continue;
     }
@@ -127,4 +133,18 @@ export async function addPhysicalTemplates(builder, reader, source, signal) {
       addFamily(builder, id, fam, source.cache, "模板技术属性");
   }
   builder.project.unidentifiedSourceIds = [...unknown];
+}
+
+function collectUnidentifiedTemplate(builder, path) {
+  builder.project.unidentifiedEntities.push({
+    id: key("template", path),
+    name: null,
+    level: "template",
+    discipline: "line",
+    entityTypeId: null,
+    sourceIds: [path],
+    devices: [],
+    identityReason: "物理模板的设备类型存在冲突或未识别",
+  });
+  builder.locate(path, path, { kind: "file" });
 }

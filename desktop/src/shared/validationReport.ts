@@ -92,20 +92,108 @@ export interface LocalValidationReport {
   locations: ReportLocation[];
   references: ReportReference[];
 }
+export type FailureKind =
+  | 'IDENTITY_UNRESOLVED'
+  | 'RULE_VIOLATION'
+  | 'EVIDENCE_UNAVAILABLE'
+  | 'SOURCE_AMBIGUOUS'
+  | 'APPLICABILITY_UNRESOLVED'
+  | 'RULE_COVERAGE_GAP';
+export interface ValidationHierarchyNode {
+  id: string;
+  label: string;
+  parentIds: string[];
+}
+export interface EntityIssue {
+  subject?: {
+    id: string;
+    name: string | null;
+    level: string;
+    entityTypeId?: string | null;
+    sourceIds: string[];
+  };
+  issueId: string;
+  failureKind: FailureKind;
+  item: string;
+  dimension: string;
+  message: string;
+  ruleId: string | null;
+  sourceRef: ValidationResult['sourceRef'] | null;
+  actual: unknown;
+  expected: unknown;
+  evidence: ValidationResult['evidence'];
+  scopeIds: string[];
+  referenceIds: string[];
+  diagnosticIds: string[];
+  relatedInstances?: ValidationResult['target']['devices'];
+  requirements?: { row: number; item: string }[];
+}
+export interface FailedEntity {
+  entityKey: string;
+  verdict: 'FAIL';
+  identity: {
+    id: string;
+    displayName: string;
+    displayTypeName: string;
+    entityTypeId: string | null;
+    discipline: string;
+    level: string;
+    sourceIds: string[];
+    locationIds: string[];
+    modelGroupIds?: string[];
+    candidates?: unknown[];
+  };
+  relationships: {
+    parentEntityKey: string | null;
+    parentName: string | null;
+    relatedInstances: ValidationResult['target']['devices'];
+  };
+  failureKinds: FailureKind[];
+  issues: EntityIssue[];
+}
+export interface IssueReport extends Pick<
+  LocalValidationReport,
+  | 'runId'
+  | 'input'
+  | 'ruleSet'
+  | 'addressContract'
+  | 'locations'
+  | 'references'
+  | 'diagnostics'
+  | 'context'
+> {
+  schemaVersion: 2;
+  reportProfile: 'local-issues';
+  runStatus: 'COMPLETE' | 'PARTIAL' | 'FAILED';
+  modelHierarchy?: ValidationHierarchyNode[];
+  failedEntities: FailedEntity[];
+  summary: {
+    candidateEntityCount: number;
+    identifiedEntityCount: number;
+    passedEntityCount: number;
+    failedEntityCount: number;
+    unidentifiedEntityCount: number;
+    issueCount: number;
+    checkedRuleCount: number;
+    failedRuleCount: number;
+  };
+}
+export type ReadableReport = LocalValidationReport | IssueReport;
+
 export interface ReportSource {
   generation: number;
   projectId: number | null;
   sha256: string | null;
   magic: string;
 }
-export function matchReport(report: LocalValidationReport, source: ReportSource | null) {
+export function matchReport(report: ReadableReport, source: ReportSource | null) {
   if (!source) return '未打开工程';
   if (!source.sha256 || !source.magic) return '身份待确认';
   return report.input.sha256 === source.sha256 && report.input.magic === source.magic
     ? '已匹配'
     : '与当前工程不匹配';
 }
-export function canLocateReport(report: LocalValidationReport, source: ReportSource | null) {
+export function canLocateReport(report: ReadableReport, source: ReportSource | null) {
   return (
     report.addressContract.version === 'gim-address-v1' && matchReport(report, source) === '已匹配'
   );

@@ -1,18 +1,66 @@
+import { usedHierarchy } from "./adapters/modelHierarchy.js";
 import { evaluateProject, evaluatorVersion } from "@gim/validate-core";
 import { protocolVersion, readerVersion } from "./readers/process.js";
 
-function scopeCounts(scopes) {
-  const rows = new Map();
-  for (const { carrier, readStatus, parseStatus } of scopes) {
-    const key = JSON.stringify([carrier, readStatus, parseStatus]);
-    const row = rows.get(key) ?? { carrier, readStatus, parseStatus, count: 0 };
-    row.count++;
-    rows.set(key, row);
+// Walk only report links. Shared evidence remains indexed once even for many failed entities.
+function issueEvidence(project, evaluation) {
+  const locations = new Set(),
+    references = new Set(),
+    scopes = new Set(),
+    diagnostics = new Set();
+  const tables = new Map([
+    [references, new Map(project.references.map((r) => [r.referenceId, r]))],
+    [scopes, new Map(project.scopeCoverage.map((r) => [r.scopeId, r]))],
+    [
+      diagnostics,
+      new Map(evaluation.diagnostics.map((r) => [r.diagnosticId, r])),
+    ],
+  ]);
+  const queue = [];
+  function add(set, ids) {
+    for (const id of ids ?? [])
+      if (!set.has(id)) {
+        set.add(id);
+        if (tables.has(set)) queue.push([set, id]);
+      }
   }
-  return [...rows.values()];
+  const link = (row) => {
+    add(locations, row.locationIds);
+    add(references, row.referenceIds);
+    add(scopes, row.scopeIds);
+    add(diagnostics, row.diagnosticIds);
+  };
+  add(
+    diagnostics,
+    evaluation.diagnostics.map((d) => d.diagnosticId),
+  );
+  for (const e of evaluation.failedEntities) {
+    add(locations, e.identity.locationIds);
+    for (const issue of e.issues) {
+      link(issue);
+      add(
+        locations,
+        issue.evidence.map((x) => x.locationId),
+      );
+    }
+  }
+  for (let i = 0; i < queue.length; i++) {
+    const [set, id] = queue[i],
+      row = tables.get(set).get(id);
+    if (!row) throw Error("缺少问题证据关联 " + id);
+    link(row);
+    if (set === references)
+      add(locations, [row.fromLocationId, ...row.toLocationIds]);
+  }
+  return {
+    locations: project.locations.filter((r) => locations.has(r.locationId)),
+    references: project.references.filter((r) => references.has(r.referenceId)),
+    diagnostics: evaluation.diagnostics,
+    scopeCoverage: project.scopeCoverage.filter((r) => scopes.has(r.scopeId)),
+  };
 }
 export function makeReport(project, options) {
-  const q = evaluateProject(project, options);
+  const q = evaluateProject(project, { ...options, entityVerdicts: true });
   const deliveryProfile = q.profile
     ? {
         id: q.profile.id,
@@ -20,20 +68,10 @@ export function makeReport(project, options) {
         fingerprint: q.profileFingerprint,
       }
     : null;
-  // The report keeps every finding, diagnostic, scope and reference, and their complete location closure.
-  const usedLocations = new Set();
-  for (const result of q.results)
-    for (const e of result.evidence) usedLocations.add(e.locationId);
-  for (const d of q.diagnostics)
-    for (const id of d.locationIds) usedLocations.add(id);
-  for (const r of project.references) {
-    usedLocations.add(r.fromLocationId);
-    for (const id of r.toLocationIds) usedLocations.add(id);
-  }
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     addressContract: { version: "gim-address-v1", sdkVersion: GIM_SDK_VERSION },
-    reportProfile: "local-full",
+    reportProfile: "local-issues",
     runId: project.runId,
     input: project.input,
     ruleSet: { edition: "v1", version: "v1", fingerprint: q.ruleFingerprint },
@@ -42,6 +80,7 @@ export function makeReport(project, options) {
     protocolVersion,
     catalogFingerprint: q.catalogFingerprint,
     context: {
+      discipline: project.context.discipline ?? q.profile?.discipline,
       defaults: project.context.defaults ?? project.context,
       deliveryProfile,
       filters: q.filters,
@@ -49,18 +88,17 @@ export function makeReport(project, options) {
     ...(project.ifcProvider ? { ifcProvider: project.ifcProvider } : {}),
     runStatus: q.runStatus,
     summary: q.summary,
-    coverage: {
-      ...q.coverage,
-      scopeCounts: scopeCounts(project.scopeCoverage),
-    },
-    locations: project.locations.filter((l) => usedLocations.has(l.locationId)),
-    references: project.references,
-    scopeCoverage: project.scopeCoverage,
-    diagnostics: q.diagnostics,
-    results: q.results,
+    ...issueEvidence(project, q),
+    failedEntities: q.failedEntities,
+    modelHierarchy: usedHierarchy(project, q.failedEntities),
   };
 }
 export function exitStatus(report) {
+  if (report.schemaVersion === 2) {
+    if (report.runStatus === "FAILED") return 2;
+    if (report.runStatus === "PARTIAL") return 3;
+    return report.summary.failedEntityCount ? 1 : 0;
+  }
   if (report.summary.byStatus.FAIL) return 1;
   if (report.runStatus === "PARTIAL" || report.summary.qualityStatus !== "PASS")
     return 3;

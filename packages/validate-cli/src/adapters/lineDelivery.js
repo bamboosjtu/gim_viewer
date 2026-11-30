@@ -401,6 +401,10 @@ export async function addDeliveryObjects(builder, reader, source, model) {
         await attachInstance(builder, reader, source, o, cbm, field, target);
     }
   }
+  builder.project.unidentifiedEntities =
+    builder.project.unidentifiedEntities.filter(
+      (e) => !e.sourceIds.some((p) => known.has(p)),
+    );
   builder.project.unidentifiedSourceIds =
     builder.project.unidentifiedSourceIds.filter((p) => !known.has(p));
 }

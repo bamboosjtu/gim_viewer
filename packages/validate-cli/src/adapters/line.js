@@ -1,3 +1,4 @@
+import { lineHierarchy } from "./modelHierarchy.js";
 import { towerSections } from "./modEvidence.js";
 import { addDeliveryObjects } from "./lineDelivery.js";
 import { addWireAttributes } from "./lineWireAttributes.js";
@@ -175,7 +176,7 @@ export async function lineEvidence(reader, project, options = {}) {
     }
   }
   const graph = readProjectSources(files);
-  const model = identifyLineSources(graph);
+  const model = identifyLineProject(graph, project);
   const texts = new Map(files.map((file) => [file.path, file.text]));
   const source = {
     nodes: graph.nodes,
@@ -188,8 +189,7 @@ export async function lineEvidence(reader, project, options = {}) {
     if (!node) continue;
     const entityTypeId = object.kind === "tower" ? "line:TOWER" : null;
     if (!entityTypeId) {
-      if (!["project", "line", "strain", "span"].includes(object.kind))
-        project.unidentifiedSourceIds.push(object.sourcePath);
+      unidentifiedCrossing(object, project, b);
       continue;
     }
     const { id, name, sourcePath } = object;
@@ -270,4 +270,29 @@ export async function lineEvidence(reader, project, options = {}) {
   )
     await addPhysicalTemplates(b, reader, source, options.signal);
   return project;
+}
+
+function unidentifiedCrossing(object, project, b) {
+  if (object.kind === "cross") {
+    project.unidentifiedSourceIds.push(object.sourcePath);
+    project.unidentifiedEntities.push({
+      id: object.id,
+      name: object.name,
+      entityTypeId: null,
+      discipline: "line",
+      level: "instance",
+      sourceIds: [object.sourcePath],
+      devices: [],
+      identityReason: "交叉跨越类型未确认",
+    });
+    b.locate(object.sourcePath, object.sourcePath, {
+      kind: "line",
+      objectId: object.id,
+    });
+  }
+}
+
+function identifyLineProject(graph, project) {
+  project.modelHierarchy = lineHierarchy(graph);
+  return identifyLineSources(graph);
 }

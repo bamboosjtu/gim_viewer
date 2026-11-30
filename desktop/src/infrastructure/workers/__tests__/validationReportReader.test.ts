@@ -14,7 +14,7 @@ it('reads the same local-full fixture as the CLI and qualifies geometry navigati
 });
 it('rejects unsupported schema, broken links and corrupted summary', () => {
   const bad = structuredClone(fixture);
-  bad.schemaVersion = 2;
+  bad.schemaVersion = 3;
   expect(() => decodeValidationReport(bytes(bad))).toThrow(/版本/);
   bad.schemaVersion = 1;
   bad.references[0].toLocationIds.push('missing');

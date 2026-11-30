@@ -1,19 +1,28 @@
+import issueSchema from '../../../../contracts/validation-report-v2.schema.json';
+import { verifyIssueReport } from '../../../../contracts/validation-report-v2-links.mjs';
 import { Validator, type Schema } from '@cfworker/json-schema';
 import schema from '../../../../contracts/validation-report-v1.schema.json';
 import {
   reportIndexes,
   unpackEntityTargets,
 } from '../../../../contracts/validation-report-links.mjs';
-import { reportMaxBytes, type LocalValidationReport } from '../../shared/validationReport.js';
+import {
+  reportMaxBytes,
+  type ReadableReport,
+  type LocalValidationReport,
+  type IssueReport,
+} from '../../shared/validationReport.js';
 
 export const reportLimits = {
   bytes: reportMaxBytes,
   depth: 64,
-  arrays: 262144,
+  // Entity reports have many small evidence lists, still bounded by total items and file bytes.
+  arrays: 524288,
   arrayItems: 100000,
   totalItems: 524288,
 };
 export type ReportLimits = typeof reportLimits;
+const issuesValidator = new Validator(issueSchema as unknown as Schema, '7', true);
 const validator = new Validator(schema as unknown as Schema, '7', true);
 
 function checkBudget(text: string, limits: ReportLimits) {
@@ -55,10 +64,7 @@ function checkBudget(text: string, limits: ReportLimits) {
     frames.push({ array: c === 91, next: true, count: 0 });
   }
 }
-export function decodeValidationReport(
-  bytes: Uint8Array,
-  limits = reportLimits,
-): LocalValidationReport {
+export function decodeValidationReport(bytes: Uint8Array, limits = reportLimits): ReadableReport {
   if (bytes.byteLength > limits.bytes) throw Error('报告文件超过导入限额');
   const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   checkBudget(text, limits);
@@ -67,14 +73,15 @@ export function decodeValidationReport(
     !value ||
     typeof value !== 'object' ||
     !('schemaVersion' in value) ||
-    value.schemaVersion !== 1
+    (value.schemaVersion !== 1 && value.schemaVersion !== 2)
   )
-    throw Error('报告版本不兼容，当前支持 Schema v1');
-  const validation = validator.validate(value);
+    throw Error('报告版本不兼容，支持 Schema v1 和 v2');
+  const validation = (value.schemaVersion === 2 ? issuesValidator : validator).validate(value);
   if (!validation.valid)
     throw Error(
       '报告结构无效 ' + validation.errors[0]?.instanceLocation + ' ' + validation.errors[0]?.error,
     );
+  if (value.schemaVersion === 2) return verifyIssueReport(value) as IssueReport;
   const report = unpackEntityTargets(value) as LocalValidationReport;
   reportIndexes(report);
   return report;

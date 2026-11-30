@@ -5,7 +5,7 @@ import { readValidationReport } from '../../infrastructure/workers/readValidatio
 import {
   canLocateReport,
   reportMaxBytes,
-  type LocalValidationReport,
+  type ReadableReport,
   type ReportSource,
   type ReportLocation,
   type ValidationResult,
@@ -14,7 +14,7 @@ import {
 import { mountValidationPanel } from '../../ui/validationReportPanel.js';
 import { navigateReportLocation } from './validationReportNavigation.js';
 
-let active: { run(): void } | undefined;
+let active: { run(): void; expand(): void } | undefined;
 function source(state: AppState): ReportSource | null {
   const magic = state.projectSession.currentSourceMagic;
   if (magic === null) return null;
@@ -73,12 +73,13 @@ async function executeValidation(
 
 export function openValidationPanel(state: AppState, runNow = false) {
   if (active) {
+    active.expand();
     if (runNow) active.run();
     return;
   }
   let job: AbortController | undefined;
   let candidate: ReportFile | null = null,
-    report: LocalValidationReport | undefined,
+    report: ReadableReport | undefined,
     selected = false,
     closed = false;
   let revision = 0,
@@ -108,16 +109,7 @@ export function openValidationPanel(state: AppState, runNow = false) {
   const start = () => {
     void run(panel.options()).catch(fail);
   };
-  active = { run: start };
-  function refreshProject() {
-    const p = source(state);
-    const discipline = validationDiscipline(state, p);
-    panel.project(
-      state.projectName,
-      isTauri() && !!p?.sha256 && p.projectId !== null && !!discipline,
-      discipline ?? '工程专业未确定',
-    );
-  }
+  active = { run: start, expand: panel.expand };
   async function run(options: ValidationOptions) {
     const p = source(state);
     if (job || !p?.sha256 || p.projectId === null || !isTauri()) return;
@@ -226,7 +218,7 @@ export function openValidationPanel(state: AppState, runNow = false) {
     job?.abort();
     next();
     nav++;
-    refreshProject();
+    refreshValidationProject(state, panel);
     panel.source(source(state));
     const previous = candidate;
     candidate = null;
@@ -244,7 +236,7 @@ export function openValidationPanel(state: AppState, runNow = false) {
       !closed && token === nav && report === current && canLocateReport(current, source(state));
     const ok = await navigateReportLocation(state, target, loc, guard);
     if (guard()) {
-      if (ok) dispose();
+      if (ok) panel.dock();
       else panel.message('当前位置尚无唯一的工程表示，仍可查看来源');
     }
   }
@@ -268,7 +260,7 @@ export function openValidationPanel(state: AppState, runNow = false) {
     }
   }
   const stopIdentity = state.projectSession.observeIdentity(changed);
-  refreshProject();
+  refreshValidationProject(state, panel);
   window.addEventListener('pagehide', dispose, { once: true });
   if (runNow) start();
   void (async () => {
@@ -297,4 +289,13 @@ async function discardReport(
   file: ReportFile | null,
 ) {
   if (file) await host.releaseReport(file.ticket);
+}
+
+function refreshValidationProject(state: AppState, panel: ReturnType<typeof mountValidationPanel>) {
+  const p = source(state);
+  const discipline = validationDiscipline(state, p);
+  panel.project(
+    state.projectName,
+    isTauri() && !!p?.sha256 && p.projectId !== null && !!discipline,
+  );
 }

@@ -1,0 +1,316 @@
+{
+  "runId": "example-run-01",
+  "input": {
+    "path": "tmp/station.gim",
+    "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "magic": "GIMPKGS"
+  },
+  "addressContract": {
+    "version": "gim-address-v1",
+    "sdkVersion": "0.1.0"
+  },
+  "context": {
+    "defaults": {
+      "discipline": "substation",
+      "stage": "construction",
+      "modelType": "product"
+    },
+    "deliveryProfile": {
+      "id": "substation-basic",
+      "edition": "v1",
+      "fingerprint": "4444444444444444444444444444444444444444444444444444444444444444"
+    },
+    "filters": {
+      "entityTypes": [
+        "equipment:oilimmersedtransformer"
+      ],
+      "dimensions": [
+        "attribute",
+        "geometry"
+      ]
+    }
+  },
+  "ruleSet": {
+    "edition": "v1",
+    "version": "v1",
+    "fingerprint": "2222222222222222222222222222222222222222222222222222222222222222"
+  },
+  "locations": [
+    {
+      "locationId": "cbm-ref",
+      "sourceId": "src-cbm",
+      "carrier": "CBM",
+      "path": "CBM/device-07.cbm",
+      "address": {
+        "kind": "record",
+        "field": "IFCFILE",
+        "line": 8
+      }
+    },
+    {
+      "locationId": "cbm-guid",
+      "sourceId": "src-cbm",
+      "carrier": "CBM",
+      "path": "CBM/device-07.cbm",
+      "address": {
+        "kind": "record",
+        "field": "IFCGUID",
+        "line": 9
+      }
+    },
+    {
+      "locationId": "fam-name",
+      "sourceId": "src-fam",
+      "carrier": "FAM",
+      "path": "FAM/device-07.fam",
+      "address": {
+        "kind": "record",
+        "section": "工程属性",
+        "field": "工程中名称",
+        "line": 12
+      }
+    },
+    {
+      "locationId": "ifc-1",
+      "carrier": "IFC",
+      "sourceId": "ifc:[\"ifc_75af9df2ed0cefd6\",42]",
+      "path": "Model/A/model.ifc",
+      "address": {
+        "kind": "ifc",
+        "modelId": "ifc_75af9df2ed0cefd6",
+        "expressId": 42,
+        "globalId": "0AAAAAAAAAAAAAAAAAAAAA"
+      }
+    },
+    {
+      "locationId": "ifc-2",
+      "carrier": "IFC",
+      "sourceId": "ifc:[\"ifc_3b6d126470fc10bb\",42]",
+      "path": "Model/B/model.ifc",
+      "address": {
+        "kind": "ifc",
+        "modelId": "ifc_3b6d126470fc10bb",
+        "expressId": 42,
+        "globalId": "0AAAAAAAAAAAAAAAAAAAAA"
+      }
+    }
+  ],
+  "references": [
+    {
+      "referenceId": "ref-ifc",
+      "fromLocationId": "cbm-ref",
+      "field": "IFCFILE",
+      "rawValue": "model.ifc",
+      "status": "ambiguous",
+      "toLocationIds": [
+        "ifc-1",
+        "ifc-2"
+      ]
+    }
+  ],
+  "scopeCoverage": [
+    {
+      "scopeId": "s-cbm",
+      "sourceId": "src-cbm",
+      "sourcePath": "CBM/device-07.cbm",
+      "carrier": "CBM",
+      "selector": {
+        "section": "IFC引用"
+      },
+      "readStatus": "complete",
+      "parseStatus": "ok",
+      "referencesComplete": true,
+      "referenceIds": [
+        "ref-ifc"
+      ],
+      "diagnosticIds": [
+        "diag-ifc"
+      ]
+    },
+    {
+      "scopeId": "s-fam",
+      "sourceId": "src-fam",
+      "sourcePath": "FAM/device-07.fam",
+      "carrier": "FAM",
+      "selector": {
+        "section": "工程属性"
+      },
+      "readStatus": "complete",
+      "parseStatus": "ok",
+      "referencesComplete": true,
+      "referenceIds": [],
+      "diagnosticIds": []
+    },
+    {
+      "scopeId": "s-identity-1",
+      "sourceId": "ifc:[\"ifc_75af9df2ed0cefd6\",42]",
+      "sourcePath": "Model/A/model.ifc",
+      "carrier": "IFC",
+      "selector": {
+        "capability": "ifc-identity",
+        "schema": "IFC4",
+        "modelId": "ifc_75af9df2ed0cefd6",
+        "expressId": 42
+      },
+      "readStatus": "complete",
+      "parseStatus": "ok",
+      "referencesComplete": true,
+      "referenceIds": [],
+      "diagnosticIds": []
+    },
+    {
+      "scopeId": "s-identity-2",
+      "sourceId": "ifc:[\"ifc_3b6d126470fc10bb\",42]",
+      "sourcePath": "Model/B/model.ifc",
+      "carrier": "IFC",
+      "selector": {
+        "capability": "ifc-identity",
+        "schema": "IFC4",
+        "modelId": "ifc_3b6d126470fc10bb",
+        "expressId": 42
+      },
+      "readStatus": "complete",
+      "parseStatus": "ok",
+      "referencesComplete": true,
+      "referenceIds": [],
+      "diagnosticIds": []
+    },
+    {
+      "scopeId": "s-ifc-1",
+      "sourceId": "ifc:[\"ifc_75af9df2ed0cefd6\",42]",
+      "sourcePath": "Model/A/model.ifc",
+      "carrier": "IFC",
+      "selector": {
+        "capability": "ifc-geometry",
+        "schema": "IFC4",
+        "modelId": "ifc_75af9df2ed0cefd6",
+        "expressId": 42
+      },
+      "readStatus": "not-read",
+      "parseStatus": "not-run",
+      "referencesComplete": false,
+      "referenceIds": [],
+      "diagnosticIds": [
+        "diag-ifc"
+      ]
+    },
+    {
+      "scopeId": "s-ifc-2",
+      "sourceId": "ifc:[\"ifc_3b6d126470fc10bb\",42]",
+      "sourcePath": "Model/B/model.ifc",
+      "carrier": "IFC",
+      "selector": {
+        "capability": "ifc-geometry",
+        "schema": "IFC4",
+        "modelId": "ifc_3b6d126470fc10bb",
+        "expressId": 42
+      },
+      "readStatus": "not-read",
+      "parseStatus": "not-run",
+      "referencesComplete": false,
+      "referenceIds": [],
+      "diagnosticIds": [
+        "diag-ifc"
+      ]
+    }
+  ],
+  "diagnostics": [
+    {
+      "diagnosticId": "diag-ifc",
+      "code": "ambiguous-ifc-reference",
+      "severity": "warning",
+      "message": "两个候选模型中均有对应对象，未能唯一绑定，本项几何未求值。",
+      "scopeIds": [
+        "s-cbm",
+        "s-ifc-1",
+        "s-ifc-2"
+      ],
+      "locationIds": [
+        "cbm-ref"
+      ],
+      "referenceIds": [
+        "ref-ifc"
+      ]
+    },
+    {
+      "diagnosticId": "diag-project",
+      "code": "scope-default-used",
+      "severity": "info",
+      "message": "交付范围使用指定配置的默认项。",
+      "scopeIds": [],
+      "locationIds": [],
+      "referenceIds": []
+    }
+  ],
+  "catalogFingerprint": "3333333333333333333333333333333333333333333333333333333333333333",
+  "evaluatorVersion": "1.0.0",
+  "readerVersion": "1.0.0",
+  "protocolVersion": 1,
+  "schemaVersion": 2,
+  "reportProfile": "local-issues",
+  "runStatus": "COMPLETE",
+  "summary": {
+    "candidateEntityCount": 2,
+    "identifiedEntityCount": 2,
+    "passedEntityCount": 1,
+    "failedEntityCount": 1,
+    "unidentifiedEntityCount": 0,
+    "issueCount": 1,
+    "checkedRuleCount": 3,
+    "failedRuleCount": 1
+  },
+  "failedEntities": [
+    {
+      "entityKey": "example-entity-1",
+      "verdict": "FAIL",
+      "identity": {
+        "id": "device-07",
+        "displayName": "1号主变压器",
+        "displayTypeName": "油浸式变压器",
+        "entityTypeId": "equipment:oilimmersedtransformer",
+        "discipline": "substation",
+        "level": "instance",
+        "sourceIds": [
+          "src-cbm",
+          "src-fam"
+        ],
+        "locationIds": [
+          "cbm-ref"
+        ]
+      },
+      "relationships": {
+        "parentEntityKey": null,
+        "parentName": null,
+        "relatedInstances": []
+      },
+      "failureKinds": [
+        "RULE_VIOLATION"
+      ],
+      "issues": [
+        {
+          "issueId": "example-issue-1",
+          "failureKind": "RULE_VIOLATION",
+          "dimension": "attribute",
+          "ruleId": "substation.transformer.projectName.present",
+          "item": "设备型号",
+          "message": "必填属性未提供",
+          "sourceRef": {
+            "workbook": "GIM实体属性细度表.xlsx",
+            "sheet": "油浸式变压器",
+            "row": 59
+          },
+          "expected": "应填写设备型号",
+          "actual": null,
+          "evidence": [
+            {
+              "locationId": "cbm-ref"
+            }
+          ],
+          "referenceIds": [],
+          "scopeIds": [],
+          "diagnosticIds": []
+        }
+      ]
+    }
+  ]
+}

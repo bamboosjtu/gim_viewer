@@ -44,7 +44,7 @@ it('starts the CLI on request, loads the generated report and reruns with explic
   openValidationPanel(s, true);
   openValidationPanel(s, true);
   await vi.waitFor(() =>
-    expect(document.querySelector('.validation-match')?.textContent).toBe('已匹配'),
+    expect(document.querySelector('.validation-match')?.textContent).toBe('历史报告 · 已匹配'),
   );
   expect(host.startValidation).toHaveBeenCalledTimes(1);
   expect(host.startValidation).toHaveBeenCalledWith(
@@ -53,7 +53,7 @@ it('starts the CLI on request, loads the generated report and reruns with explic
     report.input.magic,
     'preliminary',
   );
-  expect(document.querySelector('dialog[open] .validation-results details')).toBeTruthy();
+  expect(document.querySelector('dialog[open] .validation-results p')).toBeTruthy();
   document.querySelector<HTMLSelectElement>('[aria-label="设计阶段"]')!.value = 'construction';
   expect(document.querySelector('[aria-label="模型类型"]')).toBeNull();
   document.querySelector<HTMLButtonElement>('.validation-primary')!.click();
@@ -81,7 +81,7 @@ it('opens a report without running and keeps its rows when a later CLI run fails
   host.selectReport.mockResolvedValue({ ticket: 1, path: 'old.json' });
   openValidationPanel(project());
   await vi.waitFor(() =>
-    expect(document.querySelector('.validation-results details')).toBeTruthy(),
+    expect(document.querySelector('.validation-results p')).toBeTruthy(),
   );
   expect(host.startValidation).not.toHaveBeenCalled();
   host.pollValidation.mockResolvedValue({ state: 'failed', message: '源文件已变化' });
@@ -89,7 +89,7 @@ it('opens a report without running and keeps its rows when a later CLI run fails
   await vi.waitFor(() =>
     expect(document.querySelector('.validation-notice')?.textContent).toContain('源文件已变化'),
   );
-  expect(document.querySelector('.validation-results details')).toBeTruthy();
+  expect(document.querySelector('.validation-results p')).toBeTruthy();
 });
 
 it('uses the overhead-line delivery scope for a line archive', async () => {
@@ -104,5 +104,7 @@ it('uses the overhead-line delivery scope for a line archive', async () => {
       'preliminary',
     ),
   );
-  expect(document.querySelector('.validation-config')?.textContent).toContain('架空线路');
+  const panel = document.querySelector('#validation-report-panel')!;
+  expect(panel.querySelector('header .validation-config [aria-label="设计阶段"]')).toBeTruthy();
+  expect(panel.querySelector('.validation-config')?.textContent).not.toMatch(/变电|架空线路/);
 });

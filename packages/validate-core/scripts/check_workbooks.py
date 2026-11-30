@@ -70,6 +70,39 @@ def verify(path, released):
     return names[1:-1]
 
 
+def coverage_inventory():
+    """Index published requirements by sheet for coverage gaps. This does not create executable rules."""
+    output = {}
+    for path in sorted(BOOKS.glob("*.xlsx")):
+        dimension = "attribute" if "属性" in path.name else "geometry"
+        with ZipFile(path) as archive:
+            strings = ["".join(t.text or "" for t in si.iter(NS+"t"))
+                       for si in ET.fromstring(archive.read("xl/sharedStrings.xml"))] if "xl/sharedStrings.xml" in archive.namelist() else []
+            rels = {r.get("Id"): r.get("Target") for r in ET.fromstring(archive.read("xl/_rels/workbook.xml.rels"))}
+            sheets = list(ET.fromstring(archive.read("xl/workbook.xml")).iter(NS+"sheet"))
+            for sheet in sheets[1:-1]:
+                name = sheet.get("name")
+                rows = dict(worksheet_rows(archive.read(posixpath.join("xl", rels[sheet.get(REL)]).lstrip("/")), strings))
+                parts = rows[2]["A"].split("·")
+                type_id = parts[-1].strip()
+                if ":" not in type_id:
+                    continue
+                entry = output.setdefault(type_id, {"name": rows[1]["A"], "sheets": {}})
+                gaps = []
+                for n, row in rows.items():
+                    if n < 4 or not row.get("A") or row.get("G"):
+                        continue
+                    if dimension == "attribute" and "必填" not in row.get("E", ""):
+                        continue
+                    if dimension == "geometry" and row.get("E", "").startswith(("宜", "可选", "选填")):
+                        continue
+                    scope = row.get("C", "")
+                    stages = [k for k, label in [("preliminary", "通用"), ("construction", "产品")]
+                              if label in scope and label+"=—" not in scope and label+"=×" not in scope and label+"=空" not in scope]
+                    gaps.append([n, row["A"], stages])
+                entry["sheets"].setdefault(dimension, []).append([name, gaps])
+    return output
+
 if __name__ == "__main__":
     # Keep workbook names readable when Windows CI redirects stdout to a log.
     sys.stdout.reconfigure(encoding="utf-8")
@@ -78,3 +111,8 @@ if __name__ == "__main__":
     geometry = verify(BOOKS / "GIM实体几何细度表.xlsx", released)
     if set(attributes) != set(geometry) or released:
         raise ValueError("实体页目录不一致，或发布规则缺少对应的工作簿行")
+    inventory = CATALOG / "entity-coverage.json"
+    if "--write-coverage" in sys.argv:
+        inventory.write_text(json.dumps(coverage_inventory(), ensure_ascii=False, separators=(",", ":"))+"\n",encoding="utf8")
+    elif json.loads(inventory.read_text(encoding="utf8")) != coverage_inventory():
+        raise ValueError("实体覆盖目录与工作簿不一致，请运行 --write-coverage")

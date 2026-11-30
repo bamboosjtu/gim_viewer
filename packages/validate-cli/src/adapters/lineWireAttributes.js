@@ -138,6 +138,17 @@ export async function addWireAttributes(builder, reader, source, model) {
     const entityTypeId =
       devPath !== null && (await wireType(reader, wire, devPath, byChild));
     if (!entityTypeId) {
+      builder.project.unidentifiedEntities.push({
+        id: wire.id,
+        name: wire.name,
+        level: "instance",
+        discipline: "line",
+        entityTypeId: null,
+        sourceIds: [path],
+        devices: [],
+        identityReason: "导线类型未确认",
+      });
+      builder.locate(path, path, { kind: "line", objectId: wire.id });
       builder.project.unidentifiedSourceIds.push(path);
       continue;
     }
@@ -160,6 +171,17 @@ export async function addWireAttributes(builder, reader, source, model) {
     const type =
       devPath && declaration(await rawDocument(reader, devPath), "DEVICETYPE");
     if (!accessoryTypes.has(type)) {
+      builder.project.unidentifiedEntities.push({
+        id,
+        name: child.name,
+        level: "instance",
+        discipline: "line",
+        entityTypeId: null,
+        sourceIds: [child.path],
+        devices: [],
+        identityReason: "挂件类型未确认",
+      });
+      builder.locate(child.path, child.path, { kind: "file" });
       builder.project.unidentifiedSourceIds.push(child.path);
       continue;
     }

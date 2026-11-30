@@ -1,8 +1,10 @@
+import { mountIssueWorkspace } from './validationIssueWorkspace.js';
 import { createValidationDialog, el, button } from './validationReportDialog.js';
 import {
   canLocateReport,
   matchReport,
   type LocalValidationReport,
+  type ReadableReport,
   type ReportSource,
   type ValidationResult,
   type ReportLocation,
@@ -30,7 +32,7 @@ function selector(label: string, options: Map<string, string>, onChange: () => v
 const statusNames = {
   PASS: '通过',
   FAIL: '不满足',
-  NEEDS_REVIEW: '待确认',
+  NEEDS_REVIEW: '旧版未分类',
   NOT_APPLICABLE: '不适用',
 };
 const pretty = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v));
@@ -107,10 +109,11 @@ export function mountValidationPanel(actions: ReportPanelActions) {
     filtered: ValidationResult[] = [];
   const match = () => (report ? matchReport(report, source) : '');
   const allowed = () => !!report && canLocateReport(report, source);
+  let issueWorkspace: ReturnType<typeof mountIssueWorkspace> | undefined;
   function showInfo() {
     if (!report) return;
     const state = match();
-    badge.textContent = state;
+    badge.textContent = '历史报告 · ' + state;
     badge.dataset.matched = String(state === '已匹配');
     const summary = report.summary;
     metrics.replaceChildren(
@@ -130,38 +133,11 @@ export function mountValidationPanel(actions: ReportPanelActions) {
         return card;
       }),
     );
-    const runLabel = report.runStatus === 'COMPLETE' ? '执行完整' : '部分完成';
-    const quality =
-      (
-        {
-          PASS: '通过',
-          HAS_FAILURES: '存在不满足项',
-          NEEDS_REVIEW: '待确认',
-          MIXED: '通过与待确认并存',
-        } as Record<string, string>
-      )[summary.qualityStatus] ?? summary.qualityStatus;
-    const meta = reportMetadata(report, path);
-    const versionHint =
-      report.addressContract.version === 'gim-address-v1' ? '' : ' · 定位地址版本不支持';
-    info.replaceChildren(el('summary', `${runLabel} · ${quality}　报告信息${versionHint}`), meta);
+    showHistoricalReportInfo(info, report, path);
   }
   function setupFilters() {
     if (!report) return;
-    const disciplines = new Map<string, string>(),
-      devices = new Map<string, string>();
-    for (const r of report.results) {
-      const d = r.effectiveContext.discipline.value;
-      disciplines.set(
-        d,
-        ({ substation: '变电', line: '架空线路' } as Record<string, string>)[d] ?? d,
-      );
-      for (const v of r.target.devices) {
-        devices.set('type/' + v.entityTypeId, v.entityTypeId);
-        devices.set('id/' + v.id, entityLabel(v));
-      }
-      devices.set('target/' + r.target.id, (r.target.name ?? r.entityTypeId) + ' · ' + r.target.id);
-      devices.set('type/' + r.entityTypeId, r.entityTypeId);
-    }
+    const { disciplines, devices } = historicalFilterOptions(report);
     const elements = [
       selector('专业', disciplines, filter),
       selector('实体', devices, filter),
@@ -202,9 +178,7 @@ export function mountValidationPanel(actions: ReportPanelActions) {
         ? report.diagnostics.filter((d) => related?.has(d.diagnosticId))
         : report.diagnostics
       : orderedEntityResults(
-          issuesOnly && !status
-            ? filtered.filter((r) => r.status === 'FAIL' || r.status === 'NEEDS_REVIEW')
-            : filtered,
+          issuesOnly && !status ? filtered.filter((r) => r.status === 'FAIL') : filtered,
         );
     start = 0;
     render();
@@ -391,7 +365,22 @@ export function mountValidationPanel(actions: ReportPanelActions) {
     options: dialog.options,
     project: dialog.project,
     busy: dialog.busy,
-    show(value: LocalValidationReport, file: string, current: ReportSource | null) {
+    dock: dialog.dock,
+    expand: dialog.expand,
+    show(value: ReadableReport, file: string, current: ReportSource | null) {
+      dialog.expand();
+      if (value.schemaVersion === 2) {
+        report = undefined;
+        source = current;
+        for (const node of [info, metrics, notice, filters, tabs, list, pager])
+          node.replaceChildren();
+        dialog.loaded();
+        issueWorkspace = mountIssueWorkspace(dialog, value, current, actions);
+        return;
+      }
+      issueWorkspace = undefined;
+      dialog.panel.dataset.version = '1';
+      list.className = 'validation-results';
       report = value;
       path = file;
       source = current;
@@ -408,6 +397,10 @@ export function mountValidationPanel(actions: ReportPanelActions) {
     },
     source(current: ReportSource | null) {
       source = current;
+      if (issueWorkspace) {
+        issueWorkspace.source(current);
+        return;
+      }
       showInfo();
       render();
     },
@@ -454,4 +447,44 @@ function reportMetadata(report: LocalValidationReport, path: string) {
   ];
   for (const [label, value] of fields) meta.append(el('dt', label), el('dd', value));
   return meta;
+}
+
+function showHistoricalReportInfo(info: HTMLElement, report: LocalValidationReport, path: string) {
+  const { summary } = report;
+  const runLabel = report.runStatus === 'COMPLETE' ? '执行完整' : '部分完成';
+  const quality =
+    (
+      {
+        PASS: '通过',
+        HAS_FAILURES: '存在不满足项',
+        NEEDS_REVIEW: '旧版未分类',
+        MIXED: '通过与待确认并存',
+      } as Record<string, string>
+    )[summary.qualityStatus] ?? summary.qualityStatus;
+  const meta = reportMetadata(report, path);
+  const versionHint =
+    report.addressContract.version === 'gim-address-v1' ? '' : ' · 定位地址版本不支持';
+  info.replaceChildren(
+    el('summary', `历史报告 · 建议重新校验 · ${runLabel} · ${quality}　报告信息${versionHint}`),
+    meta,
+  );
+}
+
+function historicalFilterOptions(report: LocalValidationReport) {
+  const disciplines = new Map<string, string>(),
+    devices = new Map<string, string>();
+  for (const r of report.results) {
+    const d = r.effectiveContext.discipline.value;
+    disciplines.set(
+      d,
+      ({ substation: '变电', line: '架空线路' } as Record<string, string>)[d] ?? d,
+    );
+    for (const v of r.target.devices) {
+      devices.set('type/' + v.entityTypeId, v.entityTypeId);
+      devices.set('id/' + v.id, entityLabel(v));
+    }
+    devices.set('target/' + r.target.id, (r.target.name ?? r.entityTypeId) + ' · ' + r.target.id);
+    devices.set('type/' + r.entityTypeId, r.entityTypeId);
+  }
+  return { disciplines, devices };
 }

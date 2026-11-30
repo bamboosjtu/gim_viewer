@@ -476,7 +476,9 @@ mod tests {
         let bytes = fs::read(&report).unwrap();
         let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(json["input"]["sha256"], sha);
-        assert_eq!(json["reportProfile"], "local-full");
+        assert_eq!(json["reportProfile"], "local-issues");
+        assert_eq!(json["schemaVersion"], 2);
+        assert!(json["results"].is_null());
         let timeout = monitor(
             launch(&dir, &source, &report, &sha, "substation-basic", &opts).unwrap(),
             &run,

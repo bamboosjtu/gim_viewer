@@ -17,6 +17,7 @@ export function snapshot(input, context) {
     scopeCoverage: [],
     diagnostics: [],
     unidentifiedSourceIds: [],
+    unidentifiedEntities: [],
   };
 }
 // Report-local links are opaque. Original source IDs, paths and addresses stay in their rows.

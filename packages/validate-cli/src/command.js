@@ -64,19 +64,7 @@ try {
       JSON.stringify({
         runId: report.runId,
         runStatus: report.runStatus,
-        qualityStatus: report.summary.qualityStatus,
-        byStatus: report.summary.byStatus,
-        checkedTargets: report.coverage.checkedTargetIds.length,
-        unidentifiedSources: report.coverage.unidentifiedSourceIds.length,
-        unsupportedTypeDimensions:
-          report.coverage.unsupportedTypeDimensions.length,
-        incompleteScopes: report.coverage.incompleteScopeIds.length,
-        deferredAttributeRequirements:
-          report.coverage.deferredAttributeRequirements?.reduce(
-            (sum, row) => sum + row.count,
-            0,
-          ) ?? 0,
-        ...(report.results.length ? {} : { message: "当前选择范围无可检查项" }),
+        ...report.summary,
         diagnostics: report.diagnostics.length,
       }),
     );

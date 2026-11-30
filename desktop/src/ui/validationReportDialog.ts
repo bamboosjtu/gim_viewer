@@ -32,8 +32,6 @@ function runControls(config: HTMLElement, actions: DialogActions) {
     config.append(wrap);
     return select;
   }
-  const discipline = el('span');
-  config.append(discipline);
   const stage = setting('设计阶段', [
     ['preliminary', '初步设计'],
     ['construction', '施工图设计'],
@@ -46,10 +44,10 @@ function runControls(config: HTMLElement, actions: DialogActions) {
   run.className = 'validation-primary';
   cancel.hidden = true;
   config.append(run, cancel);
-  return { discipline, stage, run, cancel, options };
+  return { stage, run, cancel, options };
 }
 
-/** The modal owns one focus lifetime and reflects the associated project and run state. */
+/** The report window owns one focus lifetime and reflects the associated project and run state. */
 export function createValidationDialog(actions: DialogActions) {
   const panel = el('dialog'),
     head = el('header'),
@@ -78,8 +76,9 @@ export function createValidationDialog(actions: DialogActions) {
   close.setAttribute('aria-label', '关闭校验报告');
   close.title = '关闭';
   badge.className = 'validation-match';
-  head.append(heading, badge, choose, close);
-  const { discipline, stage, run, cancel, options } = runControls(config, actions);
+  const { toggleSize, dock } = createDockControl(panel);
+  const { stage, run, cancel, options } = runControls(config, actions);
+  head.append(heading, badge, config, choose, toggleSize, close);
   notice.className = 'validation-notice';
   notice.setAttribute('role', 'status');
   metrics.className = 'validation-metrics';
@@ -87,14 +86,9 @@ export function createValidationDialog(actions: DialogActions) {
   filters.className = 'validation-filters';
   list.className = 'validation-results';
   tabs.setAttribute('aria-label', '报告内容');
-  const empty = el('div');
-  empty.className = 'validation-empty';
-  empty.append(
-    el('strong', '尚无校验报告'),
-    el('p', '运行当前工程校验，或导入已有的本地 JSON 报告。'),
-  );
+  const empty = emptyReport();
   list.append(empty);
-  panel.append(head, config, notice, metrics, info, tabs, filters, list, pager);
+  panel.append(head, notice, metrics, info, tabs, filters, list, pager);
   document.body.append(panel);
   panel.addEventListener('keydown', (event) => event.stopPropagation());
   panel.addEventListener('cancel', (event) => {
@@ -102,8 +96,8 @@ export function createValidationDialog(actions: DialogActions) {
     actions.close();
   });
   title.tabIndex = -1;
-  if (typeof panel.showModal === 'function') panel.showModal();
-  else panel.setAttribute('open', '');
+  panel.setAttribute('open', '');
+  panel.setAttribute('aria-modal', 'false');
   title.focus({ preventScroll: true });
   let canRun = false,
     busy = false,
@@ -135,13 +129,14 @@ export function createValidationDialog(actions: DialogActions) {
     list,
     pager,
     options,
+    dock: () => dock(true),
+    expand: () => dock(false),
     loaded: () => {
       hasReport = true;
       updateRun();
     },
-    project: (name: string, enabled: boolean, disciplineName: string) => {
+    project: (name: string, enabled: boolean) => {
       canRun = enabled;
-      discipline.textContent = disciplineName;
       project.textContent = name || '未打开工程';
       updateRun();
     },
@@ -155,4 +150,24 @@ export function createValidationDialog(actions: DialogActions) {
       if (previousFocus?.isConnected) previousFocus.focus();
     },
   };
+}
+
+function createDockControl(panel: HTMLElement) {
+  const toggleSize = button('收起', () => dock(panel.dataset.docked !== 'true'));
+  function dock(on: boolean) {
+    panel.dataset.docked = String(on);
+    toggleSize.textContent = on ? '展开工作台' : '收起';
+    toggleSize.setAttribute('aria-expanded', String(!on));
+  }
+  return { toggleSize, dock };
+}
+
+function emptyReport() {
+  const empty = el('div');
+  empty.className = 'validation-empty';
+  empty.append(
+    el('strong', '尚无校验报告'),
+    el('p', '运行当前工程校验，或导入已有的本地 JSON 报告。'),
+  );
+  return empty;
 }

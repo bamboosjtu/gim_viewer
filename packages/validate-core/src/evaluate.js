@@ -1,3 +1,4 @@
+import { EntityAssessment } from "./entityAssessment.js";
 import { catalog, types, validateCatalog } from "./catalog.js";
 import { evaluateObservation } from "./checks.js";
 import { applicability } from "./applicability.js";
@@ -143,6 +144,15 @@ function assess(state, rule, target, context) {
     applicable === "APPLICABLE"
       ? observations(state.index, target, rule)
       : [{ state: "context", scopes: [], evidence: [], raw: null }];
+  if (state.entityAssessment)
+    return state.entityAssessment.assess(
+      rule,
+      target,
+      context,
+      applicable,
+      resolved,
+      raw.conditions,
+    );
   const contextKey = fingerprint(raw);
   for (const obs of resolved) {
     const status =
@@ -243,6 +253,17 @@ export function evaluateProject(project, options = {}) {
     environment,
     partial: project.scopeCoverage.some((s) => s.collectionRequired),
   };
+  if (options.entityVerdicts) {
+    state.entityAssessment = new EntityAssessment(
+      project,
+      profile,
+      { entityTypes: [...allowedTypes], dimensions: dims },
+      !!options.catalog,
+    );
+    state.entityAssessment.refs = state.index.refs;
+    for (const entity of project.unidentifiedEntities ?? [])
+      state.entityAssessment.admit(entity);
+  }
   const { missing, checked } = runRules(
     project,
     byTarget,
@@ -250,6 +271,50 @@ export function evaluateProject(project, options = {}) {
     dims,
     state,
   );
+  if (state.entityAssessment)
+    return entityEvaluation(state, {
+      catalogFingerprint,
+      ruleFingerprint,
+      profileFingerprint,
+      profile,
+      filters: { entityTypes: [...allowedTypes], dimensions: dims },
+    });
+  return legacyEvaluation(project, state, {
+    missing,
+    checked,
+    dims,
+    allowedTypes,
+    catalogFingerprint,
+    ruleFingerprint,
+    profileFingerprint,
+    profile,
+    customCatalog: !!options.catalog,
+  });
+}
+
+function entityEvaluation(state, metadata) {
+  const { unbound, ...result } = state.entityAssessment.finish();
+  return {
+    ...result,
+    ...metadata,
+    diagnostics: [...state.diagnostics.values(), ...unbound],
+  };
+}
+function legacyEvaluation(
+  project,
+  state,
+  {
+    missing,
+    checked,
+    dims,
+    allowedTypes,
+    catalogFingerprint,
+    ruleFingerprint,
+    profileFingerprint,
+    profile,
+    customCatalog,
+  },
+) {
   const results = [...state.rows.values()].sort((a, b) =>
     a.resultId < b.resultId ? -1 : a.resultId > b.resultId ? 1 : 0,
   );
@@ -265,7 +330,7 @@ export function evaluateProject(project, options = {}) {
         : unique(project.unidentifiedSourceIds),
       unsupportedTypeDimensions: [...missing.values()],
       incompleteScopeIds: unique(state.incomplete),
-      ...(dims.includes("attribute") && !options.catalog
+      ...(dims.includes("attribute") && !customCatalog
         ? {
             deferredAttributeRequirements: deferredAttributes(
               project.entities
@@ -293,6 +358,8 @@ function runRules(project, byTarget, allowedTypes, dims, state) {
     missing = new Map(),
     checked = new Set();
   for (const entity of project.entities) {
+    if (state.entityAssessment && !state.entityAssessment.admit(entity))
+      continue;
     if (
       !entity.entityTypeId ||
       (allowedTypes.size && !allowedTypes.has(entity.entityTypeId))
@@ -308,6 +375,17 @@ function runRules(project, byTarget, allowedTypes, dims, state) {
           r.dimension === dim &&
           (!r.parentTypeId ||
             entity.devices.some((d) => d.entityTypeId === r.parentTypeId)),
+      );
+      state.entityAssessment?.coverage(
+        entity,
+        dim,
+        candidates.length > 0,
+        selected.length > 0 ||
+          !candidates.length ||
+          (!candidates.some((r) => r.dimension === dim) &&
+            (entity.discipline === "substation"
+              ? entity.level === "instance"
+              : entity.level === "template")),
       );
       if (!selected.length) {
         missing.set(grouping(entity.entityTypeId, entity.level, dim), {
