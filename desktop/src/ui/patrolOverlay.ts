@@ -122,7 +122,7 @@ export function mountPatrolOverlay(
     home.textContent = port.gateHome ? '返回大门' : '返回巡视入口';
     resume.hidden = !acceptsNavigationAction(mode, 'resume');
     home.hidden = !acceptsNavigationAction(mode, 'return');
-    cancel.hidden = !['returning', 'operatingDoor', 'pickingDevice'].includes(mode);
+    cancel.hidden = !['returning', 'pickingDevice'].includes(mode);
     exit.hidden = isWalking || !acceptsNavigationAction(mode, 'exit');
     enter.disabled = mode === 'exiting';
     measure.hidden = !acceptsNavigationAction(mode, 'measure') || port.measuring;

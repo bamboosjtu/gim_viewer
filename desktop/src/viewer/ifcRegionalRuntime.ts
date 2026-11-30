@@ -879,12 +879,11 @@ export class IfcRegionalRuntime {
     return group;
   }
   /** An articulated source leaf owns an exact, unbatched representation while open. */
-  async movePatrolLeaf(
+  async movePatrolDoor(
     id: number,
-    motion: THREE.Matrix4,
+    leaves: ReadonlyArray<{ motion: THREE.Matrix4; parts?: readonly number[] }>,
     frame: THREE.Matrix4,
     signal: AbortSignal,
-    parts?: readonly number[],
   ): Promise<() => void> {
     const object = this.index.objects.find((o) => o.expressId === id);
     if (!object || !this.permits(id) || !this.root.visible) throw Error('门扇表示不可用');
@@ -903,27 +902,30 @@ export class IfcRegionalRuntime {
         !this.root.visible
       )
         throw Error('门扇表示已变更');
-      const nodes = parts
-        ? group.children.filter((node) =>
-            parts.includes(
-              Number(
-                (node.userData.geometrySourceAddress as GeometrySourceAddress | undefined)
-                  ?.partIndex,
+      // Resolve both leaves before changing either mesh. A paired gate owns one L2 group.
+      const poses = leaves.flatMap(({ motion, parts }) => {
+        const nodes = parts
+          ? group.children.filter((node) =>
+              parts.includes(
+                Number(
+                  (node.userData.geometrySourceAddress as GeometrySourceAddress | undefined)
+                    ?.partIndex,
+                ),
               ),
-            ),
-          )
-        : [group];
-      if (!nodes.length || (parts && nodes.length !== parts.length))
-        throw Error('门扇部件表示不完整');
-      const originals = nodes.map((node) => node.matrix.clone());
-      const delta = frame.clone().multiply(motion).multiply(frame.clone().invert());
-      if (parts) delta.premultiply(group.matrix.clone().invert()).multiply(group.matrix);
-      for (const node of nodes) node.matrix.premultiply(delta);
+            )
+          : [group];
+        if (!nodes.length || (parts && nodes.length !== parts.length))
+          throw Error('门扇部件表示不完整');
+        const delta = frame.clone().multiply(motion).multiply(frame.clone().invert());
+        if (parts) delta.premultiply(group.matrix.clone().invert()).multiply(group.matrix);
+        return nodes.map((node) => ({ node, original: node.matrix.clone(), delta }));
+      });
+      for (const { node, delta } of poses) node.matrix.premultiply(delta);
       group.updateMatrixWorld(true);
       requestObjectRender(group);
       return () => {
         if (!this.fineOwners.get(id)?.has(owner)) return;
-        nodes.forEach((node, i) => node.matrix.copy(originals[i]));
+        for (const { node, original } of poses) node.matrix.copy(original);
         group.updateMatrixWorld(true);
         requestObjectRender(group);
         release();

@@ -6,7 +6,6 @@ export type NavigationMode =
   | 'paused'
   | 'inspecting'
   | 'returning'
-  | 'operatingDoor'
   | 'pickingDevice'
   | 'restoringSelection'
   | 'exiting'
@@ -30,7 +29,6 @@ const allowed: Record<NavigationMode, readonly NavigationAction[]> = {
   paused: ['resume', 'measure', 'return', 'exit'],
   inspecting: ['pause', 'resume', 'measure', 'return', 'exit'],
   returning: ['pause', 'exit'],
-  operatingDoor: ['pause', 'exit'],
   pickingDevice: ['pause', 'exit'],
   restoringSelection: ['exit'],
   exiting: [],

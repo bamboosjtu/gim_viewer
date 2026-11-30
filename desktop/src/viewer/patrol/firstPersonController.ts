@@ -196,6 +196,9 @@ export class FirstPersonController {
       cam.updateMatrixWorld();
     });
   }
+  retryMovement() {
+    if (this.keys.size) this.wake();
+  }
   private wake() {
     if (!this.frame && this.commands.mode === 'walking') {
       if (!this.stamp) this.stamp = performance.now();

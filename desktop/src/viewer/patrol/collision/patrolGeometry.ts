@@ -184,32 +184,15 @@ function segmentTriangle(a: Vector3, b: Vector3, t: Triangle): number {
   );
 }
 
-export function triangleDistanceSquared(a: Triangle, b: Triangle): number {
-  let best = Infinity;
-  for (const [p, q] of [
-    [a, b],
-    [b, a],
-  ])
-    for (const [u, v] of [
-      [p.a, p.b],
-      [p.b, p.c],
-      [p.c, p.a],
-    ])
-      best = Math.min(best, segmentTriangle(u, v, q));
-  return best;
-}
 /** At a step, the capsule travels vertically at the lower endpoint and horizontally at the upper level. */
-export function bodyHits(t: Triangle, from: Vector3, to: Vector3, padding = 0): boolean {
+export function bodyHits(t: Triangle, from: Vector3, to: Vector3): boolean {
   const r = profile.radius,
     lower = Math.min(from.z, to.z),
     upper = Math.max(from.z, to.z);
   const lo = upper + r + epsilon;
   const hi = upper + profile.height - r;
-  const limit = (r + padding - epsilon) ** 2;
-  if (
-    Math.max(t.a.z, t.b.z, t.c.z) <= lower + epsilon - padding ||
-    Math.min(t.a.z, t.b.z, t.c.z) >= hi + r + padding
-  )
+  const limit = (r - epsilon) ** 2;
+  if (Math.max(t.a.z, t.b.z, t.c.z) <= lower + epsilon || Math.min(t.a.z, t.b.z, t.c.z) >= hi + r)
     return false;
   if (upper > lower) {
     const foot = from.z < to.z ? from : to;
@@ -220,10 +203,7 @@ export function bodyHits(t: Triangle, from: Vector3, to: Vector3, padding = 0): 
     b = new Vector3(to.x, to.y, lo);
   const c = b.clone().setZ(hi),
     d = a.clone().setZ(hi);
-  if (
-    Math.max(t.a.z, t.b.z, t.c.z) <= lo - r - padding ||
-    Math.min(t.a.z, t.b.z, t.c.z) >= hi + r + padding
-  )
+  if (Math.max(t.a.z, t.b.z, t.c.z) <= lo - r || Math.min(t.a.z, t.b.z, t.c.z) >= hi + r)
     return false;
   if (segmentTriangle(a, d, t) < limit) return true;
   if (a.distanceToSquared(b) < epsilon ** 2) return false;

@@ -1,4 +1,4 @@
-import { Box3, Matrix4, Vector3 } from 'three';
+import { Matrix4, Vector3 } from 'three';
 import type { IfcAPI } from 'web-ifc';
 import type { Vec3 } from '../../shared/viewerCommands.js';
 
@@ -157,12 +157,4 @@ export function doorTransform(d: DoorMotionDescriptor, angle: number) {
     .makeTranslation(x, y, z)
     .multiply(new Matrix4().makeRotationAxis(new Vector3(...d.hingeAxis), angle))
     .multiply(new Matrix4().makeTranslation(-x, -y, -z));
-}
-export function doorRange(d: DoorMotionDescriptor, closed: Box3) {
-  const h = d.hingePosition,
-    r = d.radius + 0.15;
-  return new Box3(
-    new Vector3(h[0] - r, h[1] - r, closed.min.z),
-    new Vector3(h[0] + r, h[1] + r, closed.max.z),
-  );
 }

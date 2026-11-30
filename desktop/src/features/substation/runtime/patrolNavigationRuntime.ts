@@ -1,4 +1,3 @@
-import { doorSweepObstruction } from '../../../viewer/patrol/collision/doorSweep.js';
 import { compilePatrolAssets } from './patrolSceneCompiler.js';
 import { usableAsset, usableManifest, type PatrolSceneManifest } from './patrolSceneCache.js';
 import { Box3, Matrix4, Vector3 } from 'three';
@@ -20,8 +19,9 @@ import {
 import { appendPatrolProduct } from './patrolIfcSources.js';
 import { PatrolAssetBuilder } from '../../../infrastructure/workers/patrolAssetBuilder.js';
 import { solvePatrolStep } from '../../../viewer/patrol/collision/patrolStep.js';
-import { doorRange, doorTransform } from '../../../viewer/patrol/doorMotion.js';
+import { doorTransform } from '../../../viewer/patrol/doorMotion.js';
 import {
+  bodyHits,
   supportHeight,
   visitTriangles,
   type PatrolAsset,
@@ -77,7 +77,7 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
     if (Math.hypot(d.x, d.y) > 1e-6) return Math.atan2(d.x, d.y);
   }
   private readonly doors = new Map<string, PreparedSource>();
-  private readonly opened = new Map<string, () => void>();
+  private readonly opened = new Map<string, { matrix: Matrix4; close: () => void }>();
   private readonly trustedDoors = new Set<string>();
   private prepared = false;
   // If storage is unavailable, keep successful template buffers for the next entrance.
@@ -89,7 +89,7 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
   private readonly large: PreparedSource[] = [];
   private readonly placements = new Map<string, PlacedAsset>();
   private readonly builder = new PatrolAssetBuilder();
-  lastDoorCheck?: { id: string; obstacle?: string; person: boolean };
+  lastDoorCheck?: { id: string; open: boolean; leafCount: number };
   readonly metrics = {
     estimatedSectionOccurrences: 0,
     assetHits: 0,
@@ -310,7 +310,6 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
       this.sourcesById.set(row.id, source);
       const asset = assets.get(row.assetKey);
       if (asset && source.door && source.doorAddress) {
-        bounds.union(doorRange(source.door, bounds));
         this.doors.set(row.id, source);
         if (source.doorAddress.parts?.length) this.trustedDoors.add(row.id);
         else this.checkDoorShape(source, asset);
@@ -411,7 +410,7 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
   private inBounds(box: Box3, missing?: Set<string>) {
     const rows = new Map<string, PlacedAsset>();
     const include = (row: PreparedSource) => {
-      if (!row.bounds.intersectsBox(box)) return;
+      if (!row.bounds.intersectsBox(box) || this.opened.has(row.id)) return;
       const asset = this.placements.get(row.id);
       if (asset) rows.set(row.id, asset);
       else missing?.add(row.id);
@@ -477,7 +476,7 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
       const box = new Box3(
         new Vector3().fromArray(placed.asset.nodes[0].bounds),
         new Vector3().fromArray(placed.asset.nodes[0].bounds, 3),
-      ).applyMatrix4(placed.matrix);
+      ).applyMatrix4(this.opened.get(key)?.matrix ?? placed.matrix);
       const d = box.distanceToPoint(hit);
       if (d < distance) {
         distance = d;
@@ -495,88 +494,51 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
     const runtime = entry && this.state.ifc.regionalRuntimes.get(entry.modelId);
     const frame = this.state.projectSourceToViewerMatrix;
     if (!runtime || !frame) return '门扇显示暂不可用';
-    const closing = this.opened.has(id);
-    const box = row.bounds;
-    for (const sourceId of this.unavailable)
-      if (this.sourcesById.get(sourceId)?.bounds.intersectsBox(box)) return '门扇附近缺少碰撞面';
-    const objects = this.inBounds(box);
-    const leaf = objects.get(id);
-    if (!leaf) return '门扇碰撞数据不完整';
-    let angle = descriptor.openAngle;
-    this.lastDoorCheck = { id, person: false };
-    const first = await doorSweepObstruction(
-      descriptor,
-      row.matrix,
-      box,
-      leaf,
-      objects,
-      feet,
-      signal,
-    );
-    if (first) {
-      const second =
-        !closing && descriptor.evidence.includes('preview-swing')
-          ? await doorSweepObstruction(
-              { ...descriptor, openAngle: -angle },
-              row.matrix,
-              box,
-              leaf,
-              objects,
-              feet,
-              signal,
-            )
-          : first;
-      if (second) {
-        this.lastDoorCheck = {
-          id,
-          person: first.kind === 'person' || second.kind === 'person',
-          obstacle:
-            second.kind === 'obstacle'
-              ? second.id
-              : first.kind === 'obstacle'
-                ? first.id
-                : undefined,
-        };
-        return this.lastDoorCheck.person
-          ? '请退到门扇扫掠范围外，再按 E 操作'
-          : '门扇开启范围内有障碍';
-      }
-      angle = -angle;
-    }
     this.check(signal);
-    if (closing) {
-      this.opened.get(id)!();
-      this.opened.delete(id);
+    const leaves = descriptor.evidence.includes('paired-swing-gate')
+      ? [...this.doors.values()].filter(
+          (other) =>
+            other.doorAddress?.path === address.path &&
+            other.doorAddress.expressId === address.expressId &&
+            other.door?.evidence.includes('paired-swing-gate'),
+        )
+      : [row];
+    if (descriptor.evidence.includes('paired-swing-gate') && leaves.length !== 2)
+      return '双扇门的部件表示不完整';
+    const opened = this.opened.get(id);
+    if (opened) {
+      const box = sweepBounds(feet, feet);
+      if (
+        leaves.some((leaf) =>
+          visitTriangles(this.placements.get(leaf.id)!, box, (t) => bodyHits(t, feet, feet)),
+        )
+      )
+        return '请离开门洞后关门';
+      opened.close();
+      for (const leaf of leaves) this.opened.delete(leaf.id);
     } else {
-      const undo = await runtime.movePatrolLeaf(
-        address.expressId,
-        doorTransform(descriptor, angle),
-        frame,
-        signal,
-        address.parts,
-      );
-      if (signal.aborted) {
-        undo();
-        signal.throwIfAborted();
+      const poses = leaves.map((leaf) => ({
+        motion: doorTransform(leaf.door!, leaf.door!.openAngle),
+        parts: leaf.doorAddress!.parts,
+      }));
+      const close = await runtime.movePatrolDoor(address.expressId, poses, frame, signal);
+      try {
+        this.check(signal);
+        if (frame !== this.state.projectSourceToViewerMatrix) throw Error('巡视坐标框架已变更');
+      } catch (error) {
+        close();
+        throw error;
       }
-      descriptor.openAngle = angle;
-      this.opened.set(id, undo);
+      leaves.forEach((leaf, i) => {
+        this.opened.set(leaf.id, { matrix: poses[i].motion.multiply(leaf.matrix), close });
+      });
     }
-    const matrix = closing ? row.matrix : doorTransform(descriptor, angle).multiply(row.matrix);
-    leaf.matrix = matrix;
-    leaf.inverse = matrix.clone().invert();
-    return closing ? '门已关闭' : '门已开启';
+    this.lastDoorCheck = { id, open: !opened, leafCount: leaves.length };
+    return opened ? '门已关闭' : '门已开启';
   }
   leave() {
-    for (const [id, undo] of this.opened) {
-      undo();
-      const row = this.sourcesById.get(id);
-      const placed = this.placements.get(id);
-      if (row && placed) {
-        placed.matrix = row.matrix;
-        placed.inverse = row.matrix.clone().invert();
-      }
-    }
+    const closers = new Set([...this.opened.values()].map((leaf) => leaf.close));
+    for (const close of closers) close();
     this.opened.clear();
     if (this.metrics.persisted || this.memoryRepair) this.clearScene();
   }

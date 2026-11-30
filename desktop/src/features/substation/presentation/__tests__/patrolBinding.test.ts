@@ -11,6 +11,8 @@ const f = vi.hoisted(() => ({
   restore: vi.fn(),
   clear: vi.fn(),
   toggle: vi.fn(),
+  stop: vi.fn(),
+  retry: vi.fn(),
   inspect: vi.fn(),
   visible: vi.fn(),
   prepare: vi.fn(),
@@ -65,7 +67,8 @@ vi.mock('../../../../viewer/patrol/firstPersonController.js', () => ({
     feet = pose().feet;
     position = pose;
     relocate = f.relocate;
-    stop = vi.fn();
+    stop = f.stop;
+    retryMovement = f.retry;
     dispose = f.dispose;
     takeCamera = vi.fn();
     walk = () => this.port.set('walking');
@@ -242,16 +245,30 @@ describe('patrol command ownership', () => {
       cleanup();
     }
   });
-  it('freezes the person through the door pick and sweep, and rejects a late completion after cancel', async () => {
+  it.each(['success', 'miss', 'failure'])('keeps walking after a door interaction (%s)', async outcome => {
+    const { navigation: port, cleanup } = await walking();
+    try {
+      if (outcome === 'miss') f.pick.mockResolvedValue({});
+      else if (outcome === 'failure') f.toggle.mockRejectedValue(Error('门扇显示暂不可用'));
+      else f.toggle.mockResolvedValue('门已开启');
+      port.execute!('door');
+      const expected = outcome === 'miss' ? '准星未命中' : outcome === 'failure' ? '门扇显示暂不可用' : '门已开启';
+      await vi.waitFor(() => expect(port.message).toContain(expected));
+      expect(port.mode).toBe('walking');
+      expect(f.stop).not.toHaveBeenCalled();
+      expect(f.retry).toHaveBeenCalledTimes(outcome === 'success' ? 1 : 0);
+    } finally {
+      cleanup();
+    }
+  });
+  it('coalesces door input while walking and discards a late result after an explicit pause', async () => {
     const door = deferred();
     f.toggle.mockReturnValue(door.promise);
     const { navigation: port, cleanup } = await walking();
     try {
       port.execute!('door');
-      expect(port.mode).toBe('operatingDoor');
-      for (const action of ['resume', 'measure', 'return', 'inspect', 'door'] as const)
-        port.execute!(action);
-      expect(port.mode).toBe('operatingDoor');
+      port.execute!('door');
+      expect(port.mode).toBe('walking');
       await vi.waitFor(() => expect(f.toggle).toHaveBeenCalledOnce());
       const signal = f.toggle.mock.calls[0][2] as AbortSignal;
       port.escape();

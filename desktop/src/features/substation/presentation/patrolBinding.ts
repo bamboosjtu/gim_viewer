@@ -91,6 +91,7 @@ function patrolActions(session: PatrolSession, entry: PatrolEntry) {
 
 async function handleFrameChange(session: PatrolSession, entry: PatrolEntry) {
   const { port } = session;
+  session.pendingDoor?.abort();
   if (session.walker) {
     port.set('paused', '坐标框架或几何批次已变更，请退出后重新选择入口');
     session.walker.stop();

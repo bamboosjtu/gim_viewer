@@ -47,12 +47,14 @@ function fixture(
   sources: PatrolSource[],
   unknown: string[] = [],
   occurrences = [{ id: 'dev', name: '' }],
+  ifc?: {path: string; movePatrolDoor: ReturnType<typeof vi.fn>},
 ) {
   const session = { sourceSha256: id, geometryToken: 1 } as ProjectLoadSession;
   const state = {
     geometryLoadToken: 1,
-    ifc: { regionalRuntimes: new Map() },
-    currentIfcEntries: [],
+    ifc: { regionalRuntimes: new Map(ifc ? [[1, {movePatrolDoor: ifc.movePatrolDoor, patrolSource: async () => ({products: [], unknown: []})}]] : []) },
+    currentIfcEntries: ifc ? [{modelId: 1, path: ifc.path}] : [],
+    projectSourceToViewerMatrix: identity,
     sourceGeometry: { catalog: { occurrences } },
     deviceLodRuntime: { patrolDirectory: async () => ({ sources, unknown }) },
     isCurrentSession: () => true,
@@ -474,4 +476,44 @@ it('retains two leaf addresses when mapped parts reuse the same source geometry 
  const part={parts:[0],bounds:[0,0,0,1,.05,2],motion};
  appendPatrolProduct(rows,{patrolSource:vi.fn()} as any,'dir/leaf/site.ifc','dir/leaf/site.ifc#5',{expressId:5,globalId:'g',type:'IFCGATE',label:'平开大门',bounds:[0,0,0,2,.05,2],allPartsMovable:true,leaves:[part,{...part,parts:[1]}]} as any,new Box3(p(0,0),p(2,1,2)),identity);
  expect(rows.map(r=>r.id)).toEqual(['dir/leaf/site.ifc#5/leaf/0','dir/leaf/site.ifc#5/leaf/1']);expect(rows.map(r=>r.door?.sourceId)).toEqual(rows.map(r=>r.id));
+});
+
+it('opens both mapped leaves near the gate, keeps the frame solid and closes only into an empty doorway', async () => {
+  const path = 'site.ifc';
+  function panel(id: string, lo: number, hi: number) {
+    return source(id, new Box3(p(lo, 3), p(hi, 3, 2)), false, async () => [{
+      matrix: identity.toArray(), indices: Uint32Array.from([0, 1, 2, 0, 2, 3]),
+      positions: Float32Array.from([lo, 3, 0, hi, 3, 0, hi, 3, 2, lo, 3, 2]),
+    }]);
+  }
+  const leaves = [0, 1].map(i => {
+    const leaf = panel(path + '#42/leaf/' + i, i + 1, i + 2);
+    leaf.door = {sourceId: leaf.id, leafRepresentationId: '7', hingePosition:[i ? 3 : 1, 3, 0],
+      hingeAxis:[0, 0, 1], closedTip:[2, 3, 0], radius:1, closedAngle:0, openAngle:Math.PI/2,
+      evidence:['paired-swing-gate', 'preview-swing']};
+    leaf.doorAddress = {path, expressId:42, parts:[i]};
+    return leaf;
+  });
+  const close = vi.fn(), movePatrolDoor = vi.fn(async () => close);
+  const rt = fixture('passable-pair', [slab(), ...leaves, panel('post', 3, 3.5)], [], undefined, {path, movePatrolDoor});
+  const signal = new AbortController().signal;
+  const cross = (x: number) => rt.step(p(x, 2.8), p(x, 3.2));
+  try {
+    await rt.prepareScene(signal);
+    expect(cross(1.5)).toMatchObject({blockerId:leaves[0].id});
+    expect(cross(2.5)).toMatchObject({blockerId:leaves[1].id});
+    expect(await rt.toggleDoor(leaves[0].id, p(1.5, 2.72), signal)).toBe('门已开启');
+    expect(movePatrolDoor).toHaveBeenCalledWith(42,[{motion:expect.any(Matrix4),parts:[0]},{motion:expect.any(Matrix4),parts:[1]}],identity,signal);
+    expect(cross(1.5)).toHaveProperty('feet');
+    expect(cross(2.5)).toHaveProperty('feet');
+    expect(cross(3.25)).toMatchObject({blockerId:'post'});
+    expect(await rt.toggleDoor(leaves[1].id,p(1.5,3),signal)).toBe('请离开门洞后关门');
+    expect(close).not.toHaveBeenCalled();
+    expect(await rt.toggleDoor(leaves[1].id,p(2,4),signal)).toBe('门已关闭');
+    expect(cross(1.5)).toMatchObject({blockerId:leaves[0].id});
+    expect(cross(2.5)).toMatchObject({blockerId:leaves[1].id});
+    await rt.toggleDoor(leaves[1].id,p(2,4),signal);
+    rt.leave();
+    expect(close).toHaveBeenCalledTimes(2);
+  } finally { rt.dispose(); }
 });

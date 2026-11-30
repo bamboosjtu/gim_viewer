@@ -5,7 +5,7 @@ import type {
 
 export type PatrolOperationMode = Extract<
   NavigationMode,
-  'operatingDoor' | 'returning' | 'pickingDevice' | 'restoringSelection'
+  'returning' | 'pickingDevice' | 'restoringSelection'
 >;
 
 /** One frozen position and one result publisher for each asynchronous patrol operation. */

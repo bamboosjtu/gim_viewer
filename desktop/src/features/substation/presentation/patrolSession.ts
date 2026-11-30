@@ -23,6 +23,7 @@ export class PatrolSession {
   frame: AppState['projectCoordinateFrame'];
   batch: number;
   run?: AbortController;
+  pendingDoor?: AbortController;
   walker?: FirstPersonController;
   entry?: PatrolPose;
   home?: PatrolPose;

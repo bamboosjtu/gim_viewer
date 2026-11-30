@@ -54,9 +54,11 @@ export async function operateWalker(
   owner: AbortController,
   action: NavigationAction,
 ) {
-  const { walker, port, door, patrol, operations, nav, home, snapshot } = session;
+  const { walker, port, door, patrol, operations, home, snapshot } = session;
   const tools = session.state.viewerCommands;
   if (!walker) return;
+  if (action === 'door') return interactWithDoor(session, owner, walker);
+  session.pendingDoor?.abort();
   const operate = (
     mode: PatrolOperationMode,
     message: string,
@@ -94,14 +96,6 @@ export async function operateWalker(
         await snapshot?.restoreSelection();
         return resume;
       });
-  } else if (action === 'door') {
-    const feet = walker.feet.clone();
-    await operate('operatingDoor', '正在检查门扇扫掠空间', async (signal) => {
-      const id = await door.pick();
-      signal.throwIfAborted();
-      const message = id ? await nav.toggleDoor(id, feet, signal) : '准星未命中可操作的门';
-      return () => port.set('paused', message);
-    });
   } else if (action === 'inspect') {
     await operate('pickingDevice', '正在检查准星设备', async () => {
       if (snapshot) snapshot.inspectionChanged = true;
@@ -118,6 +112,35 @@ export async function operateWalker(
     await operate('returning', '正在确认入口支撑与净空', (signal) =>
       returnToEntry(session, walker, home, signal),
     );
+  }
+}
+
+async function interactWithDoor(
+  session: PatrolSession,
+  owner: AbortController,
+  walker: FirstPersonController,
+) {
+  if (session.pendingDoor) return;
+  const operation = new AbortController();
+  session.pendingDoor = operation;
+  const signal = AbortSignal.any([operation.signal, owner.signal]);
+  const current = () => !signal.aborted && session.frameValid() && session.port.mode === 'walking';
+  try {
+    const id = await session.door.pick();
+    if (!current()) return;
+    const message = id
+      ? await session.nav.toggleDoor(id, walker.feet, signal)
+      : '准星未命中可操作的门';
+    if (!current()) return;
+    session.port.set('walking', message);
+    if (id) {
+      walker.retryMovement();
+      session.door.refresh();
+    }
+  } catch (error) {
+    if (current()) session.port.set('walking', String(error));
+  } finally {
+    if (session.pendingDoor === operation) session.pendingDoor = undefined;
   }
 }
 

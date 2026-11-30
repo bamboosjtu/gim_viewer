@@ -205,7 +205,7 @@ it.each(['selection','door'])('shares a pending L2 when %s acquires first and re
   const patrol=vi.spyOn(f.runtime,'patrolSource').mockImplementation(async()=>pending);
   f.fine.load.mockReturnValue(pending);
   try {
-    const move=()=>f.runtime.movePatrolLeaf(7,delta,frame,new AbortController().signal);
+    const move=()=>f.runtime.movePatrolDoor(7,[{motion:delta}],frame,new AbortController().signal);
     const select=()=>f.runtime.refine(object);
     const doorFirst = first === 'door' ? move() : undefined;
     const selection = select();
