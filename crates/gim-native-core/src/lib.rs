@@ -662,7 +662,6 @@ where
 
 /// 从磁盘上的 .gim 逐条解压。只读取最多 1 MiB 头部来定位归档，归档 reader
 /// 直接 seek 到压缩数据；不会将整个输入文件读入内存，也不会累计所有条目。
-#[allow(dead_code)]
 pub fn extract_from_path_with_quota<F>(
     path: &Path,
     quota: &ExtractionQuota,
@@ -676,7 +675,7 @@ where
 }
 
 /// 与 `extract_from_path_with_quota` 相同，但返回 Rust 内部阶段计时。
-/// 生产 Tauri 路径使用该变体；旧调用方继续使用上面的兼容函数。
+/// 桌面 Tauri 路径使用该变体；Android 导入与归档读取使用无计时的兼容函数。
 pub fn extract_from_path_with_quota_profile<F>(
     path: &Path,
     quota: &ExtractionQuota,

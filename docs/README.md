@@ -121,8 +121,8 @@
 | 命令与工作区约定 | [开发指南](development.md) |
 | 验证证据规则 | [验证](validation.md) |
 | 实体目录维护源与运行时配置 | [实体目录](engineering/catalogs/README.md)的 JSON 配置；实体索引表留作参考 |
-| 术语定义 | [维护交接](maintaining.md) | 提交身份、发布证据、签名与恢复职责 |
-| [术语表](glossary.md) |
+| 术语定义 | [术语表](glossary.md) |
+| 维护责任与交接 | [维护交接](maintaining.md) |
 
 ## 写作与维护
 

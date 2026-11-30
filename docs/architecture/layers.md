@@ -58,6 +58,29 @@
 | `desktop/bridge/` | 生成契约出口、SQLite 索引/设置、文件选择与专用缓存封装 | `@tauri-apps/api`、逐文件登记的传输端口 | UI、Viewer 及未登记的宿主入口 |
 | `desktop/src-tauri/src/` | SQLite、SHA、解压、文件校验 | Rust crates | 前端状态 |
 
+完整目录如下（各目录的允许依赖见上表）：
+
+```text
+desktop/src/
+├── app/                 # 启动 / session / composition
+├── config/              # 功能与调试开关
+├── engineering/         # SDK 包出口转发（仅保留有消费者的入口）
+├── features/
+│   ├── substation/      # application / runtime / presentation
+│   ├── powerline/       # application / runtime / presentation
+│   └── equipment/       # application / runtime
+├── geometry-compiler/   # 宿主网格编译与材质
+├── gim/                 # 宿主文件发现、CBM 与 IFC 空间语义
+├── infrastructure/      # workers / cache / native
+├── measurement/         # 探针、Trace/Profile
+├── runtime/             # 计算名额与 Worker 请求表
+├── services/            # 跨域服务与展示端口
+├── shared/              # 宿主共享契约与状态槽
+├── ui/                  # DOM 与交互
+├── utils/               # 日志、调度、计时
+└── viewer/              # 场景、相机与渲染
+```
+
 Benchmark 注册表位于根目录 `benchmarks/l0|l1|l2/`，CLI、Trace/Profile 与无样本协议测试位于 `desktop/scripts/benchmarks/`，本地功能夹具位于 `desktop/tests/`；权威报告在 `tmp/`，`output/` 默认只保存匿名派生视图（非匿名 survey 例外）。这些目录不承担应用运行时业务逻辑。
 
 Worker 跟随计算所有者。基础设施持有工程传输与巡视资产构建，Viewer 持有 IFC 表示与转换，变电和线路 feature 持有各自的解析与空间索引，DEV 编译由共享几何服务持有，测量 Worker 负责采样。各端通过统一测量包装创建 Worker，工程会话负责取消任务并释放客户端。
@@ -143,22 +166,7 @@ SDK 的实现及模块测试归 `packages/gim-sdk/src/`，IFC 运行时解析器
 
 ## 宿主业务域收敛
 
-`desktop/src/services/` 承载跨域选择、工程构建、共享几何运行时和展示端口：
-
-```text
-desktop/src/
-├── app/                 # 启动 / session / composition
-├── features/
-│   ├── substation/      # application / runtime / presentation
-│   ├── powerline/       # application / runtime / presentation
-│   └── equipment/       # application / runtime
-├── geometry-compiler/   # 编译宿主网格与材质
-├── runtime/             # 计算调度与 Worker 请求
-├── viewer/              # 场景 / 选择 / 渲染
-├── infrastructure/      # workers / cache / native
-├── ui/
-└── measurement/
-```
+`desktop/src/services/` 承载跨域选择、工程构建、共享几何运行时和展示端口。目录清单见「桌面目录」，这里只约束纵向工作流的迁移顺序与所有权：
 
 约束：
 
@@ -189,7 +197,8 @@ desktop/src/
 
 地图唯一坐标工作集、Mercator 计算与导线样式语义由 `features/powerline/presentation/lineMapGeometry.ts` 提供。三者无 DOM、AppState、平台 IO 依赖。线路工程视图返回有代次保护的 `destroy()` 句柄，并由会话登记释放地图、导航、搜索及设置监听；旧句柄不得销毁新视图。
 
-属性抽屉的页签、FAM、IFC 与概览 HTML 位于 `services/presentation/inspectorMarkup.ts`；线路地图的导线路径、命中距离和塔位分类位于 `features/powerline/presentation/lineMapGeometry.ts`，分帧预算位于 `features/powerline/presentation/lineMapStages.ts`。UI 持有 DOM、Canvas 句柄和取消代次，纯模块只接收值与回调。
+- 属性抽屉的页签、FAM、IFC 与概览 HTML 位于 `services/presentation/inspectorMarkup.ts`；UI 持有 DOM、Canvas 句柄和取消代次，纯模块只接收值与回调。
+- 线路地图的导线路径、命中距离和塔位分类位于 `features/powerline/presentation/lineMapGeometry.ts`；分帧预算位于 `features/powerline/presentation/lineMapStages.ts`。
 `ui/lineMapView.ts` 负责线路地图的 DOM、相机和实例释放。`ui/lineMapRenderer.ts` 持有分帧任务和相机投影缓存，`ui/lineMapPainter.ts` 绘制工程覆盖层并保留 Canvas 模式的塔位屏幕快照。`ui/lineMapPointer.ts` 负责选择、光标与塔位提示，Canvas 手势监听仍由 `ui/lineMapCanvasInput.ts` 持有。塔位和导线命中计算位于 `features/powerline/presentation/lineMapHitTesting.ts`，与绘制使用同一条导线屏幕路径。销毁实例后，迟到的绘制、定位和交互回调均被拒绝。
 线路底图按钮和配置状态由 `ui/lineBasemapControls.ts` 渲染；`lineProjectView` 只连接当前地图实例、切换回调和清理代次。
 
