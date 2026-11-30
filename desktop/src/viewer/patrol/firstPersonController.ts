@@ -245,9 +245,10 @@ export class FirstPersonController {
         }
       }
       if ('reason' in result) {
+        const blocker = result.blockerId ? ' [' + result.blockerId + ']' : '';
         this.commands.set(
           'walking',
-          result.sourceName ? result.reason + ' · ' + result.sourceName : result.reason,
+          (result.sourceName ? result.reason + ' · ' + result.sourceName : result.reason) + blocker,
           !!result.estimated,
         );
         advance = false;

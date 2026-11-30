@@ -79,8 +79,15 @@ export function appendPatrolProduct(
   }
 }
 
-function walkRole(product: NavigationProduct) {
+export function walkRole(product: NavigationProduct) {
   if (/^IFC(?:WALL|CURTAINWALL|COLUMN|BEAM|RAILING|DOOR|WINDOW)/.test(product.type)) return 'solid';
+  // Blender's navigation roles reject proxy openings/frames outright. Treating them
+  // as solid adds an invisible blocker beside an opened leaf.
+  if (
+    product.type === 'IFCBUILDINGELEMENTPROXY' &&
+    /门洞|门框|柜门|箱门|cabinet|door[ _]?(?:frame|opening)|门[柱杆]|矩形柱/i.test(product.label)
+  )
+    return 'decoration';
   // Outdoor roads and terrain supply elevations. Their tessellated solid sides overlap
   // at junctions; kerbs, frame parts, walls and equipment have independent geometry.
   if (

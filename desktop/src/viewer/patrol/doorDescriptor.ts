@@ -19,6 +19,15 @@ export interface DoorDescriptor {
     motion: DoorMotionDescriptor;
   }[];
 }
+// Blender's Offline scene paints generic IFC doors with the same three source materials.
+const DOOR_PAINT = [198 / 255, 198 / 255, 190 / 255, 1];
+const DOOR_WOOD = [92 / 255, 55 / 255, 30 / 255, 1];
+const DOOR_METAL = [118 / 255, 124 / 255, 128 / 255, 1];
+export function doorPaintColor(label: string): number[] {
+  if (/卷帘|roll[ -]?(?:up|ing)|shutter/i.test(label)) return DOOR_METAL;
+  if (/木|wood/i.test(label)) return DOOR_WOOD;
+  return DOOR_PAINT;
+}
 export function inspectDoorCandidate(
   type: string,
   label: string,
@@ -64,6 +73,19 @@ export function inspectDoorCandidate(
     const used = new Set(moving.flatMap((l) => l.parts));
     descriptor.staticParts = all.filter((i) => !used.has(i));
     if (!moving.length) return { descriptor };
+    // Generic IFC doors have no authored leaf material in Blender's pipeline; it paints
+    // leaves by door kind and keeps the frame light. Tint the shared source mesh so both
+    // the visual group and the patrol descriptor use the same colour.
+    if (!explicit && /^IFCDOOR/.test(type)) {
+      const leaf = doorPaintColor(label);
+      mesh = {
+        ...mesh,
+        parts: mesh.parts.map((part, i) => ({
+          ...part,
+          color: used.has(i) ? [...leaf] : [...DOOR_PAINT],
+        })),
+      };
+    }
     descriptor.leaves = moving.map((l) => ({
       parts: l.parts,
       motion: l.motion,

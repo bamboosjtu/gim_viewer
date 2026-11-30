@@ -10,6 +10,14 @@ export interface ObjectFinePart {
   matrix: number[];
   color: number[];
 }
+const DEFAULT_IFC_COLOR = [180 / 255, 180 / 255, 178 / 255, 1];
+/** Match the Blender importer: a missing/transparent IFC colour is neutral stone, not black. */
+export function normalizeIfcColor(raw: readonly number[]): number[] {
+  const [r = 0, g = 0, b = 0, a = 0] = raw;
+  if (![r, g, b, a].every(Number.isFinite)) return [...DEFAULT_IFC_COLOR];
+  if (r === 0 && g === 0 && b === 0 && a === 0) return [...DEFAULT_IFC_COLOR];
+  return [r, g, b, a > 0 ? a : 1];
+}
 export interface ObjectFineResult {
   expressId: number;
   globalId: string;
@@ -62,7 +70,7 @@ export function extractIfcObjectFine(
         geometryId: placed.geometryExpressID,
         ...template,
         matrix: [...placed.flatTransformation],
-        color: [placed.color.x, placed.color.y, placed.color.z, placed.color.w],
+        color: normalizeIfcColor([placed.color.x, placed.color.y, placed.color.z, placed.color.w]),
       });
     }
   } finally {

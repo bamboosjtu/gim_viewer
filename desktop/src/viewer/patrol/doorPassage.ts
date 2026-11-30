@@ -2,6 +2,7 @@ import { Box3, Matrix4, Vector3 } from 'three';
 import { buildPatrolAsset, type PlacedAsset } from './collision/patrolGeometry.js';
 import type { DoorMotionDescriptor } from './doorMotion.js';
 import type { StepResult } from './navigationQueryPort.js';
+import { patrolProfile } from './navigationQueryPort.js';
 
 export interface DoorThreshold {
   asset: PlacedAsset;
@@ -30,7 +31,12 @@ export function inspectPassage(
   if (doors[0].kind === 'rollup') a.z = b.z = Math.min(a.z, b.z);
   const direction = b.clone().sub(a).setZ(0);
   if (direction.lengthSq() < 0.25) return { status: 'unverified' };
-  const side = new Vector3(-direction.y, direction.x, 0).normalize().multiplyScalar(0.38);
+  // Door jambs are capsule blockers. Sample inside the clear opening rather than at a
+  // fixed 0.38 m, otherwise a normal 0.9-1.2 m door reports "受阻" after the leaf opens.
+  const clearHalf = direction.length() / 2 - patrolProfile.radius - 0.02;
+  const offset = Math.min(0.38, clearHalf);
+  if (offset < 0.05) return { status: 'narrow-opening' };
+  const side = new Vector3(-direction.y, direction.x, 0).normalize().multiplyScalar(offset);
   const middle = a.clone().lerp(b, 0.5).setZ(feet.z);
   const left = test(middle.clone().add(side), middle.clone().add(side));
   const right = test(middle.clone().sub(side), middle.clone().sub(side));

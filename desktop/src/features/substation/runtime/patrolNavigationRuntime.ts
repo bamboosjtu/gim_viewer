@@ -51,6 +51,8 @@ const codec = [
   'door-descriptor-v1',
   'door-geometry-partition-v1',
   'door-collision-v1',
+  'door-color-v1',
+  'door-clearance-v1',
   'bvh-v1',
   'grid-' + size,
 ].join('/');
@@ -640,6 +642,10 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
     }
     this.lastDoorCheck = { id, open: !opened, leafCount: leaves.length };
     if (!opened) this.recordPassage(id, leaves, feet);
+    const passage = this.lastDoorCheck?.passage as
+      { status?: string; blocker?: { blockerId?: string } } | undefined;
+    if (!opened && passage?.status === 'blocked')
+      return '门已开启，但门洞仍受阻 [' + (passage.blocker?.blockerId ?? '未知来源') + ']';
     return opened ? '门已关闭' : '门已开启';
   }
   private recordPassage(id: string, leaves: PreparedSource[], feet: Vector3) {
