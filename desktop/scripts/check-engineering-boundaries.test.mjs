@@ -16,7 +16,7 @@ function fixture() {
     ...['engineering','gim','viewer','ui','services','app'].map(name=>`desktop/src/${name}`),
     ...['engineering','semantic','source','geometry','projection','adapters','shared'].map(name=>`packages/gim-sdk/src/${name}`),
     'desktop/scripts','desktop/node_modules'])mkdirSync(join(folder,dir),{recursive:true});
-  for(const layer of ['engineering','gim','viewer','ui','services','features','app','infrastructure','shared','utils','config','measurement','geometry-compiler'])
+  for(const layer of ['engineering','gim','viewer','ui','services','features','app','infrastructure','shared','utils','config','measurement','geometry-compiler','runtime'])
     files('desktop/src/'+layer+'/fixture/unit.ts','export {};');
   for(const layer of ['engineering','semantic','source','geometry','projection','adapters','shared','parser'])
     files('packages/gim-sdk/src/'+layer+'/fixture.ts','export {};');
@@ -74,6 +74,23 @@ test('checker accepts a valid fixture and rejects a forbidden reverse import',()
   const rejected=run();
   assert.equal(rejected.status,1);
   assert.match(rejected.stderr,/forbidden import \.\.\/viewer\/demo\.js/);
+});
+
+test('applies layer directions to deferred and erased dependencies', () => {
+  const {files,run}=fixture();
+  files('desktop/src/runtime/example.ts', "export type A = import('../viewer/demo.js').A; export const load = () => import('../app/demo.js');");
+  const rejected=run();
+  assert.equal(rejected.status,1);
+  assert.match(rejected.stderr,/runtime cannot import viewer/);
+  assert.match(rejected.stderr,/runtime cannot import app/);
+});
+
+test('a Worker URL does not initialize its renderer imports on the host', () => {
+  const { files, run } = fixture();
+  files('desktop/src/main.ts', "import workerUrl from './viewer/testWorker.ts?worker&url'; export { workerUrl };");
+  files('desktop/src/viewer/testWorker.ts', "import * as THREE from 'three'; export default THREE;");
+  const result = run();
+  assert.equal(result.status, 0, result.stderr);
 });
 
 test('checker rejects an AppState root field without a registered owner',()=>{
@@ -212,7 +229,7 @@ test('checker keeps equipment independent of station presentation and shared DEV
 test('checker keeps Worker infrastructure between host orchestration and worker-safe dependencies', () => {
   const { files, run } = fixture();
   files('desktop/src/features/powerline/runtime/lineParserWorkerClient.ts',
-    "import { WorkerRequests } from '../../../shared/workerRequests.js';");
+    "import { WorkerRequests } from '../../../runtime/workerRequests.js';");
   files('desktop/src/infrastructure/workers/engineeringWorker.ts',
     "import { createEngineeringWorkerHandler } from '../../services/engineering/engineeringWorkerHandler.js';");
   const accepted = run();

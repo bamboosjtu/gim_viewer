@@ -1,7 +1,7 @@
 /** DEV/PHM STL adapter. The SDK owns format detection and facet decoding. */
 import * as THREE from 'three';
 import { geometryFromMeshData } from './geometryBatch.js';
-import { decodeStl } from '../gim/geometry/stlSource.js';
+import { compileStl as decodeStl } from '@gim/gim-sdk/geometry';
 
 function stlGroup(buffer: ArrayBuffer, path: string, format?: 'ascii'): THREE.Group | null {
   const result = decodeStl(buffer, format ? { format } : {});

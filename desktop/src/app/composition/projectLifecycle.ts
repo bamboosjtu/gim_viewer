@@ -30,9 +30,6 @@ export function cleanupProject(state: AppState, expectedGeneration?: number): Pr
         cancelIfcConversions();
       },
       async prepareRelease(current) {
-        const { resetIfcWorkCompletion } = await import('../../viewer/geometryWorkGate.js');
-        if (!current()) return;
-        resetIfcWorkCompletion();
         const { cancelDevGeometryPreprocessing } =
           await import('../../services/dev-geometry/devGeometryWorkerClient.js');
         if (current()) cancelDevGeometryPreprocessing(state);

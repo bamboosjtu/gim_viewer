@@ -343,11 +343,7 @@ export function normalizeEngineeringModel(
       compare(JSON.stringify(a), JSON.stringify(b)),
     ),
     aliases: wholeAliases,
-    diagnostics: diagnostics.map((d) => ({
-      ...d,
-      severity: d.severity ?? "warning",
-      ...(raw.has(d.identity) ? { sourceId: d.identity } : {}),
-    })),
+    diagnostics: diagnostics.map((d) => locateDiagnostic(d, raw)),
   };
   for (const entity of snapshot.entities) {
     const subtype = compositionSubtype(entity, subtypeWitnesses.get(entity.id));
@@ -373,4 +369,20 @@ export function normalizeEngineeringModel(
     ordered.map((row) => row.sourceId),
   );
   return snapshot;
+}
+
+function locateDiagnostic(
+  diagnostic: EngineeringSnapshot["diagnostics"][number],
+  raw: ReadonlyMap<string, ObjectEvidence>,
+) {
+  // A transformer-bank number identifies a group, even if a source happens to have the same ID.
+  const row =
+    diagnostic.kind === "whole_identity_conflict"
+      ? undefined
+      : raw.get(diagnostic.identity);
+  return {
+    ...diagnostic,
+    severity: diagnostic.severity ?? ("warning" as const),
+    ...(row && { sourceId: row.sourceId, ...row.declarationLocation }),
+  };
 }

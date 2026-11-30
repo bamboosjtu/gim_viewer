@@ -1,10 +1,16 @@
+import { sourceFields } from "../sourceDocument.js";
 import { cbmRelationKind } from "../sourceComposition.js";
 import type { SourceDocument } from "../sourceDocuments.js";
 import type { SourceRecord } from "../sourceEvidence.js";
 import { expandDevOccurrences } from "./devOccurrenceExpansion.js";
 import type { PhysicalScope } from "./physicalScopeIndex.js";
 import type { SourceGraphContext } from "./sourceGraphContext.js";
-import { objectFields, updateSourceNames } from "./sourceRecordEvidence.js";
+import {
+  objectFields,
+  updateSourceNames,
+  countReferenceKeys,
+  occurrenceEdgeKey,
+} from "./sourceRecordEvidence.js";
 
 export async function visitCbmOccurrence(
   context: SourceGraphContext,
@@ -50,12 +56,8 @@ export async function visitCbmOccurrence(
   const edges = edgesFor(doc, /^(?:SUBSYSTEM\d*|SUBDEVICE\d+)$/i).filter((p) =>
     /\.cbm$/i.test(p.value),
   );
-  prefetch(doc, [
-    ...doc.fields.filter(
-      (p) => /^OBJECTMODELPOINTER$/i.test(p.keys[0]) && /\.dev$/i.test(p.value),
-    ),
-    ...edges,
-  ]);
+  const pointers = sourceFields(doc, "OBJECTMODELPOINTER");
+  prefetch(doc, [...pointers.filter((p) => /\.dev$/i.test(p.value)), ...edges]);
   const entityName = scalar(doc, "ENTITYNAME")?.trim() || undefined;
   // GUID is a scalar association fact, not a list or a first-value hint.
   scalar(doc, "IFCGUID");
@@ -74,6 +76,10 @@ export async function visitCbmOccurrence(
   if (omp) {
     const target = resolve(path, "OBJECTMODELPOINTER", omp);
     if (target) {
+      const declarationLocation = {
+        path,
+        line: pointers.length === 1 ? pointers[0].line : undefined,
+      };
       // A CBM ancestor is context only. Join actual descendants by DEV identity,
       // excluding the root itself, even if the same template is referenced twice.
       const nearest = physicalScopes[physicalScopes.length - 1];
@@ -131,6 +137,7 @@ export async function visitCbmOccurrence(
           context: [id],
           guid: "",
           attributeOnly: true,
+          declarationLocation,
           attributeContextId: id,
           relations: [],
         };
@@ -147,6 +154,7 @@ export async function visitCbmOccurrence(
           node,
           new Set(),
           0,
+          declarationLocation,
         );
         scopes = [...physicalScopes, physicalScopeIndex.root(subtree)];
       }
@@ -159,17 +167,12 @@ export async function visitCbmOccurrence(
     resolve(path, field.keys[0], field.value);
   const next = new Set(ancestors);
   next.add(path);
-  const edgeCounts = new Map<string, number>();
-  for (const field of edges) {
-    const key = field.keys[0].toUpperCase();
-    edgeCounts.set(key, (edgeCounts.get(key) ?? 0) + 1);
-  }
+  const edgeCounts = countReferenceKeys(edges);
   for (let i = 0; !context.exhausted && i < edges.length; i++) {
     if (i > 0 && i % 128 === 0) prefetch(doc, edges, i);
     const field = edges[i];
     const child = resolve(path, field.keys[0], field.value);
-    const duplicateKey = (edgeCounts.get(field.keys[0].toUpperCase()) ?? 0) > 1;
-    const edgeId = `${field.keys[0].toUpperCase()}${duplicateKey ? `@line:${field.line}` : ""}`;
+    const edgeId = occurrenceEdgeKey(field, edgeCounts);
     if (child)
       await visitCbmOccurrence(
         context,

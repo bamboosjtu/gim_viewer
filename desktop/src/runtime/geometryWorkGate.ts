@@ -3,6 +3,7 @@
 let active = 0;
 let dev = 0;
 let ifcCompleted = false;
+let sessionEpoch = 0;
 let ifcQueue = Promise.resolve();
 const listeners = new Set<() => void>();
 let notificationPending = false;
@@ -25,15 +26,17 @@ export function geometryWorkSnapshot() {
   return { ifcActive: active, devActive: dev, ifcCompleted };
 }
 export const ifcGeometryBusy = () => active > 0;
-/** True once at least one IFC conversion has completed in this process. */
+/** True once at least one IFC conversion has completed in the current project session. */
 export const hasCompletedIfcWork = () => ifcCompleted;
 /** Project/session boundary: do not carry one project's IFC completion into the next. */
 export function resetIfcWorkCompletion(): void {
+  sessionEpoch++;
   ifcCompleted = false;
 }
 /** Reserve the sole IFC lane while booting or reading. DEV budgeting sees
  * actual IFC work only after the source is ready for conversion. */
 export async function reserveIfcGeometryWork() {
+  const epoch = sessionEpoch;
   const previous = ifcQueue;
   let unlock!: () => void;
   ifcQueue = new Promise<void>((resolve) => {
@@ -53,7 +56,7 @@ export async function reserveIfcGeometryWork() {
       released = true;
       if (started) {
         active--;
-        ifcCompleted = true;
+        if (epoch === sessionEpoch) ifcCompleted = true;
       }
       unlock();
       if (started) notifyAvailable();

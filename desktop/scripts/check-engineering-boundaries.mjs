@@ -198,7 +198,6 @@ const viewerSourceValues = new Map([
   ['gim/fileLookup.ts', new Set(['getFileByPath'])],
   ['gim/geometry/steelSection.ts', new Set(['steelSection', 'steelSectionContour'])],
   ['gim/geometry/xmlModParser.ts', new Set(['parseXmlMod'])],
-  ['gim/geometry/stlSource.ts', new Set(['decodeStl'])],
   [
     'gim/geometry/ifcObject.ts',
     new Set([
@@ -245,33 +244,50 @@ const sdkFacades = new Set([
   'gim/geometry/affineMatrix.ts',
   'gim/geometry/devParser.ts',
   'gim/geometry/phmParser.ts',
-  'gim/geometry/stlSource.ts',
 ]);
-const desktopLayers = [
-  'geometry-compiler',
-  'engineering',
-  'gim',
-  'viewer',
-  'ui',
-  'services',
-  'features',
-  'app',
-  'infrastructure',
-  'shared',
-  'utils',
-  'config',
-  'measurement',
-];
-const sdkLayers = [
-  'engineering',
-  'semantic',
-  'source',
-  'geometry',
-  'projection',
-  'adapters',
-  'shared',
-  'parser',
-];
+// Runtime (including lazy) imports and extra type-only directions. Same-layer edges are implicit.
+const compilerAdapters = new Set([
+  'gim/fileLookup.js',
+  'gim/sourceDocument.js',
+  'gim/geometry/ir.js',
+  'gim/geometry/steelSection.js',
+  'gim/geometry/xmlModDocument.js',
+  'gim/geometry/xmlModParser.js',
+]);
+const desktopDirections = {
+  app: [
+    'config features infrastructure measurement runtime services shared ui utils viewer',
+    'engineering gim',
+  ],
+  config: ['', ''],
+  engineering: ['', ''],
+  'geometry-compiler': ['gim utils measurement', ''],
+  gim: ['config shared utils', ''],
+  measurement: ['app utils viewer', 'engineering'],
+  runtime: ['', ''],
+  shared: ['gim utils', 'engineering viewer'],
+  ui: ['config engineering features gim services shared utils', 'app viewer'],
+  utils: ['measurement', ''],
+  viewer: ['config geometry-compiler gim measurement runtime shared utils', 'engineering'],
+  infrastructure: ['engineering gim measurement runtime services shared utils', ''],
+  services: [
+    'config engineering features geometry-compiler gim infrastructure measurement runtime shared utils viewer',
+    'app',
+  ],
+  features: ['config gim infrastructure measurement runtime services shared utils viewer', 'app'],
+};
+const sdkDirections = {
+  adapters: ['semantic shared source', ''],
+  engineering: ['geometry', 'semantic shared'],
+  geometry: ['parser source shared', ''],
+  parser: ['shared', ''],
+  projection: ['semantic shared', 'source'],
+  semantic: ['shared', ''],
+  shared: ['', ''],
+  source: ['parser shared', ''],
+};
+const desktopLayers = Object.keys(desktopDirections);
+const sdkLayers = Object.keys(sdkDirections);
 for (const [base, layers] of [
   [root, desktopLayers],
   [sdkRoot, sdkLayers],
@@ -405,6 +421,16 @@ for (const [layer, sourceRoot] of [
           : name;
         const target = targetPath.split('/')[0];
         const typeOnly = erasedImport(node);
+        if (layer === 'geometry-compiler' && target === 'gim' && !compilerAdapters.has(targetPath))
+          failures.push(localPath + ': unregistered host geometry adapter ' + targetPath);
+        if (resolved && resolved.startsWith(sourceRoot + sep) && target !== layer) {
+          const [runtime, types] = (sourceRoot === root ? desktopDirections : sdkDirections)[layer];
+          if (
+            !runtime.split(' ').includes(target) &&
+            !(typeOnly && types.split(' ').includes(target))
+          )
+            failures.push(`${localPath}: ${layer} cannot import ${target} (${name})`);
+        }
         if (
           sourceRoot === sdkRoot &&
           layer === 'parser' &&
@@ -829,6 +855,8 @@ for (const paths of runtimeFamilies) {
 // but cannot create an eager module-initialization cycle by themselves.
 const all = [...files(root), ...files(resolve(root, '../bridge')), ...files(sdkRoot)],
   graph = new Map(all.map((path) => [path, new Set()]));
+const lazyGraph = new Map(all.map((path) => [path, new Set()]));
+const fullGraph = new Map(all.map((path) => [path, new Set()]));
 const eagerRenderImports = new Map();
 let typeEdges = 0,
   dynamicEdges = 0;
@@ -867,22 +895,19 @@ for (const path of all) {
         );
       }
     }
-    if (specifier && ts.isStringLiteral(specifier)) {
-      const name = specifier.text;
-      const clause = ts.isImportDeclaration(node) ? node.importClause : undefined;
-      const typeOnly =
-        node.isTypeOnly ||
-        clause?.isTypeOnly ||
-        (clause &&
-          !clause.name &&
-          clause.namedBindings &&
-          ts.isNamedImports(clause.namedBindings) &&
-          clause.namedBindings.elements.every((item) => item.isTypeOnly));
+    if (internal && ts.isStringLiteral(internal)) {
+      const name = internal.text;
+      const typeOnly = erasedImport(node);
       if (name.startsWith('.')) {
+        // Vite ?url / ?worker&url imports yield an asset URL in the host realm.
         const target = resolve(dirname(path), name.replace(/\.js$/, '.ts'));
-        if (dynamic) dynamicEdges++;
-        else if (typeOnly) typeEdges++;
-        else if (graph.has(target)) graph.get(path).add(target);
+        if (typeOnly) typeEdges++;
+        else if (dynamic) dynamicEdges++;
+        if (graph.has(target)) {
+          fullGraph.get(path).add(target);
+          if (!typeOnly) lazyGraph.get(path).add(target);
+          if (!typeOnly && !dynamic) graph.get(path).add(target);
+        }
       } else if (
         !dynamic &&
         !typeOnly &&
@@ -898,11 +923,6 @@ for (const path of all) {
   scan(ast);
   const localPath = relative(root, path).split(sep).join('/');
   if (localPath.startsWith('geometry-compiler/')) {
-    for (const target of graph.get(path) ?? []) {
-      const destination = relative(root, target).split(sep)[0];
-      if (['app', 'services', 'ui', 'viewer', 'features', 'infrastructure'].includes(destination))
-        failures.push(localPath + ': geometry compiler cannot depend on ' + destination);
-    }
     if (/\b(?:WebGLRenderer|WebGPURenderer|OrbitControls|EffectComposer)\b/.test(ast.text))
       failures.push(
         localPath + ': geometry compilation cannot initialize a renderer or camera controls',
@@ -928,6 +948,20 @@ for (const entry of [
 for (const cycle of dependencyCycles(graph)) {
   failures.push(`Static value cycle: ${cycle.map((path) => relative(root, path)).join(' -> ')}`);
 }
+const runtimeCycles = dependencyCycles(lazyGraph);
+const allCycles = dependencyCycles(fullGraph);
+console.log(
+  'Cycle witnesses including lazy imports: %d; including type imports: %d',
+  runtimeCycles.length,
+  allCycles.length,
+);
+if (process.argv.includes('--list-dependency-cycles'))
+  for (const [kind, cycles] of [
+    ['runtime', runtimeCycles],
+    ['all', allCycles],
+  ])
+    for (const cycle of cycles)
+      console.log(kind, cycle.map((path) => relative(root, path)).join(' -> '));
 console.log(
   `Dependency graph: ${all.length} modules, ${typeEdges} type edges, ${dynamicEdges} dynamic edges`,
 );

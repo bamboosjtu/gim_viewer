@@ -22,13 +22,14 @@ Browser 与 Validate 共享实体识别和相应的来源定位地址。Browser 
 
 | 目录 | 归属与新增代码位置 |
 |---|---|
-| `desktop/src/` | 桌面应用；`gim/` 宿主文件发现、Tree Builder 与空间语义、`engineering/` 纯领域、`features/` 业务纵向编排、`infrastructure/` Worker 通信、工程派生缓存与原生工程文件传输、`services/` 跨域端口、`viewer/` 渲染、`ui/` DOM、`measurement/` 产品探针、`app/` 启动与会话 |
+| `desktop/src/` | 桌面应用；`gim/` 宿主文件发现、Tree Builder 与空间语义、`engineering/` SDK 转发、`features/` 业务纵向编排、`infrastructure/` Worker 通信、工程派生缓存与原生工程文件传输、`services/` 跨域端口、`geometry-compiler/` 宿主几何编译、`runtime/` 跨层调度与请求管理、`viewer/` 渲染、`ui/` DOM、`measurement/` 产品探针、`app/` 启动与会话 |
 | `desktop/bridge/`、`desktop/src-tauri/` | 桌面 TS IPC 与 Rust 原生实现；平台读写不进入纯领域层 |
+| `scripts/` | 仓库级边界、独立工具检查与工作区临时目录。TS 边界检查由调用的桌面或 Android 工具链提供编译器。 |
 | `desktop/scripts/benchmarks/` | 本地 Benchmark CLI、报告、Trace/Profile 与系统诊断、无样本协议测试；浏览器功能夹具在 `desktop/tests/` |
 | `desktop/local-tests/`、`benchmarks/l0/`、`benchmarks/l1/`、`benchmarks/l2/` | 开发者基础功能注册表与分级性能注册表；不存放 GIM 字节或运行报告 |
 | `app/` | Android 线路应用、SAF 导入与移动端界面 |
 | `packages/gim-sdk/` | GIM 格式 Parser、来源、领域语义、独立物理目录、表示绑定与只读投影；自有测试和目录配置 |
-| `packages/powerline-core/`、`packages/measurement-core/`、`packages/plugin-api/` | 跨端纯线路核心、无平台依赖的测量协议、插件接口 |
+| `packages/powerline-core/`、`packages/measurement-core/`、`packages/plugin-api/` | 跨端纯线路核心、无平台依赖的测量协议、Android 插件宿主使用的接口 |
 | `packages/contracts-native/`、`packages/gim-primitives/` | 原生 v1 TypeScript 契约、结构化错误和通用格式原语 |
 | `packages/validate-core/` | 规则目录、适用性、局部证据和判定。[规则执行](../packages/validate-core/README.md) |
 | `packages/validate-cli/`、`crates/gim-archive-reader/` | 离线工程适配、归档读取进程与报告输出。[CLI](../packages/validate-cli/README.md) |

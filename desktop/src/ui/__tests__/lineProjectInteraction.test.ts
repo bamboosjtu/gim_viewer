@@ -21,7 +21,6 @@ beforeEach(async ()=>{
 afterEach(async()=>{
   activeState?.invalidatePendingLoads();
   activeState = undefined;
-  (await import('../lineProjectView.js')).destroyLineMapView();
 });
 async function fixture(options: LineRenderOptions = {}) {
   const data=makeLineFixture(),state=new AppState();
@@ -39,7 +38,11 @@ async function fixture(options: LineRenderOptions = {}) {
   const view=await import('../lineProjectView.js');
   const owner = view.renderLineProjectPanels(state,projection,vi.fn(), options);
   scope.own(() => owner.destroy());
-  return {state,...data,view,handles};
+  return {state,...data,handles,view:{
+    destroyLineMapView: () => owner.destroy(),
+    handleLinePropertyReference: (detail: Parameters<typeof view.followPropertyReference>[1]) => view.followPropertyReference(state, detail),
+    getLatestCatenaryAuditPayload: () => view.catenaryAudit(state),
+  }};
 }
 it('links real navigation, map tower/wire selections and property references without a 3D viewer',async()=>{
   const {view,nodes,mapData,handles}=await fixture();
@@ -60,16 +63,17 @@ it('discards a lazily loaded audit request when its project closes',async()=>{
 it('late MOD details cannot replace another node or a new project inspector',async()=>{
   const {view,nodes,state}=await fixture(),first=deferred<[]>(),second=deferred<[]>();
   m.mod.mockImplementation((_state, node) => node === nodes.tower0 ? first.promise : second.promise);
-  view.showLineNodeProperties(nodes.tower0,state,'First');
+  view.handleLinePropertyReference({kind:'cbm',path:nodes.tower0.path});
   await vi.waitFor(() => expect(m.mod).toHaveBeenCalledWith(state, nodes.tower0));
-  view.showLineNodeProperties(nodes.tower2,state,'Second');
+  view.handleLinePropertyReference({kind:'cbm',path:nodes.tower2.path});
   await vi.waitFor(() => expect(m.mod).toHaveBeenCalledWith(state, nodes.tower2));
-  first.resolve([]);await new Promise(resolve => setTimeout(resolve, 0));expect(document.querySelector('.props-header')!.textContent).toBe('Second');
+  const currentTitle=document.querySelector('.props-header')!.textContent;
+  first.resolve([]);await new Promise(resolve => setTimeout(resolve, 0));expect(document.querySelector('.props-header')!.textContent).toBe(currentTitle);
   state.activateProject(2, 'line-b');
   document.getElementById('props-drawer-body')!.textContent='New project';second.resolve([]);await new Promise(resolve => setTimeout(resolve, 0));expect(document.getElementById('props-drawer-body')!.textContent).toBe('New project');
 });
 it('isolates current MOD failure while retaining basic properties',async()=>{
-  const {view,nodes,state}=await fixture();m.mod.mockRejectedValueOnce(Error('<missing MOD>'));view.showLineNodeProperties(nodes.tower0,state);
+  const {view,nodes}=await fixture();m.mod.mockRejectedValueOnce(Error('<missing MOD>'));view.handleLinePropertyReference({kind:'cbm',path:nodes.tower0.path});
   await vi.waitFor(()=>expect(document.getElementById('props-drawer-body')!.textContent).toContain('读取线路 MOD 失败：<missing MOD>'));
 });
 it('destroys a late basemap after replacement and aborts its outstanding creation',async()=>{
@@ -119,4 +123,19 @@ it('releases a provider with no map and restores a usable Canvas view', async ()
   expect(handles[0].destroy).toHaveBeenCalledOnce();
   expect(handles[1].destroy).not.toHaveBeenCalled();
   expect(getBasemapStatusSnapshot()).toMatchObject({maplibreEnabled:false,fallbackReason:'MapLibre map 实例为 null'});
+});
+
+it('restores the saved basemap on the first line view in a fresh window', async () => {
+  const key = 'gim-line-basemap-mode';
+  const previous = localStorage.getItem(key);
+  try {
+    localStorage.setItem(key, 'tianditu-terrain');
+    await fixture();
+    await vi.waitFor(() => expect(m.probe).toHaveBeenCalledWith(
+      expect.anything(), expect.objectContaining({ basemapMode: 'tianditu-terrain' }),
+    ));
+  } finally {
+    if (previous === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, previous);
+  }
 });

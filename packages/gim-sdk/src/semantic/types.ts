@@ -5,6 +5,7 @@ import type {
   CompositionEvidence,
   EvidenceValue,
   ObjectNameEvidence,
+  SourceLocation,
 } from "../shared/contracts.js";
 export type {
   CompositionEvidence,
@@ -14,6 +15,7 @@ export type {
 } from "../shared/contracts.js";
 
 export interface ObjectEvidence {
+  declarationLocation?: SourceLocation;
   /** Typed source edges, independent of physical placement and organization. */
   composition?: readonly CompositionEvidence[];
   /** Same source facts interpreted when a proven physical/declared host is equipment. */
@@ -200,6 +202,8 @@ export interface EngineeringSnapshot {
     kind: string;
     identity: string;
     name: string;
+    path?: string;
+    line?: number;
     severity?: "warning" | "error";
     sourceId?: string;
     rawValue?: string;

@@ -2,6 +2,7 @@ import type {
   CompositionEvidence,
   EvidenceValue,
   ObjectNameEvidence,
+  SourceLocation,
 } from "../../shared/contracts.js";
 
 /** Type text and the explicitly declared physical edge of an occurrence. */
@@ -25,6 +26,7 @@ export interface SourceTypeDeclarations {
 
 /** Structured format evidence from one occurrence, prior to interpretation. */
 export interface SourceFormatFacts {
+  declarationLocation?: SourceLocation;
   sourceId: string;
   name: string;
   names?: readonly ObjectNameEvidence[];

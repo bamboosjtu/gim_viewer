@@ -39,7 +39,19 @@
 
 ## Worker 通信
 
-`infrastructure/workers` 持有工程 Worker 的创建、消息协议、传输编解码与请求释放。`SessionScope` 取消时，客户端解除监听、清除待处理请求及其定时器并终止 Worker。工程服务继续负责同一工程内的构建替换与结果发布。工程、线路与变电 Spatial Worker 复用 `WorkerRequests`，各业务保留自己的计算和回退。
+`infrastructure/workers` 持有工程 Worker 的创建、消息协议、传输编解码与请求释放。`SessionScope` 取消时，客户端解除监听、清除待处理请求及其定时器并终止 Worker。工程服务继续负责同一工程内的构建替换与结果发布。工程、线路与变电 Spatial Worker 复用 `runtime/workerRequests.ts` 的请求表，各业务保留自己的计算和回退。
+
+| Worker 入口 | 调用方与排队方式 | 取消与释放 |
+|---|---|---|
+| `engineeringWorker`、`compositionProjectionWorker` | 工程服务按工程代次提交构建与投影，请求表按 ID 接收结果 | 替换或关闭工程时结算未完成请求并释放 Worker |
+| `devGeometryWorker` | DEV 计算池按模板与内存预算排队 | 池释放、任务超时或 Worker 失败时结算任务并归还名额 |
+| `ifcConversionWorker`、`ifcRegionalWorker`、`ifcObjectFineWorker` | Viewer 分别持有文件转换、区域数据与单对象精细化，IFC 调度闸门限制并行计算 | 取消转换、释放模型或释放精细化所有者时终止或丢弃过期结果 |
+| `substationSpatialWorker`、`lineParserWorker` | 变电空间计算与线路工程解析各有会话客户端 | 所属会话释放请求表、定时器和 Worker |
+| `patrolWorker` | 巡视资产构建器分派碰撞几何编译 | 编译结束或巡视取消时由构建器清理 |
+| `validationReport.worker` | 每次本地报告导入单独创建解析 Worker | 导入完成、失败或取消时终止 |
+| `capabilityWorker` | Benchmark 宿主按需启动能力探针 | 探针结束时终止 |
+
+
 
 ## 工程派生缓存
 

@@ -17,7 +17,8 @@ const env = { ...process.env, TEMP: temp, TMP: temp, TMPDIR: temp };
 // Both the standalone SDK runner and the merged host/SDK gate use the same domain floors.
 const mergedThresholds = {
   ...JSON.parse(readFileSync(resolve(repo, 'packages/gim-sdk/coverage-policy.json'), 'utf8')),
-  powerlineGeometry: { lines: 85, branches: 70, functions: 85, statements: 85 },
+  powerlineGeometry: JSON.parse(readFileSync(resolve(desktop, 'coverage-policy.json'), 'utf8'))
+    .powerlineGeometry.minimum,
 };
 const configTest = spawnSync(process.execPath, ['--test', 'scripts/check-coverage.test.mjs'], {
   cwd: desktop,

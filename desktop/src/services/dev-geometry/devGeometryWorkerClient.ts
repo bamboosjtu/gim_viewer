@@ -42,7 +42,7 @@ import {
   ifcGeometryBusy,
   onGeometryWorkAvailable,
   geometryWorkSnapshot,
-} from '../../viewer/geometryWorkGate.js';
+} from '../../runtime/geometryWorkGate.js';
 import { agedWorkPriority } from '../../utils/workPriority.js';
 import type { MemoryPressure } from '../../utils/memoryPressure.js';
 interface SplitState {

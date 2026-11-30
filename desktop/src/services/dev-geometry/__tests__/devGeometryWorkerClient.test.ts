@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { DevGeometryPreprocessor } from '../devGeometryWorkerClient.js';
-import { beginIfcGeometryWork, beginDevGeometryWork, ifcGeometryBusy, resetGeometryWorkGateForTests } from '../../../viewer/geometryWorkGate.js';
+import { beginIfcGeometryWork, beginDevGeometryWork, ifcGeometryBusy, resetGeometryWorkGateForTests } from '../../../runtime/geometryWorkGate.js';
 import {perfReset,perfTaskPhaseSnapshot} from '../../../utils/perfTimings.js';
 import * as workerMeasurement from '../../../measurement/hostWorker.js';
 

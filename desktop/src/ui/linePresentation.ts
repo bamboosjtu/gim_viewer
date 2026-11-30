@@ -5,11 +5,6 @@ export const linePresentation: LinePresentation = {
     if (!current()) return;
     const projection = prepare();
     if (!current()) return;
-    try {
-      return view.renderLineProjectPanels(state, projection, message, options);
-    } catch (error) {
-      if (current()) view.destroyLineMapView();
-      throw error;
-    }
+    return view.renderLineProjectPanels(state, projection, message, options);
   },
 };

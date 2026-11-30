@@ -187,8 +187,8 @@ async function bootstrapAsync(): Promise<void> {
       if (e.ctrlKey && e.shiftKey && (e.key === 'C' || e.key === 'c')) {
         e.preventDefault();
         try {
-          const { getLatestCatenaryAuditPayload } = await import('../ui/lineProjectView.js');
-          const payload = await getLatestCatenaryAuditPayload();
+          const { catenaryAudit } = await import('../ui/lineProjectView.js');
+          const payload = await catenaryAudit(state);
           if (!payload) {
             showLoading('当前没有可导出的线路悬链线参数审计数据');
             setTimeout(hideLoading, 2500);

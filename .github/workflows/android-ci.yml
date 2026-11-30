@@ -101,7 +101,7 @@ jobs:
         run: npm ci
 
       - name: Check Android and package boundaries
-        run: node ../scripts/check-workspace-boundaries.mjs
+        run: node ../scripts/check-workspace-boundaries.mjs app
 
       - name: Run frontend unit tests
         run: npm test

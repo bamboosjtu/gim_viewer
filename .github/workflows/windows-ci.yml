@@ -222,7 +222,7 @@ jobs:
       - name: Check browser Worker, IndexedDB and patrol UI contracts
         run: npm run test:engineering:worker -- "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" 14357 patrol
 
-      - name: Report changed function complexity
+      - name: Check changed function complexity budgets
         run: npm run check:complexity
 
       - name: Check frontend types

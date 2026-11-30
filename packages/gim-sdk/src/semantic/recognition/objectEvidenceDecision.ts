@@ -293,20 +293,9 @@ function assembleObjectEvidence(
         }));
       }),
     ],
-    purposes: sourceType.impliedPurpose
-      ? [sourceType.impliedPurpose]
-      : ["E01", "E-T", "E03"].includes(typed ?? "")
-        ? facts.purposes.flatMap((p) =>
-            /^(?:主变|主变压器|main_transformer)$/i.test(p.value.trim())
-              ? [{ ...p, value: "main_transformer" }]
-              : /^(?:站用|站用变压器|station_service_transformer)$/i.test(
-                    p.value.trim(),
-                  )
-                ? [{ ...p, value: "station_service_transformer" }]
-                : [],
-          )
-        : [],
+    purposes: resolvePurposes(sourceType, typed, facts),
     sourceId: facts.sourceId,
+    declarationLocation: facts.declarationLocation,
     name: proxyName || facts.name,
     assemblyParentId: facts.assemblyParentId,
     composition: facts.composition,
@@ -410,4 +399,24 @@ export function resolveObjectEvidence(
       result.cabinetMemberVariant = resolve(true, true);
   }
   return result;
+}
+
+function resolvePurposes(
+  sourceType: SemanticDecisionInput["sourceType"],
+  typed: ReturnType<typeof interpretObjectCandidates>["typed"],
+  facts: SourceFormatFacts,
+): ObjectEvidence["purposes"] {
+  return sourceType.impliedPurpose
+    ? [sourceType.impliedPurpose]
+    : ["E01", "E-T", "E03"].includes(typed ?? "")
+      ? facts.purposes.flatMap((p) =>
+          /^(?:主变|主变压器|main_transformer)$/i.test(p.value.trim())
+            ? [{ ...p, value: "main_transformer" }]
+            : /^(?:站用|站用变压器|station_service_transformer)$/i.test(
+                  p.value.trim(),
+                )
+              ? [{ ...p, value: "station_service_transformer" }]
+              : [],
+        )
+      : [];
 }

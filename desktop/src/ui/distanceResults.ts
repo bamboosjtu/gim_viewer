@@ -1,3 +1,4 @@
+import { formatMetres } from './formatUnits.js';
 import type { ReadonlyToolState, ToolSnapshot, ViewerCommand } from '../shared/viewerCommands.js';
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) {
@@ -34,9 +35,6 @@ export function mountDistanceResults(
     button.onclick = () => send(cmd);
     return button;
   }
-  function number(value: number) {
-    return Number(value.toFixed(3)).toFixed(3);
-  }
   function render(s: ReadonlyToolState<ToolSnapshot>) {
     active = s.tool === 'distance';
     result.hidden = !active;
@@ -61,10 +59,10 @@ export function mountDistanceResults(
     for (const r of [...s.distances].reverse()) {
       const card = element('section', 'measure-card'),
         value = element('div', 'measure-value');
-      value.append(element('b', '', number(r.metres)), element('span', '', 'm'));
+      value.append(element('b', '', formatMetres(r.metres)), element('span', '', 'm'));
       const head = element('div', 'measure-card-head');
       head.append(value, action('删除此条', { kind: 'removeDistance', id: r.id }));
-      value.setAttribute('aria-label', '近似距离 ' + number(r.metres) + ' 米');
+      value.setAttribute('aria-label', '近似距离 ' + formatMetres(r.metres) + ' 米');
       const table = element('table', 'measure-coordinates');
       table.setAttribute('aria-label', '工程坐标，单位米');
       const tr = table.createTHead().insertRow();
@@ -74,8 +72,8 @@ export function mountDistanceResults(
         const row = body.insertRow();
         row.append(
           element('th', '', axis),
-          element('td', '', number(r.a.xyz[i])),
-          element('td', '', number(r.b.xyz[i])),
+          element('td', '', formatMetres(r.a.xyz[i])),
+          element('td', '', formatMetres(r.b.xyz[i])),
         );
       }
       card.append(head, table);

@@ -154,7 +154,11 @@ describe("independent engineering source graph", () => {
         "ball.dev": "OBJECTROLE=part\nSYMBOLNAME=金具球",
       }),
     );
-    expect(graph.records).toHaveLength(3);
+    expect(graph.records.map((record) => toObjectEvidence(record).declarationLocation)).toEqual([
+      { path: "main.cbm", line: 2 },
+      { path: "string.dev", line: 4 },
+      { path: "string.dev", line: 5 },
+    ]);
     expect(graph.aliases[0]).toMatchObject({ status: "ambiguous" });
     expect(graph.aliases[0].candidates).toHaveLength(2);
     const model = normalizeEngineeringModel(

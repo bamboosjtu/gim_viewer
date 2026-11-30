@@ -1,0 +1,107 @@
+{
+  "thresholds": {
+    "statements": 70,
+    "lines": 70,
+    "functions": 75,
+    "branches": 65,
+    "src/ui/propsDrawer.ts": {
+      "lines": 55,
+      "branches": 55,
+      "functions": 65,
+      "statements": 55
+    },
+    "src/viewer/ifcRegionalRuntime.ts": {
+      "lines": 60,
+      "branches": 63,
+      "functions": 63,
+      "statements": 60
+    },
+    "src/features/powerline/diagnostics/lineSpanGroupingAuditService.ts": {
+      "lines": 70,
+      "branches": 30,
+      "functions": 75,
+      "statements": 70
+    },
+    "src/features/powerline/presentation/{lineInspectorProjection,lineTowerProjection}.ts": {
+      "lines": 80,
+      "branches": 70,
+      "functions": 85,
+      "statements": 80
+    },
+    "src/geometry-compiler/xmlModGeometry.ts": {
+      "lines": 85,
+      "branches": 80,
+      "functions": 85,
+      "statements": 85
+    },
+    "src/features/substation/presentation/patrol{Binding,Entry,Exit,Session,Walking}.ts": {
+      "lines": 60,
+      "branches": 50,
+      "functions": 70,
+      "statements": 60
+    },
+    "src/ui/viewerToolbox.ts": {
+      "lines": 70,
+      "branches": 70,
+      "functions": 55,
+      "statements": 70
+    },
+    "src/gim/**": {
+      "statements": 90,
+      "lines": 90,
+      "functions": 90,
+      "branches": 80
+    },
+    "src/app/session/{openProject,projectSourceAcquisition}.ts": {
+      "statements": 70,
+      "lines": 70,
+      "functions": 80,
+      "branches": 50
+    },
+    "src/features/substation/application/{substationRuntime,substationOpenStages,substationColdPersistence,substationColdSource}.ts": {
+      "statements": 70,
+      "lines": 70,
+      "functions": 45,
+      "branches": 70
+    },
+    "src/features/substation/runtime/{patrolNavigationRuntime,patrolSceneCache,patrolSceneCompiler}.ts": {
+      "statements": 65,
+      "lines": 65,
+      "functions": 70,
+      "branches": 55
+    },
+    "src/gim/geometry/xmlModDocument.ts": {
+      "statements": 85,
+      "lines": 85,
+      "functions": 85,
+      "branches": 70
+    },
+    "src/services/presentation/viewerUIBinding.ts": {
+      "statements": 80,
+      "lines": 80,
+      "functions": 50,
+      "branches": 70
+    },
+    "src/ui/lineProjectView.ts": {
+      "statements": 70,
+      "lines": 70,
+      "functions": 60,
+      "branches": 65
+    },
+    "src/ui/{lineMapView,lineMapPainter,lineMapPointer,lineMapRenderer}.ts": {
+      "statements": 65,
+      "lines": 65,
+      "functions": 65,
+      "branches": 60
+    }
+  },
+  "powerlineGeometry": {
+    "pattern": "../packages/powerline-core/src/{towerAssembly,towerTopology,wireGeometry,foundationSelection,preview}.ts",
+    "minimum": {
+      "lines": 85,
+      "branches": 70,
+      "functions": 85,
+      "statements": 85
+    }
+  }
+}

@@ -9,7 +9,7 @@ import { beginEngineeringBuild, notifyEngineeringIfcEvidence,getEngineeringEvide
 import { EngineeringWorkerClient, type EngineeringWorkerPort } from '../../../infrastructure/workers/engineeringWorkerClient.js';
 import { createEngineeringWorkerHandler } from '../engineeringWorkerHandler.js';
 import type { EngineeringWorkerRequest, EngineeringWorkerResponse,EngineeringSourceInput } from '../../../infrastructure/workers/engineeringWorkerProtocol.js';
-import {WorkerRequests} from '../../../shared/workerRequests.js';
+import {WorkerRequests} from '../../../runtime/workerRequests.js';
 import { readCachedEntry, writeCacheFile, batchReadCachedFiles } from '../../../infrastructure/native/projectFiles.js';
 import {createByteFile} from '@desktop/byteFile.js';
 import{createSpatialSemanticStarter}from'../../../features/substation/runtime/spatial/spatialSemanticStarter.js';

@@ -201,7 +201,7 @@ it("rejects duplicate source identities, assembly cycles and broken partitions",
     "unique",
   );
   const mixed = build([
-    source("x", "GIS", { parent: "y" }),
+    source("x", "GIS", { parent: "y", declarationLocation: { path: "assembly.dev", line: 7 } }),
     source("y", "GIS", { parent: "x" }),
     source("valid", "GIS"),
   ]);
@@ -213,6 +213,8 @@ it("rejects duplicate source identities, assembly cycles and broken partitions",
     expect.objectContaining({
       kind: "assembly_cycle",
       sourceId: "x",
+      path: "assembly.dev",
+      line: 7,
       rawValue: "y",
     }),
   );

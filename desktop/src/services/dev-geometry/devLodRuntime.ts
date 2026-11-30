@@ -1,3 +1,4 @@
+import { publishReadinessTransition, publishReadinessStatus } from './devLodReadinessReport.js';
 import {
   belongsTo,
   prepareDevPlacement,
@@ -1318,23 +1319,8 @@ export class DevLodRuntime {
     if (!this.readiness.readinessRowsMatch() || import.meta.env?.MODE === 'test')
       this.readiness.syncReadinessCounters();
     const counters = this.readiness.readinessCounters;
-    const { total, visible, finished, shown, empty, unsupported, partial, failed, viewPending } =
-      counters;
-    const viewSettled = counters.viewSettled === total;
-    const viewReady = counters.viewReady === total;
-    const baseSettled = counters.baseSettled === total;
-    const baseReady = counters.baseReady === total;
-    const allReady = counters.allReady === total;
-    const samples: string[] = [];
-    if (viewPending > 0) {
-      for (const row of this.rows.values()) {
-        if (!row.inView) continue;
-        const contribution = contributionForRow(row, (dev, lod) => this.key(dev, lod));
-        if (!contribution.viewPending) continue;
-        samples.push(`${row.entry.devPath}: LOD${row.displayed}→${row.desired}`);
-        if (samples.length >= 8) break;
-      }
-    }
+    const { viewPending } = counters;
+    const samples = this.pendingViewSamples(viewPending);
     this.readiness.auditReadinessCounters(readinessAuditEnabled());
     const stable = !this.cameraTimer && !this.timer && this.diagnostics.anchorReady;
     const blockers = [
@@ -1347,102 +1333,14 @@ export class DevLodRuntime {
         : '',
       this.sceneCommits.size ? `场景待提交 ${this.sceneCommits.size}` : '',
     ].filter(Boolean);
-    const ready =
-      stable && viewReady && failed === 0 && (visible > 0 || this.diagnostics.catalogReady);
-    if (ready && !this.diagnostics.currentViewReady) {
-      perfMark(
-        'DEV current view ready',
-        {
-          shown,
-          requested: visible,
-          compiled: [...this.diagnostics.compiled],
-          hits: [...this.diagnostics.lodHits],
-          failed,
-        },
-        this.perf,
-      );
-      perfMarkProductMoment(
-        'devCurrentViewReady',
-        {
-          path: 'device-lod',
-          shown,
-          requested: visible,
-          compiled: [...this.diagnostics.compiled],
-          lodHits: [...this.diagnostics.lodHits],
-          failed,
-          catalogReady: this.diagnostics.catalogReady,
-        },
-        this.perf,
-      );
-    }
-    const nextViewSettled = stable && this.diagnostics.catalogReady && viewSettled;
-    if (nextViewSettled && !this.diagnostics.currentViewSettled) {
-      perfMarkProductMoment(
-        'devCurrentViewSettled',
-        {
-          path: 'device-lod',
-          shown,
-          requested: visible,
-          failed,
-          catalogReady: this.diagnostics.catalogReady,
-        },
-        this.perf,
-      );
-    }
-    const nextBaseSettled =
-      this.diagnostics.anchorReady && this.diagnostics.catalogReady && baseSettled;
-    const startAutomaticDetail = nextBaseSettled && !this.diagnostics.baseRepresentationsSettled;
-    const nextAllReady =
-      this.diagnostics.anchorReady && this.diagnostics.catalogReady && baseReady && allReady;
-    if (nextBaseSettled && !this.diagnostics.baseRepresentationsSettled) {
-      if (total > 0 && this.measureGeometryTracks)
-        perfMarkProductMoment(
-          'devBaseSettled',
-          { total, shown, empty, unsupported, failed },
-          this.perf,
-        );
-      perfMarkProductMoment(
-        'devBaseRepresentationsSettled',
-        {
-          path: 'device-lod',
-          occurrences: total,
-          shown,
-          empty,
-          unsupported,
-          failed,
-          compiled: [...this.diagnostics.compiled],
-          lodHits: [...this.diagnostics.lodHits],
-          templateParses: this.diagnostics.templateParses,
-        },
-        this.perf,
-      );
-      if (failed === 0)
-        perfMarkProductMoment(
-          'devGeometryReady',
-          { path: 'device-lod', occurrences: total, shown, empty, unsupported, failed },
-          this.perf,
-        );
-    }
-    if (nextAllReady && !this.diagnostics.allStationReady) {
-      perfMarkProductMoment(
-        'devAllStationReady',
-        { path: 'device-lod', occurrences: total, shown, partial, failed },
-        this.perf,
-      );
-      perfMark('DEV all station ready', { total, shown, partial, failed }, this.perf);
-    }
+    const startAutomaticDetail = publishReadinessTransition(
+      this.diagnostics,
+      counters,
+      stable,
+      this.measureGeometryTracks,
+      this.perf,
+    );
     Object.assign(this.diagnostics, {
-      currentViewSettled: nextViewSettled,
-      currentViewReady: ready,
-      baseRepresentationsSettled: nextBaseSettled,
-      baseRepresentationsReady:
-        this.diagnostics.anchorReady && this.diagnostics.catalogReady && baseReady,
-      allStationReady: nextAllReady,
-      readyOccurrences: shown,
-      emptyOccurrences: empty,
-      unsupportedOccurrences: unsupported,
-      partialOccurrences: partial,
-      failedOccurrences: failed,
       shown: this.state.loadedXmlModGroups.size,
       workerCount: this.worker?.workerCount ?? 0,
       activeDevices: this.worker?.activePaths ?? [],
@@ -1454,19 +1352,35 @@ export class DevLodRuntime {
       cacheReadDeferred: this.templateStore.cacheReader.diagnostics.deferred,
     });
     if (startAutomaticDetail) this.schedule(false);
-    const browseState =
-      !this.diagnostics.catalogReady || !this.diagnostics.currentViewSettled
-        ? 'loading'
-        : failed > 0
-          ? 'partial'
-          : nextBaseSettled
-            ? 'base-settled'
-            : 'browseable';
-    this.diagnostics.browseState = browseState;
-    const active = this.diagnostics.activeDevices.join('、');
     this.diagnostics.inputBudgetBytes = this.templateStore.inputBudget.bytes;
     this.diagnostics.inputBudgetPeakBytes = this.templateStore.inputBudget.peakBytes;
     this.updateWriteDiagnostics();
+    this.updateWorkerDiagnostics();
+    publishReadinessStatus(this.diagnostics, counters, this.status);
+    // No work owns a still-wanted row: recover a cancelled scheduling turn.
+    if (
+      stable &&
+      viewPending &&
+      !this.templateStore.pending.size &&
+      !this.templateStore.templateWaiters.size &&
+      !this.sceneCommits.size
+    )
+      this.schedule();
+  }
+  private pendingViewSamples(viewPending: number) {
+    const samples: string[] = [];
+    if (viewPending > 0) {
+      for (const row of this.rows.values()) {
+        if (!row.inView) continue;
+        const contribution = contributionForRow(row, (dev, lod) => this.key(dev, lod));
+        if (!contribution.viewPending) continue;
+        samples.push(`${row.entry.devPath}: LOD${row.displayed}→${row.desired}`);
+        if (samples.length >= 8) break;
+      }
+    }
+    return samples;
+  }
+  private updateWorkerDiagnostics() {
     const ws = this.worker?.diagnostics;
     if (ws) {
       this.diagnostics.workerReads = ws.reads;
@@ -1487,53 +1401,6 @@ export class DevLodRuntime {
     this.diagnostics.resultQueuedBytes = pressure?.bytes ?? 0;
     this.diagnostics.resultPeakBytes = pressure?.peakBytes ?? 0;
     this.diagnostics.resultQueueCount = pressure?.count ?? 0;
-    const phase = !this.diagnostics.catalogReady
-      ? `设备范围索引准备中 ${this.diagnostics.directoryCompleted}/${total}`
-      : this.diagnostics.currentViewSettled
-        ? ready
-          ? nextBaseSettled
-            ? '当前视图已完成 · 工程可浏览 · 基础表示已完成'
-            : '当前视图已完成 · 工程可浏览'
-          : '当前视图已完成，部分实例失败 · 工程可浏览'
-        : `当前视图准备中${viewPending ? ` ${viewPending}` : ''}`;
-    const background =
-      this.diagnostics.currentViewSettled && !this.diagnostics.baseRepresentationsSettled
-        ? ' · 后台补充基础表示'
-        : '';
-    const cacheTail =
-      this.diagnostics.baseRepresentationsSettled && this.diagnostics.cacheWritePendingCount > 0
-        ? ` · 几何已显示，缓存写入中 ${this.diagnostics.cacheWritePendingCount}`
-        : '';
-    const cold = this.diagnostics.compiled,
-      warm = this.diagnostics.lodHits;
-    const failedCount = this.diagnostics.failedOccurrences;
-    const cacheProblems =
-      this.diagnostics.lodReadErrors.reduce((a, b) => a + b, 0) +
-      this.diagnostics.lodInvalid.reduce((a, b) => a + b, 0) +
-      this.diagnostics.artifactWriteFailures;
-    this.status(
-      `几何实例已处理 ${finished}/${total} · 已显示 ${this.diagnostics.readyOccurrences} · 冷编译 L0 ${cold[0]}/L1 ${cold[1]}/L2 ${cold[2]} · 缓存命中 L0 ${warm[0]}/L1 ${warm[1]}/L2 ${warm[2]}${failedCount ? ` · 失败 ${failedCount}` : ''} · ${phase}${background}${cacheTail}${this.diagnostics.sourcePlacementWarnings ? ` · 来源位置待确认 ${this.diagnostics.sourcePlacementWarnings}` : ''}`,
-      `LOD缓存 miss ${this.diagnostics.cacheMisses} · read-error ${this.diagnostics.cacheReadErrorCount} · invalid ${this.diagnostics.cacheInvalidCount} · 写入失败 ${this.diagnostics.artifactWriteFailures}` +
-        ` · 目录 ${this.diagnostics.directoryCompleted}/${total}${this.diagnostics.catalogReady ? '（就绪）' : '（进行中）'}` +
-        ` · 批读 ${this.diagnostics.cacheReadBatches} 批/${this.diagnostics.cacheReadEntries} 条（defer ${this.diagnostics.cacheReadDeferred}）` +
-        ` · 淘汰 ${this.diagnostics.templateEvictions} · 部分表示 ${this.diagnostics.partialOccurrences}` +
-        `${cacheProblems ? ` · 缓存问题 ${cacheProblems}` : ''}` +
-        `${blockers.length ? ` · ${blockers.join(' · ')}` : ''}${active ? ` · ${active}` : ''}` +
-        `${this.diagnostics.memoryPressure !== 'unknown' ? ` · JS内存 ${this.diagnostics.memoryPressure}` : ''}` +
-        `${this.diagnostics.backgroundPaused ? ' · 已暂停后台细化' : ''}`,
-    );
-    this.diagnostics.cacheReadBatches = this.templateStore.cacheReader.diagnostics.batches;
-    this.diagnostics.cacheReadEntries = this.templateStore.cacheReader.diagnostics.entries;
-    this.diagnostics.cacheReadDeferred = this.templateStore.cacheReader.diagnostics.deferred;
-    // No work owns a still-wanted row: recover a cancelled scheduling turn.
-    if (
-      stable &&
-      viewPending &&
-      !this.templateStore.pending.size &&
-      !this.templateStore.templateWaiters.size &&
-      !this.sceneCommits.size
-    )
-      this.schedule();
   }
   clearSelection(): void {
     const previous = this.selected;

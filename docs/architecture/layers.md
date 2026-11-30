@@ -27,7 +27,7 @@
 | 共享原生容器 | `crates/gim-native-core/` | 有界解压、路径与资源配额 |
 | Android 导入插件 | `crates/tauri-plugin-gim-import/` | SAF 流式复制与 SHA |
 | 测量核心 | `packages/measurement-core/` | 无 DOM、Tauri、Three 依赖的事件、阶段、Trace 上下文、统计与内存契约 |
-| 插件接口 | `packages/plugin-api/` | 跨端插件类型与边界 |
+| 插件接口 | `packages/plugin-api/` | Android 线路应用的插件类型；宿主持有注册、取消与释放 |
 
 ## 桌面目录
 
@@ -40,12 +40,14 @@
 | `desktop/src/engineering/` | 现有消费者的 SDK 出口转发 | 声明的 SDK exports | 核心算法和配置副本 |
 | `desktop/src/gim/engineering/` | 现有来源消费者的 SDK 转发入口；来源适配实现与测试归 SDK | SDK exports | 规则副本、Viewer、UI、DB |
 | `desktop/src/gim/` | 宿主文件发现、CBM Tree Builder、来源树/索引、IFC 空间语义与平台适配；纯格式解析在 `packages/gim-sdk/src/parser/` | SDK parser/source 类型、共享纯库 | services、viewer、ui；不新增纯 Parser |
-| `desktop/src/viewer/` | Three.js、Fragments、web-ifc、MOD/STL 编译与渲染 | three、geometry 纯函数、类型 | services、ui、DB |
+| `desktop/src/geometry-compiler/` | MOD/STL 与 DEV 的宿主网格编译 | SDK、Three、登记的宿主格式适配器、测量与工具 | 渲染器、相机、应用编排 |
+| `desktop/src/runtime/` | IFC/DEV 计算名额、Worker 请求定时器与释放 | 平台标准库 | 业务状态、Viewer、DOM |
+| `desktop/src/viewer/` | Three.js、Fragments、web-ifc 场景渲染、相机与交互 | three、geometry 纯函数、类型 | services、ui、DB |
 | `desktop/src/ui/` | DOM shell、三视图、属性、搜索、地图、工具栏 | services 暴露的结果、纯类型、白名单展示选择器 | 数据库、原生 IPC |
 | `desktop/src/features/substation/` | 变电打开工作流：application 编排、runtime 冷/暖/IFC/DEV/Spatial/遥测、presentation 导航与选择；专用 Spatial Worker 由变电会话持有 | gim、viewer、bridge、注入的展示端口、services 端口 | 把共享缓存/Worker 协议复制成第二份实现 |
 | `desktop/src/features/powerline/` | 线路冷暖打开、解析 Worker 的会话归属、地图与导航投影、视图句柄释放 | 共享线路 core、宿主来源/缓存端口、注入的 UI 端口 | Viewer、直接操作 DOM |
 | `desktop/src/features/equipment/` | 独立设备来源准备、导航、节点选择与会话发布 | gim 来源能力、共享 DEV 启动、注入的展示端口 | 其他 Feature 的内部模块、直接操作 DOM |
-| `desktop/src/infrastructure/workers/` | 工程 Worker 入口、协议、传输与请求释放；共享请求队列供变电 Spatial 与线路 Worker 使用 | Worker 安全的编解码、工程计算处理器和测量端口 | Feature、应用组合或渲染 |
+| `desktop/src/infrastructure/workers/` | 工程 Worker 入口、协议、传输与请求释放；各客户端使用 runtime 请求表 | Worker 安全的编解码、工程计算处理器和测量端口 | Feature、应用组合或渲染 |
 | `desktop/src/infrastructure/cache/` | 工程来源、实体、导航与物理目录的 v1 编解码及会话持久化 | 领域投影契约、原生缓存端口 | Worker 客户端、Feature、应用组合或渲染 |
 | `desktop/src/infrastructure/native/` | 工程路径授权、源文件与缓存条目读写、原生解压载体、v1 错误映射及会话守卫 | 生成契约、Tauri invoke、宿主路径解析和测量 | UI、Viewer、Worker 客户端、业务 Feature |
 | `desktop/src/services/` | 按 `engineering/`、`dev-geometry/`、`selection/`、`presentation/`、`project/` 划分的宿主服务 | gim、viewer、bridge、注入的展示端口 | 在根目录平铺实现、复制领域识别规则 |
@@ -57,6 +59,10 @@
 | `desktop/src-tauri/src/` | SQLite、SHA、解压、文件校验 | Rust crates | 前端状态 |
 
 Benchmark 注册表位于根目录 `benchmarks/l0|l1|l2/`，CLI、Trace/Profile 与无样本协议测试位于 `desktop/scripts/benchmarks/`，本地功能夹具位于 `desktop/tests/`；权威报告在 `tmp/`，`output/` 默认只保存匿名派生视图（非匿名 survey 例外）。这些目录不承担应用运行时业务逻辑。
+
+Worker 跟随计算所有者。基础设施持有工程传输与巡视资产构建，Viewer 持有 IFC 表示与转换，变电和线路 feature 持有各自的解析与空间索引，DEV 编译由共享几何服务持有，测量 Worker 负责采样。各端通过统一测量包装创建 Worker，工程会话负责取消任务并释放客户端。
+
+IFC 独占名额与 DEV 并发上限作用于整个桌面进程。工程身份失效时同步清除 IFC 完成标志；旧任务释放物理名额时只唤醒队列，只有当前工程的任务可以登记完成。
 
 ## 依赖规则
 
@@ -97,7 +103,9 @@ bootstrap
   └─ viewerUIBinding（选择/高亮/相机/属性路由）
 ```
 
-`app/composition/presentationBindings` 是展示端口的组合根。`ProjectPresentation` 管理树渲染、面板清理、展开状态、选择反馈和候选交互；`SourceInspectorPresentation` 接收来源文档/空间上下文与回调，UI 持有分页与 DOM 监听；`ViewerPresentation` 提供属性/模型展示及绑定释放器；加载遮罩与计时由 `LoadingPresentation` 的 UI 实现持有。状态栏端口仅声明状态命令，不从 UI 模块推导接口。services 不直接值导入 ui，不查询或修改 DOM。Viewer 使用 `shared/viewerState`、会话和选择契约，不引用 AppState。CBM/GUID 与 IFC 名称补充属于 services；Viewer 高亮只接收已解析的 runtime model/local ID 集合。几何纯函数按符号白名单导入，不能借此引入 CBM 业务语义。
+组合根将项目树、属性检查器和线路展示端口接入各自实现。服务提供来源地址、投影及选择回调，UI 负责 DOM、分页和交互，工程关闭时释放视图句柄。
+
+Viewer 与地图按需加载。属性引用由当前工程路由到相应的来源或实体，迟到的读取和地图创建结果由请求所有者丢弃。
 
 通用 UI 模块 loader 已删除。`SelectionPresentation` 接收选择意图、只读属性模型与有效性回调；`DiagramPresentation` 返回绑定释放器；`LinePresentation` 返回视图句柄并由 SessionScope 持有；`ProjectOpenPresentation` 管理浏览器选择器、按钮与输入框。
 
@@ -107,7 +115,11 @@ bootstrap
 
 旧释放器不能移除新导航。设备运行时不访问 DOM 或 `loadPresentation`，边界脚本单独禁止其退回通用 UI 模块加载器和旧 DOM 适配器。通用加载遮罩保留 `gimOpenCore` 公开入口，内部只转发加载展示端口；DOM、进度格式和计时器均属于 UI。
 
-`AppState.engineering` 持有工程事实与构建状态。`viewState` 持有导航、展开、相机意图和历史，并负责工程导航释放和全站视角命令。`sourceGeometry` 独立持有物理目录、就绪 Promise 与缓存状态，读取由所有者统一做会话前后校验，不等待语义。`ifcLoading` 持有 IFC 尾部 pending 与明确跳过清单，`properties` 直接持有属性 Map 并负责 reset。选择请求、取消、相机意图快照、反馈、IFC 与 MOD/STL 高亮索引均由 `selection` 持有。Viewer 通过窄端口清理高亮并释放材质副本，工程重置清空选择索引。AppState 根字段由工程边界检查核对所有者与释放登记。IFC 会话地址、模型与区域运行时由 `ifc` 注册表持有，登记和迟到删除在注册表内统一校验。新所有者通过窄运行时端口接线。应用组合根仍保留工程源数据与运行面协调状态。工程实体、导航、几何目录的构建由服务层启动，UI 通过订阅和回调刷新。工程切换后，旧 Worker、旧请求和旧投影必须释放或拒绝提交。
+工程状态按资源所有者释放，根字段的所有权登记与数量预算由架构门禁核对。
+
+- 工程对象与来源分别维护实体快照、物理目录及就绪状态。几何读取可先于语义完成，提交前由各自的会话守卫确认身份。
+- 选择所有者统一取消请求并清除高亮。Viewer 释放渲染资源，导航所有者恢复相机与视图状态。
+- IFC 会话注册表管理模型身份和区域运行时，属性与缓存所有者负责各自的重置。UI 通过服务端口订阅结果。
 
 共享包通过 package.json 声明依赖和 package exports 访问。名称、KV、资源限制和文本 MOD 解析使用 `gim-primitives` 的入口，线路跨越、属性和图类型使用 `powerline-core` 的入口。桌面 `lineCbmParserCore` 和 `lineMapData` 负责初始化日志接点。SDK 各公开入口、稳定性及支持工具链以 [SDK 使用说明](../../packages/gim-sdk/README.md) 和 [API 清单](../../packages/gim-sdk/API.md) 为准。独立消费者测试安装实际 tarball，验证 ESM、声明与 Worker 数据移交。生产代码沿声明的包出口访问。
 
@@ -140,7 +152,9 @@ desktop/src/
 │   ├── substation/      # application / runtime / presentation
 │   ├── powerline/       # application / runtime / presentation
 │   └── equipment/       # application / runtime
-├── viewer/              # scene / geometry / selection / rendering
+├── geometry-compiler/   # 编译宿主网格与材质
+├── runtime/             # 计算调度与 Worker 请求
+├── viewer/              # 场景 / 选择 / 渲染
 ├── infrastructure/      # workers / cache / native
 ├── ui/
 └── measurement/
@@ -148,14 +162,16 @@ desktop/src/
 
 约束：
 
-- 变电打开工作流已迁入 `features/substation/{application,runtime,presentation}`；专用 Spatial Worker 由变电持有，并复用基础设施请求队列。Spatial v1 编解码归 `infrastructure/cache/`。DEV 资源遥测由变电与独立设备共同使用，归共享服务。
+- 变电打开工作流已迁入 `features/substation/{application,runtime,presentation}`；专用 Spatial Worker 由变电持有，并复用 runtime 请求表。Spatial v1 编解码归 `infrastructure/cache/`。DEV 资源遥测由变电与独立设备共同使用，归共享服务。
 - 每次只迁一个纵向工作流，先固定其输入、输出、会话守卫和资源释放器，再移动文件。
 - `packages/powerline-core/` 是独立可复用线路能力包，不并入 `features/powerline`；桌面 feature 只保留应用编排、宿主状态和展示接线。
 - 线路专属缓存恢复与发布、MOD 来源读取归 `features/powerline/runtime/`。线路地图、导航、属性索引和检查器投影归 `presentation/`，悬链线与关系诊断归 `diagnostics/`。UI 经组合根注入的端口请求 MOD 来源。
-- 工程 Worker 入口、通信契约和共享请求队列位于 `infrastructure/workers/`。工程派生缓存的共享编解码和读写归 `infrastructure/cache/`，工程文件传输由 `infrastructure/native/` 提供。SQLite 索引和设置命令由 bridge 接线。
+- 工程 Worker 的入口与传输编解码位于 `infrastructure/workers/`。共享请求表位于 `runtime/workerRequests.ts`，由每个客户端实例释放。工程派生缓存的共享编解码和读写归 `infrastructure/cache/`，工程文件传输由 `infrastructure/native/` 提供。SQLite 索引和设置命令由 bridge 接线。
 - DEV 几何运行时由变电和独立设备复用。DEV 计算池和 GLB 模板管线随共享运行时管理，因为它们共同持有几何调度、传输预算和模板释放契约。缓存管理界面继续通过应用服务读取工程缓存摘要。
 
 ## 边界检查
+
+桌面和 SDK 的每个顶层目录必须登记运行值与额外类型依赖。动态导入也受层方向检查；文件和符号白名单进一步收紧个别通道。静态值环阻止构建。运行 `node scripts/check-engineering-boundaries.mjs --list-dependency-cycles` 可在桌面目录查看含延迟或类型边的相对导入环路径。
 
 改动后至少确认：
 
@@ -183,7 +199,7 @@ desktop/src/
 
 UI、features 和 services 可用 type-only 引用 AppState；新增读取应优先依赖使用到的状态域或窄接口。线路 UI 可消费已登记的 features/powerline 展示选择器。桌面 SDK 转发文件只承担已有调用点的命名转发，最后一个调用点改用 SDK 公共出口时一并删除。
 
-桌面 `geometry-compiler/` 负责 DEV、MOD、STL 的宿主几何编译。Worker 和 Viewer 共同使用带材质的 Three 几何及 CSG 后端。场景交互、相机控制和 WebGL 渲染器归 Viewer。编译层门禁检查反向依赖和渲染器入口。
+桌面 `geometry-compiler/` 负责 DEV、MOD、STL 的宿主几何编译。XML MOD 的格式语法由 SDK Parser 提供；DOM 转换、工程内文件查找及宿主网格 IR 经过按路径登记的适配器。STL 直接使用 SDK Geometry 出口。Worker 和 Viewer 共同使用带材质的 Three 几何及 CSG 后端。场景交互、相机控制和 WebGL 渲染器归 Viewer。编译层门禁检查反向依赖和渲染器入口。
 
 ## 相关文档
 

@@ -42,22 +42,16 @@ export function readSourceFormatFacts(
     sourceTypesComplete,
     sourceType: readSourceTypeDeclarations(record, values),
     sourceId: record.id,
+    declarationLocation: record.declarationLocation ?? {
+      path:
+        record.track === "ifc"
+          ? (record.sources[0] ?? record.source)
+          : record.source,
+    },
     name: record.name,
     names: record.nameEvidence,
     assemblyParentId: record.parent || undefined,
-    composition: record.parent
-      ? [
-          {
-            kind:
-              record.track === "dev"
-                ? "physical_assembly"
-                : "object_decomposition",
-            parentSourceIds: [record.parent],
-            evidence: [`assembly:${record.parent}->${record.id}`],
-            status: "confirmed",
-          },
-        ]
-      : undefined,
+    composition: physicalComposition(record),
     declaredHostSourceIds: record.attributeOnly
       ? record.relations
           ?.filter((relation) => relation.kind === "host")
@@ -112,4 +106,22 @@ export function readSourceFormatFacts(
     phases: values(["相数", "PHASECOUNT"]),
     phaseLabels: values(["相别", "PHASE", "PHASELABEL"]),
   };
+}
+
+function physicalComposition(
+  record: SourceRecord,
+): SourceFormatFacts["composition"] {
+  return record.parent
+    ? [
+        {
+          kind:
+            record.track === "dev"
+              ? "physical_assembly"
+              : "object_decomposition",
+          parentSourceIds: [record.parent],
+          evidence: [`assembly:${record.parent}->${record.id}`],
+          status: "confirmed",
+        },
+      ]
+    : undefined;
 }

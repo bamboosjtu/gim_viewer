@@ -5,7 +5,11 @@ import { createRequire } from "node:module";
 
 const root = fileURLToPath(new URL("..", import.meta.url)),
   load = (p) => JSON.parse(readFileSync(p, "utf8"));
-const ts = createRequire(resolve(root, "app/package.json"))("typescript");
+// Both hosts own a pinned TypeScript installation. CI selects the one it installed.
+const host = process.argv[2] ?? "desktop";
+if (!["app", "desktop"].includes(host))
+  throw Error("Expected app or desktop toolchain");
+const ts = createRequire(resolve(root, host, "package.json"))("typescript");
 const packages = new Map(
   readdirSync(resolve(root, "packages")).map((dir) => {
     const path = resolve(root, "packages", dir);

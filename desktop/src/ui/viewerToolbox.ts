@@ -1,3 +1,4 @@
+import { formatNumericInput } from './formatUnits.js';
 import { mountDistanceResults } from './distanceResults.js';
 import { toolGlyph, installTooltips, type ToolIcon } from './viewerToolIcons.js';
 export interface ViewerToolContext {
@@ -74,7 +75,7 @@ export function mountViewerToolbox(
       input = document.createElement('input');
     input.type = 'number';
     input.step = 'any';
-    input.value = String(Number(value.toFixed(4)));
+    input.value = formatNumericInput(value);
     input.onchange = () => {
       if (Number.isFinite(input.valueAsNumber)) change(input.valueAsNumber);
     };
@@ -208,7 +209,7 @@ export function mountViewerToolbox(
     ) => {
       const input = field(label, get(s), change);
       sync.push((value) => {
-        const text = String(Number(get(value).toFixed(4)));
+        const text = formatNumericInput(get(value));
         if (input.value !== text) input.value = text;
       });
     };

@@ -10,6 +10,10 @@ export function dependencySpecifier(node) {
 
 export function erasedImport(node) {
   if (ts.isImportTypeNode(node) || node.isTypeOnly || node.importClause?.isTypeOnly) return true;
+  if (ts.isExportDeclaration(node) && node.exportClause && ts.isNamedExports(node.exportClause))
+    return (
+      node.exportClause.elements.length > 0 && node.exportClause.elements.every((e) => e.isTypeOnly)
+    );
   const clause = node.importClause;
   return !!(
     clause &&

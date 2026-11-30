@@ -1,6 +1,6 @@
 import measuredWorkerAsset from './ifcConversionWorker.ts?worker&url';
 import { createMeasuredWorker, measurementWorkerUrl } from '../measurement/hostWorker.js';
-import { reserveIfcGeometryWork } from './geometryWorkGate.js';
+import { reserveIfcGeometryWork } from '../runtime/geometryWorkGate.js';
 import type { ViewerContext } from './viewerEngine.js';
 import type { ViewerState as AppState } from '../shared/viewerState.js';
 import type { ProjectLoadSession } from '../shared/projectSession.js';

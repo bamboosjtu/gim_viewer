@@ -34,8 +34,8 @@ export function bindProjectShell(state: AppState): void {
     if (!current()) return false;
     if (state.currentProjectType === 'transmission_line') {
       void import('../../ui/lineProjectView.js')
-        .then(({ handleLinePropertyReference }) => {
-          if (current()) handleLinePropertyReference(detail);
+        .then(({ followPropertyReference }) => {
+          if (current()) followPropertyReference(state, detail);
         })
         .catch(reportBackgroundError);
       return true;

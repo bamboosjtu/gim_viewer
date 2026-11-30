@@ -1,3 +1,4 @@
+import { resetIfcWorkCompletion } from '../../runtime/geometryWorkGate.js';
 import type { GimProjectType } from '../../gim/projectType.js';
 import { isCurrentProject, type ProjectLoadSession } from '../../shared/projectSession.js';
 import { SessionScope, StaleSessionError } from '../../shared/sessionScope.js';
@@ -83,6 +84,7 @@ export class ProjectSessionState {
   invalidate(): number {
     const needsRelease = this.accepting || this.releasing;
     const generation = ++this.generation;
+    resetIfcWorkCompletion();
     this.geometryToken++;
     this.accepting = false;
     this.currentSourceMagic = null;

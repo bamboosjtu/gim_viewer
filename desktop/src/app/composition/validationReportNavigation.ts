@@ -19,7 +19,7 @@ export async function navigateReportLocation(
         : target?.sourceIds.length === 1
           ? target.sourceIds[0]
           : undefined;
-    return current() && line.selectLineReportSource(path);
+    return current() && line.selectReportSource(state, path);
   }
   if (loc) {
     const a = loc.address;

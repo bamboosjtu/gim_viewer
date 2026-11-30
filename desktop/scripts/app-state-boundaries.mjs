@@ -27,7 +27,12 @@ export function appStateFieldErrors(text) {
     state.members.filter(ts.isPropertyDeclaration).map((node) => node.name.getText(ast)),
   );
   const allowed = new Set(Object.values(ownership).flatMap((names) => names.split(' ')));
+  // Field count includes initialized properties and private/readonly state owners (getters excluded).
+  const budget = 49;
   return [
+    ...(fields.size > budget
+      ? [`app/state.ts: ${fields.size} stored fields exceed the AppState budget of ${budget}`]
+      : []),
     ...[...fields]
       .filter((name) => !allowed.has(name))
       .map((name) => `app/state.ts: ${name} has no AppState owner and release entry`),

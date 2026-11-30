@@ -1,3 +1,4 @@
+import { formatElapsedSeconds } from './formatUnits.js';
 import { loadingEl, emptyTipEl } from './dom.js';
 import { pushBusy, popBusy } from './shell/statusBar.js';
 
@@ -13,7 +14,7 @@ function updateLoadingElapsed(): void {
     elapsed.textContent = '';
     return;
   }
-  elapsed.textContent = `${((performance.now() - loadingStartedAt) / 1000).toFixed(1)} s`;
+  elapsed.textContent = formatElapsedSeconds(performance.now() - loadingStartedAt);
 }
 
 function inferLoadingProgress(text: string): number {

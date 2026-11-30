@@ -4,7 +4,7 @@ import { AppState } from '../../app/state.js';
 import { loadIfcEntry } from '../ifcEntryLoader.js';
 import { registerModelEvents } from '../ifcLoader.js';
 import { cancelIfcConversions, loadRawIfc } from '../ifcConversion.js';
-import {geometryWorkSnapshot} from '../geometryWorkGate.js';
+import {geometryWorkSnapshot} from '../../runtime/geometryWorkGate.js';
 import type { IfcConversionInput, IfcConversionOutput } from '../ifcConversionWorker.js';
 import {perfProductMomentSnapshot,perfReset} from '../../utils/perfTimings.js';
 

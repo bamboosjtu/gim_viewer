@@ -1,3 +1,4 @@
+import { formatFileSize } from './formatUnits.js';
 import { logger } from '../utils/logger.js';
 /**
  * 缓存管理 UI（M4-D2）
@@ -23,14 +24,6 @@ import { escapeHtml } from '../shared/html.js';
 
 let modalEl: HTMLElement | null = null;
 const listRequests = new WeakMap<HTMLElement, number>();
-
-/** 格式化文件大小 */
-function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
-}
 
 /** 格式化时间戳 */
 function formatTime(ms: number): string {
@@ -90,7 +83,7 @@ function createProjectRow(project: ProjectCacheSummary): HTMLElement {
           ? '设备'
           : '(未识别)';
   const versionLabel = project.parserVersion ?? '未发布';
-  const sizeLabel = formatSize(project.size);
+  const sizeLabel = formatFileSize(project.size);
   const timeLabel = formatTime(project.updatedAt);
 
   row.innerHTML = `

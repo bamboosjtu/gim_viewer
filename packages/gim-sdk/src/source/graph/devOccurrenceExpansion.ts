@@ -2,7 +2,12 @@ import type { CbmOccurrence } from "../sourceGraph.js";
 import type { SourceDocument } from "../sourceDocuments.js";
 import type { SourceRecord } from "../sourceEvidence.js";
 import type { SourceGraphContext } from "./sourceGraphContext.js";
-import { objectFields, updateSourceNames } from "./sourceRecordEvidence.js";
+import {
+  objectFields,
+  updateSourceNames,
+  countReferenceKeys,
+  occurrenceEdgeKey,
+} from "./sourceRecordEvidence.js";
 
 export async function expandDevOccurrences(
   context: SourceGraphContext,
@@ -12,6 +17,7 @@ export async function expandDevOccurrences(
   cbm: CbmOccurrence,
   ancestry: Set<string>,
   depth: number,
+  declarationLocation: NonNullable<SourceRecord["declarationLocation"]>,
   rootSourceId = id,
   assemblyPath = "",
 ): Promise<SourceRecord[]> {
@@ -56,6 +62,7 @@ export async function expandDevOccurrences(
   const row: SourceRecord = {
     id,
     track: "dev",
+    declarationLocation,
     source: path,
     name: "",
     source_type: scalar(doc, "TYPE") || scalar(doc, "DEVICETYPE"),
@@ -73,17 +80,12 @@ export async function expandDevOccurrences(
   const subtree = [row];
   const next = new Set(ancestry);
   next.add(path);
-  const keyCounts = new Map<string, number>();
-  for (const field of doc.fields) {
-    const key = field.keys[0].toUpperCase();
-    keyCounts.set(key, (keyCounts.get(key) ?? 0) + 1);
-  }
+  const keyCounts = countReferenceKeys(doc.fields);
   for (let i = 0; !context.exhausted && i < edges.length; i++) {
     if (i > 0 && i % 128 === 0) prefetch(doc, edges, i);
     const field = edges[i];
     const target = resolve(path, field.keys[0], field.value);
-    const duplicateKey = (keyCounts.get(field.keys[0].toUpperCase()) ?? 0) > 1;
-    const edgeId = `${field.keys[0].toUpperCase()}${duplicateKey ? `@line:${field.line}` : ""}`;
+    const edgeId = occurrenceEdgeKey(field, keyCounts);
     const step = `sub:${Number(field.keys[0].match(/\d+$/)![0])}`;
     if (target) {
       const descendants = await expandDevOccurrences(
@@ -94,6 +96,7 @@ export async function expandDevOccurrences(
         cbm,
         next,
         depth + 1,
+        { path, line: field.line },
         rootSourceId,
         assemblyPath ? `${assemblyPath}/${step}` : step,
       );

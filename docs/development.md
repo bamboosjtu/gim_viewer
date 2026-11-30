@@ -148,7 +148,7 @@ Python 工具位于 `tools/`，各自维护 `.venv` 与打包配置；构建、�
 npm run check:engineering-catalog
 ```
 
-Markdown 文档不作为 CI 测试输入；事实正确性仍需对照源码和运行证据。
+CI 检查 Markdown 的仓库链接、锚点与表格结构。能力描述与运行结果由维护者对照源码和验收记录复核。
 
 ## 相关文档
 
@@ -165,4 +165,4 @@ Markdown 文档不作为 CI 测试输入；事实正确性仍需对照源码和�
 
 Desktop、Android 前端与 SDK 的 TypeScript 固定为 5.9.3，Vitest 固定为 2.0.0。各可独立安装的软件包保留自己的锁文件。
 
-桌面格式检查遍历 Git 登记的桌面、Android 与共享包生产源码，同时检查两个宿主的开发脚本；生成文件与测试夹具由各自的生成或契约检查负责。CI 先验 SDK 独立用例，再复用其覆盖率与桌面消费者合并验收。两次判定的域阈值共用 [coverage-policy.json](../packages/gim-sdk/coverage-policy.json)。
+桌面格式检查遍历 Git 登记的桌面、Android 与共享包生产源码，同时检查两个宿主的开发脚本；生成文件与测试夹具由各自的生成或契约检查负责。CI 先验 SDK 独立用例，再复用其覆盖率与桌面消费者合并验收。桌面与线路几何阈值见[桌面覆盖率策略](../desktop/coverage-policy.json)。SDK 独立测试与合并报告共用 [coverage-policy.json](../packages/gim-sdk/coverage-policy.json)。

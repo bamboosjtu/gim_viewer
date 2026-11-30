@@ -1,4 +1,4 @@
-import type { ObjectNameEvidence } from "./contracts.js";
+import type { ObjectNameEvidence, SourceLocation } from "./contracts.js";
 
 /** Raw source records stay in the source domain, separate from engineering identity. */
 export interface SourceProperty {
@@ -20,6 +20,7 @@ export interface SourceProperty {
 }
 
 export interface SourceRecord {
+  declarationLocation?: SourceLocation;
   /** A logical attribute reference with no physical DEV occurrence address. */
   attributeOnly?: boolean;
   attributeContextId?: string;

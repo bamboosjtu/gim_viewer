@@ -7,7 +7,7 @@ import { perfCurrentSession } from '../../utils/perfTimings.js';
 it('owns project DOM and invalidates old destroy handles when the view is replaced',async()=>{
   vi.resetModules();
   document.body.innerHTML=['viewport','cbm-tree-panel','file-dev-panel','model-list','props-drawer','props-drawer-body','empty-tip','status-right'].map(id=>`<div id="${id}"></div>`).join('');
-  const {renderLineProjectPanels,destroyLineMapView}=await import('../lineProjectView.js');
+  const {renderLineProjectPanels,catenaryAudit}=await import('../lineProjectView.js');
   const state=new AppState(),graph={root:null,nodesByPath:new Map(),stats:{total:0},projectType:'transmission_line',warnings:[]} as unknown as GimGraph;
   try{
     const scope = state.sessionScope(state.activateProject(1, 'line-a'));
@@ -18,9 +18,10 @@ it('owns project DOM and invalidates old destroy handles when the view is replac
     state.activateProject(2, 'line-b');
     expect(document.getElementById('viewport')?.children.length).toBe(0);
     const current=renderLineProjectPanels(state,project(),()=>{});
+    expect(await catenaryAudit(new AppState())).toBeNull();
     old.destroy();
     expect(document.getElementById('viewport')?.children.length).toBe(1);
     current.destroy();current.destroy();
     expect(document.getElementById('viewport')?.children.length).toBe(0);
-  }finally{destroyLineMapView();document.body.replaceChildren();}
+  }finally{state.invalidatePendingLoads();document.body.replaceChildren();}
 });

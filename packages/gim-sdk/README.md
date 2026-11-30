@@ -55,6 +55,8 @@ Desktop 的 DOM 与 Worker 入口均选择工程列主序布局并读取同一 R
 
 各图元的参数、预览约定和实际样本覆盖见[逐项能力与证据](../../docs/schema/xml-primitives.md#逐项能力与证据)。包内测试与夹具随源码维护。可从 `desktop/` 运行 `npm run test:module -- ../packages/gim-sdk/src/semantic`，同时检查 SDK 模块和 Viewer 消费者。实体盘点器使用独立 Python 实现，通过配置与共享契约用例核对结果。
 
+语义快照的 `diagnostics` 可用 `sourceId` 定位实例。`path` 和从 1 开始的 `line` 指向该实例的声明，例如 CBM 的 `OBJECTMODELPOINTER` 或父 DEV 的 `SUBDEVICE` 行。同一文件中的重复引用各自保留位置。IFC 只有文件及对象地址时省略行号；跨多个对象形成的冲突保留组标识。
+
 ## MOD / STL 中立几何输出
 
 `@gim/gim-sdk/geometry` 的 `compileGeometrySource` 接收已解析的 Raw XML MOD 或 STL 字节。输入的 `sourceVersion` 标识数据版本，例如工程源 SHA。Node 宿主可以使用 [XML 文本读取示例](node-xml-mod-consumer.mjs) 提供 Raw 文档。原有单图元、文档及 STL 编译入口继续可用。

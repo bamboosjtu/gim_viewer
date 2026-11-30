@@ -40,3 +40,20 @@ export function updateSourceNames(row: SourceRecord): void {
   row.nameEvidence = names;
   row.name = names[0]?.value ?? "";
 }
+
+export function countReferenceKeys(fields: SourceDocument["fields"]) {
+  const counts = new Map<string, number>();
+  for (const field of fields) {
+    const key = field.keys[0].toUpperCase();
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return counts;
+}
+
+export function occurrenceEdgeKey(
+  field: SourceDocument["fields"][number],
+  counts: ReadonlyMap<string, number>,
+) {
+  const key = field.keys[0].toUpperCase();
+  return (counts.get(key) ?? 0) > 1 ? key + "@line:" + field.line : key;
+}

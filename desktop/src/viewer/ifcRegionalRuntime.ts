@@ -1,5 +1,5 @@
 import type { InspectorIfcProperties as RegionalProperties } from '../shared/inspectorIfcProperties.js';
-import { WorkerRequests } from '../shared/workerRequests.js';
+import { WorkerRequests } from '../runtime/workerRequests.js';
 import { ifcProductAddress } from '../gim/geometry/ifcObject.js';
 import { logger } from '../utils/logger.js';
 import type { IfcVisibilityModel } from './ifcModelVisibility.js';
@@ -18,7 +18,7 @@ import { setRenderVisibility, requestObjectRender } from './demandRendering.js';
 import measuredWorkerAsset from './ifcRegionalWorker.ts?worker&url';
 import { createMeasuredWorker, measurementWorkerUrl } from '../measurement/hostWorker.js';
 import { reportBackgroundError } from '../utils/backgroundErrors.js';
-import { beginIfcGeometryWork } from './geometryWorkGate.js';
+import { beginIfcGeometryWork } from '../runtime/geometryWorkGate.js';
 import { cameraPoseHub } from './cameraPoseHub.js';
 import * as THREE from 'three';
 import type { ViewerContext } from './viewerEngine.js';

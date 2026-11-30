@@ -4,7 +4,7 @@ import {
   drainMeasuredWorker,
   measurementWorkerUrl,
 } from '../../measurement/hostWorker.js';
-import { WorkerRequests } from '../../shared/workerRequests.js';
+import { WorkerRequests } from '../../runtime/workerRequests.js';
 import type {
   IfcSpatialObject,
   IfcSpatialNode,

@@ -9,19 +9,6 @@ const git = (...args) =>
   execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
 const base = process.env.GIM_FORMAT_BASE || 'HEAD';
 if (base !== 'HEAD' && !/^[a-f0-9]{40}$/.test(base)) throw Error('Expected a commit SHA');
-const changed = git(
-  'diff',
-  '--name-only',
-  '--diff-filter=AM',
-  '-z',
-  base,
-  '--',
-  'desktop/src',
-  'app/src',
-  'packages',
-)
-  .split('\0')
-  .filter((f) => /\.[jt]s$/.test(f) && !f.includes('/__tests__/') && !f.endsWith('.d.ts'));
 const branch = new Set([
   ts.SyntaxKind.IfStatement,
   ts.SyntaxKind.ConditionalExpression,
@@ -48,10 +35,12 @@ function functionTokens(fn, ast) {
   visit(fn);
   return JSON.stringify(tokens);
 }
-function functions(path, text, previous = false) {
+function functions(path, text) {
   const ast = ts.createSourceFile(path, text.replace(/\r\n/g, '\n'), ts.ScriptTarget.Latest, true),
     out = [];
-  function visit(node) {
+  const ordinals = new Map();
+  function visit(node, owner = '') {
+    if (ts.isClassDeclaration(node)) owner += '/' + (node.name?.text ?? '<class>');
     if (ts.isFunctionLike(node) && node.body) {
       let branches = 0;
       function count(n) {
@@ -62,43 +51,73 @@ function functions(path, text, previous = false) {
       count(node);
       const start = ast.getLineAndCharacterOfPosition(node.getStart(ast)).line + 1;
       const lines = ast.getLineAndCharacterOfPosition(node.end).line - start + 2;
-      if (previous || lines > 80 || branches > 12)
-        out.push({
-          body: functionTokens(node, ast),
-          line: start,
-          lines,
-          branches,
-          name: node.name?.getText() ?? node.parent?.name?.getText() ?? '<callback>',
-        });
+      const name = node.name?.getText(ast) ?? node.parent?.name?.getText(ast) ?? '<callback>';
+      const scope = owner + '/' + name;
+      const ordinal = ordinals.get(scope) ?? 0;
+      ordinals.set(scope, ordinal + 1);
+      owner = scope + '#' + ordinal;
+      out.push({
+        key: owner,
+        body: lines > 80 || branches > 12 ? functionTokens(node, ast) : undefined,
+        line: start,
+        lines,
+        branches,
+        name,
+      });
     }
-    ts.forEachChild(node, visit);
+    ts.forEachChild(node, (child) => visit(child, owner));
   }
   visit(ast);
   return out;
 }
-for (const file of changed) {
-  const flagged = functions(file, readFileSync(resolve(root, file), 'utf8'));
-  if (!flagged.length) continue;
-  let previous = '';
-  try {
-    previous = git('show', base + ':' + file);
-  } catch {
-    /* new file */
-  }
-  const old = new Set(functions(file, previous, true).map((f) => f.body));
-  for (const f of flagged)
-    if (!old.has(f.body))
-      console.log(
-        (process.env.GITHUB_ACTIONS ? `::warning file=${file},line=${f.line}::` : '') +
-          file +
+export function regressions(file, before, after) {
+  const budgets = new Map(functions(file, before).map((fn) => [fn.key, fn]));
+  return functions(file, after).filter((fn) => {
+    if (fn.lines <= 80 && fn.branches <= 12) return false;
+    const previous = budgets.get(fn.key);
+    if (previous?.body === fn.body) return false;
+    return (
+      fn.lines > Math.max(80, previous?.lines ?? 0) ||
+      fn.branches > Math.max(12, previous?.branches ?? 0)
+    );
+  });
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const roots = ['desktop/src', 'app/src', 'packages'];
+  const changed = new Set([
+    ...git(
+      'diff',
+      '--name-only',
+      '--diff-filter=AM',
+      '--no-renames',
+      '-z',
+      base,
+      '--',
+      ...roots,
+    ).split('\0'),
+    ...git('ls-files', '--others', '--exclude-standard', '-z', '--', ...roots).split('\0'),
+  ]);
+  const existing = new Set(
+    git('ls-tree', '-r', '--name-only', '-z', base, '--', ...roots).split('\0'),
+  );
+  for (const file of changed) {
+    if (!/\.[jt]s$/.test(file) || file.includes('/__tests__/') || file.endsWith('.d.ts')) continue;
+    const before = existing.has(file) ? git('show', base + ':' + file) : '';
+    for (const fn of regressions(file, before, readFileSync(resolve(root, file), 'utf8'))) {
+      console.error(
+        file +
           ':' +
-          f.line +
+          fn.line +
           ' ' +
-          f.name +
-          ' (' +
-          f.lines +
+          fn.name +
+          ' exceeds its budget (' +
+          fn.lines +
           ' lines, ' +
-          f.branches +
-          ' branches): review cohesion or split responsibilities',
+          fn.branches +
+          ' branches)',
       );
+      process.exitCode = 1;
+    }
+  }
 }

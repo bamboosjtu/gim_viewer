@@ -15,7 +15,7 @@ import {
   beginDevGeometryWork,
   ifcGeometryBusy,
   onGeometryWorkAvailable,
-} from '../../../viewer/geometryWorkGate.js';
+} from '../../../runtime/geometryWorkGate.js';
 function reserveBuild(signal: AbortSignal): Promise<() => void> {
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {

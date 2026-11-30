@@ -7,7 +7,7 @@ import type {
   EngineeringWorkerResponse,
 } from './engineeringWorkerProtocol.js';
 import { engineeringWorkerResultTransfers } from './engineeringWorkerTransport.js';
-import { WorkerRequests } from '../../shared/workerRequests.js';
+import { WorkerRequests } from '../../runtime/workerRequests.js';
 
 function replyTransfers(reply: EngineeringWorkerReply): ArrayBuffer[] {
   switch (reply.type) {

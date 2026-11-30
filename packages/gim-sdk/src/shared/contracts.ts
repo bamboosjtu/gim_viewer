@@ -35,10 +35,13 @@ export interface SourceAlias {
 
 export type EvidenceStatus =
   "not_requested" | "complete" | "partial" | "unsupported" | "failed";
-export interface EvidenceRef {
-  documentId: string;
+/** File and optional one-based source line declaring an occurrence. */
+export interface SourceLocation {
   path: string;
   line?: number;
+}
+export interface EvidenceRef extends SourceLocation {
+  documentId: string;
   containerId?: string;
   sourceId?: string;
 }
