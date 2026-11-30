@@ -1,3 +1,9 @@
+import {
+  adaptSystemDeclaration,
+  isSystemLabel,
+  validContextName,
+} from "../semantic/catalog/systemPurpose.js";
+import type { SourceDocument } from "../source/sourceDocuments.js";
 import { engineeringSourceRecords } from "../shared/sourceRecordSelectors.js";
 import type { EngineeringSnapshot, EvidenceValue } from "../semantic/types.js";
 import type { CompositionDeclaration } from "./composition.js";
@@ -18,6 +24,32 @@ export interface SourceCompositionEvidence extends CompositionContextEvidence {
   positions?: number[][];
 }
 
+/** Only organizational CBMs may use NAME/PARTNAME as a system declaration. */
+function declarationNames(
+  doc: SourceDocument | undefined,
+  entityName: string | undefined,
+): EvidenceValue[] {
+  if (!doc) return [];
+  const names = doc.fields
+    .filter((field) => /^SYSTEMNAME\d+$/i.test(field.keys[0]))
+    .sort(
+      (a, b) =>
+        Number(a.keys[0].slice("SYSTEMNAME".length)) -
+        Number(b.keys[0].slice("SYSTEMNAME".length)),
+    );
+  const selected =
+    names.some((field) => validContextName(field.value)) ||
+    !/^F\d+System$/i.test(entityName ?? "")
+      ? names
+      : doc.fields.filter((field) =>
+          /^(?:NAME|PARTNAME)$/i.test(field.keys[0]),
+        );
+  return selected.map((field) => ({
+    value: field.value,
+    evidenceId: `${doc.path}:${field.line}`,
+  }));
+}
+
 /** Adapt only declared source context and real composition/association edges.
  * Domain mapping receives no F labels, file hierarchy depth, viewer or bounds. */
 export function collectCompositionEvidence(
@@ -34,38 +66,17 @@ export function collectCompositionEvidence(
     sources.graph.cbmOccurrences.map((node) => [node.id, node]),
   );
   const docs = new Map(sources.graph.documents.map((doc) => [doc.path, doc]));
-  type Declaration = CompositionContextEvidence["declarations"][number];
-  const declarations = new Map<string, Declaration[]>();
-  function context(key: string): Declaration[] {
-    const old = declarations.get(key);
-    if (old) return old;
+  type Declaration = ReturnType<typeof adaptSystemDeclaration>;
+  const declarations = new Map<string, Declaration | undefined>();
+  function context(key: string): Declaration | undefined {
+    if (declarations.has(key)) return declarations.get(key);
     const node = cbm.get(key);
-    if (!node) return [];
-    const fields = docs.get(node.documentPath)?.fields ?? [];
-    const names: EvidenceValue[] = fields
-      .filter((field) => /^SYSTEMNAME\d+$/i.test(field.keys[0]))
-      .sort(
-        (a, b) =>
-          Number(a.keys[0].match(/\d+$/)![0]) -
-          Number(b.keys[0].match(/\d+$/)![0]),
-      )
-      .map((field) => ({
-        value: field.value,
-        evidenceId: `${node.documentPath}:${field.line}`,
-      }));
-    if (!names.some((name) => name.value.trim() && !name.value.startsWith("&")))
-      for (const field of fields.filter((field) =>
-        /^(?:NAME|PARTNAME)$/i.test(field.keys[0]),
-      ))
-        if (/系统|配电装置|间隔|楼|栋|房|室|构架|电缆沟/.test(field.value))
-          names.push({
-            value: field.value,
-            evidenceId: `${node.documentPath}:${field.line}`,
-          });
-    const result = [
-      ...(node.parentId ? context(node.parentId) : []),
-      ...(names.length ? [{ names }] : []),
-    ];
+    if (!node) return;
+    const own = declarationNames(docs.get(node.documentPath), node.entityName);
+    const parent = node.parentId ? context(node.parentId) : undefined;
+    const result = own.length
+      ? adaptSystemDeclaration([...(parent?.names ?? []), ...own])
+      : parent;
     declarations.set(key, result);
     return result;
   }
@@ -98,9 +109,7 @@ export function collectCompositionEvidence(
       next = new Set(active);
     next.add(id);
     const result = keys?.size
-      ? [...keys].map((key) => ({
-          names: context(key).flatMap((declaration) => declaration.names),
-        }))
+      ? [...keys].flatMap((key) => context(key) ?? [])
       : record.parent
         ? sourceContext(record.parent, next)
         : [];
@@ -143,7 +152,11 @@ export function collectCompositionEvidence(
         };
         if (node.kind === "storey") floors.unshift(value);
         if (node.kind === "building") {
-          result.push({ building: value, storeys: floors });
+          result.push({
+            building: value,
+            systemLabel: isSystemLabel(value.value),
+            storeys: floors,
+          });
           break;
         }
         cursor = node.parentKey;
@@ -218,6 +231,19 @@ export function collectCompositionEvidence(
           entity.sourceIds.flatMap((id) => records.get(id)?.sources ?? []),
         ),
       ];
+      const deliveryAreaNames = sourceHints.flatMap((path) => {
+        const name = path.split(/[\\/]/).pop() ?? "";
+        const main = /^主变(?:压器)?(?:区域|基础|防火墙)/.test(name);
+        const distribution = name.match(
+          /^(\d+)\s*(?:kV|千伏)?(?:配电装置|区域构架)/i,
+        );
+        const value = main
+          ? "主变区域"
+          : distribution
+            ? `${distribution[1]}千伏配电装置区域`
+            : "";
+        return value ? [{ value, evidenceId: path }] : [];
+      });
       return {
         entityId: entity.id,
         declarations: [...declarations.values()],
@@ -228,19 +254,10 @@ export function collectCompositionEvidence(
           const value = canonicalBuildingName(path);
           return value ? [{ value, evidenceId: path }] : [];
         }),
-        deliveryAreaNames: sourceHints.flatMap((path) => {
-          const name = path.split(/[\\/]/).pop() ?? "";
-          const main = /^主变(?:压器)?(?:区域|基础|防火墙)/.test(name);
-          const distribution = name.match(
-            /^(\d+)\s*(?:kV|千伏)?(?:配电装置|区域构架)/i,
-          );
-          const value = main
-            ? "主变区域"
-            : distribution
-              ? `${distribution[1]}千伏配电装置区域`
-              : "";
-          return value ? [{ value, evidenceId: path }] : [];
-        }),
+        deliveryAreaNames,
+        deliverySystems: deliveryAreaNames.flatMap(
+          (name) => adaptSystemDeclaration([name]).systems,
+        ),
         deliveryStructureNames: sourceHints.flatMap((path) =>
           /主变(?:区域)?防火墙/.test(path) && !/基础|构架|支架/.test(path)
             ? [{ value: "防火墙", evidenceId: path }]
@@ -264,17 +281,12 @@ export function collectDeclaredCompositionContexts(
   return declaredEngineeringComposition(
     sources.graph.cbmOccurrences.map((occurrence) => ({
       contextId: occurrence.id,
-      names: (docs.get(occurrence.documentPath)?.fields ?? [])
-        .filter((field) => /^SYSTEMNAME\d+$/i.test(field.keys[0]))
-        .sort(
-          (a, b) =>
-            Number(a.keys[0].match(/\d+$/)![0]) -
-            Number(b.keys[0].match(/\d+$/)![0]),
-        )
-        .map((field) => ({
-          value: field.value,
-          evidenceId: `${occurrence.documentPath}:${field.line}`,
-        })),
+      ...adaptSystemDeclaration(
+        declarationNames(
+          docs.get(occurrence.documentPath),
+          occurrence.entityName,
+        ),
+      ),
     })),
   );
 }

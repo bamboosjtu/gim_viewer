@@ -8,4 +8,5 @@ export {
   type CompositionNode,
   type EngineeringComposition,
   ENGINEERING_COMPOSITION_VERSION,
+  SYSTEM_PURPOSE_CONTENT,
 } from '@gim/gim-sdk/projection';

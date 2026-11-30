@@ -1,4 +1,14 @@
-import { systemPurpose } from "../semantic/catalog/systemPurpose.js";
+import {
+  categorySystemPurpose,
+  declarationSystems,
+  isSystemLabel,
+  keyOf,
+  normalize,
+  validContextName as valid,
+  type DeclaredSystemEvidence,
+  type SystemDeclaration,
+  type SystemPurpose as Purpose,
+} from "../semantic/catalog/systemPurpose.js";
 import type {
   EngineeringEntity,
   EngineeringSnapshot,
@@ -15,9 +25,10 @@ import { recognitionCategory } from "../semantic/catalog/catalogLabels.js";
 /** Format-neutral declarations describe project context, never entity identity. */
 export interface CompositionContextEvidence {
   entityId: string;
-  declarations: Array<{ names: EvidenceValue[] }>;
+  declarations: SystemDeclaration[];
   spaces: Array<{
     building: EvidenceValue;
+    systemLabel?: boolean;
     storeys: Array<EvidenceValue & { elevationMetres?: number }>;
   }>;
   /** Named delivery context, adapted before entering the domain projection. */
@@ -26,39 +37,13 @@ export interface CompositionContextEvidence {
    * room/MEP file under an already named building, never to invent identity. */
   availableBuildings?: EvidenceValue[];
   deliveryAreaNames?: EvidenceValue[];
+  deliverySystems?: DeclaredSystemEvidence[];
   deliveryStructureNames?: EvidenceValue[];
   hostEntityIds: string[];
   /** Source track only breaks out unclassified members; it never changes identity. */
   track?: "dev" | "ifc" | "mixed";
 }
-type Purpose =
-  | "main"
-  | "distribution"
-  | "reactive"
-  | "auxiliary"
-  | "secondary"
-  | "cables"
-  | "ground"
-  | "lighting"
-  | "hvac"
-  | "water"
-  | "fire";
-interface DeclaredContext {
-  purpose: Purpose;
-  voltage?: number;
-  unit?: string;
-}
-const levels = new Set([0.4, 6, 10, 20, 35, 66, 110, 220, 330, 500, 750, 1000]);
-const normalize = (name: string) =>
-  name.normalize("NFKC").trim().replace(/\s+/g, " ");
-const keyOf = (name: string) =>
-  normalize(name).replace(/\s/g, "").toLowerCase();
-const valid = (name: string) =>
-  !!normalize(name) &&
-  !/^(?:-|--|其他|其它|无|未命名|未定义|未指定|默认|NULL\d*|None|Undefined|IFC\w*|Default(?:[ _-]*(?:Building|Storey|Level|Project|Site))?|Building|Storey|Project|Site|建筑|站区)(?:\s*#?\s*\d*)?$/i.test(
-    normalize(name),
-  ) &&
-  !name.startsWith("&");
+type DeclaredContext = Omit<DeclaredSystemEvidence, "evidenceIds">;
 const validBuilding = (name: string) =>
   valid(name) &&
   !/^(?:(?:Building|建筑)\s*s|新建(?:模(?:型)?|筑)\s*\d*|模型\s*\d*)$/i.test(
@@ -141,22 +126,6 @@ const systems: Record<
   water: { title: "给排水", order: 70, civil: true },
   fire: { title: "消防", order: 80, civil: true },
 };
-function purpose(name: string): Purpose | null {
-  return systemPurpose(keyOf(name));
-}
-function voltage(name: string): number | undefined {
-  // A range describes a class of systems, not one operating voltage.
-  if (
-    /[<>≤≥]/.test(normalize(name)) ||
-    /\d\s*(?:[-~～—]|至|到)\s*\d+(?:\.\d+)?\s*(?:kV|千伏)/i.test(name)
-  )
-    return undefined;
-  const matches = [...name.matchAll(/(\d+(?:\.\d+)?)\s*(?:kV|千伏)/gi)]
-    .map((m) => Number(m[1]))
-    .filter((n) => levels.has(n));
-  const unique = [...new Set(matches)];
-  return unique.length === 1 ? unique[0] : undefined;
-}
 function system(context: DeclaredContext): CompositionGroup {
   if (context.purpose === "distribution")
     return {
@@ -183,53 +152,6 @@ export function supportTitle(
   if (category === "C-B1" || /支架/.test(entity.name)) return "支架";
   if (category === "C-B7" || /构架|桁架/.test(entity.name)) return "构架";
   return "构架";
-}
-function declared(
-  input: CompositionContextEvidence | undefined,
-): DeclaredContext[] {
-  const result: DeclaredContext[] = [];
-  for (const declaration of input?.declarations ?? []) {
-    const names = declaration.names.filter((n) => valid(n.value));
-    let latest: DeclaredContext | undefined;
-    for (let i = 0; i < names.length; i++) {
-      const item = names[i],
-        own = purpose(item.value),
-        kv = voltage(item.value);
-      if (own) latest = { purpose: own };
-      else if (kv !== undefined && /配电装置|系统|开关场|区域/.test(item.value))
-        latest = { purpose: "distribution", voltage: kv };
-      else if (
-        kv !== undefined &&
-        /间隔|母线/.test(item.value) &&
-        (!latest || latest.purpose === "distribution")
-      ) {
-        // An explicitly named 110kV bay is sufficient project evidence even
-        // when its preceding system label is only a voltage interval. This is
-        // never evaluated against equipment names or rated-voltage fields.
-        if (latest?.voltage !== undefined && latest.voltage !== kv)
-          result.push(latest);
-        latest = {
-          purpose: "distribution",
-          voltage: kv,
-          unit: normalize(item.value),
-        };
-      } else if (
-        latest &&
-        !latest.unit &&
-        !/^(?:电气系统|交流电气系统|建筑系统|建筑物系统|建筑工程)$/.test(
-          item.value,
-        )
-      ) {
-        // A named unit follows its explicitly declared system in the same
-        // semantic path. It need not contain the word 间隔 (e.g. 36S).
-        latest.unit = normalize(item.value);
-      }
-    }
-    if (latest) result.push(latest);
-  }
-  // Context declarations arrive from general to specific. Repeated inherited
-  // copies of the same declaration do not create a second project unit.
-  return result;
 }
 function installationPath(context: DeclaredContext): CompositionGroup[] {
   const path = [installation, system(context)];
@@ -279,7 +201,7 @@ export function buildingPaths(
   const names = candidates.filter(
     (space) =>
       validBuilding(space.building.value) &&
-      (!purpose(space.building.value) ||
+      (!(space.systemLabel ?? isSystemLabel(space.building.value)) ||
         isStandaloneBuildingName(space.building.value)) &&
       !/配电装置|开关场|构支架|构架|电缆沟/.test(space.building.value),
   );
@@ -443,6 +365,42 @@ export function buildingPaths(
     : [];
 }
 
+function declaredContexts(
+  input: CompositionContextEvidence | undefined,
+): DeclaredSystemEvidence[] {
+  if (!input) return [];
+  const declared = input.declarations.flatMap(declarationSystems);
+  const candidates = declared.length
+    ? declared
+    : (input.deliverySystems ??
+      input.deliveryAreaNames?.flatMap((name) =>
+        declarationSystems({ names: [name] }),
+      ) ??
+      []);
+  const unique = new Map(
+    candidates.map((context) => [
+      JSON.stringify([context.purpose, context.voltage, context.unit]),
+      context,
+    ]),
+  );
+  return [...unique]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([, context]) => context);
+}
+
+function commonSystem(
+  contexts: readonly DeclaredSystemEvidence[],
+): DeclaredSystemEvidence | undefined {
+  const first = contexts[0];
+  return first &&
+    contexts.every(
+      (context) =>
+        context.purpose === first.purpose && context.voltage === first.voltage,
+    )
+    ? first
+    : undefined;
+}
+
 /** The construction/operations template organizes existing wholes. Categories,
  * memberships and physical roots are untouched by business mapping. */
 export function assignEngineeringComposition(
@@ -460,40 +418,10 @@ export function assignEngineeringComposition(
     visiting.add(entity.id);
     const input = facts.get(entity.id);
     const track: SourceTrack = input?.track ?? "mixed";
-    const uniqueContexts = new Map(
-      declared(input).map((context) => [
-        JSON.stringify([context.purpose, context.voltage, context.unit]),
-        context,
-      ]),
-    );
-    const contexts = [...uniqueContexts]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([, context]) => context);
-    if (!contexts.length && input?.deliveryAreaNames?.length)
-      contexts.push(
-        ...declared({
-          ...input,
-          declarations: input.deliveryAreaNames.map((name) => ({
-            names: [name],
-          })),
-        }),
-      );
-    const purposes = new Set(
-      contexts.map((context) => `${context.purpose}:${context.voltage ?? ""}`),
-    );
-    const nearest = purposes.size === 1 ? contexts[0] : undefined;
+    const contexts = declaredContexts(input);
+    const nearest = commonSystem(contexts);
     let chosen: DeclaredContext | undefined = nearest;
     const category = recognitionCategory(entity);
-    const ownPurpose =
-      purpose(entity.name) ??
-      (category === "E19" && /风机|风口|暖气|制冷/.test(entity.name)
-        ? "hvac"
-        : null);
-    const ownFacility =
-      ownPurpose &&
-      systems[ownPurpose as Exclude<Purpose, "distribution">]?.civil
-        ? ownPurpose
-        : null;
     const hostIds = [...new Set(input?.hostEntityIds ?? [])].filter(
       (id) => id !== entity.id && entities.has(id),
     );
@@ -501,29 +429,8 @@ export function assignEngineeringComposition(
       hostIds.length === 1 ? assign(entities.get(hostIds[0])!) : undefined;
     const hostPaths =
       host?.paths.filter((path) => path[0]?.key === "installation") ?? [];
-    const fixed: Partial<Record<string, Purpose>> = {
-      E01: "main",
-      E02: "reactive",
-      E03: "auxiliary",
-      E10: "reactive",
-      E11: "reactive",
-      E12: "reactive",
-      M05: "cables",
-      M08: "cables",
-      M06: "ground",
-      "C-D1": "lighting",
-      "C-D2": "fire",
-      "C-D4": "hvac",
-      "C-D5": "water",
-      "C-C2": "water",
-    };
-    if (fixed[category]) chosen = { purpose: fixed[category] };
-    if (ownFacility && !fixed[category]) chosen = { purpose: ownFacility };
-    const ownSecondary =
-      ownPurpose === "secondary" &&
-      category.startsWith("E16") &&
-      category !== "E16.terminal_box";
-    if (ownSecondary) chosen = { purpose: "secondary" };
+    const fixedPurpose = categorySystemPurpose(category, entity.standardClass);
+    if (fixedPurpose) chosen = { purpose: fixedPurpose };
     let paths: CompositionGroup[][] = [];
     const isCivil =
       category.startsWith("C") ||
@@ -637,13 +544,12 @@ export function assignEngineeringComposition(
     } else {
       // Clear material/system roles stand on their own. An independently
       // identified cabinet may share its actual host's project context.
-      const fixedPurpose = fixed[category];
-      if (fixedPurpose || ownSecondary) paths = [installationPath(chosen!)];
-      else if (hostPaths.length === 1 && !ownFacility) {
+      if (fixedPurpose) paths = [installationPath(chosen!)];
+      else if (hostPaths.length === 1) {
         paths = hostPaths;
       } else if (chosen) paths = contexts.map(installationPath);
       else {
-        if (category.startsWith("E16"))
+        if (!contexts.length && category.startsWith("E16"))
           paths = [installationPath({ purpose: "secondary" })];
         else if (buildingPaths(input).length) paths = buildingPaths(input);
         else paths = [unclassifiedPath(track, category)];
@@ -652,7 +558,7 @@ export function assignEngineeringComposition(
     // Preserve explicit unit context under fixed-purpose systems (main bank,
     // capacitor bank, station auxiliary unit), without manufacturing identity.
     if (
-      fixed[category] &&
+      fixedPurpose &&
       chosen &&
       !isCivil &&
       nearest?.purpose === chosen.purpose &&
@@ -684,17 +590,18 @@ export function assignEngineeringComposition(
 /** A declared project unit may have no reliably associated products yet. It is
  * still visible as a source-backed group, with zero confirmed whole members. */
 export function declaredEngineeringComposition(
-  inputs: readonly { contextId: string; names: EvidenceValue[] }[],
+  inputs: readonly (SystemDeclaration & { contextId: string })[],
 ): CompositionDeclaration[] {
   const result: CompositionDeclaration[] = [];
   for (const input of inputs) {
     const evidence: CompositionContextEvidence = {
       entityId: "",
-      declarations: [{ names: input.names }],
+      declarations: [input],
       spaces: [],
       hostEntityIds: [],
     };
-    const contexts = declared(evidence);
+    const candidates = declarationSystems(input);
+    const contexts = commonSystem(candidates) ? candidates : [];
     const civilBuilding = input.names.some((name) =>
       /^(?:建构筑物|建筑物|建筑)(?:系统|工程)?$/.test(normalize(name.value)),
     );

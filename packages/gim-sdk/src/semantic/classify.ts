@@ -1,6 +1,6 @@
 import { mainNumber } from "../shared/designation.js";
 export { mainNumber } from "../shared/designation.js";
-import { POLICY_CONTENT } from "./policyFingerprints.js";
+import { POLICY_CONTENT } from "./catalog/policyFingerprints.js";
 import { independentRole } from "./compositionPolicy.js";
 import { classificationDetails } from "./classificationDetails.js";
 import type { ObjectEvidence, ObjectInterpretation } from "./types.js";

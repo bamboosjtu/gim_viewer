@@ -20,6 +20,7 @@ const targets = [
 ];
 for (const id of targets) if (!known.has(id)) throw Error('Unknown validation target ' + id);
 const policy = load('packages/gim-sdk/src/semantic/catalog/recognitionPolicy.json');
+const systemPurposes = load('packages/gim-sdk/src/semantic/catalog/systemPurpose.json');
 const codes = new Set(catalog.categories.map((c) => c.code)),
   roles = new Set(policy.recognitionCodes.map((c) => c.code));
 if (
@@ -32,6 +33,20 @@ if (
   )
 )
   throw Error('Catalog IDs / directory and recognition role mapping mismatch');
+const systemRoles = new Set(),
+  systemClasses = new Set();
+for (const entry of Object.values(systemPurposes.systems)) {
+  for (const code of entry.recognitionCodes) {
+    if (!roles.has(code) || systemRoles.has(code))
+      throw Error('Unknown or repeated system recognition code: ' + code);
+    systemRoles.add(code);
+  }
+  for (const id of entry.standardClassIds ?? []) {
+    if (!standard.items.some((item) => item.id === id) || systemClasses.has(id))
+      throw Error('Unknown or repeated system catalog ID: ' + id);
+    systemClasses.add(id);
+  }
+}
 for (const file of [
   'catalog.json',
   'standardCatalog.json',

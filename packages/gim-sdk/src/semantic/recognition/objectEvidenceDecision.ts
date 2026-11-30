@@ -3,7 +3,7 @@ import proxyCategories from "../catalog/proxyCategories.json";
 import aliases from "../catalog/sourceCompatibilityPolicy.json";
 import { RECOGNITION_FIELDS_FINGERPRINT } from "../../shared/recognitionFieldPolicy.js";
 import { ENGINEERING_RULES_VERSION } from "../classify.js";
-import { VOCABULARY_CONTENT } from "../policyFingerprints.js";
+import { VOCABULARY_CONTENT } from "../catalog/policyFingerprints.js";
 import type { ObjectEvidence } from "../types.js";
 import type { SourceFormatFacts } from "./sourceFormatFacts.js";
 import { canonicalSourceType } from "./sourceTypePolicy.js";

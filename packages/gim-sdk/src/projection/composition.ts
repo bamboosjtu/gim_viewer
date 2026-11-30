@@ -1,3 +1,4 @@
+export { SYSTEM_PURPOSE_CONTENT } from "../semantic/catalog/policyFingerprints.js";
 import type { EngineeringSnapshot } from "../semantic/types.js";
 import { categoryLabel } from "../semantic/catalog/catalogLabels.js";
 // Reuse ICU setup across large projections; preserve the existing collation.

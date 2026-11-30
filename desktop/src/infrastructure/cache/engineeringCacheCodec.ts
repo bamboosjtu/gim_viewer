@@ -11,7 +11,10 @@ import { assertEngineeringPartition } from '../../engineering/validate.js';
 import type { EngineeringSnapshot } from '../../engineering/types.js';
 import { ENGINEERING_NAVIGATION_VERSION } from '../../gim/engineering/navigation.js';
 import { SPATIAL_PROJECTION_POLICY } from '../../services/engineering/compositionSpatial.js';
-import { ENGINEERING_COMPOSITION_VERSION } from '../../engineering/composition.js';
+import {
+  ENGINEERING_COMPOSITION_VERSION,
+  SYSTEM_PURPOSE_CONTENT,
+} from '../../engineering/composition.js';
 import {
   INVENTORY_TEMPLATE_VERSION,
   INVENTORY_TEMPLATE,
@@ -67,7 +70,7 @@ const sha = async (bytes: Uint8Array) =>
   [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as BufferSource))]
     .map((v) => v.toString(16).padStart(2, '0'))
     .join('');
-const navigationPolicyContent = JSON.stringify(INVENTORY_TEMPLATE);
+const navigationPolicyContent = JSON.stringify([INVENTORY_TEMPLATE, SYSTEM_PURPOSE_CONTENT]);
 const contract = (kind: EngineeringCacheDomain) =>
   kind === 'sources'
     ? ENGINEERING_SOURCE_VERSION

@@ -89,3 +89,70 @@ it('maps confirmed IFC object context through its exact source link and retains 
   expect(assignment.paths[0].map(group => group.title)).toEqual(['安装工程', '10千伏配电装置', '36S间隔']);
   expect(f.snapshot.entities[0].classificationState).toBe('unknown');
 });
+
+it("keeps the unit and its physical field addresses when the equipment is renamed", async () => {
+  const f = await fixture({
+    "project.cbm": "SUBSYSTEM0=bay.cbm",
+    "bay.cbm":
+      "SYSTEMNAME7=36S\nSYSTEMNAME2=10kV系统\nOBJECTMODELPOINTER=breaker.dev",
+    "breaker.dev": "TYPE=CircuitBreaker\nSYMBOLNAME=断路器",
+  });
+  const whole = f.snapshot.entities[0];
+  const evidence = collectCompositionEvidence(f.sources, f.snapshot, new Map());
+  const systems = evidence
+    .find((row) => row.entityId === whole.id)
+    ?.declarations.flatMap((row) => row.systems);
+  expect(systems).toEqual([
+    {
+      purpose: "distribution",
+      voltage: 10,
+      unit: "36S",
+      evidenceIds: ["bay.cbm:2", "bay.cbm:1"],
+    },
+  ]);
+  whole.name = "消防排水断路器";
+  const view = projectEngineeringNavigation(f.sources, f.snapshot);
+  expect(paths({ ...f, view }, whole.name)[0]).toEqual(
+    expect.arrayContaining(["安装工程", "10千伏配电装置", "36S间隔"]),
+  );
+});
+
+it("accepts an organizational NAME but keeps ambiguous declarations and ordinary object names separate", async () => {
+  async function assignment(cbm: string) {
+    const f = await fixture({
+      "project.cbm": cbm + "\nOBJECTMODELPOINTER=item.dev",
+      "item.dev": "TYPE=CircuitBreaker\nSYMBOLNAME=消防断路器",
+    });
+    const fact = collectCompositionEvidence(
+      f.sources,
+      f.snapshot,
+      new Map(),
+    )[0];
+    return {
+      systems: fact.declarations.flatMap((row) => row.systems ?? []),
+      declaredGroups: [...f.view.composition.nodes.values()].filter(node=>node.declaredContextIds?.length),
+      path: paths(f, f.snapshot.entities[0].name)[0],
+    };
+  }
+  const fire = await assignment("ENTITYNAME=F3System\nNAME=消防系统");
+  expect(fire.systems).toEqual([
+    { purpose: "fire", evidenceIds: ["project.cbm:2"] },
+  ]);
+  expect(fire.path).toContain("消防");
+  const equipment = await assignment("ENTITYNAME=Equipment\nNAME=消防系统");
+  expect(equipment.systems).toEqual([]);
+  expect(equipment.path).toContain("未分类");
+  for (const declared of [
+    "SYSTEMNAME1=消防系统\nSYSTEMNAME2=给排水系统",
+    "SYSTEMNAME1=消防给排水系统\nSYSTEMNAME2=36S",
+  ]) {
+    const conflict = await assignment(declared);
+    expect(conflict.systems.map((s) => s.purpose).sort()).toEqual([
+      "fire",
+      "water",
+    ]);
+    expect(conflict.path).toContain("未分类");
+    expect(conflict.declaredGroups).toEqual([]);
+    expect(conflict.systems.every(system=>!system.unit)).toBe(true);
+  }
+});

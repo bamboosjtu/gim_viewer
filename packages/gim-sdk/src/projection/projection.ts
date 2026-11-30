@@ -35,6 +35,7 @@ export {
   type CompositionNode,
   type EngineeringComposition,
   ENGINEERING_COMPOSITION_VERSION,
+  SYSTEM_PURPOSE_CONTENT,
 } from "./composition.js";
 
 export {
@@ -57,6 +58,10 @@ export {
   type EngineeringInventory,
 } from "./inventoryTemplate.js";
 
+export type {
+  DeclaredSystemEvidence,
+  SystemPurpose,
+} from "../semantic/catalog/systemPurpose.js";
 export * from "./compositionContexts.js";
 
 export * from "./sourceProjection.js";

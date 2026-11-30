@@ -1,0 +1,93 @@
+{
+  "systems": {
+    "main": {
+      "pattern": "^(?:\\d+(?:\\.\\d+)?(?:kv|千伏))?(?:主变(?:压器)?|变压器)(?:系统\\d*|区域)$",
+      "recognitionCodes": [
+        "E01"
+      ]
+    },
+    "reactive": {
+      "pattern": "无功补偿|无功系统|静止无功|并联电容器系统",
+      "recognitionCodes": [
+        "E02",
+        "E10",
+        "E11",
+        "E12"
+      ]
+    },
+    "secondary": {
+      "pattern": "二次系统|直流系统|直流电源|直流配电|蓄电池|充电柜|继电保护系统|通信系统|控制保护系统|监控系统|测控.*(?:柜|屏)|保护.*(?:柜|屏)|录波柜",
+      "recognitionCodes": [],
+      "standardClassIds": [
+        "equipment:measurementandcontrolcabinet",
+        "equipment:protectioncabinet",
+        "equipment:protectionpanel",
+        "equipment:relayprotectioncabinet",
+        "equipment:groupbattery"
+      ]
+    },
+    "auxiliary": {
+      "pattern": "站用(?:电|交流|变压器)系统|所用电系统",
+      "recognitionCodes": [
+        "E03"
+      ]
+    },
+    "ground": {
+      "pattern": "接地网|全站接地|防雷接地|^接地系统",
+      "recognitionCodes": [
+        "M06"
+      ]
+    },
+    "cables": {
+      "pattern": "电缆系统|电缆工程",
+      "recognitionCodes": [
+        "M05",
+        "M08"
+      ]
+    },
+    "fire": {
+      "pattern": "消防|火灾报警|灭火",
+      "recognitionCodes": [
+        "C-D2"
+      ]
+    },
+    "hvac": {
+      "pattern": "采暖|暖通|通风|空调|风管",
+      "recognitionCodes": [
+        "C-D4"
+      ]
+    },
+    "water": {
+      "pattern": "给排水|给水|排水|供水|雨水|污水|生活水",
+      "recognitionCodes": [
+        "C-D5",
+        "C-C2"
+      ]
+    },
+    "lighting": {
+      "pattern": "照明|路灯",
+      "recognitionCodes": [
+        "C-D1"
+      ]
+    }
+  },
+  "distribution": {
+    "levelsKv": [
+      0.4,
+      6,
+      10,
+      20,
+      35,
+      66,
+      110,
+      220,
+      330,
+      500,
+      750,
+      1000
+    ],
+    "systemLabel": "配电装置|系统|开关场|区域",
+    "unitLabel": "间隔|母线"
+  },
+  "genericContext": "^(?:电气系统|交流电气系统|建筑系统|建筑物系统|建筑工程)$"
+}

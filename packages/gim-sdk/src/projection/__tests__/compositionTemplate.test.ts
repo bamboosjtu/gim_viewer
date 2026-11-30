@@ -32,7 +32,7 @@ it('uses the display name only for grouping an established whole and its members
 it('separates buildings and storeys, site works and civil facilities from primary installation systems', () => {
   const model = snapshot([entity('floor1', 'C-A4'), entity('floor2', 'C-A4'), entity('road', 'C-C5'), entity('trench', 'C-C1'), entity('lamp', 'C-D1'),
     entity('hvac', 'E19', '中央空调'), entity('water', 'C-D5', '给水管'), entity('fire', 'C-D2'), entity('capacitor', 'E10'), entity('aux', 'E03'), entity('secondary', 'E16'), entity('cable', 'M05'), entity('earth', 'M06')]);
-  const evidence = model.entities.map(e => fact(e.id));
+  const evidence = model.entities.map(e => fact(e.id, e.id==='hvac' ? ['暖通系统'] : []));
   for (let i = 0; i < 2; i++) evidence[i].spaces = [{ building: { value: '继保通信楼', evidenceId: 'building' }, storeys: [{ value: `${i + 1}层`, evidenceId: `floor:${i}` }] }];
   const original = structuredClone(model), assignments = assignEngineeringComposition(model, evidence);
   const titles = (id: string) => assignments.find(a => a.entityId === id)!.paths[0].map(g => g.title);
@@ -172,4 +172,19 @@ it('does not label foundations or stairs as firewalls merely because one IFC fil
  const model=snapshot([entity('base','C-B4','独立基础'),entity('ladder','C-B7','防火墙钢梯'),entity('wall','C-A1','基本墙:防火墙')]);
  const rows=assignEngineeringComposition(model,model.entities.map(e=>({...fact(e.id),deliveryAreaNames:[{value:'主变区域',evidenceId:'mixed-file'}]})));
  expect(rows.map(r=>r.paths[0][r.paths[0].length-1]?.title)).toEqual(['基础','构架','防火墙']);
+});
+
+it("uses the adapted system evidence even when a source label or display name suggests another system", () => {
+  const breaker = entity("b", "E09", "消防断路器");
+  const supplied = fact(breaker.id, ["消防系统"]);
+  supplied.declarations[0].systems = [
+    { purpose: "water", evidenceIds: ["system:water"] },
+  ];
+  const path = () =>
+    assignEngineeringComposition(snapshot([breaker]), [
+      supplied,
+    ])[0].paths[0].map((group) => group.key);
+  expect(path()).toEqual(["civil", "water"]);
+  supplied.declarations[0].systems = [];
+  expect(path()[0]).toBe("unclassified");
 });

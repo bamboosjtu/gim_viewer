@@ -56,44 +56,51 @@ describe('independent source and entity cache contracts', () => {
     expect(member.interpretation).toMatchObject({ meaning: 'part', membershipStatus: 'confirmed' });
     expect(member.ownerId).toBe(restored.entities[0].id);
   });
-  it('invalidates navigation alone when entity-tree presentation policy changes under the v1 contract', async () => {
-    const model = await fixture(),
-      encoded = await encodeEngineeringSources(model.sources, id),
-      sources = await decodeEngineeringSources(encoded.bytes, id);
-    const entities = await encodeEngineeringEntities(model.snapshot, sources, id);
-    const navigation = await encodeEngineeringNavigation(
-      projectEngineeringNavigation(model.sources, model.snapshot),
-      model.sources,
-      model.snapshot,
-      sources.digest,
-      id,
-    );
-    vi.resetModules();
-    vi.doMock('@gim/gim-sdk/projection', async () => ({
-      ...(await vi.importActual<typeof import('@gim/gim-sdk/projection')>(
-        '@gim/gim-sdk/projection',
-      )),
-      INVENTORY_TEMPLATE: { ...INVENTORY_TEMPLATE, members: 'tree' },
-    }));
-    try {
-      const next = await import('../engineeringCacheCodec.js'),
-        nextNavigation = await import('../engineeringNavigationCache.js');
-      expect((await next.decodeEngineeringSources(encoded.bytes, id)).digest).toBe(sources.digest);
-      expect(await next.decodeEngineeringEntities(entities, sources, id)).toEqual(model.snapshot);
-      await expect(
-        nextNavigation.decodeEngineeringNavigation(
-          navigation,
-          model.sources,
-          model.snapshot,
-          sources.digest,
-          id,
-        ),
-      ).rejects.toThrow('identity / version');
-    } finally {
-      vi.doUnmock('@gim/gim-sdk/projection');
+  it.each(['inventory', 'declared system'])(
+    'invalidates navigation alone on a %s policy change under v1',
+    async (policy) => {
+      const model = await fixture(),
+        encoded = await encodeEngineeringSources(model.sources, id),
+        sources = await decodeEngineeringSources(encoded.bytes, id);
+      const entities = await encodeEngineeringEntities(model.snapshot, sources, id);
+      const navigation = await encodeEngineeringNavigation(
+        projectEngineeringNavigation(model.sources, model.snapshot),
+        model.sources,
+        model.snapshot,
+        sources.digest,
+        id,
+      );
       vi.resetModules();
-    }
-  });
+      vi.doMock('@gim/gim-sdk/projection', async () => ({
+        ...(await vi.importActual<typeof import('@gim/gim-sdk/projection')>(
+          '@gim/gim-sdk/projection',
+        )),
+        ...(policy === 'inventory'
+          ? { INVENTORY_TEMPLATE: { ...INVENTORY_TEMPLATE, members: 'tree' } }
+          : { SYSTEM_PURPOSE_CONTENT: 'changed-system-dictionary' }),
+      }));
+      try {
+        const next = await import('../engineeringCacheCodec.js'),
+          nextNavigation = await import('../engineeringNavigationCache.js');
+        expect((await next.decodeEngineeringSources(encoded.bytes, id)).digest).toBe(
+          sources.digest,
+        );
+        expect(await next.decodeEngineeringEntities(entities, sources, id)).toEqual(model.snapshot);
+        await expect(
+          nextNavigation.decodeEngineeringNavigation(
+            navigation,
+            model.sources,
+            model.snapshot,
+            sources.digest,
+            id,
+          ),
+        ).rejects.toThrow('identity / version');
+      } finally {
+        vi.doUnmock('@gim/gim-sdk/projection');
+        vi.resetModules();
+      }
+    },
+  );
   it('keeps gzip bytes compatible when canonical JSON is supplied as a stream', async () => {
     const payload = Array.from({ length: 10000 }, (_, i) => ({ i, text: '原始字段' + i }));
     const plain = new TextEncoder().encode(JSON.stringify(packEngineeringSource(payload)));
