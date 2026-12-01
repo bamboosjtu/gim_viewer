@@ -15,10 +15,10 @@
     "@gim/gim-sdk": "file:../gim-sdk",
     "@gim/powerline-core": "file:../powerline-core",
     "@gim/validate-core": "file:../validate-core",
-    "ajv": "8.17.1",
+    "ajv": "8.20.0",
     "csv-parse": "5.6.0",
-    "esbuild": "0.21.5",
-    "web-ifc": "0.0.78"
+    "esbuild": "0.28.2",
+    "web-ifc": "0.0.81"
   },
   "bin": {
     "validateCLI": "./dist/command.js"
