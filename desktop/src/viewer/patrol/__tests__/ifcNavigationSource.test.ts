@@ -15,10 +15,13 @@ it('keeps the IFC express identity, isolates unlocated products and releases the
     }),
     GetNameFromTypeCode: (id: number) => (id === 11 ? 'IFCSPACE' : 'IFCSLAB'),
   } as unknown as IfcAPI;
-  const index = {
+  const index: RegionalIndex = {
     unitScale: 0.001,
-    objects: [7, 9].map((expressId) => ({ expressId, bounds: [1, 2, 3, 4, 5, 6] })),
-  } as RegionalIndex;
+    openingRelations: [],
+    objects: [7, 9].map((expressId) => ({
+      expressId, globalId: 'slab', ifcType: 'IFCSLAB', name: 'floor', bounds: [1, 2, 3, 4, 5, 6],
+    })),
+  };
   const result = navigationCatalog(api, 0, index);
   expect(result.products).toMatchObject([
     { expressId: 7, globalId: 'slab', bounds: [1, 2, 3, 4, 5, 6] },

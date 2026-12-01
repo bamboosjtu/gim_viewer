@@ -41,6 +41,13 @@ describe('source navigation geometry', () => {
     expect(supportedInterval(left, a, b)![1]).toBeCloseTo(0.45);
     expect(supportedInterval(right, a, b)![0]).toBeCloseTo(0.55);
   });
+  it('uses a reversed IFC stair tread as support only when the source supplies stair geometry', () => {
+    const tread = new Triangle(p(0, 0, 0.2), p(0, 2, 0.2), p(2, 0, 0.2));
+    const from = p(0.3, 0.4, 0), to = p(0.4, 0.4, 0);
+    expect(supportHeight(tread, to)).toBeUndefined();
+    expect(supportHeight(tread, to, 0.3, 0.3, true)).toBeCloseTo(0.2);
+    expect(supportedInterval(tread, from, to, true)).toEqual([0, 1]);
+  });
   it('reuses a local BVH on mirrored, sheared and non-uniform occurrences', () => {
     const asset = buildPatrolAsset([
       {

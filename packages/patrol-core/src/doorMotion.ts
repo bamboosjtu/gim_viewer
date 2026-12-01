@@ -1,8 +1,8 @@
-import { Matrix4, Vector3 } from 'three';
-import type { Vec3 } from '../../shared/viewerCommands.js';
+import { Matrix4, Vector3 } from "three";
+type Vec3 = [number, number, number];
 
 export interface DoorMotionDescriptor {
-  kind?: 'swing' | 'rollup';
+  kind?: "swing" | "rollup";
   travel?: number;
   assembly?: string;
   sourceId: string;
@@ -17,11 +17,17 @@ export interface DoorMotionDescriptor {
   evidence: string[];
 }
 export function doorTransform(d: DoorMotionDescriptor, angle: number) {
-  if (d.kind === 'rollup')
-    return new Matrix4().makeTranslation(0, 0, (d.travel ?? 0) * (angle / d.openAngle));
+  if (d.kind === "rollup")
+    return new Matrix4().makeTranslation(
+      0,
+      0,
+      (d.travel ?? 0) * (angle / d.openAngle),
+    );
   const [x, y, z] = d.hingePosition;
   return new Matrix4()
     .makeTranslation(x, y, z)
-    .multiply(new Matrix4().makeRotationAxis(new Vector3(...d.hingeAxis), angle))
+    .multiply(
+      new Matrix4().makeRotationAxis(new Vector3(...d.hingeAxis), angle),
+    )
     .multiply(new Matrix4().makeTranslation(-x, -y, -z));
 }

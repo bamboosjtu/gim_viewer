@@ -4,9 +4,9 @@ import { PatrolNavigationRuntime } from '../patrolNavigationRuntime.js';
 import { DEV_SHAPE_POLICY } from '../../../../infrastructure/cache/devLodIdentity.js';
 import type { AppState } from '../../../../app/state.js';
 import type { ProjectLoadSession } from '../../../../shared/projectSession.js';
-import type { PatrolPart, PatrolSource } from '../../../../viewer/patrol/navigationQueryPort.js';
+import type { PatrolPart, PatrolSource } from '@gim/patrol-core/navigation';
 
-import { UnsupportedPatrolSourceError } from '../../../../shared/patrolSpatialAsset.js';
+import { UnsupportedPatrolSourceError } from '@gim/patrol-core/spatial';
 import * as cache from '../../../../infrastructure/cache/navigation/patrolCache.js';
 import { PatrolAssetBuilder } from '../../../../infrastructure/workers/patrolAssetBuilder.js';
 
@@ -23,7 +23,7 @@ vi.mock('../../../../infrastructure/cache/navigation/patrolCache.js', async (act
 }));
 vi.mock('../../../../infrastructure/workers/patrolAssetBuilder.js', async () => {
   const { buildPatrolAsset } =
-    await import('../../../../viewer/patrol/collision/patrolGeometry.js');
+    await import('@gim/patrol-core/collision');
   return {
     PatrolAssetBuilder: class {
       async build(parts: PatrolPart[]) {
@@ -555,7 +555,7 @@ it('gives the collision worker its own indices when the visual door reuses prepa
 });
 
 it('walks over the wall foot at a raised source sill, but stops at an independent panel', async () => {
-  const { doorSill } = await import('../../../../viewer/patrol/doorPassage.js');
+  const { doorSill } = await import('@gim/patrol-core/doors');
   const signal = new AbortController().signal;
   const face = (id: string, minZ: number, maxZ: number, y: number) =>
     source(id, new Box3(p(2, y, minZ), p(4, y, maxZ)), false, async () => [{

@@ -18,6 +18,8 @@
     "../packages/validate-cli/build.mjs",
     "../packages/validate-cli/local",
     "../packages/powerline-core",
+    "../packages/patrol-core/src",
+    "../packages/patrol-core/workspace-entries.mjs",
     "../packages/contracts-native",
     "../packages/gim-primitives"
   ],

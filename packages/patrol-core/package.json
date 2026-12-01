@@ -1,0 +1,46 @@
+{
+  "name": "@gim/patrol-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Offline patrol navigation geometry, doors and walking queries",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./spatial": {
+      "types": "./dist/patrolSpatialAsset.d.ts",
+      "import": "./dist/patrolSpatialAsset.js"
+    },
+    "./navigation": {
+      "types": "./dist/navigationQueryPort.d.ts",
+      "import": "./dist/navigationQueryPort.js"
+    },
+    "./doors": {
+      "types": "./dist/doors.d.ts",
+      "import": "./dist/doors.js"
+    },
+    "./collision": {
+      "types": "./dist/collision.d.ts",
+      "import": "./dist/collision.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run --pool=forks --poolOptions.forks.singleFork"
+  },
+  "peerDependencies": {
+    "three": "^0.184.0"
+  },
+  "devDependencies": {
+    "three": "0.184.0",
+    "@types/three": "0.184.1",
+    "typescript": "5.9.3",
+    "vitest": "2.0.0"
+  }
+}

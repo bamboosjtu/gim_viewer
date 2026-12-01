@@ -1,4 +1,4 @@
-import type { PatrolPart, PatrolAsset } from '../../shared/patrolSpatialAsset.js';
+import type { PatrolPart, PatrolAsset } from '@gim/patrol-core/spatial';
 
 /** The caller serializes local builds. Dispose rejects an outstanding transfer. */
 export class PatrolAssetBuilder {

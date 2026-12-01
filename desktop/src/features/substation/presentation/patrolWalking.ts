@@ -1,4 +1,4 @@
-import type { PatrolPose } from '../../../viewer/patrol/navigationQueryPort.js';
+import type { PatrolPose } from '@gim/patrol-core/navigation';
 import type { PatrolSession } from './patrolSession.js';
 import { freezeOrbit } from '../../../viewer/patrol/patrolContextSnapshot.js';
 import { FirstPersonController } from '../../../viewer/patrol/firstPersonController.js';

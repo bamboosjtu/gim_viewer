@@ -1,9 +1,6 @@
 import type { Vector3 } from 'three';
-import type { PatrolSource } from '../../../viewer/patrol/navigationQueryPort.js';
-import {
-  UnsupportedPatrolSourceError,
-  type PatrolAsset,
-} from '../../../shared/patrolSpatialAsset.js';
+import type { PatrolSource } from '@gim/patrol-core/navigation';
+import { UnsupportedPatrolSourceError, type PatrolAsset } from '@gim/patrol-core/spatial';
 import type { PatrolAssetBuilder } from '../../../infrastructure/workers/patrolAssetBuilder.js';
 import {
   readPatrolCache,

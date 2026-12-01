@@ -4,7 +4,7 @@ import type { SessionScope } from '../../../shared/sessionScope.js';
 import type { ViewerRuntimeWithUI } from '../../../services/presentation/viewerUIBinding.js';
 import { cameraPoseHub } from '../../../viewer/cameraPoseHub.js';
 import type { FirstPersonController } from '../../../viewer/patrol/firstPersonController.js';
-import type { PatrolPose } from '../../../viewer/patrol/navigationQueryPort.js';
+import type { PatrolPose } from '@gim/patrol-core/navigation';
 import { PatrolOperationOwner } from '../../../viewer/patrol/patrolSessionController.js';
 import { PatrolNavigationRuntime } from '../runtime/patrolNavigationRuntime.js';
 import { bindPatrolDoorTarget } from './patrolDoorTarget.js';

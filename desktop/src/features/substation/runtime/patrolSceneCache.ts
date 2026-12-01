@@ -1,10 +1,7 @@
-import {
-  usableDoorDescriptor,
-  type DoorDescriptor,
-} from '../../../viewer/patrol/doorDescriptor.js';
+import { usableDoorDescriptor, type DoorDescriptor } from '@gim/patrol-core/doors';
 import { isUsableAffineMatrix } from '../../../gim/geometry/affineMatrix.js';
-import type { PatrolSource } from '../../../viewer/patrol/navigationQueryPort.js';
-import type { PatrolAsset } from '../../../shared/patrolSpatialAsset.js';
+import type { PatrolSource } from '@gim/patrol-core/navigation';
+import type { PatrolAsset } from '@gim/patrol-core/spatial';
 type Vec3 = [number, number, number];
 type CachedSource = Omit<PatrolSource, 'load' | 'bounds' | 'matrix'> & {
   bounds: [number, number, number, number, number, number];

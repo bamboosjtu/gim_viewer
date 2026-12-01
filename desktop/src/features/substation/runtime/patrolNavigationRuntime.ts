@@ -1,5 +1,5 @@
 import { DoorAnimation } from '../../../viewer/patrol/doorAnimation.js';
-import { inspectPassage } from '../../../viewer/patrol/doorPassage.js';
+import { inspectPassage } from '@gim/patrol-core/doors';
 import { compilePatrolAssets } from './patrolSceneCompiler.js';
 import { usableAsset, usableManifest, type PatrolSceneManifest } from './patrolSceneCache.js';
 import { Box3, Matrix4, Vector3 } from 'three';
@@ -20,21 +20,21 @@ import {
 } from '../../../infrastructure/cache/navigation/patrolCache.js';
 import { appendPatrolProduct } from './patrolIfcSources.js';
 import { PatrolAssetBuilder } from '../../../infrastructure/workers/patrolAssetBuilder.js';
-import { solvePatrolStep } from '../../../viewer/patrol/collision/patrolStep.js';
-import { doorTransform } from '../../../viewer/patrol/doorMotion.js';
+import { solvePatrolStep } from '@gim/patrol-core/collision';
+import { doorTransform } from '@gim/patrol-core/doors';
 import {
   supportHeight,
   visitTriangles,
   type PatrolAsset,
   type PlacedAsset,
-} from '../../../viewer/patrol/collision/patrolGeometry.js';
+} from '@gim/patrol-core/collision';
 import {
   patrolProfile as profile,
   type PatrolPose,
   type PatrolSource,
   type NavigationQueryPort,
   type StepResult,
-} from '../../../viewer/patrol/navigationQueryPort.js';
+} from '@gim/patrol-core/navigation';
 import type { IfcNavigationCatalog } from '../../../viewer/patrol/ifcNavigationSource.js';
 import { isUsableAffineMatrix } from '../../../gim/geometry/affineMatrix.js';
 
@@ -47,7 +47,7 @@ const codec = [
   GEOMETRY_CACHE_VERSION,
   DEV_SHAPE_POLICY,
   'z-up-m-v1',
-  'outdoor-walk-surfaces-v1',
+  'blender-ifc-walk-roles-v1',
   'door-descriptor-v1',
   'door-geometry-partition-v1',
   'door-collision-v1',
@@ -356,6 +356,7 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
         inverse: matrix.clone().invert(),
         mirror: matrix.determinant() < 0,
         support: row.support,
+        stairs: row.stairs,
         surfaceOnly: row.surfaceOnly,
         groundFitting: row.groundFitting,
         asset,
@@ -416,7 +417,7 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
       for (const row of this.inBounds(column).values()) {
         if (!row.support) continue;
         visitTriangles(row, column, (t) => {
-          const z = supportHeight(t, point, below, above);
+          const z = supportHeight(t, point, below, above, row.stairs);
           if (z !== undefined) heights.add(z);
           return false;
         });
@@ -625,6 +626,7 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
         leaves.map((l) => ({ door: l.door!, parts: l.doorAddress!.parts })),
         frame,
         signal,
+        address.openingHost,
       );
       try {
         this.check(signal);
@@ -712,6 +714,7 @@ function cachedPatrolSource(
     id: row.id,
     assetKey: row.assetKey,
     support: row.support,
+    stairs: row.stairs,
     sourceIdentity: row.sourceIdentity,
     surfaceOnly: row.surfaceOnly,
     groundFitting: row.groundFitting,

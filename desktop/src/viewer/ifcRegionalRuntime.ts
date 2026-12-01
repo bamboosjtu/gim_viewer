@@ -1,4 +1,4 @@
-import { doorTransform, type DoorMotionDescriptor } from './patrol/doorMotion.js';
+import { doorTransform, type DoorMotionDescriptor } from '@gim/patrol-core/doors';
 import type { InspectorIfcProperties as RegionalProperties } from '../shared/inspectorIfcProperties.js';
 import { WorkerRequests } from '../runtime/workerRequests.js';
 import { ifcProductAddress } from '../gim/geometry/ifcObject.js';
@@ -945,12 +945,36 @@ export class IfcRegionalRuntime {
     }
   }
 
+  /** Keep the original IFC void visible while its door opens, including on a coarse browse scene. */
+  private async retainPatrolOpening(hostId: number, signal: AbortSignal) {
+    const host = this.index.objects.find((item) => item.expressId === hostId);
+    if (!host) throw Error('门洞所属构件不在当前 IFC 目录中');
+    const owner = Symbol('patrol opening');
+    const release = () => {
+      signal.removeEventListener('abort', release);
+      this.releaseOwner(hostId, owner);
+    };
+    signal.throwIfAborted();
+    signal.addEventListener('abort', release, { once: true });
+    try {
+      const group = await this.acquireFine(host, owner);
+      signal.throwIfAborted();
+      if (!group || !this.current()) throw Error('门洞的原始几何暂不可用');
+      signal.removeEventListener('abort', release);
+      return release;
+    } catch (error) {
+      release();
+      throw error;
+    }
+  }
+
   /** Bind only the current patrol representation. Every frame starts at the original closed pose. */
   async bindPatrolDoor(
     id: number,
     leaves: ReadonlyArray<{ door: DoorMotionDescriptor; parts?: readonly number[] }>,
     frame: THREE.Matrix4,
     signal: AbortSignal,
+    openingHost?: number,
   ) {
     if (this.finePending.has(id)) await this.finePending.get(id);
     const group = this.groups.get(id);
@@ -987,7 +1011,19 @@ export class IfcRegionalRuntime {
       group.updateMatrixWorld(true);
       requestObjectRender(group);
     };
-    return { pose, close: () => pose(0) };
+    const release =
+      openingHost === undefined ? undefined : await this.retainPatrolOpening(openingHost, signal);
+    if (this.groups.get(id) !== group || signal.aborted) {
+      release?.();
+      throw Error('门扇表示已变更');
+    }
+    return {
+      pose,
+      close: () => {
+        pose(0);
+        release?.();
+      },
+    };
   }
   releaseFine(expressId: number): void {
     this.releaseOwner(expressId, 'selection');

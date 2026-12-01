@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { pickVisibleRay } from '../../../viewer/selection.js';
-import type { PatrolPose } from '../../../viewer/patrol/navigationQueryPort.js';
+import type { PatrolPose } from '@gim/patrol-core/navigation';
 import { PatrolNavigationRuntime } from '../runtime/patrolNavigationRuntime.js';
 import type { PatrolSession, StartKind } from './patrolSession.js';
 import { waitForBrowseScene } from './patrolPreparation.js';

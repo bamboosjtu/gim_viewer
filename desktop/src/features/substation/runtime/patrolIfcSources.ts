@@ -1,13 +1,9 @@
-import { doorSill } from '../../../viewer/patrol/doorPassage.js';
+import { doorSill } from '@gim/patrol-core/doors';
 import { Box3, Vector3, Matrix4 } from 'three';
-import type { PatrolSource } from '../../../viewer/patrol/navigationQueryPort.js';
+import { ifcWalkRole, type PatrolSource } from '@gim/patrol-core/navigation';
 import type { NavigationProduct } from '../../../viewer/patrol/ifcNavigationSource.js';
 import type { IfcRegionalRuntime } from '../../../viewer/ifcRegionalRuntime.js';
-import { UnsupportedPatrolSourceError } from '../../../shared/patrolSpatialAsset.js';
-const groundType = /^IFC(SLAB|STAIR(FLIGHT)?|RAMP(FLIGHT)?|ROAD|PAVEMENT|SITE|GEOGRAPHICELEMENT)$/;
-const groundLabel =
-  /楼板|踏步|楼梯|台阶|坡道|路面|道路|广场|站区地面|室外地面|场坪|地坪|平台|\b(stair|floor|road|pavement|landing|ramp)\b/i;
-
+import { UnsupportedPatrolSourceError } from '@gim/patrol-core/spatial';
 export function appendPatrolProduct(
   sources: PatrolSource[],
   runtime: Pick<IfcRegionalRuntime, 'patrolSource'>,
@@ -17,7 +13,8 @@ export function appendPatrolProduct(
   bounds: Box3,
   toEngineering: Matrix4,
 ) {
-  const role = walkRole(product);
+  const role =
+    product.door || product.leaves?.length ? 'solid' : ifcWalkRole(product.type, product.label);
   if (role === 'decoration') return;
   const add = (sourceId: string, box: Box3, door: typeof product.door, indices?: number[]) =>
     sources.push({
@@ -37,16 +34,13 @@ export function appendPatrolProduct(
       // Only web-ifc triangulations and their bounds arrive in Y-up mesh space.
       door: door && { ...door, sourceId },
       approximate: door?.evidence.includes('preview-swing'),
-      doorAddress: door ? { path, expressId: product.expressId, parts: indices } : undefined,
+      doorAddress: door
+        ? { path, expressId: product.expressId, parts: indices, openingHost: product.openingHost }
+        : undefined,
       surfaceOnly: !door && role === 'road',
       groundFitting: !door && role === 'ground-fitting',
-      support:
-        !door &&
-        (role === 'road' ||
-          groundType.test(product.type) ||
-          (product.type === 'IFCBUILDINGELEMENTPROXY' &&
-            groundLabel.test(product.label) &&
-            !/栏杆|扶手|墙/.test(product.label))),
+      stairs: role === 'stairs',
+      support: !door && (role === 'road' || role === 'floor' || role === 'stairs'),
       load: async (signal) => {
         const result = product.preparedDoor ?? (await mesh(signal));
         const parts = result.parts
@@ -81,36 +75,6 @@ export function appendPatrolProduct(
     if (l.motion.assembly?.startsWith('frame/')) sources.push(doorSill(leafId, leafBox));
     add(leafId, leafBox, l.motion, l.parts);
   }
-}
-
-export function walkRole(product: NavigationProduct) {
-  if (/^IFC(?:WALL|CURTAINWALL|COLUMN|BEAM|RAILING|DOOR|WINDOW)/.test(product.type)) return 'solid';
-  // Blender's navigation roles reject proxy openings/frames outright. Treating them
-  // as solid adds an invisible blocker beside an opened leaf.
-  if (
-    product.type === 'IFCBUILDINGELEMENTPROXY' &&
-    /门洞|门框|柜门|箱门|cabinet|door[ _]?(?:frame|opening)|门[柱杆]|矩形柱/i.test(product.label)
-  )
-    return 'decoration';
-  // Outdoor roads and terrain supply elevations. Their tessellated solid sides overlap
-  // at junctions; kerbs, frame parts, walls and equipment have independent geometry.
-  if (
-    product.type === 'IFCBUILDINGELEMENTPROXY' &&
-    /^(?:重型卡车|卡车|货车|小汽车|轿车|汽车|truck|vehicle|car)(?:[:：_\s（(]|$)/i.test(
-      product.label,
-    )
-  )
-    return 'decoration';
-  const groundFitting =
-    /^(?:电缆沟(?:盖板|弯头)?|(?:单篦|双篦)?雨水口|井盖|化粪池)(?:[:：_\s（(\-]|$)/.test(
-      product.label,
-    );
-  const siteSurface =
-    /^IFC(ROAD|PAVEMENT|SITE)$/.test(product.type) ||
-    /^(?:道路|站内道路|站区道路|路面|广场|场坪|站区地面|室外地面|road|pavement|site ground)(?:[:：_\s（(]|$)/i.test(
-      product.label,
-    );
-  return siteSurface ? 'road' : groundFitting ? 'ground-fitting' : 'solid';
 }
 
 function toPatrolPart(

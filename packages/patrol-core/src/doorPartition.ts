@@ -1,8 +1,10 @@
-import type { ObjectFinePart } from '../ifcObjectFineData.js';
+import type { PatrolMeshPart } from "./doorMesh.js";
 
 // Partition only an explicitly classified composite host whose original IFC parts could
 // not be articulated. Shared physical edges connect triangles across duplicated normals.
-export function partitionDoorParts(parts: readonly ObjectFinePart[]): ObjectFinePart[] {
+export function partitionDoorParts(
+  parts: readonly PatrolMeshPart[],
+): PatrolMeshPart[] {
   return parts.flatMap((part, sourcePartIndex) => {
     const count = part.indices.length / 3;
     if (!count || count > 150000) return [{ ...part, sourcePartIndex }];
@@ -19,7 +21,12 @@ export function partitionDoorParts(parts: readonly ObjectFinePart[]): ObjectFine
     const ids = new Uint32Array(part.vertices.length / 6);
     for (let i = 0; i < ids.length; i++) {
       const at = i * 6,
-        key = part.vertices[at] + ',' + part.vertices[at + 1] + ',' + part.vertices[at + 2];
+        key =
+          part.vertices[at] +
+          "," +
+          part.vertices[at + 1] +
+          "," +
+          part.vertices[at + 2];
       const id = vertices.get(key) ?? vertices.size;
       vertices.set(key, id);
       ids[i] = id;
@@ -29,7 +36,7 @@ export function partitionDoorParts(parts: readonly ObjectFinePart[]): ObjectFine
         const a = ids[part.indices[t * 3 + k]],
           b = ids[part.indices[t * 3 + ((k + 1) % 3)]];
         if (a === b) continue;
-        const key = a < b ? a + '/' + b : b + '/' + a,
+        const key = a < b ? a + "/" + b : b + "/" + a,
           other = edges.get(key);
         if (other === undefined) edges.set(key, t);
         else parents[root(t)] = root(other);
@@ -41,7 +48,8 @@ export function partitionDoorParts(parts: readonly ObjectFinePart[]): ObjectFine
       list.push(i);
       groups.set(key, list);
     }
-    if (groups.size === 1 || groups.size > 256) return [{ ...part, sourcePartIndex }];
+    if (groups.size === 1 || groups.size > 256)
+      return [{ ...part, sourcePartIndex }];
     return [...groups.values()].map((sourceTriangles) => {
       const remap = new Map<number, number>(),
         vertices: number[] = [],

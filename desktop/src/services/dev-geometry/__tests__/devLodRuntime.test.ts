@@ -1,4 +1,4 @@
-import { UnsupportedPatrolSourceError } from '../../../shared/patrolSpatialAsset.js';
+import { UnsupportedPatrolSourceError } from '@gim/patrol-core/spatial';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { DevLodRuntime, startDeviceLod } from '../devLodRuntime.js';

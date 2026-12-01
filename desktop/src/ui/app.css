@@ -912,11 +912,14 @@
 .issue-metric.pass {border-left-color:#20845e}.issue-metric.fail {border-left-color:#c54a42}
 .issue-metric strong {font-size:20px;font-variant-numeric:tabular-nums}
 #validation-report-panel[data-version="2"] .validation-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
-.validation-problems {width:100%;border-collapse:collapse;table-layout:fixed;text-align:left}
-.validation-problems th,.validation-problems td {padding:10px 12px;border-bottom:1px solid var(--border);overflow-wrap:anywhere;vertical-align:top}
+.validation-problems {width:100%;border-collapse:collapse;text-align:left}
+.validation-problems th,.validation-problems td {padding:10px 12px;border-bottom:1px solid var(--border);overflow-wrap:anywhere;vertical-align:middle}
 .validation-problems thead th {position:sticky;top:0;background:var(--surface-2)}
-.validation-problems th:first-child {width:28%}
-.validation-problems thead th:last-child {width:88px}
+.validation-problems tr > :first-child {width:1%;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;color:var(--text-2)}
+.validation-problems thead th:nth-child(2) {width:18%}
+.validation-problems thead th:nth-child(3) {width:28%}
+.validation-problems tr > :last-child {width:1%;white-space:nowrap;text-align:center}
+.validation-problems button {white-space:nowrap}
 @media(max-width:700px){#validation-report-panel[open]{width:96vw}}
 
 @media(max-width:940px) {#validation-report-panel[open] > header {flex-wrap:wrap} #validation-report-panel header > .validation-config {order:4;width:100%}}

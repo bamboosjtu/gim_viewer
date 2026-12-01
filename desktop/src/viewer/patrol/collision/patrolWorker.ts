@@ -1,5 +1,5 @@
-import { buildPatrolAsset } from './patrolGeometry.js';
-import type { PatrolPart } from '../navigationQueryPort.js';
+import { buildPatrolAsset } from '@gim/patrol-core/collision';
+import type { PatrolPart } from '@gim/patrol-core/navigation';
 self.onmessage = ({ data }: MessageEvent<{ id: number; parts: PatrolPart[] }>) => {
   try {
     const asset = buildPatrolAsset(data.parts);

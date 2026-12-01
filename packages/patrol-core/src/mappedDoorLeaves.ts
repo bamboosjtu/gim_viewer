@@ -1,6 +1,6 @@
-import { Box3, Matrix4, Triangle, Vector3 } from 'three';
-import type { ObjectFinePart } from '../ifcObjectFineData.js';
-import type { DoorMotionDescriptor } from './doorMotion.js';
+import { Box3, Matrix4, Triangle, Vector3 } from "three";
+import type { PatrolMeshPart } from "./doorMesh.js";
+import type { DoorMotionDescriptor } from "./doorMotion.js";
 
 export interface MappedDoorLeaf {
   parts: number[];
@@ -8,7 +8,7 @@ export interface MappedDoorLeaf {
   motion: DoorMotionDescriptor;
 }
 const zUp = new Matrix4().makeRotationX(Math.PI / 2);
-function partShape(part: ObjectFinePart, index: number) {
+function partShape(part: PatrolMeshPart, index: number) {
   const transform = zUp.clone().multiply(new Matrix4().fromArray(part.matrix)),
     box = new Box3(),
     vertices: Vector3[] = [];
@@ -55,11 +55,18 @@ function panel(shape: Shape) {
   }
   const width = max - min,
     thickness = t1 - t0;
-  if (width < 0.55 || width > 6 || thickness < 0.005 || thickness > Math.min(0.25, width * 0.25))
+  if (
+    width < 0.55 ||
+    width > 6 ||
+    thickness < 0.005 ||
+    thickness > Math.min(0.25, width * 0.25)
+  )
     return;
   // A closed panel covers its centre. Keep hollow jambs and frames in the static collision mesh.
   const targets = [0.25, 0.5, 0.75].flatMap((u) =>
-    [0.3, 0.7].map((z) => new Vector3(min + width * u, box.min.z + shape.size.z * z, 0)),
+    [0.3, 0.7].map(
+      (z) => new Vector3(min + width * u, box.min.z + shape.size.z * z, 0),
+    ),
   );
   const projected = (v: Vector3) => new Vector3(v.dot(axis), v.z, 0);
   const triangles: Triangle[] = [];
@@ -80,18 +87,26 @@ function panel(shape: Shape) {
       .setZ(box.min.z);
   return { shape, width, left: end(min), right: end(max) };
 }
-export function mappedDoorLeaves(parts: readonly ObjectFinePart[]): MappedDoorLeaf[] {
+export function mappedDoorLeaves(
+  parts: readonly PatrolMeshPart[],
+): MappedDoorLeaf[] {
   const shapes = parts.map(partShape);
-  const panels = shapes.map(panel).filter((candidate) => candidate !== undefined);
+  const panels = shapes
+    .map(panel)
+    .filter((candidate) => candidate !== undefined);
   return framedLeaves(shapes, panels, parts);
 }
 type Panel = NonNullable<ReturnType<typeof panel>>;
 
-function framedLeaves(shapes: Shape[], panels: Panel[], parts: readonly ObjectFinePart[]) {
+function framedLeaves(
+  shapes: Shape[],
+  panels: Panel[],
+  parts: readonly PatrolMeshPart[],
+) {
   const leaves: MappedDoorLeaf[] = [];
   const claimed = new Set<number>();
   for (const frame of shapes) {
-    const axis = frame.size.x > frame.size.y ? 'x' : 'y';
+    const axis = frame.size.x > frame.size.y ? "x" : "y";
     const width = frame.size[axis];
     if (
       width < 0.6 ||
@@ -115,16 +130,16 @@ function framedLeaves(shapes: Shape[], panels: Panel[], parts: readonly ObjectFi
     // frame plane; a solid wall, even with an overlapping door-shaped part, stays static.
     const face = (v: Vector3) => new Vector3(v[axis], v.z, 0);
     const samples = inside.flatMap((p) =>
-      [0.25, 0.5, 0.75].map((f) => face(p.left.clone().lerp(p.right, f).setZ(p.shape.center.z))),
+      [0.25, 0.5, 0.75].map((f) =>
+        face(p.left.clone().lerp(p.right, f).setZ(p.shape.center.z)),
+      ),
     );
     let covered = false;
     for (let i = 0; i < frame.indices.length && !covered; i += 3) {
       const t = new Triangle(
-        ...([0, 1, 2].map((k) => face(frame.vertices[frame.indices[i + k]])) as [
-          Vector3,
-          Vector3,
-          Vector3,
-        ]),
+        ...([0, 1, 2].map((k) =>
+          face(frame.vertices[frame.indices[i + k]]),
+        ) as [Vector3, Vector3, Vector3]),
       );
       covered = t.getArea() > 1e-8 && samples.some((v) => t.containsPoint(v));
     }
@@ -137,17 +152,23 @@ function framedLeaves(shapes: Shape[], panels: Panel[], parts: readonly ObjectFi
         parts: [p.shape.index],
         bounds: [...p.shape.box.min.toArray(), ...p.shape.box.max.toArray()],
         motion: {
-          sourceId: '',
-          kind: 'swing',
-          assembly: 'frame/' + frame.index,
-          leafRepresentationId: String(parts[p.shape.index].geometryId ?? p.shape.index),
+          sourceId: "",
+          kind: "swing",
+          assembly: "frame/" + frame.index,
+          leafRepresentationId: String(
+            parts[p.shape.index].geometryId ?? p.shape.index,
+          ),
           hingePosition: hinge.toArray(),
           closedTip: tip.toArray(),
           hingeAxis: [0, 0, 1],
           radius: p.width,
           closedAngle: 0,
           openAngle: Math.PI / 2,
-          evidence: ['same-product-hollow-frame', 'separate-panel', 'preview-swing'],
+          evidence: [
+            "same-product-hollow-frame",
+            "separate-panel",
+            "preview-swing",
+          ],
         },
       });
       claimed.add(p.shape.index);

@@ -1,8 +1,8 @@
-import { inspectDoorCandidate, type DoorDescriptor } from './doorDescriptor.js';
+import { inspectDoorCandidate, type DoorDescriptor } from '@gim/patrol-core/doors';
 import type { ObjectFineResult } from '../ifcObjectFineData.js';
-import { type MappedDoorLeaf } from './mappedDoorLeaves.js';
-import type { DoorMotionDescriptor } from './doorMotion.js';
-import { IFCPRODUCT, type IfcAPI } from 'web-ifc';
+import { type MappedDoorLeaf } from '@gim/patrol-core/doors';
+import type { DoorMotionDescriptor } from '@gim/patrol-core/doors';
+import { IFCPRODUCT, IFCRELFILLSELEMENT, type IfcAPI } from 'web-ifc';
 import { Box3, Matrix4, Vector3 } from 'three';
 import type { RegionalIndex } from '../ifcRegionalData.js';
 import { extractIfcObjectFine } from '../ifcObjectFineData.js';
@@ -18,10 +18,45 @@ export interface NavigationProduct {
   allPartsMovable?: boolean;
   doorDescriptor?: DoorDescriptor;
   preparedDoor?: ObjectFineResult;
+  openingHost?: number;
 }
 export interface IfcNavigationCatalog {
   products: NavigationProduct[];
   unknown: string[];
+}
+
+/** Join fills and voids within this model. Ambiguous links cannot select a host wall. */
+function openingHosts(api: IfcAPI, model: number, index: RegionalIndex) {
+  const byDoor = new Map<number, number>();
+  if (!index.openingRelations.length) return byDoor;
+  const byOpening = new Map<number, number>();
+  function record(map: Map<number, number>, key: number, value: number) {
+    map.set(key, map.has(key) && map.get(key) !== value ? 0 : value);
+  }
+  for (const { opening, host } of index.openingRelations) record(byOpening, opening, host);
+  const ids = api.GetLineIDsWithType(model, IFCRELFILLSELEMENT);
+  try {
+    for (let i = 0; i < ids.size(); i++) {
+      try {
+        const fill = api.GetLine(model, ids.get(i), false) as
+          | {
+              RelatingOpeningElement?: { value: number };
+              RelatedBuildingElement?: { value: number };
+            }
+          | undefined;
+        const opening = fill?.RelatingOpeningElement?.value;
+        const host = opening === undefined ? undefined : byOpening.get(opening);
+        const element = fill?.RelatedBuildingElement?.value;
+        if (element !== undefined && Number.isSafeInteger(element))
+          record(byDoor, element, host ?? 0);
+      } catch {
+        // An unreadable fill cannot associate a wall with this door.
+      }
+    }
+  } finally {
+    (ids as unknown as { delete?: () => void }).delete?.();
+  }
+  return byDoor;
 }
 
 function fileCenter(bounds: Iterable<number[]>) {
@@ -41,6 +76,7 @@ export function navigationCatalog(
 ): IfcNavigationCatalog {
   const bounds = new Map(index.objects.map((o) => [o.expressId, o.bounds]));
   const center = fileCenter(bounds.values());
+  const hosts = openingHosts(api, model, index);
   const ids = api.GetLineIDsWithType(model, IFCPRODUCT, true),
     products: NavigationProduct[] = [],
     unknown: string[] = [];
@@ -101,6 +137,7 @@ export function navigationCatalog(
           allPartsMovable: candidate?.allPartsMovable,
           doorDescriptor: candidate?.descriptor,
           preparedDoor: candidate?.mesh,
+          openingHost: candidate?.leaves?.length ? hosts.get(id) || undefined : undefined,
         });
       } catch {
         unknown.push(String(id));

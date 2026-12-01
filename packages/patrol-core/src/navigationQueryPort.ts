@@ -1,4 +1,6 @@
-import type { Box3, Matrix4, Vector3 } from 'three';
+import type { Box3, Matrix4, Vector3 } from "three";
+export { ifcWalkRole } from "./ifcWalkRole.js";
+export { walkStep } from "./walking.js";
 
 export const patrolProfile = Object.freeze({
   version: 1,
@@ -11,8 +13,8 @@ export const patrolProfile = Object.freeze({
   walk: 1.45,
   fast: 2.8,
 });
-import type { PatrolPart } from '../../shared/patrolSpatialAsset.js';
-export type { PatrolPart } from '../../shared/patrolSpatialAsset.js';
+import type { PatrolPart } from "./patrolSpatialAsset.js";
+export type { PatrolPart } from "./patrolSpatialAsset.js";
 export interface PatrolSource {
   id: string;
   assetKey: string;
@@ -29,14 +31,20 @@ export interface PatrolSource {
     name?: string;
   };
   surfaceOnly?: boolean;
+  stairs?: boolean;
   groundFitting?: boolean;
   estimatedSteelSections?: number;
   approximate?: boolean;
   compiledPreviewShapes?: readonly string[];
   estimatedGeometryCount?: number;
   approximationReasons?: Record<string, string[]>;
-  door?: import('./doorMotion.js').DoorMotionDescriptor;
-  doorAddress?: { path: string; expressId: number; parts?: number[] };
+  door?: import("./doorMotion.js").DoorMotionDescriptor;
+  doorAddress?: {
+    path: string;
+    expressId: number;
+    parts?: number[];
+    openingHost?: number;
+  };
   load: (signal: AbortSignal) => Promise<PatrolPart[]>;
 }
 export interface PatrolDirectory {

@@ -16,7 +16,7 @@ export type DeviceRuntime = {
   setOnlySelected?(only: boolean): void;
   patrolDirectory?(
     signal: AbortSignal,
-  ): Promise<import('../viewer/patrol/navigationQueryPort.js').PatrolDirectory>;
+  ): Promise<import('@gim/patrol-core/navigation').PatrolDirectory>;
   release(): void;
   clearSelection(): void;
   notifyCoordinateAnchor?(): void;

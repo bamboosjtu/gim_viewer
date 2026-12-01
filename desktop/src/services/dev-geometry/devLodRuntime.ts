@@ -32,7 +32,7 @@ import {
   MissingDevDependencyError,
   geometryFailureKind,
 } from '../../gim/geometry/sourceGeometryError.js';
-import { UnsupportedPatrolSourceError } from '../../shared/patrolSpatialAsset.js';
+import { UnsupportedPatrolSourceError } from '@gim/patrol-core/spatial';
 import { RevisionSet } from '../../utils/byteLru.js';
 import {
   perfCurrentSession,
@@ -80,11 +80,7 @@ import {
   patrolCachePrefix,
   writePatrolCache,
 } from '../../infrastructure/cache/navigation/patrolCache.js';
-import type {
-  PatrolDirectory,
-  PatrolPart,
-  PatrolSource,
-} from '../../viewer/patrol/navigationQueryPort.js';
+import type { PatrolDirectory, PatrolPart, PatrolSource } from '@gim/patrol-core/navigation';
 import { cameraPoseHub, type CameraPoseChange } from '../../viewer/cameraPoseHub.js';
 import { getSourceGeometryOccurrences } from './sourceGeometryService.js';
 import { startSubstationResourceMonitor } from '../project/projectResourceTelemetry.js';

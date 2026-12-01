@@ -1,6 +1,6 @@
-import { Triangle, Vector3 } from 'three';
-import { patrolProfile as profile } from '../navigationQueryPort.js';
-import { supportHeight } from './patrolGeometry.js';
+import { Triangle, Vector3 } from "three";
+import { patrolProfile as profile } from "../navigationQueryPort.js";
+import { supportHeight } from "./patrolGeometry.js";
 
 const tolerance = 1e-5;
 type Edge = [Vector3, Vector3];
@@ -17,7 +17,10 @@ const sameXY = (a: Vector3, b: Vector3) =>
 /** A riser must reach the tread and project entirely onto its measured edge. */
 function isRiserBelow(t: Triangle, [a, b]: Edge) {
   const top = Math.max(t.a.z, t.b.z, t.c.z);
-  if (Math.abs(top - a.z) > tolerance || Math.min(t.a.z, t.b.z, t.c.z) >= top - tolerance)
+  if (
+    Math.abs(top - a.z) > tolerance ||
+    Math.min(t.a.z, t.b.z, t.c.z) >= top - tolerance
+  )
     return false;
   const dx = b.x - a.x,
     dy = b.y - a.y,
@@ -58,10 +61,19 @@ export class TreadContacts {
       return supportHeight(t, this.nearest.setZ(foot.z));
   }
 
-  observe(t: Triangle, index: number, centerSupported: boolean, from: Vector3, to: Vector3) {
+  observe(
+    t: Triangle,
+    index: number,
+    centerSupported: boolean,
+    from: Vector3,
+    to: Vector3,
+  ) {
     const lo = Math.min(t.a.z, t.b.z, t.c.z),
       hi = Math.max(t.a.z, t.b.z, t.c.z);
-    if (lo > from.z + profile.stepUp + tolerance || hi < from.z - profile.stepDown - tolerance)
+    if (
+      lo > from.z + profile.stepUp + tolerance ||
+      hi < from.z - profile.stepDown - tolerance
+    )
       return;
     const up = t.getNormal(this.nearest).z;
     if (Math.abs(up) < tolerance && hi - lo > tolerance) {
@@ -73,11 +85,15 @@ export class TreadContacts {
     if (
       atTarget !== undefined &&
       hi - lo <= tolerance &&
-      (this.nearest.x - to.x) * (to.x - from.x) + (this.nearest.y - to.y) * (to.y - from.y) > 0
+      (this.nearest.x - to.x) * (to.x - from.x) +
+        (this.nearest.y - to.y) * (to.y - from.y) >
+        0
     )
       this.targetFloor = Math.max(this.targetFloor, atTarget);
     const reached =
-      centerSupported || atTarget !== undefined || this.footprintHeight(t, from) !== undefined;
+      centerSupported ||
+      atTarget !== undefined ||
+      this.footprintHeight(t, from) !== undefined;
     if (reached) this.faces.add(index);
     if (hi - lo > tolerance) return;
     const cap = t.clone();
@@ -107,7 +123,9 @@ export class TreadContacts {
     }
     for (const side of this.sides) {
       const bottom = Math.min(side.a.z, side.b.z, side.c.z);
-      const lower = points(side).filter((p) => Math.abs(p.z - bottom) <= tolerance);
+      const lower = points(side).filter(
+        (p) => Math.abs(p.z - bottom) <= tolerance,
+      );
       if (lower.length !== 2) continue;
       const rim = this.rim.find((edge) => isRiserBelow(side, edge));
       if (rim) this.bottoms.push({ edge: [lower[0], lower[1]], top: rim[0].z });
@@ -139,7 +157,8 @@ export class TreadContacts {
           this.lids.some(
             (lid) =>
               Math.abs(lid.a.z - top) <= tolerance &&
-              supportHeight(lid, this.nearest.copy(p).setZ(lid.a.z), 0, 0) !== undefined,
+              supportHeight(lid, this.nearest.copy(p).setZ(lid.a.z), 0, 0) !==
+                undefined,
           ),
         ),
     );

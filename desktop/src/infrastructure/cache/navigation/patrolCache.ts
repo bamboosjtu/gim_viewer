@@ -1,4 +1,4 @@
-import type { PatrolAsset } from '../../../shared/patrolSpatialAsset.js';
+import type { PatrolAsset } from '@gim/patrol-core/spatial';
 // Scene manifests and mesh assets share project identity. Publish the manifest after its assets commit.
 const databaseName = 'gim-patrol-v1';
 let opening: Promise<IDBDatabase> | undefined;

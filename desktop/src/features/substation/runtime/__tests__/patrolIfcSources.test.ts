@@ -1,17 +1,20 @@
-import { describe, expect, it } from 'vitest';
-import { walkRole } from '../patrolIfcSources.js';
-import type { NavigationProduct } from '../../../../viewer/patrol/ifcNavigationSource.js';
-const product = (type: string, label: string) => ({ type, label }) as unknown as NavigationProduct;
-describe('patrol navigation roles', () => {
-  it('drops proxy door frames and openings like the Blender navigation roles', () => {
-    expect(walkRole(product('IFCBUILDINGELEMENTPROXY', '门框'))).toBe('decoration');
-    expect(walkRole(product('IFCBUILDINGELEMENTPROXY', '门洞'))).toBe('decoration');
-    expect(walkRole(product('IFCBUILDINGELEMENTPROXY', '建筑门框'))).toBe('decoration');
-    expect(walkRole(product('IFCBUILDINGELEMENTPROXY', '柜门'))).toBe('decoration');
-  });
-  it('keeps walls, doors and ordinary proxies solid', () => {
-    expect(walkRole(product('IFCWALL', '外墙'))).toBe('solid');
-    expect(walkRole(product('IFCDOOR', '钢门'))).toBe('solid');
-    expect(walkRole(product('IFCBUILDINGELEMENTPROXY', '设备基础'))).toBe('solid');
-  });
+import { Box3, Matrix4, Vector3 } from 'three';
+import { expect, it, vi } from 'vitest';
+import type { PatrolSource } from '@gim/patrol-core/navigation';
+import { appendPatrolProduct } from '../patrolIfcSources.js';
+
+it('builds navigation for stairs and rails while leaving IFC pipe geometry to the renderer', () => {
+  const sources: PatrolSource[] = [];
+  const runtime = { patrolSource: vi.fn() };
+  for (const [type, label] of [
+    ['IFCFLOWSEGMENT', '镀锌钢管'], ['IFCSTAIRFLIGHT', '梯段'], ['IFCRAILING', '楼梯栏杆'],
+  ]) {
+    appendPatrolProduct(sources, runtime, 'model.ifc', type,
+      { type, label, globalId: type, expressId: 1, bounds: [0, 0, 0, 1, 1, 1] },
+      new Box3(new Vector3(), new Vector3(1, 1, 1)), new Matrix4());
+  }
+  expect(sources.map(row => [row.id, row.support, row.stairs])).toEqual([
+    ['IFCSTAIRFLIGHT', true, true], ['IFCRAILING', false, false],
+  ]);
+  expect(runtime.patrolSource).not.toHaveBeenCalled();
 });

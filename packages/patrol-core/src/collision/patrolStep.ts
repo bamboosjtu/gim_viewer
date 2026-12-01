@@ -1,13 +1,16 @@
-import { Box3, Vector3 } from 'three';
-import { patrolProfile as profile, type StepResult } from '../navigationQueryPort.js';
+import { Box3, Vector3 } from "three";
+import {
+  patrolProfile as profile,
+  type StepResult,
+} from "../navigationQueryPort.js";
 import {
   bodyHits,
   supportedInterval,
   supportHeight,
   visitTriangles,
   type PlacedAsset,
-} from './patrolGeometry.js';
-import { TreadContacts } from './treadContacts.js';
+} from "./patrolGeometry.js";
+import { TreadContacts } from "./treadContacts.js";
 
 export function solvePatrolStep(
   rows: ReadonlyMap<string, PlacedAsset>,
@@ -16,37 +19,49 @@ export function solvePatrolStep(
   to: Vector3,
 ): StepResult {
   let floor = -Infinity,
-    sourceId = '',
+    sourceId = "",
     roadFloor = -Infinity;
   let footprintFloor = -Infinity,
-    footprintSource = '';
+    footprintSource = "";
   const intervals: [number, number][] = [];
   const treads = new Map<string, TreadContacts>();
-  const evidenceBox = box.clone().expandByVector(new Vector3(profile.radius, profile.radius, 0));
+  const evidenceBox = box
+    .clone()
+    .expandByVector(new Vector3(profile.radius, profile.radius, 0));
   for (const row of rows.values()) {
     if (!row.support) continue;
-    const contacts = new TreadContacts();
-    treads.set(row.id, contacts);
+    const contacts =
+      row.stairs || row.surfaceOnly ? undefined : new TreadContacts();
+    if (contacts) treads.set(row.id, contacts);
     visitTriangles(row, evidenceBox, (t, index) => {
-      const interval = supportedInterval(t, from, to);
+      // IFC stair meshes may wind the tread faces either way. The tread supplies
+      // foot height, while separately classified rails remain body obstacles.
+      const interval = supportedInterval(t, from, to, row.stairs);
       if (interval) intervals.push(interval);
-      const height = supportHeight(t, to);
-      contacts.observe(t, index, !!interval || height !== undefined, from, to);
-      if (row.surfaceOnly && height !== undefined) roadFloor = Math.max(roadFloor, height);
+      const height = supportHeight(
+        t,
+        to,
+        profile.stepDown,
+        profile.stepUp,
+        row.stairs,
+      );
+      contacts?.observe(t, index, !!interval || height !== undefined, from, to);
+      if (row.surfaceOnly && height !== undefined)
+        roadFloor = Math.max(roadFloor, height);
       if (height !== undefined && height > floor) {
         floor = height;
         sourceId = row.id;
       }
       return false;
     });
-    contacts.connect();
-    if (contacts.targetFloor > footprintFloor) {
+    contacts?.connect();
+    if (contacts && contacts.targetFloor > footprintFloor) {
       footprintFloor = contacts.targetFloor;
       footprintSource = row.id;
     }
   }
-  if (!sourceId) return { reason: '无连续落脚面' };
-  if (!continuousSupport(intervals)) return { reason: '无连续落脚面' };
+  if (!sourceId) return { reason: "无连续落脚面" };
+  if (!continuousSupport(intervals)) return { reason: "无连续落脚面" };
   const onRoad = floor - roadFloor <= profile.stepUp;
   const feet = to.clone().setZ(floor),
     blocked = testBody(rows, box, from, feet, treads, onRoad);
@@ -80,14 +95,19 @@ function testBody(
   onRoad: boolean,
 ) {
   for (const row of rows.values()) {
-    if (row.surfaceOnly || (onRoad && row.groundFitting)) continue;
+    if (row.stairs || row.surfaceOnly || (onRoad && row.groundFitting))
+      continue;
     const tread = treads.get(row.id);
     let overhead = false,
       triangleIndex = -1;
     let contactNormal: Vector3 | undefined;
     if (
       visitTriangles(row, box, (t, index) => {
-        if (tread?.faces.has(index) || !bodyHits(t, from, feet) || tread?.allowsContact(t))
+        if (
+          tread?.faces.has(index) ||
+          !bodyHits(t, from, feet) ||
+          tread?.allowsContact(t)
+        )
           return false;
         triangleIndex = index;
         contactNormal = t.getNormal(new Vector3());
@@ -101,7 +121,7 @@ function testBody(
         (p) => p.first <= triangleIndex && triangleIndex < p.end,
       );
       return {
-        reason: overhead ? '头顶净空不足' : '前方受阻',
+        reason: overhead ? "头顶净空不足" : "前方受阻",
         blockerId: row.id,
         triangleIndex:
           part?.triangles?.[triangleIndex - part.first] ??

@@ -120,6 +120,7 @@ jobs:
             desktop/package-lock.json
             packages/gim-sdk/package-lock.json
             packages/powerline-core/package-lock.json
+            packages/patrol-core/package-lock.json
             app/package-lock.json
 
       - name: Prepare workspace temporary directory
@@ -154,6 +155,13 @@ jobs:
       - name: Install shared line package dependencies
         working-directory: packages/powerline-core
         run: npm ci
+
+      - name: Build the standalone patrol package
+        working-directory: packages/patrol-core
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run build
 
       - name: Install Android frontend dependencies for typed lint
         run: npm ci --prefix ../app

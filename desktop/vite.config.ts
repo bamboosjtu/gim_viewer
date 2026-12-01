@@ -1,3 +1,4 @@
+import { patrolAliases } from '../packages/patrol-core/workspace-entries.mjs';
 import { sdkAliases } from '../packages/gim-sdk/workspace-entries.mjs';
 import { defineConfig, loadEnv } from 'vite';
 import { readFileSync } from 'node:fs';
@@ -58,9 +59,11 @@ export default defineConfig(({ mode }) => {
       'import.meta.env.VITE_TIANDITU_KEY': JSON.stringify(tiandituKey),
     },
     resolve: {
+      dedupe: ['three'],
       conditions: ['module', 'browser', 'development|production'],
       alias: {
         ...sdkAliases,
+        ...patrolAliases,
         '@desktop': resolve(__dirname, 'bridge'),
       },
     },

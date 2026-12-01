@@ -24,6 +24,8 @@
 ```powershell
 cd packages/powerline-core
 npm ci
+cd ../patrol-core
+npm ci
 cd ../../desktop
 npm ci
 npm run tauri:dev     # Tauri 开发窗口

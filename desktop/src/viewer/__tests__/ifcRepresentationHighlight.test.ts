@@ -215,3 +215,23 @@ it('temporarily shows an animated patrol preview and restores the selected sourc
     f.runtime.releaseFine(7);expect(f.internal.groups.has(7)).toBe(false);
   }finally {f.runtime.release();}
 });
+
+it('keeps the source wall opening drawn while a door is open and releases it on close', async () => {
+  const f = runtimeFixture();
+  const wall = { ...object, expressId: 8, globalId: 'wall', ifcType: 'IFCWALLSTANDARDCASE' };
+  f.runtime.index.objects.push(wall);
+  f.internal.guidIds = Promise.resolve(new Map([[object.globalId, [17]], [wall.globalId, [18]]]));
+  const mesh = vi.spyOn(f.runtime, 'patrolSource').mockResolvedValue({ ...f.result, ...wall });
+  const signal = new AbortController().signal;
+  try {
+    const release = await f.runtime.preparePatrolDoor(f.result, signal);
+    const open = await f.runtime.bindPatrolDoor(7, [], new THREE.Matrix4(), signal, 8);
+    expect(mesh).toHaveBeenCalledWith('patrol-mesh', expect.any(AbortSignal), wall);
+    expect(f.model.setVisible).toHaveBeenCalledWith([18], false);
+    expect(f.internal.groups.get(8)?.userData.lod).toBe(2);
+    open.close();
+    expect(f.internal.groups.has(8)).toBe(false);
+    expect(f.model.setVisible).toHaveBeenCalledWith([18], true);
+    release();
+  } finally { f.runtime.release(); }
+});

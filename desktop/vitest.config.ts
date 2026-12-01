@@ -1,3 +1,4 @@
+import { patrolAliases } from '../packages/patrol-core/workspace-entries.mjs';
 import { sdkAliases } from '../packages/gim-sdk/workspace-entries.mjs';
 import coveragePolicy from './coverage-policy.json';
 import { defineConfig } from 'vitest/config';
@@ -22,9 +23,11 @@ export default defineConfig({
     __WEB_IFC_PKG_VERSION__: JSON.stringify(webIfcPkgVersion),
   },
   resolve: {
+    dedupe: ['three'],
     conditions: ['module', 'browser', 'development|production'],
     alias: {
       ...sdkAliases,
+      ...patrolAliases,
       // three-bvh-csg 无 exports 字段，Node 环境会解析到 CJS UMD 构建
       // （依赖全局 THREE / 循环依赖导致 "Class extends value undefined"）。
       // 强制 vitest 走 ESM 源码入口，与 vite dev/build 行为一致。
@@ -54,6 +57,7 @@ export default defineConfig({
       'src/**/__tests__/**/*.test.ts',
       'bridge/__tests__/**/*.test.ts',
       '../packages/powerline-core/src/**/__tests__/**/*.test.ts',
+      '../packages/patrol-core/src/**/__tests__/**/*.test.ts',
       '../packages/contracts-native/src/**/__tests__/**/*.test.ts',
       '../packages/gim-primitives/src/**/__tests__/**/*.test.ts',
       '../packages/measurement-core/src/**/__tests__/**/*.test.ts',

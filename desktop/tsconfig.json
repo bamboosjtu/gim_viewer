@@ -12,6 +12,10 @@
     "moduleResolution": "bundler",
     "baseUrl": ".",
     "paths": {
+      "@gim/patrol-core/spatial": ["../packages/patrol-core/src/patrolSpatialAsset.ts"],
+      "@gim/patrol-core/navigation": ["../packages/patrol-core/src/navigationQueryPort.ts"],
+      "@gim/patrol-core/collision": ["../packages/patrol-core/src/collision.ts"],
+      "@gim/patrol-core/doors": ["../packages/patrol-core/src/doors.ts"],
       "@desktop/*": [
         "bridge/*"
       ],

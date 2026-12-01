@@ -58,6 +58,7 @@
   "dependencies": {
     "@cfworker/json-schema": "4.1.1",
     "@gim/measurement-core": "file:../packages/measurement-core",
+    "@gim/patrol-core": "file:../packages/patrol-core",
     "@gim/powerline-core": "file:../packages/powerline-core",
     "@tauri-apps/api": "2.11.1",
     "@thatopen/components": "^3.4.6",

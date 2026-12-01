@@ -1,15 +1,8 @@
+import type { PatrolMeshPart as ObjectFinePart } from '@gim/patrol-core/doors';
 import type { IfcCoordinateFrame, IfcObjectInput } from '@gim/gim-sdk/geometry';
 import type { IfcAPI } from 'web-ifc';
 
-export interface ObjectFinePart {
-  sourcePartIndex?: number;
-  sourceTriangles?: number[];
-  geometryId?: number;
-  vertices: Float32Array;
-  indices: Uint32Array;
-  matrix: number[];
-  color: number[];
-}
+export type { PatrolMeshPart as ObjectFinePart } from '@gim/patrol-core/doors';
 const DEFAULT_IFC_COLOR = [180 / 255, 180 / 255, 178 / 255, 1];
 /** Match the Blender importer: a missing/transparent IFC colour is neutral stone, not black. */
 export function normalizeIfcColor(raw: readonly number[]): number[] {
