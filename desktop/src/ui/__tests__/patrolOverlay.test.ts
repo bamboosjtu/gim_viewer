@@ -69,6 +69,7 @@ it('keeps the first-person HUD quiet, shows actual blockers, and restores the pr
     expect(walking.hidden).toBe(true);
     commands.set('paused');
     expect(panel.querySelector('h2')?.textContent).toBe('巡视暂停');
+    expect(panel.textContent).not.toContain('导出门诊断');
     commands.set('orbit');
     expect(drawer.classList.contains('collapsed')).toBe(true);
     expect(viewport.hasAttribute('data-patrol-active')).toBe(false);

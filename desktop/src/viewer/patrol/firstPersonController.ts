@@ -237,12 +237,7 @@ export class FirstPersonController {
       this.accumulator -= 1 / 60;
       const result = walkStep(this.nav, this.feet, delta);
       if ('reason' in result) {
-        const blocker = result.blockerId ? ' [' + result.blockerId + ']' : '';
-        this.commands.set(
-          'walking',
-          (result.sourceName ? result.reason + ' · ' + result.sourceName : result.reason) + blocker,
-          !!result.estimated,
-        );
+        this.commands.set('walking', result.reason, !!result.estimated);
         advance = false;
       } else {
         this.feet.copy(result.feet);

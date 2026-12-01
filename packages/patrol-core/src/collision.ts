@@ -1,5 +1,6 @@
 export {
   buildPatrolAsset,
+  bodyHits,
   supportHeight,
   visitTriangles,
   type PlacedAsset,

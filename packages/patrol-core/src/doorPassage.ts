@@ -1,21 +1,45 @@
+import type { DoorOpening } from "./mappedDoorLeaves.js";
 import { Box3, Matrix4, Vector3 } from "three";
 import type { DoorMotionDescriptor } from "./doorMotion.js";
 import type { PatrolSource, StepResult } from "./navigationQueryPort.js";
 import { patrolProfile } from "./navigationQueryPort.js";
 
 /** Blender adds floor at the source sill and extends it 0.35 m normal to the opening. */
-export function doorSill(id: string, opening: Box3): PatrolSource {
-  const bounds = opening.clone();
-  const axis =
-    bounds.max.x - bounds.min.x < bounds.max.y - bounds.min.y ? "x" : "y";
-  bounds.min[axis] -= 0.35;
-  bounds.max[axis] += 0.35;
-  bounds.max.z = bounds.min.z;
-  const size = bounds.getSize(new Vector3());
+function sillPlacement(box: Box3, opening?: DoorOpening) {
+  const min = box.min,
+    max = box.max,
+    middle = box.getCenter(new Vector3());
+  const alongX = max.x - min.x >= max.y - min.y;
+  const a = opening
+    ? new Vector3(...opening.start)
+    : new Vector3(alongX ? min.x : middle.x, alongX ? middle.y : min.y, min.z);
+  const b = opening
+    ? new Vector3(...opening.end)
+    : new Vector3(alongX ? max.x : middle.x, alongX ? middle.y : max.y, min.z);
+  const width = b.sub(a).setZ(0);
+  const across = new Vector3(-width.y, width.x, 0)
+    .normalize()
+    .multiplyScalar(
+      (opening?.depth ?? (alongX ? max.y - min.y : max.x - min.x)) + 0.7,
+    );
+  const matrix = new Matrix4()
+    .makeBasis(width, across, new Vector3(0, 0, 1))
+    .setPosition(a.addScaledVector(across, -0.5));
+  const bounds = new Box3(new Vector3(), new Vector3(1, 1, 0)).applyMatrix4(
+    matrix,
+  );
+  return { matrix, bounds };
+}
+export function doorSill(
+  id: string,
+  box: Box3,
+  opening?: DoorOpening,
+): PatrolSource {
+  const { matrix, bounds } = sillPlacement(box, opening);
   return {
     id: id + "/sill",
     assetKey: "door-sill-v1",
-    matrix: new Matrix4().makeScale(size.x, size.y, 1).setPosition(bounds.min),
+    matrix,
     bounds,
     support: true,
     surfaceOnly: true,

@@ -1,3 +1,4 @@
+import { doorFrame } from "./doorFrame.js";
 import { Box3, BoxGeometry, Matrix4, Vector3 } from "three";
 import type { PatrolMeshPart, PatrolDoorMesh } from "./doorMesh.js";
 import type { MappedDoorLeaf } from "./mappedDoorLeaves.js";
@@ -25,17 +26,6 @@ export function proxyDoorLabel(label: string) {
   );
 }
 
-function meshBounds(parts: PatrolMeshPart[]) {
-  const box = new Box3(),
-    p = new Vector3();
-  for (const part of parts) {
-    const m = toSource.clone().multiply(new Matrix4().fromArray(part.matrix));
-    for (let i = 0; i < part.vertices.length; i += 6)
-      box.expandByPoint(p.fromArray(part.vertices, i).applyMatrix4(m));
-  }
-  return box;
-}
-
 function previewBox(
   center: Vector3,
   size: Vector3,
@@ -52,9 +42,8 @@ function previewBox(
   };
 }
 
-function doorDimensions(raw: PatrolDoorMesh) {
-  const box = meshBounds(raw.parts),
-    mid = box.getCenter(new Vector3()),
+function doorDimensions(box: Box3, ifcType: string) {
+  const mid = box.getCenter(new Vector3()),
     span = box.getSize(new Vector3());
   const along = span.x >= span.y ? "x" : "y",
     across = along === "x" ? "y" : "x";
@@ -63,7 +52,7 @@ function doorDimensions(raw: PatrolDoorMesh) {
     height = span.z;
   if (!(width > 0 && height > 0.06)) return;
   if (
-    raw.ifcType === "IFCBUILDINGELEMENTPROXY" &&
+    ifcType === "IFCBUILDINGELEMENTPROXY" &&
     (width < 0.55 ||
       width > 8 ||
       height < 1.6 ||
@@ -75,13 +64,58 @@ function doorDimensions(raw: PatrolDoorMesh) {
   return { box, mid, along, across, width, depth, height } as const;
 }
 
+type LocalFrame = NonNullable<ReturnType<typeof doorFrame>>;
+function placeDoorPreview<T extends PatrolDoorMesh>(
+  raw: T,
+  frame: LocalFrame,
+  parts: PatrolMeshPart[],
+  leaves: MappedDoorLeaf[],
+) {
+  for (const part of parts)
+    part.matrix = frame.toIfc
+      .clone()
+      .multiply(new Matrix4().fromArray(part.matrix))
+      .toArray();
+  const world = (xyz: number[]) =>
+    new Vector3().fromArray(xyz).applyMatrix4(frame.rotation).toArray();
+  const span = frame.bounds.getSize(new Vector3());
+  const along = span.x >= span.y ? "x" : "y",
+    across = along === "x" ? "y" : "x";
+  const start = frame.bounds.getCenter(new Vector3()).setZ(frame.bounds.min.z);
+  const end = start.clone();
+  start[along] = frame.bounds.min[along];
+  end[along] = frame.bounds.max[along];
+  const opening = {
+    start: world(start.toArray()),
+    end: world(end.toArray()),
+    depth: span[across],
+  };
+  for (const leaf of leaves) {
+    const motion = leaf.motion;
+    motion.hingePosition = world(motion.hingePosition);
+    motion.closedTip = world(motion.closedTip);
+    if (motion.openingCenter)
+      motion.openingCenter = world(motion.openingCenter);
+    const box = new Box3(
+      new Vector3().fromArray(leaf.bounds),
+      new Vector3().fromArray(leaf.bounds, 3),
+    ).applyMatrix4(frame.rotation);
+    leaf.bounds = [...box.min.toArray(), ...box.max.toArray()];
+    leaf.opening = opening;
+  }
+  return { mesh: { ...raw, parts }, leaves };
+}
+
 /** Blender builds ordinary doors from the bounds of this IFC product, even if its body is one mesh. */
 export function buildDoorPreview<T extends PatrolDoorMesh>(
   raw: T,
   label: string,
   fileCenter: Vector3,
 ) {
-  const dimensions = doorDimensions(raw);
+  const frame = doorFrame(raw.parts);
+  if (!frame) return;
+  const dimensions = doorDimensions(frame.bounds, raw.ifcType);
+  const localCenter = fileCenter.clone().applyMatrix4(frame.inverse);
   if (!dimensions) return;
   const { box, mid, along, across, width, depth, height } = dimensions;
   const roll = label.includes("卷帘"),
@@ -127,7 +161,7 @@ export function buildDoorPreview<T extends PatrolDoorMesh>(
     );
     const tip = hinge.clone();
     tip[along] -= side * leafWidth;
-    const inward = Math.sign(fileCenter[across] - mid[across]) || 1;
+    const inward = Math.sign(localCenter[across] - mid[across]) || 1;
     leaves.push({
       parts: leafParts,
       bounds: [...extent.min.toArray(), ...extent.max.toArray()],
@@ -151,11 +185,13 @@ export function buildDoorPreview<T extends PatrolDoorMesh>(
     });
   }
   for (const side of double ? [-1, 1] : [1]) addLeaf(side);
-  return { mesh: { ...raw, parts }, leaves };
+  return placeDoorPreview(raw, frame, parts, leaves);
 }
 
 export function buildGatePreview<T extends PatrolDoorMesh>(raw: T) {
-  const box = meshBounds(raw.parts),
+  const frame = doorFrame(raw.parts);
+  if (!frame) return;
+  const box = frame.bounds,
     size = box.getSize(new Vector3());
   const along = size.x > size.y ? "x" : "y",
     across = along === "x" ? "y" : "x";
@@ -207,5 +243,5 @@ export function buildGatePreview<T extends PatrolDoorMesh>(raw: T) {
       },
     });
   }
-  return { mesh: { ...raw, parts }, leaves };
+  return placeDoorPreview(raw, frame, parts, leaves);
 }

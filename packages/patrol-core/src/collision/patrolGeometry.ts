@@ -160,8 +160,7 @@ export function supportHeight(
   if (bary && Math.min(bary.x, bary.y, bary.z) >= -epsilon) return z;
 }
 
-/** Clip the horizontal path to each source tread. A positive gap, even between two
- * supported endpoints, has no supporting floor and must not be bridged by a tick. */
+/** Clip the horizontal path to one actual source tread; keep gaps explicit for the caller. */
 export function supportedInterval(
   t: Triangle,
   from: Vector3,

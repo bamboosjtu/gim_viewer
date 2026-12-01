@@ -65,14 +65,14 @@ export function appendPatrolProduct(
     }
   };
   if (!product.allPartsMovable) add(id, bounds, product.door);
-  if (leaves[0]?.motion.assembly === 'door') sources.push(doorSill(id, bounds));
+  if (leaves[0]?.motion.assembly === 'door') sources.push(doorSill(id, bounds, leaves[0].opening));
   for (const l of leaves) {
     const leafBox = new Box3(
       new Vector3().fromArray(l.bounds),
       new Vector3().fromArray(l.bounds, 3),
     );
     const leafId = id + '/leaf/' + l.parts[0];
-    if (l.motion.assembly?.startsWith('frame/')) sources.push(doorSill(leafId, leafBox));
+    if (l.motion.assembly?.startsWith('frame/')) sources.push(doorSill(leafId, leafBox, l.opening));
     add(leafId, leafBox, l.motion, l.parts);
   }
 }

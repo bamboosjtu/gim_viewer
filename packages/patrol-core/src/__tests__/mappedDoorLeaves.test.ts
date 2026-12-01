@@ -1,7 +1,8 @@
 import { inspectDoorCandidate, usableDoorDescriptor } from '../doorDescriptor.js';
 import { doorTransform } from '../doorMotion.js';
 import { expect, it } from 'vitest';
-import { BoxGeometry, Matrix4 } from 'three';
+import { Box3, BoxGeometry, Matrix4, Vector3 } from 'three';
+import { doorSill } from '../doorPassage.js';
 import { proxyDoorLabel, buildGatePreview } from '../doorPreview.js';
 import { mappedDoorLeaves } from '../mappedDoorLeaves.js';
 function panel(x: number, id: number) {
@@ -23,6 +24,25 @@ it('recognizes proxy labels used by Blender and rejects frame/opening labels', (
   expect(proxyDoorLabel('门')).toBe(true);
   expect(proxyDoorLabel('建筑门框')).toBe(false);
   expect(proxyDoorLabel('门洞')).toBe(false);
+});
+
+it.each([30,45,-65,90])('keeps the source width, sill and leaf at %s degrees', angle => {
+  const part=panel(0,3), radians=angle*Math.PI/180;
+  const transform=new Matrix4().makeRotationY(radians).scale(new Vector3(-1,1,1)).setPosition(14,1,-9);
+  part.matrix=transform.toArray();
+  const raw={ifcType:'IFCBUILDINGELEMENTPROXY',parts:[part]};
+  const preview=inspectDoorCandidate(raw.ifcType,'建筑门',3,'door',()=>raw)!.leaves![0];
+  const axis=new Vector3(Math.cos(radians),Math.sin(radians),0);
+  const start=new Vector3(...preview.motion.hingePosition), end=new Vector3(...preview.motion.closedTip);
+  expect(Math.abs(end.clone().sub(start).dot(axis))).toBeCloseTo(1,6);
+  expect(preview.motion.radius).toBeCloseTo(1,6);
+  expect(start.clone().lerp(end,.5).distanceTo(new Vector3(14,9,0))).toBeLessThan(1e-6);
+  const opening=preview.opening!;
+  expect(opening.depth).toBeCloseTo(.05,6);
+  const sill=doorSill('door',new Box3(),opening);
+  const u=new Vector3().setFromMatrixColumn(sill.matrix,0),v=new Vector3().setFromMatrixColumn(sill.matrix,1);
+  expect(Math.abs(u.dot(axis))).toBeCloseTo(1,6);
+  expect(v.dot(axis)).toBeCloseTo(0,6);
 });
 
 it('builds Blender preview leaves and a fixed jamb for a typed IFC door from its product bounds', () => {

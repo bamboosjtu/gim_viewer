@@ -513,6 +513,8 @@ it('opens both mapped leaves near the gate, keeps the frame solid and closes onl
     expect(cross(3.25)).toMatchObject({blockerId:'post'});
 
     expect(close).not.toHaveBeenCalled();
+    expect(await rt.toggleDoor(leaves[0].id, p(1.5,3), signal)).toBe('请走出门洞后关门');
+    expect(cross(1.5)).toHaveProperty('feet');
     expect(await rt.toggleDoor(leaves[1].id,p(2,4),signal)).toBe('门已关闭');
     draw(performance.now()+500);
     expect(cross(1.5)).toMatchObject({blockerId:leaves[0].id});

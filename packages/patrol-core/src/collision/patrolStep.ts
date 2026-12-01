@@ -11,6 +11,7 @@ import {
   type PlacedAsset,
 } from "./patrolGeometry.js";
 import { TreadContacts } from "./treadContacts.js";
+import { bridgeFloorSeams } from "./floorSeams.js";
 
 export function solvePatrolStep(
   rows: ReadonlyMap<string, PlacedAsset>,
@@ -60,8 +61,16 @@ export function solvePatrolStep(
       footprintSource = row.id;
     }
   }
+  const gaps = supportGaps(intervals);
+  if (gaps.length) {
+    const seam = bridgeFloorSeams(rows, from, to, gaps);
+    if (!seam) return { reason: "无连续落脚面" };
+    if (!sourceId) {
+      floor = seam.feet.z;
+      sourceId = seam.sourceId;
+    }
+  }
   if (!sourceId) return { reason: "无连续落脚面" };
-  if (!continuousSupport(intervals)) return { reason: "无连续落脚面" };
   const onRoad = floor - roadFloor <= profile.stepUp;
   const feet = to.clone().setZ(floor),
     blocked = testBody(rows, box, from, feet, treads, onRoad);
@@ -76,14 +85,16 @@ export function solvePatrolStep(
   return blocked;
 }
 
-function continuousSupport(intervals: [number, number][]) {
+function supportGaps(intervals: [number, number][]) {
   intervals.sort((a, b) => a[0] - b[0]);
+  const gaps: [number, number][] = [];
   let covered = 0;
   for (const [start, end] of intervals) {
-    if (start > covered + 1e-8) break;
+    if (start > covered + 1e-8) gaps.push([covered, start]);
     covered = Math.max(covered, end);
   }
-  return covered >= 1 - 1e-8;
+  if (covered < 1 - 1e-8) gaps.push([covered, 1]);
+  return gaps;
 }
 
 function testBody(

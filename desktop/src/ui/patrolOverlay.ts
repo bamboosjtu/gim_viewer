@@ -61,8 +61,7 @@ export function mountPatrolOverlay(
   const measure = button(actions, '两点测量', 'measure');
   const home = button(actions, '返回巡视入口', 'return');
   const cancel = button(actions, '取消操作', 'pause');
-  const exit = button(actions, '退出巡视', 'exit'),
-    audit = mountDoorAudit(actions, port);
+  const exit = button(actions, '退出巡视', 'exit');
   start.className = resume.className = 'patrol-primary';
   hud.append(walking, backdrop, panel);
   const preparation = mountPatrolPreparation(hud, port, tools);
@@ -113,7 +112,6 @@ export function mountPatrolOverlay(
     home.textContent = port.gateHome ? '返回大门' : '返回巡视入口';
     resume.hidden = !acceptsNavigationAction(mode, 'resume');
     home.hidden = !acceptsNavigationAction(mode, 'return');
-    audit.hidden = mode !== 'paused';
     cancel.hidden = !['returning', 'pickingDevice'].includes(mode);
     exit.hidden = isWalking || !acceptsNavigationAction(mode, 'exit');
     enter.disabled = mode === 'exiting';
@@ -167,36 +165,6 @@ function mountDoorHint(parent: HTMLElement) {
     door.hidden = !prompt;
     action.textContent = prompt;
   };
-}
-
-function mountDoorAudit(actions: HTMLElement, port: ViewerNavigationCommands) {
-  const audit = document.createElement('button');
-  audit.textContent = '导出门诊断';
-  actions.append(audit);
-  audit.onclick = () => {
-    const e = port.evidence?.();
-    if (!e) return;
-    const url = URL.createObjectURL(
-      new Blob(
-        [
-          JSON.stringify({
-            schemaVersion: 1,
-            sourceSha256: e.sourceSha256,
-            doors: e.doorAudit,
-            lastBlocker: e.lastBlocker,
-            door: e.door,
-          }),
-        ],
-        { type: 'application/json' },
-      ),
-    );
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'door-audit.json';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
-  return audit;
 }
 
 function renderPatrolStatus(

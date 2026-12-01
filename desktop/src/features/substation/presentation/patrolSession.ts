@@ -101,6 +101,7 @@ export class PatrolSession {
       coverageMs,
       startKind: planned,
       feet: walker?.feet.toArray(),
+      supportSourceId: walker?.position().sourceId,
       home: home ? { feet: home.feet.toArray(), yaw: home.yaw, gate: port.gateHome } : undefined,
       estimatedSectionOccurrences: nav.metrics.estimatedSectionOccurrences,
       unknownSourceCount: nav.unknownSourceCount,

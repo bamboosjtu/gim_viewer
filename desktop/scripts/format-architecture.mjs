@@ -12,6 +12,8 @@ export const architectureModules = [
   '../packages/patrol-core/src/index.ts',
   '../packages/patrol-core/src/doors.ts',
   '../packages/patrol-core/src/doorMesh.ts',
+  '../packages/patrol-core/src/doorFrame.ts',
+  '../packages/patrol-core/src/collision/floorSeams.ts',
   '../packages/patrol-core/src/collision.ts',
   '../packages/patrol-core/src/ifcWalkRole.ts',
   '../packages/patrol-core/src/walking.ts',

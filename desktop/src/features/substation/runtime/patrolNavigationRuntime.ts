@@ -23,6 +23,7 @@ import { PatrolAssetBuilder } from '../../../infrastructure/workers/patrolAssetB
 import { solvePatrolStep } from '@gim/patrol-core/collision';
 import { doorTransform } from '@gim/patrol-core/doors';
 import {
+  bodyHits,
   supportHeight,
   visitTriangles,
   type PatrolAsset,
@@ -52,7 +53,7 @@ const codec = [
   'door-geometry-partition-v1',
   'door-collision-v1',
   'door-color-v1',
-  'blender-door-preview-v1',
+  'source-oriented-door-preview-v1',
   'bvh-v1',
   'grid-' + size,
 ].join('/');
@@ -433,11 +434,8 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
   private inBounds(box: Box3, missing?: Set<string>) {
     const rows = new Map<string, PlacedAsset>();
     const include = (row: PreparedSource) => {
-      if (
-        !row.bounds.intersectsBox(box) ||
-        (this.opened.get(row.id)?.animation.progress ?? 0) > 0.55
-      )
-        return;
+      const animation = this.opened.get(row.id)?.animation;
+      if (!row.bounds.intersectsBox(box) || (animation?.open && animation.progress > 0.55)) return;
       const asset = this.placements.get(row.id);
       if (asset) rows.set(row.id, asset);
       else missing?.add(row.id);
@@ -457,7 +455,7 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
       const missing = this.unavailable.size ? new Set<string>() : undefined;
       const rows = this.inBounds(box, missing);
       const result = solvePatrolStep(rows, box, from, to);
-      if ('reason' in result && result.blockerId) {
+      if (import.meta.env.VITE_GIM_DIAGNOSTICS === '1' && 'reason' in result && result.blockerId) {
         const source = this.sourcesById.get(result.blockerId);
         result.sourceName = source?.sourceIdentity?.name ?? source?.assetKey.replace(/^dev:/, '');
         if (
@@ -645,17 +643,27 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
         descriptor.kind === 'rollup',
         view.pose,
         (open) => {
-          if (open) this.recordPassage(id, leaves, feet);
-          else close();
+          if (!open) close();
+          else if (import.meta.env.VITE_GIM_DIAGNOSTICS === '1')
+            this.recordPassage(id, leaves, feet);
         },
         passageChanged,
       );
       moving = { animation, close };
       for (const l of leaves) this.opened.set(l.id, moving);
     }
+    if (moving.animation.open && this.occupiesClosedDoor(leaves, feet)) return '请走出门洞后关门';
     moving.animation.toggle();
-    this.lastDoorCheck = { id, open: moving.animation.open, leafCount: leaves.length };
+    if (import.meta.env.VITE_GIM_DIAGNOSTICS === '1')
+      this.lastDoorCheck = { id, open: moving.animation.open, leafCount: leaves.length };
     return moving.animation.open ? '门已开启' : '门已关闭';
+  }
+  private occupiesClosedDoor(leaves: PreparedSource[], feet: Vector3) {
+    const box = sweepBounds(feet, feet);
+    return leaves.some((leaf) => {
+      const row = this.placements.get(leaf.id);
+      return row && visitTriangles(row, box, (t) => bodyHits(t, feet, feet));
+    });
   }
   private recordPassage(id: string, leaves: PreparedSource[], feet: Vector3) {
     if (!this.lastDoorCheck || this.lastDoorCheck.id !== id) return;

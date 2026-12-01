@@ -1,8 +1,15 @@
+import { footprintAxis } from "./doorFrame.js";
 import { Box3, Matrix4, Triangle, Vector3 } from "three";
 import type { PatrolMeshPart } from "./doorMesh.js";
 import type { DoorMotionDescriptor } from "./doorMotion.js";
 
+export interface DoorOpening {
+  start: [number, number, number];
+  end: [number, number, number];
+  depth: number;
+}
 export interface MappedDoorLeaf {
+  opening?: DoorOpening;
   parts: number[];
   bounds: number[];
   motion: DoorMotionDescriptor;
@@ -25,21 +32,8 @@ type Shape = ReturnType<typeof partShape>;
 function panel(shape: Shape) {
   const { vertices, box, indices } = shape;
   if (box.isEmpty() || shape.size.z < 1.6 || shape.size.z > 6) return;
-  const axis = new Vector3();
-  // Choose the longest horizontal mesh edge as panel width (a diagonal includes its thickness).
-  let longest = 0;
-  for (let i = 0; i < indices.length; i += 3) {
-    for (let k = 0; k < 3; k++) {
-      const a = vertices[indices[i + k]],
-        b = vertices[indices[i + ((k + 1) % 3)]];
-      if (Math.abs(a.z - b.z) > 0.002) continue;
-      const length = Math.hypot(b.x - a.x, b.y - a.y);
-      if (length > longest) {
-        longest = length;
-        axis.subVectors(b, a).setZ(0).normalize();
-      }
-    }
-  }
+  const axis = footprintAxis(vertices);
+  if (!axis) return;
   const across = new Vector3(-axis.y, axis.x, 0);
   let min = Infinity,
     max = -Infinity,
@@ -85,7 +79,7 @@ function panel(shape: Shape) {
       .multiplyScalar(u)
       .addScaledVector(across, (t0 + t1) / 2)
       .setZ(box.min.z);
-  return { shape, width, left: end(min), right: end(max) };
+  return { shape, axis, thickness, width, left: end(min), right: end(max) };
 }
 export function mappedDoorLeaves(
   parts: readonly PatrolMeshPart[],
@@ -106,16 +100,7 @@ function framedLeaves(
   const leaves: MappedDoorLeaf[] = [];
   const claimed = new Set<number>();
   for (const frame of shapes) {
-    const axis = frame.size.x > frame.size.y ? "x" : "y";
-    const width = frame.size[axis];
-    if (
-      width < 0.6 ||
-      width > 4 ||
-      frame.size.z < 1.65 ||
-      frame.size.z > 4 ||
-      Math.min(frame.size.x, frame.size.y) > 0.65
-    )
-      continue;
+    if (frame.size.z < 1.65 || frame.size.z > 4) continue;
     const inside = panels.filter(
       (p) =>
         p.shape !== frame &&
@@ -124,11 +109,15 @@ function framedLeaves(
         p.shape.size.z > frame.size.z * 0.78,
     );
     if (!inside.length || inside.length > 2) continue;
-    inside.sort((a, b) => a.shape.center[axis] - b.shape.center[axis]);
+    const axis = inside[0].axis;
+    const span = frameSpan(frame, axis),
+      width = span.x;
+    if (width < 0.6 || width > 4 || span.y > 0.65) continue;
+    inside.sort((a, b) => a.shape.center.dot(axis) - b.shape.center.dot(axis));
     if (inside.reduce((n, p) => n + p.width, 0) < width * 0.76) continue;
     // The frame must have a genuine hole. Test points across the panel face in the
     // frame plane; a solid wall, even with an overlapping door-shaped part, stays static.
-    const face = (v: Vector3) => new Vector3(v[axis], v.z, 0);
+    const face = (v: Vector3) => new Vector3(v.dot(axis), v.z, 0);
     const samples = inside.flatMap((p) =>
       [0.25, 0.5, 0.75].map((f) =>
         face(p.left.clone().lerp(p.right, f).setZ(p.shape.center.z)),
@@ -145,10 +134,17 @@ function framedLeaves(
     }
     if (covered) continue;
     for (const [i, p] of inside.entries()) {
-      const [lo, hi] = [p.left, p.right].sort((a, b) => a[axis] - b[axis]);
+      const [lo, hi] = [p.left, p.right].sort(
+        (a, b) => a.dot(axis) - b.dot(axis),
+      );
       const hinge = i === 0 ? lo : hi,
         tip = i === 0 ? hi : lo;
       leaves.push({
+        opening: {
+          start: hinge.toArray(),
+          end: tip.toArray(),
+          depth: p.thickness,
+        },
         parts: [p.shape.index],
         bounds: [...p.shape.box.min.toArray(), ...p.shape.box.max.toArray()],
         motion: {
@@ -175,4 +171,13 @@ function framedLeaves(
     }
   }
   return leaves;
+}
+
+function frameSpan(frame: Shape, axis: Vector3) {
+  const across = new Vector3(-axis.y, axis.x, 0);
+  const local = new Box3(),
+    point = new Vector3();
+  for (const v of frame.vertices)
+    local.expandByPoint(point.set(v.dot(axis), v.dot(across), v.z));
+  return local.getSize(new Vector3());
 }
