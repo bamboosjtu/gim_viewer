@@ -1,6 +1,6 @@
 # 移动端当前规格
 
-本页维护 `app/` Android 应用的当前实现、数据与缓存契约、隐私边界和验收口径。当前开发版本是 `0.2.0`，普通安装包提供线路浏览。开发者可另外构建带离线几何探针的 Debug APK，验证来源装配和 IFC 的显示、拾取与释放。[开发与构建](../../app/README.md)
+本页维护 `app/` Android 应用的当前实现、数据与缓存契约、隐私边界和验收口径。「GIM浏览器」当前开发版本为 `0.2.0`。线路工程进入地图，变电和独立设备工程进入各自的来源浏览页。开发用离线几何探针支持单独验证 DEV 装配和 IFC 的绘制、拾取与释放。[开发与构建](../../app/README.md)
 
 - 实现：Tauri 2、TypeScript/Vite 与 MapLibre。
 - 界面结构、触控与布局见[移动端 UI 规范](ui.md)。
@@ -21,7 +21,8 @@
 
 | 能力 | 当前实现 |
 |---|---|
-| 导入与工程管理 | SAF 选择 `.gim`，ContentResolver 流式复制与 SHA，原生校验 GIMPKGT、有界解压、SQLite 入库；重复 SHA 复用，取消/失败清理，删除整个工程目录 |
+| 导入与工程管理 | SAF 导入 `.gim`，按源 SHA 与 magic 建立身份，按实际内容识别线路、变电和设备。支持 GIMPKGT、GIMPKGS 与按内容识别的裸 7z/ZIP。已提交原包可重开，重复 SHA 复用。 |
+| 变电与独立设备来源 | 按页浏览或搜索原始条目，按范围查看选中来源。设备优先识别唯一 Device CBM，无 CBM 的设备要求唯一、连通、无环的 DEV 装配根。归属歧义保留诊断。 |
 | 共享解析 | 桌面与移动引用同一 `packages/powerline-core`；原生解压共用 `crates/gim-native-core`；桌面路径提供兼容出口 |
 | 领域对象 | 工程、线路、耐张段、唯一杆塔、物理档、实际 CROSS 与 RawWire；共享塔多段 occurrence，导线按端点聚合，同塔跳线不进入地图物理档 |
 | 树与搜索 | 虚拟列表、结构/唯一对象视图、分类筛选、塔号/塔型/线路/耐张段/跨越搜索，选择自动展开定位 |
@@ -70,17 +71,18 @@
 - 缓存身份包含 SHA、大小及 parser 契约，HNum 预览使用独立契约；有效版本集中维护于[缓存域](../architecture/caches.md)。
 - 版本变动不修改桌面 parser 标记。
 - 原生 SQLite 保存文本 entries、语义 JSON 与预览 JSON，事务提交后才设置完成标记。
-- 启动清理未完成导入；“我的工程”只列已完成工程。
+- 启动清理归导入任务所有的暂存。“我的工程”依据源提交状态列出工程，语义待恢复的源仍可选择。
 - 导入时建立源 SHA；打开缓存时以登记身份、文件大小、magic 和已观测的文件状态守卫。检测到私有源包变化时要求重新导入。
 - 随后检查 SQLite 语义表完整性、版本、对象 ID 唯一性及数量。
 - 语义无效时重新投影；SQLite 缺失或损坏时校验私有原包 SHA，再有界解压重建数据库。
 - 原包身份不符时明确失败，不覆盖原包；重建完成前不替换正式数据库。
-- 来源文件按关联路径从 SQLite 单条读取；MOD/STL 大几何不进入移动三维场景。
+- 线路沿用 SQLite 文本读取；变电与设备来源按登记条目 ID 和字节范围读取，切换工程使旧会话失效。
 
 ```text
 filesDir/projects/<sha256>/
   source/original.gim
   cache/project.sqlite       # entries、semantics、previews
+  cache/source-v1.pack       # 原始条目与范围索引，绑定源 SHA
   cache/semantic/
   cache/previews/
   metadata.json

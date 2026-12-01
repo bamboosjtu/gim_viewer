@@ -11,7 +11,20 @@ export default defineConfig(({ mode }) => ({
     } : undefined,
   },
   worker: { format: 'iife' },
-  plugins: [{ name: 'local-mobile-preview', configureServer(server) {
+  plugins: [{
+    name: 'webview74-preload',
+    apply: 'build',
+    transform(code, id) {
+      // Vite 5's browser preload helper awaits every CSS dependency, including
+      // failures. Original Android 10 WebViews lack Promise.allSettled.
+      if (id !== '\0vite/preload-helper.js' || !code.includes('Promise.allSettled(')) return;
+      return {
+        code: "import { settlePreloads } from '/src/compatibility/settlePreloads';\n" +
+          code.replace('Promise.allSettled(', 'settlePreloads('),
+        map: null,
+      };
+    },
+  }, { name: 'local-mobile-preview', configureServer(server) {
     // Development harness only. These routes are absent from production builds.
     const env = loadEnv(mode, resolve('..'), 'VITE_TIANDITU_KEY');
     server.middlewares.use(async (req, res, next) => {

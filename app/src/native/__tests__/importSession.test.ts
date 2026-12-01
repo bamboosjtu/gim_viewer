@@ -27,11 +27,9 @@ beforeEach(() => {
   bridge.deleteProject.mockResolvedValue(undefined);
 });
 
-it('keeps cancellation pending through a late prepare reply and its cleanup before same-source retry', async () => {
+it('waits for a late prepare reply and preserves the published source for reopening', async () => {
   const prepareReply = deferred<Prepared>();
-  const deleteReply = deferred<void>();
   bridge.prepareNative.mockReturnValueOnce(prepareReply.promise);
-  bridge.deleteProject.mockReturnValueOnce(deleteReply.promise);
   const old = new NativeImportSession();
   const opening = old.prepare(input);
   const cancelled = vi.fn();
@@ -44,18 +42,15 @@ it('keeps cancellation pending through a late prepare reply and its cleanup befo
 
   prepareReply.resolve({ meta, duplicate: false, cache: null });
   await opening;
-  await vi.waitFor(() => expect(bridge.deleteProject).toHaveBeenCalledWith(meta.id));
-  expect(cancelled).not.toHaveBeenCalled();
-  deleteReply.resolve();
   await observedCleanup;
 
   bridge.prepareNative.mockResolvedValueOnce({ meta, duplicate: false, cache: null });
   const retry = new NativeImportSession();
   await expect(retry.prepare(input)).resolves.toMatchObject({ meta, duplicate: false });
-  expect(bridge.deleteProject).toHaveBeenCalledTimes(1);
+  expect(bridge.deleteProject).not.toHaveBeenCalled();
 });
 
-it.each([false, true])('waits for an in-flight cache commit and only deletes an owned source (duplicate=%s)', async duplicate => {
+it.each([false, true])('waits for an in-flight cache commit without removing published source (duplicate=%s)', async duplicate => {
   bridge.prepareNative.mockResolvedValue({ meta, duplicate, cache: null });
   const commitReply = deferred<void>();
   bridge.commit.mockReturnValue(commitReply.promise);
@@ -71,5 +66,5 @@ it.each([false, true])('waits for an in-flight cache commit and only deletes an 
   commitReply.resolve();
   await pending;
   await cleanup;
-  expect(bridge.deleteProject).toHaveBeenCalledTimes(duplicate ? 0 : 1);
+  expect(bridge.deleteProject).not.toHaveBeenCalled();
 });

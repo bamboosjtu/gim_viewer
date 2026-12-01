@@ -614,8 +614,18 @@ where
                 quota,
             )?;
             let decode_started = Instant::now();
+            let mut guarded;
+            let stream: &mut dyn Read = if let Some(cancelled) = cancelled {
+                guarded = CancelAwareReader {
+                    inner: &mut file,
+                    cancelled,
+                };
+                &mut guarded
+            } else {
+                &mut file
+            };
             let (bytes, actual_total) = read_entry_bytes(
-                &mut file,
+                stream,
                 &path,
                 declared,
                 total_uncompressed,
@@ -672,6 +682,20 @@ where
 {
     let (metadata, _) = extract_from_path_with_quota_profile(path, quota, sink)?;
     Ok(metadata)
+}
+
+/// Standard archive ordering with cancellation inside each bounded decoder read.
+pub fn extract_from_path_cancellable<F>(
+    path: &Path,
+    quota: &ExtractionQuota,
+    cancelled: &std::sync::atomic::AtomicBool,
+    sink: F,
+) -> Result<ExtractionMetadata, NativeError>
+where
+    F: FnMut(String, Vec<u8>) -> Result<(), NativeError>,
+{
+    extract_from_path_with_quota_profile_impl(path, quota, sink, None, false, Some(cancelled))
+        .map(|(meta, _)| meta)
 }
 
 /// 与 `extract_from_path_with_quota` 相同，但返回 Rust 内部阶段计时。

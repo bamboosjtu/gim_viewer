@@ -1533,6 +1533,10 @@
       }
     },
     "ProjectMeta": {
+      "source_magic": { "type": "string", "optional": true },
+      "source_committed": { "type": "bool", "optional": true },
+      "project_type": { "type": "string", "optional": true },
+      "root_entry": { "type": "string", "optional": true },
       "id": {
         "type": "string"
       },
@@ -1599,6 +1603,17 @@
       "text": {
         "type": "string"
       }
+    },
+    "MobileSourceEntry": {
+      "id": { "type": "u64" },
+      "path": { "type": "string" },
+      "bytes": { "type": "u64" }
+    },
+    "MobileSourceSession": {
+      "id": { "type": "string" },
+      "source_sha256": { "type": "string" },
+      "generation": { "type": "u64" },
+      "$renameAll": "camelCase"
     },
     "Settings": {
       "tianditu_key": {
@@ -2172,6 +2187,12 @@
     },
     "mobile": {
       "names": [
+        "begin_source_session",
+        "close_source_session",
+        "prepare_source_catalog",
+        "project_source_page",
+        "project_source_bytes",
+        "publish_project_route",
         "list_projects",
         "prepare_project",
         "cancel_import",

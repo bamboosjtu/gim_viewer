@@ -92,6 +92,12 @@ export const DESKTOP_COMMANDS = {
 } as const;
 export type DesktopCommand = typeof DESKTOP_COMMANDS[keyof typeof DESKTOP_COMMANDS];
 export const MOBILE_COMMANDS = {
+  "begin_source_session": "begin_source_session",
+  "close_source_session": "close_source_session",
+  "prepare_source_catalog": "prepare_source_catalog",
+  "project_source_page": "project_source_page",
+  "project_source_bytes": "project_source_bytes",
+  "publish_project_route": "publish_project_route",
   "list_projects": "list_projects",
   "prepare_project": "prepare_project",
   "cancel_import": "cancel_import",
@@ -595,6 +601,10 @@ export interface BatchCacheFileResult {
 }
 
 export interface ProjectMeta {
+  sourceMagic?: string;
+  sourceCommitted?: boolean;
+  projectType?: string;
+  rootEntry?: string;
   id: string;
   name: string;
   sha256: string;
@@ -621,6 +631,18 @@ export interface Prepared<Cache = unknown> {
 export interface TextEntry {
   path: string;
   text: string;
+}
+
+export interface MobileSourceEntry {
+  id: number;
+  path: string;
+  bytes: number;
+}
+
+export interface MobileSourceSession {
+  id: string;
+  sourceSha256: string;
+  generation: number;
 }
 
 export interface Settings {

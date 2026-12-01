@@ -8,6 +8,7 @@ import type {
   Settings,
   ImportProgress,
   Prepared as NativePrepared,
+  MobileSourceSession,
 } from "@gim/contracts-native";
 export type {
   ProjectMeta,
@@ -156,16 +157,18 @@ export async function loadCache(
 }
 export async function readEntries(
   id: string,
+  session?: MobileSourceSession,
 ): Promise<{ path: string; text: string }[]> {
   return native
-    ? invokeCommand(MOBILE_COMMANDS.read_text_entries, { id })
+    ? invokeCommand(MOBILE_COMMANDS.read_text_entries, { id, session })
     : ((await local<{ path: string; text: string }[]>("sources", id)) ?? []);
 }
-export async function commit(project: PowerlineProject): Promise<void> {
+export async function commit(project: PowerlineProject, session?: MobileSourceSession): Promise<void> {
   if (native)
     return invokeCommand(MOBILE_COMMANDS.commit_project, {
       id: project.id,
       payloadJson: JSON.stringify(project),
+      session,
     });
   await local("projects", project.id, project);
 }

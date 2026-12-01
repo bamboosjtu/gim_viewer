@@ -1,5 +1,7 @@
 {
   "types": {
+    "MobileSourceEntry": { "id": 1, "path": "model/a.ifc", "bytes": 32 },
+    "MobileSourceSession": { "id": "sample", "sourceSha256": "sample", "generation": 2 },
     "FamPropertyPayload": {
       "source_line": 7,
       "raw_property_json": "{\"segments\":[\"设备名称\",\"NAME\",\"A=B\"],\"sourceLine\":7}",

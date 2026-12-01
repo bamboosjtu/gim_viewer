@@ -10,6 +10,7 @@ import {
 } from "@gim/powerline-core";
 import * as bridge from "./native/bridge";
 import { NativeImportSession } from "./native/importSession";
+import { ProjectHost, projectKinds } from "./projects/projectHost";
 import { parseProjectHeader, type ProjectHeader } from "./core/header";
 import { ParserWorker } from "./core/parser";
 import { MapWorkspace, type Camera } from "./map/workspace";
@@ -38,10 +39,16 @@ const kindNames = {
   cross: "跨越物",
 };
 const host = document.querySelector<HTMLDivElement>("#app")!;
+function projectSummary(meta: bridge.ProjectMeta) {
+  const kind = meta.projectType ?? (meta.sourceMagic && meta.sourceMagic !== "GIMPKGT" ? "unknown" : "transmission_line");
+  return kind === "transmission_line"
+    ? `${meta.counts.tower ?? "—"} 基杆塔 · ${meta.counts.span ?? "—"} 档`
+    : projectKinds[kind] ?? "来源待识别";
+}
 host.innerHTML = `
   <header class="app-header"><button class="brand-button" id="projects-top" aria-label="我的工程">${icon("tower", 26)}</button><div class="title-block"><h1 id="project-title">GIM浏览器</h1><span id="project-subtitle">工程地图 · 现场查看</span></div><button class="header-button" id="search-open" aria-label="搜索工程对象">${icon("search", 22)}</button><button class="header-button" id="settings-open" aria-label="地图设置">${icon("settings", 22)}</button></header>
   <main class="workspace" id="workspace"><aside class="tree-panel" id="tree-panel"><div class="panel-heading"><span>工程导航</span><button class="icon-button" id="tree-close" aria-label="关闭工程树">${icon("close")}</button></div><label class="tree-search">${icon("search", 18)}<input id="tree-search" placeholder="搜索塔号、塔型、耐张段…" aria-label="搜索工程对象"></label><div id="tree-host"></div></aside>
-    <section class="map-region"><div id="map-host"></div><div class="map-caption"><span class="map-chip" id="map-label">无底图工程图</span><span id="map-summary"></span></div><div class="map-toolbar"><button id="layers" aria-label="选择底图">${icon("layers", 21)}</button><button id="gps" aria-label="当前位置">${icon("locate", 21)}</button><button id="fit" aria-label="显示完整工程">${icon("range", 21)}</button><button id="map-fullscreen" aria-label="进入沉浸地图" aria-pressed="false" disabled>${icon("fullscreen", 21)}</button></div><div class="zoom-tools"><button id="zoom-in" aria-label="放大">${icon("plus", 18)}</button><button id="zoom-out" aria-label="缩小"><span class="minus"></span></button></div><section class="immersive-overview" id="immersive-overview" aria-label="所选对象概览" hidden></section><div class="map-attribution" id="fallback-attribution">工程坐标 · 无底图</div><div class="empty-welcome" id="welcome"><span class="welcome-mark">${icon("tower", 56)}</span><h2>把线路带到现场</h2><p>导入 GIM，沿地图查看杆塔、档和跨越物。<br>工程文件保存在本机，可离线查阅。</p><button class="primary" id="welcome-import">${icon("plus", 20)} 导入线路工程</button><button class="text-button" id="welcome-projects">查看我的工程</button></div></section>
+    <section class="map-region"><div id="map-host"></div><div class="map-caption"><span class="map-chip" id="map-label">无底图工程图</span><span id="map-summary"></span></div><div class="map-toolbar"><button id="layers" aria-label="选择底图">${icon("layers", 21)}</button><button id="gps" aria-label="当前位置">${icon("locate", 21)}</button><button id="fit" aria-label="显示完整工程">${icon("range", 21)}</button><button id="map-fullscreen" aria-label="进入沉浸地图" aria-pressed="false" disabled>${icon("fullscreen", 21)}</button></div><div class="zoom-tools"><button id="zoom-in" aria-label="放大">${icon("plus", 18)}</button><button id="zoom-out" aria-label="缩小"><span class="minus"></span></button></div><section class="immersive-overview" id="immersive-overview" aria-label="所选对象概览" hidden></section><div class="map-attribution" id="fallback-attribution">工程坐标 · 无底图</div><div class="empty-welcome" id="welcome"><span class="welcome-mark">${icon("tower", 56)}</span><h2>打开本地 GIM 工程</h2><p>支持线路、变电和独立设备包。工程文件保存在本机。</p><button class="primary" id="welcome-import">${icon("plus", 20)} 导入工程</button><button class="text-button" id="welcome-projects">查看我的工程</button></div></section>
     <section class="inspector" id="inspector" aria-label="对象详情"><button class="sheet-grip" id="sheet-toggle" aria-label="展开或收起详情"><span></span></button><div class="inspector-heading" id="inspector-heading"></div><div class="inspector-tabs" role="tablist">${[
       ["overview", "概览"],
       ["attributes", "属性"],
@@ -58,6 +65,8 @@ host.innerHTML = `
   </main><nav class="bottom-nav" aria-label="主导航"><button id="nav-map" class="active">${icon("map", 22)}<span>地图</span></button><button id="nav-tree" aria-controls="tree-panel" aria-expanded="false">${icon("tree", 22)}<span>工程树</span></button><button id="nav-details" aria-controls="inspector" aria-expanded="false">${icon("info", 22)}<span>详情</span></button><button id="nav-projects">${icon("folder", 22)}<span>我的工程</span></button></nav><div id="toast" class="toast" role="status" hidden></div><div id="modal-root"></div>`;
 
 class MobileApp {
+  private sourceHost = new ProjectHost();
+  private mapPaused = false;
   private project?: PowerlineProject;
   private header?: ProjectHeader;
   private headerError?: string;
@@ -168,6 +177,10 @@ class MobileApp {
         }),
     );
     window.addEventListener("beforeunload", () => this.persist());
+    window.addEventListener("pagehide", () => {
+      ++this.session;
+      void this.sourceHost.close().catch(() => {});
+    });
     (window as Window & { gimHandleBack?: () => boolean }).gimHandleBack = () =>
       this.handleBack();
     document.addEventListener("keydown", (e) => {
@@ -187,6 +200,10 @@ class MobileApp {
     }
     if (this.el("modal-root").querySelector(".modal")) {
       this.closeModal();
+      return true;
+    }
+    if (this.sourceHost.visible) {
+      this.runUiTask(this.showProjects());
       return true;
     }
     if (this.immersive) {
@@ -233,10 +250,11 @@ class MobileApp {
     try {
       this.settings = await bridge.getSettings();
       await bridge.saveSettings(this.settings);
-      this.runUiTask(this.map.setBase(this.settings));
       const projects = await bridge.listProjects();
       const last = localStorage.getItem("gim-mobile-last-project");
       const meta = projects.find((p) => p.id === last);
+      this.mapPaused = !!meta?.sourceMagic && meta.sourceMagic !== "GIMPKGT";
+      if (!this.mapPaused) this.runUiTask(this.map.setBase(this.settings));
       if (meta) await this.openProject(meta);
     } catch (error) {
       this.notify(`初始化失败：${String(error)}`);
@@ -426,7 +444,7 @@ class MobileApp {
     if (session !== this.session || this.importing) return;
     this.modal(
       "我的工程",
-      `<div class="project-list">${projects.length ? projects.map((p, i) => `<div class="project-entry"><button data-open="${i}" class="project-open"><span class="project-symbol">${icon("tower", 24)}</span><span><strong>${esc(p.name)}</strong><small>${p.counts.tower ?? "—"} 基杆塔 · ${p.counts.span ?? "—"} 档 · ${(p.size / 1048576).toFixed(1)} MiB</small><small>${p.importedAt ? `导入 ${new Date(p.importedAt * 1000).toLocaleDateString("zh-CN")}` : "本地预览缓存"}${p.parserVersion ? "" : " · 待完成解析"}</small></span></button><button class="icon-button" data-delete="${i}" aria-label="删除 ${esc(p.name)}">${icon("trash", 18)}</button></div>`).join("") : '<div class="empty-state">尚未导入工程。<br>使用系统文件选择器打开线路 .gim。</div>'}</div>`,
+      `<div class="project-list">${projects.length ? projects.map((p, i) => `<div class="project-entry"><button data-open="${i}" class="project-open"><span class="project-symbol">${icon("tower", 24)}</span><span><strong>${esc(p.name)}</strong><small>${esc(projectSummary(p))} · ${(p.size / 1048576).toFixed(1)} MiB</small><small>${p.importedAt ? `导入 ${new Date(p.importedAt * 1000).toLocaleDateString("zh-CN")}` : "本地预览缓存"}${p.parserVersion ? "" : " · 待完成解析"}</small></span></button><button class="icon-button" data-delete="${i}" aria-label="删除 ${esc(p.name)}">${icon("trash", 18)}</button></div>`).join("") : '<div class="empty-state">尚未导入工程。<br>使用系统文件选择器打开本地 .gim。</div>'}</div>`,
       `<button class="primary" id="import-project">${icon("plus", 18)}导入工程</button>`,
     );
     this.bind("import-project", () => this.runUiTask(this.showImport()));
@@ -456,28 +474,16 @@ class MobileApp {
       this.runUiTask(
         (async () => {
           try {
+            if (this.sourceHost.session?.id === meta.id) {
+              await this.sourceHost.close();
+              localStorage.removeItem("gim-mobile-last-project");
+            }
             await bridge.deleteProject(meta.id);
             localStorage.removeItem(`gim-mobile-ui:${meta.id}`);
             if (this.project?.id === meta.id) {
-              this.persist();
+              this.clearLineView();
               localStorage.removeItem(`gim-mobile-ui:${meta.id}`);
               localStorage.removeItem("gim-mobile-last-project");
-              this.project = undefined;
-              this.header = undefined;
-              (this.el("map-fullscreen") as HTMLButtonElement).disabled = true;
-              this.objects.clear();
-              this.tree.clear();
-              this.selected = undefined;
-              this.el("project-title").textContent = "GIM浏览器";
-              this.el("project-subtitle").textContent = "工程地图 · 现场查看";
-              this.el("welcome").hidden = false;
-              this.el("workspace").classList.remove("has-project");
-              this.el("map-summary").textContent = "";
-              this.map.setProject({
-                objects: [],
-                bounds: undefined,
-              } as unknown as PowerlineProject);
-              this.renderInspector();
             }
             await this.showProjects();
           } catch (error) {
@@ -543,10 +549,10 @@ class MobileApp {
     this.importing = true;
     const token = ++this.session;
     this.modal(
-      "打开线路工程",
+      "打开 GIM 工程",
       '<div class="import-status"><span class="import-mark">' +
         icon("folder", 36) +
-        '</span><strong id="progress-label">选择文件</strong><progress id="import-progress"></progress><span id="progress-detail">正在处理</span><p class="muted">文件与缓存保存在本机，完成后进入工程地图。</p></div>',
+        '</span><strong id="progress-label">选择文件</strong><progress id="import-progress"></progress><span id="progress-detail">正在处理</span><p class="muted">正在准备本机工程来源。</p></div>',
       '<button class="secondary" id="import-cancel">取消导入</button>',
     );
     this.bind("import-cancel", () => this.runUiTask(this.abortImport()));
@@ -561,9 +567,7 @@ class MobileApp {
     this.progress({ stage: "正在取消导入" });
     try {
       await bridge.cancelImport();
-      // Prepare may have published the source before the cancellation IPC
-      // returns. Keep the import slot occupied until any owned writes and
-      // rollback have finished, so a same-SHA retry cannot adopt that source.
+      await this.sourceHost.close();
       await attempt?.rollback();
     } finally {
       this.cancellingImport = false;
@@ -595,11 +599,12 @@ class MobileApp {
       started = performance.now() - input.copyMs;
       const prepared = await attempt.prepare(input);
       if (token !== this.session) return;
+      if (await this.routeNative(prepared.meta,token)) return;
       const p =
         prepared.cache ??
         (await this.parseStoredProject(prepared.meta, token, (project) => {
           this.progress({ stage: "保存本地缓存" });
-          return attempt.commit(project);
+          return attempt.commit(project,this.sourceHost.session);
         }));
       if (!p) return;
       if (token !== this.session) return;
@@ -682,12 +687,13 @@ class MobileApp {
       start = performance.now();
     try {
       this.progress({ stage: "恢复本地缓存" });
+      if (bridge.native && await this.routeNative(meta,token)) return;
       let project = await bridge.loadCache(meta.id);
       if (token !== this.session) return;
       if (!project) {
         this.progress({ stage: "更新工程索引" });
         const rebuilt = await this.parseStoredProject(meta, token, (value) =>
-          bridge.commit(value),
+          bridge.commit(value,this.sourceHost.session),
         );
         if (!rebuilt) return;
         project = rebuilt;
@@ -708,13 +714,47 @@ class MobileApp {
       }
     }
   }
-  /** Cold imports and cache rebuilds share parsing. Each caller owns its write. */
+
+  private async routeNative(meta: bridge.ProjectMeta, token: number): Promise<boolean> {
+    const opened = await this.sourceHost.open(meta, () => this.session === token, () => this.runUiTask(this.showProjects()));
+    if (!opened) return false;
+    if (token === this.session) {
+      this.clearLineView();
+      if (!this.mapPaused) {
+        this.mapPaused = true;
+        this.runUiTask(this.map.setBase({ ...this.settings, baseLayer: "canvas" }));
+      }
+      this.nativeImport = undefined;
+      this.importing = false;
+      this.closeModal();
+    }
+    return true;
+  }
+
+  private clearLineView() {
+    if (!this.project) return;
+    this.persist();
+    this.project = undefined;
+    this.header = undefined;
+    this.selected = undefined;
+    this.objects.clear();
+    this.tree.clear();
+    this.map.clearProject();
+    this.el("workspace").classList.remove("has-project");
+    this.el("project-title").textContent = "GIM浏览器";
+    this.el("project-subtitle").textContent = "本地工程浏览";
+    this.el("welcome").hidden = false;
+    this.el("map-summary").textContent = "";
+    (this.el("map-fullscreen") as HTMLButtonElement).disabled = true;
+    this.renderInspector();
+  }
+
   private async parseStoredProject(
     meta: bridge.ProjectMeta,
     token: number,
     save: (project: PowerlineProject) => Promise<void>,
   ): Promise<PowerlineProject | undefined> {
-    const files = await bridge.readEntries(meta.id);
+    const files = await bridge.readEntries(meta.id,this.sourceHost.session);
     if (token !== this.session) return;
     const { id, name, sha256, size } = meta;
     const project = await this.parser.project(
@@ -730,6 +770,10 @@ class MobileApp {
   }
   private activate(project: PowerlineProject) {
     this.persist();
+    if (this.mapPaused) {
+      this.mapPaused = false;
+      this.runUiTask(this.map.setBase(this.settings));
+    }
     this.project = project;
     this.immersiveRendered = undefined;
     this.immersiveDismissed = undefined;
