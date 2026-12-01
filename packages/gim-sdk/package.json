@@ -53,7 +53,7 @@
   "devDependencies": {
     "esbuild": "0.21.5",
     "fast-xml-parser": "5.7.2",
-    "typescript": "5.9.3",
+    "typescript": "7.0.2",
     "vitest": "2.0.0",
     "@vitest/coverage-v8": "2.0.0",
     "@gim/gim-primitives": "file:../gim-primitives",
