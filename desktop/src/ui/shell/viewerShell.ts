@@ -93,7 +93,7 @@ function renderRecentList(
   }
 }
 
-function bindValidationCommand(state: AppState, open?: (runNow: boolean) => void) {
+function bindValidationCommand(state: AppState, open?: (chooseStage: boolean) => void) {
   const projectBar = document.querySelector<HTMLButtonElement>('#btn-validate-project');
   if (!projectBar) return;
   const buttons = [projectBar];
@@ -139,7 +139,7 @@ function bindValidationCommand(state: AppState, open?: (runNow: boolean) => void
 export function setupViewerShell(
   state: AppState,
   openRecentProject: (projectId: number) => Promise<void>,
-  openValidationReport?: (runNow: boolean) => void,
+  openValidationReport?: (chooseStage: boolean) => void,
 ): void {
   setupSelectionToolbar(state);
   bindValidationCommand(state, openValidationReport);

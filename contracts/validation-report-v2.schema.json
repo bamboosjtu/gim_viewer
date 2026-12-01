@@ -806,12 +806,6 @@
           "recognitionVersion"
         ],
         "properties": {
-          "summary": {
-            "required": [
-              "incompleteEntityCount",
-              "uncheckedEntityCount"
-            ]
-          },
           "failedEntities": {
             "items": {
               "required": [

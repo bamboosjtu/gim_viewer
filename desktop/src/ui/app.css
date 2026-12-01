@@ -908,26 +908,15 @@
 #validation-report-panel header > .validation-config {padding:0;border:0;background:transparent;align-items:center;flex-shrink:0}
 #validation-report-panel header > .validation-config label {display:flex;align-items:center;gap:7px}
 #validation-report-panel[data-docked="true"] header > .validation-config {display:none}
-.validation-tree-branch {border:0;margin:3px 0}
-.validation-tree-branch > summary {font-weight:600;color:var(--text-2);padding:5px 2px}
-.validation-tree-branch > div {margin-left:9px;border-left:1px solid var(--border);padding-left:7px}
-.issue-model-location {font-size:12px;color:var(--text-2);line-height:1.45}
 .issue-metric {border:1px solid var(--border);border-left:3px solid #3673db;border-radius:7px;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between}
-.issue-metric.pass {border-left-color:#20845e}.issue-metric.fail {border-left-color:#c54a42}.issue-metric.issue {border-left-color:#c4842a}
+.issue-metric.pass {border-left-color:#20845e}.issue-metric.fail {border-left-color:#c54a42}
 .issue-metric strong {font-size:20px;font-variant-numeric:tabular-nums}
-.issue-workspace[data-tab="问题清单"] {display:grid;grid-template-columns:minmax(175px,29%) minmax(0,1fr);gap:16px}
-.issue-workspace>aside,.issue-workspace>article,.issue-workspace>section {border:1px solid var(--border);background:var(--surface);padding:12px;border-radius:7px;min-width:0;overflow:auto}
-.issue-workspace h3,.issue-workspace h4 {margin:4px 0 10px}
-#validation-report-panel .issue-workspace article header {padding:0 0 12px;display:flex;justify-content:space-between;gap:12px}
-#validation-report-panel .issue-entity-choice {width:100%;text-align:left;display:grid;gap:4px;margin:3px 0;padding:9px;border:1px solid transparent;background:transparent}
-.issue-entity-choice span,.issue-row small {color:var(--text-2);font-size:12px}
-#validation-report-panel .issue-entity-choice[aria-pressed="true"] {background:var(--surface-2);border-color:var(--accent,#356bda)}
-.issue-workspace p,.issue-workspace code {overflow-wrap:anywhere}.issue-workspace details {font-size:12px}
-.issue-row {border-top:1px solid var(--border);padding:9px 0}.issue-row>div {display:flex;align-items:center;gap:8px}
-.issue-row>div>span {border-radius:4px;background:#fff1da;color:#764416;font-size:12px;padding:2px 5px}
-.issue-row[data-kind="RULE_VIOLATION"]>div>span {background:#ffebe9;color:#9f332d}
-.issue-row small {margin-left:auto}.issue-row p {margin:6px 0}
-.issue-pages {display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:10px}
-@media(max-width:700px){#validation-report-panel[open]{width:96vw}.issue-workspace[data-tab="问题清单"]{display:flex;flex-direction:column}.issue-workspace>aside{max-height:28vh;flex-shrink:0}}
+#validation-report-panel[data-version="2"] .validation-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+.validation-problems {width:100%;border-collapse:collapse;table-layout:fixed;text-align:left}
+.validation-problems th,.validation-problems td {padding:10px 12px;border-bottom:1px solid var(--border);overflow-wrap:anywhere;vertical-align:top}
+.validation-problems thead th {position:sticky;top:0;background:var(--surface-2)}
+.validation-problems th:first-child {width:28%}
+.validation-problems thead th:last-child {width:88px}
+@media(max-width:700px){#validation-report-panel[open]{width:96vw}}
 
 @media(max-width:940px) {#validation-report-panel[open] > header {flex-wrap:wrap} #validation-report-panel header > .validation-config {order:4;width:100%}}

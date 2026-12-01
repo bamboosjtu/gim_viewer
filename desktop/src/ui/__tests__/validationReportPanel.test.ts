@@ -52,36 +52,36 @@ it('filters all four dimensions, shows independent diagnostics and preserves two
   }
 });
 
-it('keeps the viewport interactive and hides technical IDs until expanded in an issue report',()=>{
- const sourceReport={...issues,modelHierarchy:[{id:'root',label:'主变系统',parentIds:[]},{id:'bank',label:'1号单元',parentIds:['root']}],
-  failedEntities:issues.failedEntities.map(e=>({...e,identity:{...e.identity,modelGroupIds:['bank']}}))};
- const report=decodeValidationReport(new TextEncoder().encode(JSON.stringify(sourceReport)));
- const locate=vi.fn(),panel=mountValidationPanel({choose:vi.fn(),close:vi.fn(),run:vi.fn(),cancel:vi.fn(),locate});
- try{
-  panel.show(report,'issues.json',{projectId:1,generation:1,sha256:report.input.sha256,magic:report.input.magic});
-  const workbench=document.querySelector('#validation-report-panel')!;
-  expect(workbench.getAttribute('aria-modal')).toBe('false');
-  expect(workbench.querySelector('.issue-entity-choice strong')?.textContent).toBe('1号主变压器');
-  expect([...workbench.querySelectorAll('.validation-tree-branch > summary')].map(x=>x.textContent)).toEqual(['主变系统','1号单元']);
-  expect(workbench.querySelector('header .validation-config [aria-label="设计阶段"]')).toBeTruthy();
-  expect(workbench.querySelector('.issue-model-location')?.textContent).toBe('主变系统 / 1号单元');
-  expect(workbench.querySelector('.issue-row small')?.textContent).toBe('属性粒度');
-  expect(workbench.querySelector('article details[open]')).toBeNull();
-  [...workbench.querySelectorAll('button')].find(b=>b.textContent==='定位模型')?.click();
-  expect(locate).toHaveBeenCalledOnce();
-  panel.dock();expect(workbench.getAttribute('data-docked')).toBe('true');
- }finally{panel.dispose();}
+it('shows two totals and each entity’s missing attributes once, with model location', () => {
+  const e=issues.failedEntities[0], item=e.issues[0].item;
+  const fields=[item,'相序'];
+  const second={...e.issues[0],issueId:'second-field',item:fields[1]};
+  const report=decodeValidationReport(new TextEncoder().encode(JSON.stringify({...issues,assessment:'attribute-presence',
+    recognitionVersion:'test',summary:{...issues.summary,issueCount:2,failedRuleCount:2,checkedRuleCount:2},
+    failedEntities:[{...e,issues:[...e.issues,second],missingAttributes:fields}]})));
+  const locate=vi.fn(),panel=mountValidationPanel({choose:vi.fn(),close:vi.fn(),run:vi.fn(),cancel:vi.fn(),locate});
+  try {
+    panel.show(report,'issues.json',{projectId:1,generation:1,sha256:report.input.sha256,magic:report.input.magic});
+    const view=document.querySelector('#validation-report-panel')!;
+    expect([...view.querySelectorAll('.issue-metric span')].map(x=>x.textContent)).toEqual(['通过实体','问题实体']);
+    const row=view.querySelector('.validation-problems tbody tr')!;
+    expect(row.querySelector('th')?.textContent).toBe(e.identity.displayName);
+    expect(row.querySelector('td')?.textContent).toBe(fields.join('、'));
+    expect(view.textContent).not.toMatch(/依据与证据|技术来源|技术诊断|全部维度|无适用检查/);
+    row.querySelector('button')?.click();expect(locate).toHaveBeenCalledOnce();
+    panel.source(null);
+    expect(view.querySelector<HTMLButtonElement>('tbody button')!.disabled).toBe(true);
+    panel.dock();expect(view.getAttribute('data-docked')).toBe('true');
+  } finally {panel.dispose();}
 });
 
-it('lists the missing property names on the entity choice and in its details',()=>{
- const report=decodeValidationReport(new TextEncoder().encode(JSON.stringify({...issues,assessment:'attribute-presence',recognitionVersion:'test',
-  summary:{...issues.summary,incompleteEntityCount:0,uncheckedEntityCount:0},
-  failedEntities:issues.failedEntities.map(e=>({...e,missingAttributes:[e.issues[0].item]}))})));
- const panel=mountValidationPanel({choose:vi.fn(),close:vi.fn(),run:vi.fn(),cancel:vi.fn(),locate:vi.fn()});
- try{
-  panel.show(report,'presence.json',null);
-  const item=issues.failedEntities[0].issues[0].item;
-  expect(document.querySelector('.issue-entity-choice')?.textContent).toContain(item);
-  expect(document.querySelector('.validation-results article')?.textContent).toContain('缺失属性：'+item);
- }finally{panel.dispose();}
+it('marks previous component-counted reports for rerun', () => {
+  const report=decodeValidationReport(new TextEncoder().encode(JSON.stringify({...issues,assessment:'attribute-presence',recognitionVersion:'test',
+    summary:{...issues.summary,incompleteEntityCount:0,uncheckedEntityCount:0},failedEntities:issues.failedEntities.map(e=>({...e,missingAttributes:[e.issues[0].item]}))})));
+  const panel=mountValidationPanel({choose:vi.fn(),close:vi.fn(),run:vi.fn(),cancel:vi.fn(),locate:vi.fn()});
+  try {
+    panel.show(report,'previous.json',null);
+    expect(document.querySelector('.validation-notice')?.textContent).toContain('重新校验当前清册');
+    expect(document.querySelectorAll('.issue-metric')).toHaveLength(0);
+  } finally {panel.dispose();}
 });

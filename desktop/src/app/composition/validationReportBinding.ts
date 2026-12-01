@@ -16,7 +16,7 @@ import {
 import { mountValidationPanel } from '../../ui/validationReportPanel.js';
 import { navigateReportLocation } from './validationReportNavigation.js';
 
-let active: { run(): void; expand(): void } | undefined;
+let active: { focusStage(): void; expand(): void } | undefined;
 function source(state: AppState): ReportSource | null {
   const magic = state.projectSession.currentSourceMagic;
   if (magic === null) return null;
@@ -75,10 +75,10 @@ async function executeValidation(
   }
 }
 
-export function openValidationPanel(state: AppState, runNow = false) {
+export function openValidationPanel(state: AppState, chooseStage = false) {
   if (active) {
     active.expand();
-    if (runNow) active.run();
+    if (chooseStage) active.focusStage();
     return;
   }
   let job: AbortController | undefined;
@@ -113,10 +113,7 @@ export function openValidationPanel(state: AppState, runNow = false) {
       void locateValidationTarget(state, panel, current, t, l, guard).catch(fail);
     },
   });
-  const start = () => {
-    void run(panel.options()).catch(fail);
-  };
-  active = { run: start, expand: panel.expand };
+  active = panel;
   async function run(options: ValidationOptions) {
     const p = source(state);
     if (job || !p?.sha256 || p.projectId === null || !isTauri()) return;
@@ -272,7 +269,7 @@ export function openValidationPanel(state: AppState, runNow = false) {
   const stopIdentity = state.projectSession.observeIdentity(changed);
   refreshValidationProject(state, panel);
   window.addEventListener('pagehide', dispose, { once: true });
-  if (runNow) start();
+  if (chooseStage) panel.focusStage();
   void (async () => {
     if (isTauri()) {
       const off = await listenReportChanges((ticket) => {
@@ -283,7 +280,7 @@ export function openValidationPanel(state: AppState, runNow = false) {
       if (closed) return off();
       stopListen = off;
     }
-    if (!closed && !job && !report && !selected) await choose(false);
+    if (!chooseStage && !closed && !job && !report && !selected) await choose(false);
   })().catch(fail);
 }
 

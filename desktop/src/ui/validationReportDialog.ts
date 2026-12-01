@@ -33,18 +33,19 @@ function runControls(config: HTMLElement, actions: DialogActions) {
     return select;
   }
   const stage = setting('设计阶段', [
+    ['', '请选择设计阶段'],
     ['preliminary', '初步设计'],
     ['construction', '施工图设计'],
   ]);
-  const options = (): ValidationOptions => ({
-    stage: stage.value === 'construction' ? 'construction' : 'preliminary',
-  });
-  const run = button('运行校验', () => actions.run(options())),
+  const run = button('开始校验', () => {
+      if (stage.value === 'preliminary' || stage.value === 'construction')
+        actions.run({ stage: stage.value });
+    }),
     cancel = button('取消校验', actions.cancel);
   run.className = 'validation-primary';
   cancel.hidden = true;
   config.append(run, cancel);
-  return { stage, run, cancel, options };
+  return { stage, run, cancel };
 }
 
 /** The report window owns one focus lifetime and reflects the associated project and run state. */
@@ -77,7 +78,7 @@ export function createValidationDialog(actions: DialogActions) {
   close.title = '关闭';
   badge.className = 'validation-match';
   const { toggleSize, dock } = createDockControl(panel);
-  const { stage, run, cancel, options } = runControls(config, actions);
+  const { stage, run, cancel } = runControls(config, actions);
   head.append(heading, badge, config, choose, toggleSize, close);
   notice.className = 'validation-notice';
   notice.setAttribute('role', 'status');
@@ -90,15 +91,7 @@ export function createValidationDialog(actions: DialogActions) {
   list.append(empty);
   panel.append(head, notice, metrics, info, tabs, filters, list, pager);
   document.body.append(panel);
-  panel.addEventListener('keydown', (event) => event.stopPropagation());
-  panel.addEventListener('cancel', (event) => {
-    event.preventDefault();
-    actions.close();
-  });
-  title.tabIndex = -1;
-  panel.setAttribute('open', '');
-  panel.setAttribute('aria-modal', 'false');
-  title.focus({ preventScroll: true });
+  openDialog(panel, title, actions.close);
   let canRun = false,
     busy = false,
     hasReport = false;
@@ -109,14 +102,15 @@ export function createValidationDialog(actions: DialogActions) {
       empty.firstElementChild!.textContent = busy ? '正在生成校验报告' : '尚无校验报告';
       empty.lastElementChild!.textContent = busy
         ? '完成后将在这里展示检查结果。'
-        : '运行当前工程校验，或导入已有的本地 JSON 报告。';
+        : '选择设计阶段后，点击“开始校验”。';
     }
-    run.disabled = !canRun || busy;
-    run.textContent = busy ? '校验中…' : hasReport ? '重新校验' : '运行校验';
+    run.disabled = !canRun || busy || !stage.value;
+    run.textContent = busy ? '校验中…' : hasReport ? '重新校验' : '开始校验';
     cancel.hidden = !busy;
     choose.disabled = busy;
     stage.disabled = !canRun || busy;
   }
+  stage.onchange = updateRun;
   updateRun();
   return {
     panel,
@@ -128,7 +122,7 @@ export function createValidationDialog(actions: DialogActions) {
     tabs,
     list,
     pager,
-    options,
+    focusStage: () => stage.focus(),
     dock: () => dock(true),
     expand: () => dock(false),
     loaded: () => {
@@ -152,6 +146,18 @@ export function createValidationDialog(actions: DialogActions) {
   };
 }
 
+function openDialog(panel: HTMLDialogElement, title: HTMLElement, close: () => void) {
+  panel.addEventListener('keydown', (event) => event.stopPropagation());
+  panel.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    close();
+  });
+  title.tabIndex = -1;
+  panel.setAttribute('open', '');
+  panel.setAttribute('aria-modal', 'false');
+  title.focus({ preventScroll: true });
+}
+
 function createDockControl(panel: HTMLElement) {
   const toggleSize = button('收起', () => dock(panel.dataset.docked !== 'true'));
   function dock(on: boolean) {
@@ -165,9 +171,6 @@ function createDockControl(panel: HTMLElement) {
 function emptyReport() {
   const empty = el('div');
   empty.className = 'validation-empty';
-  empty.append(
-    el('strong', '尚无校验报告'),
-    el('p', '运行当前工程校验，或导入已有的本地 JSON 报告。'),
-  );
+  empty.append(el('strong', '尚无校验报告'), el('p', '选择设计阶段后，点击“开始校验”。'));
   return empty;
 }

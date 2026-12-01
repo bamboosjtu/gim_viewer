@@ -18,10 +18,10 @@ node dist/command.js line.gim --stage preliminary --entity-type line:TOWER --dim
 
 | 退出码 | 含义 |
 | --- | --- |
-| 0 | 完整运行，所选范围有通过项且无覆盖缺口 |
-| 1 | 已发布报告包含确定的失败项 |
+| 0 | 清册完整，所有实体通过 |
+| 1 | 清册完整，存在问题实体 |
 | 2 | 配置、输入、执行或输出失败 |
-| 3 | 已发布报告有待确认、部分完成、覆盖缺口或无可判项 |
+| 3 | 实体清单不完整，已发布部分报告 |
 
 ## 模块边界
 
@@ -38,6 +38,6 @@ node dist/command.js line.gim --stage preliminary --entity-type line:TOWER --dim
 
 桌面在工程加载与识别完成后，将当前会话的 SHA、magic、识别版本、实体 ID、部件归属和属性来源地址一并交给本地 CLI。CLI 核对源身份后按清单读取 FAM 和 IFC 属性。单独运行命令时，变电使用 SDK 的工程识别与清单投影，线路使用共享的源图、地图分类与跨越物来源裁决。[桌面交接](../../desktop/src/app/composition/validationInventory.ts) · [离线取证](src/adapters/inventory.js)
 
-初步设计使用工作簿「通用」列，施工图设计使用「产品」列。仅检查已启用且该阶段为「√」的属性。来源读取、解析或归属不足时，报告列出无法确认的属性。几何、类型、单位和值域均保留作人工参考。
+初步设计使用工作簿「通用」列，施工图设计使用「产品」列。仅检查已启用且该阶段为「√」的属性。未取得非空值的必填属性列入所属实体的缺项。几何、类型、单位和值域均保留作人工参考。
 
-V2 JSON 的 `assessment` 为 `attribute-presence`。`failedEntities[].missingAttributes` 逐实体或部件列出已确认缺项；`issues` 保留来源与工作簿出处。技术诊断单列。通过、缺项、来源不足、无适用检查四种实体计数互斥；同时有缺项和来源不足时，计入缺项实体并保留诊断。CSV 每行列出一个实体的一个缺失属性。退出码 2 表示输入或执行错误，3 表示部分执行，1 表示已完整执行且有缺项，0 表示完整执行且无已确认缺项。
+V2 JSON 的 `assessment` 为 `attribute-presence`。`failedEntities[].missingAttributes` 按清册实体列出缺失属性，部件缺项随所属实体展示。同一实体只计一次。所选阶段没有启用要求的实体计为通过。JSON 保留来源信息供离线追溯。

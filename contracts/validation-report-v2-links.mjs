@@ -60,23 +60,31 @@ export function verifyIssueReport(r) {
     if (r.assessment === "attribute-presence") {
       const names = new Set(e.issues.map((i) => i.item));
       if (
-        !e.identity.entityTypeId ||
-        kinds.size !== 1 ||
-        !kinds.has("RULE_VIOLATION") ||
+        (r.summary.uncheckedEntityCount === undefined &&
+          e.identity.level !== "instance") ||
+        [...kinds].some(
+          (k) => k !== "RULE_VIOLATION" && k !== "EVIDENCE_UNAVAILABLE",
+        ) ||
         e.issues.some((i) => i.dimension !== "attribute") ||
         names.size !== e.missingAttributes.length ||
         e.missingAttributes.some((name) => !names.has(name))
       )
         throw Error("实体缺失属性不一致");
     }
-    if (!e.identity.entityTypeId && !kinds.has("IDENTITY_UNRESOLVED"))
+    if (
+      !r.assessment &&
+      !e.identity.entityTypeId &&
+      !kinds.has("IDENTITY_UNRESOLVED")
+    )
       throw Error("缺少识别失败原因");
   }
   const s = r.summary;
   if (
     s.failedEntityCount !== r.failedEntities.length ||
     (r.assessment === "attribute-presence"
-      ? !(
+      ? (s.incompleteEntityCount !== undefined ||
+          s.uncheckedEntityCount !== undefined) &&
+        !(
           Number.isSafeInteger(s.incompleteEntityCount) &&
           s.incompleteEntityCount >= 0 &&
           Number.isSafeInteger(s.uncheckedEntityCount) &&

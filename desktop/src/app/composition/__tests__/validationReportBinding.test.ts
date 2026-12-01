@@ -45,6 +45,17 @@ beforeEach(() => {
   host.startValidation.mockResolvedValue(3);
   host.pollValidation.mockResolvedValue({ state: 'published' });
 });
+async function startStage(value: 'preliminary' | 'construction') {
+  await vi.dynamicImportSettled();
+  const stage = document.querySelector<HTMLSelectElement>('[aria-label="设计阶段"]')!;
+  stage.value = value;
+  stage.dispatchEvent(new Event('change'));
+  const primary = document.querySelector<HTMLButtonElement>('.validation-primary')!;
+  expect(stage.value).toBe(value);
+  expect(stage.disabled).toBe(false);
+  expect(primary.disabled).toBe(false);
+  primary.click();
+}
 afterEach(() => {
   document.querySelector<HTMLButtonElement>('.validation-close')?.click();
   document.body.replaceChildren();
@@ -53,24 +64,25 @@ it('starts the CLI on request, loads the generated report and reruns with explic
   const s = await project();
   openValidationPanel(s, true);
   openValidationPanel(s, true);
+  expect(host.startValidation).not.toHaveBeenCalled();
+  expect(document.querySelector<HTMLButtonElement>('.validation-primary')!.disabled).toBe(true);
+  await startStage('construction');
   await vi.waitFor(() =>
-    expect(document.querySelector('.validation-match')?.textContent).toBe('历史报告 · 已匹配'),
+    expect(document.querySelector('.validation-match')?.textContent, document.querySelector('.validation-notice')?.textContent ?? 'notice').toBe('历史报告 · 已匹配'),
   );
   expect(host.startValidation).toHaveBeenCalledTimes(1);
   expect(host.startValidation).toHaveBeenCalledWith(
     7,
     report.input.sha256,
     report.input.magic,
-    'preliminary',
+    'construction',
     expect.objectContaining({entities: s.engineering.snapshot!.entities.map(e=>expect.objectContaining({id:e.id,sourceIds:e.sourceIds}))}),
   );
   expect(document.querySelector('dialog[open] .validation-results p')).toBeTruthy();
-  document.querySelector<HTMLSelectElement>('[aria-label="设计阶段"]')!.value = 'construction';
-  expect(document.querySelector('[aria-label="模型类型"]')).toBeNull();
-  document.querySelector<HTMLButtonElement>('.validation-primary')!.click();
+  await startStage('preliminary');
   await vi.waitFor(() => expect(host.startValidation).toHaveBeenCalledTimes(2));
   expect(host.startValidation.mock.lastCall?.slice(3)).toEqual([
-    'construction', expect.objectContaining({sha256:report.input.sha256}),
+    'preliminary', expect.objectContaining({sha256:report.input.sha256}),
   ]);
 });
 it('cancels even when native start returns after switching projects and discards late publication', async () => {
@@ -82,6 +94,7 @@ it('cancels even when native start returns after switching projects and discards
   );
   const s = await project();
   openValidationPanel(s, true);
+  await startStage('construction');
   await vi.waitFor(() => expect(host.startValidation).toHaveBeenCalled());
   s.activateProject(8, 'a'.repeat(64), report.input.magic);
   resolve(31);
@@ -96,7 +109,7 @@ it('opens a report without running and keeps its rows when a later CLI run fails
   );
   expect(host.startValidation).not.toHaveBeenCalled();
   host.pollValidation.mockResolvedValue({ state: 'failed', message: '源文件已变化' });
-  document.querySelector<HTMLButtonElement>('.validation-primary')!.click();
+  await startStage('preliminary');
   await vi.waitFor(() =>
     expect(document.querySelector('.validation-notice')?.textContent).toContain('源文件已变化'),
   );
@@ -113,6 +126,7 @@ it('uses the overhead-line delivery scope for a line archive', async () => {
   s.projectSession.lineMap=view.map.mapData;
   s.projectSession.loaded=true;
   openValidationPanel(s, true);
+  await startStage('preliminary');
   await vi.waitFor(() =>
     expect(host.startValidation).toHaveBeenCalledWith(
       9,
@@ -139,8 +153,8 @@ it('requires both open completion and published recognition before the toolbar c
   s.projectSession.loaded=true; s.viewerCommands.notify();
   expect(button.disabled).toBe(true);
   s.engineering.buildPending=false; s.notifyEngineeringChanged();
-  expect(button.disabled).toBe(false);
+  expect(button.disabled).toBe(true);
   expect(host.startValidation).not.toHaveBeenCalled();
-  button.click();
+  await startStage('preliminary');
   await vi.waitFor(()=>expect(host.startValidation, document.querySelector('.validation-notice')?.textContent ?? 'notice').toHaveBeenCalledTimes(1));
 });

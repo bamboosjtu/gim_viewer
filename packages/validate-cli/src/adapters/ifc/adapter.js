@@ -122,13 +122,18 @@ function requestedTargets(project, options, dimension) {
           )
           .map((r) => r.entityTypeId),
       );
+  const ownerTypes = new Map(
+    project.entities.map((e) => [e.id, e.entityTypeId]),
+  );
   return new Set(
     project.entities
       .filter(
         (e) =>
           rules.has(e.entityTypeId) &&
           (!options.filters?.entityTypes?.length ||
-            options.filters.entityTypes.includes(e.entityTypeId)),
+            options.filters.entityTypes.includes(e.entityTypeId) ||
+            (project.recognitionVersion &&
+              options.filters.entityTypes.includes(ownerTypes.get(e.ownerId)))),
       )
       .map((e) => e.id),
   );

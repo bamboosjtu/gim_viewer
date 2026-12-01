@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url';
 export const architectureModules = [
   '../packages/validate-cli/src/adapters/inventory.js',
   '../packages/validate-core/src/presence.js',
-  'src/ui/validationModelTree.ts',
   '../packages/validate-core/src/entityRollup.js',
   '../packages/validate-cli/src/adapters/modelHierarchy.js',
   'src/viewer/patrol/doorDescriptor.ts',

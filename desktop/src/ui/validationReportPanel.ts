@@ -362,7 +362,7 @@ export function mountValidationPanel(actions: ReportPanelActions) {
     );
   }
   return {
-    options: dialog.options,
+    focusStage: dialog.focusStage,
     project: dialog.project,
     busy: dialog.busy,
     dock: dialog.dock,

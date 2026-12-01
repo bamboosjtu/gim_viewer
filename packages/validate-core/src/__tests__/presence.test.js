@@ -23,20 +23,22 @@ test("only enabled stage marks check presence, including zero, false and nonnume
     assert.equal(evaluatePresence(project(v,"preliminary")).summary.passedEntityCount,1);
   }
 });
-test("an incomplete source cannot certify absence; unrelated absent values and skipped entities stay separate",()=>{
+test("partially read and unreadable required attributes fail; no requirements pass",()=>{
   const p=project(undefined);
   p.entities.push({...p.entities[0],id:"other",entityTypeId:null});
   p.blockedOwners=new Set(["equipment:A"]);
-  let result=evaluatePresence(p);
-  assert.equal(result.summary.incompleteEntityCount,1);
-  assert.equal(result.summary.uncheckedEntityCount,1);
-  assert.equal(result.summary.passedEntityCount,0);
-  assert.equal(result.failedEntities.length,0);
-  assert.equal(result.diagnostics[0].entityId,"equipment:A");
-  p.blockedOwners.clear();
-  p.scopeCoverage.find(s=>s.scopeId==="技术属性").parseStatus="partial";
-  result=evaluatePresence(p);
-  assert.equal(result.summary.failedEntityCount,0);
+  for (const i of [0,1]) {
+    if(i) {
+      p.blockedOwners.clear();
+      p.scopeCoverage.find(s=>s.scopeId==="技术属性").parseStatus="partial";
+    }
+    const r=evaluatePresence(p);
+    assert.equal(r.summary.candidateEntityCount,2);
+    assert.equal(r.summary.failedEntityCount,1);
+    assert.equal(r.summary.passedEntityCount,1);
+    assert.deepEqual(r.failedEntities[0].missingAttributes,["设备型号"]);
+    assert.deepEqual(r.failedEntities[0].failureKinds,["EVIDENCE_UNAVAILABLE"]);
+  }
 });
 test("a missing component field remains on that occurrence and keeps its engineering owner",()=>{
   const p=project("x"), owner=p.entities[0];
@@ -47,8 +49,12 @@ test("a missing component field remains on that occurrence and keeps its enginee
   p.entities.push(part);
   p.relations=[{kind:"component-of",from:part.id,to:owner.id}];
   p.scopeCoverage.push({...p.scopeCoverage[0],entityIds:[part.id],scopeId:"part",selector:{section:rule.section}});
-  const row=evaluatePresence(p).failedEntities.find(r=>r.identity.id===part.id);
-  assert.ok(row.missingAttributes.includes(rule.item.endsWith("／"+rule.key) ? rule.key : rule.item));
-  assert.equal(row.relationships.ownerId,owner.id);
-  assert.equal(row.relationships.directParentId,"occ:1");
+  const result=evaluatePresence(p), row=result.failedEntities[0];
+  assert.equal(result.summary.candidateEntityCount,1);
+  assert.equal(result.summary.passedEntityCount,0);
+  assert.equal(row.identity.id,owner.id);
+  assert.ok(row.issues.some(i=>i.subject?.id===part.id && i.item.includes(rule.item.split("／").at(-1))));
+  assert.deepEqual(row.missingAttributes,[...new Set(row.issues.map(i=>i.item))]);
+  p.entities.reverse();
+  assert.equal(evaluatePresence(p).failedEntities[0].identity.id,owner.id);
 });

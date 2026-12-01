@@ -500,7 +500,7 @@ test("desktop handoff keeps the published identities and reads only their owned 
  await assert.rejects(inventoryEvidence(source,p,{inventory:{...inventory,magic:"GIMPKGS"}}),/不匹配/);
 });
 
-test("a fully read FAM proves an absent section, while a read or parse failure remains incomplete", async () => {
+test("required fields fail when absent, unreadable or truncated", async () => {
   async function verify(readText) {
     const p = snapshot({...identity, magic:"GIMPKGS"}, {discipline:"substation", defaults:{stage:"construction"}});
     const inventory = {sha256:p.input.sha256, magic:p.input.magic, recognitionVersion:"sample", complete:true,
@@ -515,7 +515,8 @@ test("a fully read FAM proves an absent section, while a read or parse failure r
   }
   for (const read of [async () => {throw Error("unreadable");}, async () => "[工程属性]\n[truncated"]) {
     const r = await verify(read);
-    assert.equal(r.summary.failedEntityCount,0);
-    assert.equal(r.summary.incompleteEntityCount,1);
+    assert.equal(r.summary.failedEntityCount,1);
+    assert.ok(r.failedEntities[0].missingAttributes.includes("设备型号"));
+    assert.deepEqual(r.failedEntities[0].failureKinds,["EVIDENCE_UNAVAILABLE"]);
   }
 });
