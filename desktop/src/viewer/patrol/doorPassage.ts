@@ -19,13 +19,14 @@ export function doorSill(id: string, opening: Box3): PatrolSource {
     support: true,
     surfaceOnly: true,
     approximate: true,
-    load: async () => [
-      {
-        positions: Float32Array.of(0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0),
-        indices: Uint32Array.of(0, 1, 2, 0, 2, 3),
-        matrix: new Matrix4().toArray(),
-      },
-    ],
+    load: () =>
+      Promise.resolve([
+        {
+          positions: Float32Array.of(0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0),
+          indices: Uint32Array.of(0, 1, 2, 0, 2, 3),
+          matrix: new Matrix4().toArray(),
+        },
+      ]),
   };
 }
 interface PassageResult {
