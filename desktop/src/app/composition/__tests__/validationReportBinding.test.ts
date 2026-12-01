@@ -2,9 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { extractEngineeringSourceGraph } from '@gim/gim-sdk/source';
 import { assembleEngineeringView } from '../../../services/engineering/engineeringAssembly.js';
-import { buildLineProjectProjection } from '../../../features/powerline/presentation/lineProjectProjection.js';
-import { makeLineFixture } from '../../../features/powerline/presentation/__tests__/lineNavigationFixture.js';
-import { perfCurrentSession } from '../../../utils/perfTimings.js';
+import { buildLineGimGraphFromTexts } from '@gim/powerline-core';
 import { AppState } from '../../state.js';
 import { openValidationPanel } from '../validationReportBinding.js';
 import report from '../../../../../contracts/validation-report-v1.example.json';
@@ -120,10 +118,12 @@ it('uses the overhead-line delivery scope for a line archive', async () => {
   const s = await project();
   s.activateProject(9, report.input.sha256, 'GIMPKGT');
   s.currentProjectType='transmission_line';
-  const {graph}=makeLineFixture();
-  const view=buildLineProjectProjection(s,graph,perfCurrentSession());
-  s.currentGimGraph=graph;
-  s.projectSession.lineMap=view.map.mapData;
+  s.currentGimGraph=buildLineGimGraphFromTexts([
+    {path:"project.cbm",text:"SUBSYSTEM=tower.cbm"},
+    {path:"tower.cbm",text:"ENTITYNAME=F4System\nGROUPTYPE=TOWER\nBASE0=base.cbm"},
+    {path:"base.cbm",text:"ENTITYNAME=Tower_Device\nBASEFAMILY=base.fam"},
+    {path:"base.fam",text:"基础材料=MATERIAL=混凝土"},
+  ]);
   s.projectSession.loaded=true;
   openValidationPanel(s, true);
   await startStage('preliminary');
@@ -133,8 +133,12 @@ it('uses the overhead-line delivery scope for a line archive', async () => {
       report.input.sha256,
       'GIMPKGT',
       'preliminary',
-      expect.objectContaining({entities:expect.arrayContaining(view.map.mapData.wires.map(w=>expect.objectContaining({
-        entityTypeId:w.wireType==='UNKNOWN'?null:'line:'+w.wireType,sourceIds:[w.nodeRef.path]})))}),
+      expect.objectContaining({recognitionVersion:'line-source-v1',sourceGraph:{
+        rootPath:'project.cbm', nodes:expect.arrayContaining([
+          expect.objectContaining({path:'tower.cbm',children:['base.cbm']}),
+          expect.objectContaining({path:'base.cbm',refs:expect.objectContaining({famFiles:['base.fam']})}),
+        ]),
+      }}),
     ),
   );
   const panel = document.querySelector('#validation-report-panel')!;

@@ -35,19 +35,13 @@ async function presentLineProject(
 ): Promise<boolean> {
   if (!scope.isCurrent()) return false;
   const { state, showMessage } = context;
-  let map: ReturnType<typeof buildLineProjectProjection>['map']['mapData'] | undefined;
   const view = await linePresentation().present(
     state,
-    () => {
-      const projection = buildLineProjectProjection(state, graph, perfSession);
-      map = projection.map.mapData;
-      return projection;
-    },
+    () => buildLineProjectProjection(state, graph, perfSession),
     showMessage,
     { perfSession, enableCatenary: getDevLineCatenaryMode(), observeMapFrames: observeMap },
     scope.isCurrent,
   );
-  if (view && scope.isCurrent()) state.projectSession.lineMap = map ?? null;
   if (view) scope.own(() => view.destroy());
   return view !== undefined && scope.isCurrent();
 }

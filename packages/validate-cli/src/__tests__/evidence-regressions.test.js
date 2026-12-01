@@ -12,7 +12,10 @@ const result = await build({
   stdin: {
     contents: [
       'export {substationEvidence} from "./adapters/substation.js";',
+      'export {makeReport,exitStatus} from "./report.js";',
       'export {inventoryEvidence} from "./adapters/inventory.js";',
+      'export {buildLineGimGraphFromTexts} from "@gim/powerline-core";',
+      'export {lineInventoryHandoff} from "@gim/powerline-core/lineInventoryGraph.js";',
       'export {lineEvidence} from "./adapters/line.js";',
       'export {snapshot,EvidenceBuilder} from "./adapters/snapshot.js";',
       'export {emitIfcProperties} from "./adapters/ifc/properties.js";',
@@ -32,7 +35,7 @@ const result = await build({
       JSON.stringify(import.meta.url) +
       ");",
   },
-  define: { IFC_ENGINE_VERSION: '"test"' },
+  define: { IFC_ENGINE_VERSION: '"test"', GIM_SDK_VERSION: '"test"' },
 });
 const bundle = join(
   await mkdtemp(join(tmpdir(), "validate-adapter-test-")),
@@ -41,7 +44,11 @@ const bundle = join(
 await writeFile(bundle, result.outputFiles[0].contents);
 const {
   substationEvidence,
+  makeReport,
+  exitStatus,
   inventoryEvidence,
+  buildLineGimGraphFromTexts,
+  lineInventoryHandoff,
   lineEvidence,
   snapshot,
   EvidenceBuilder,
@@ -485,19 +492,56 @@ test("raw malformed R endpoints fail even when permissive parsing finds both nod
   );
 });
 
-test("desktop handoff keeps the published identities and reads only their owned attribute evidence", async()=>{
- const p=snapshot({...identity,magic:"GIMPKGT"},{discipline:"line"});
- const inventory={sha256:p.input.sha256,magic:p.input.magic,recognitionVersion:"line-map-v1",complete:true,
-   entities:[{id:"viewer-id",name:"N1",level:"instance",entityTypeId:"line:TOWER",sourceIds:["a.cbm"],ownerId:null,parentId:null}],
-   families:[{sourceId:"a.cbm",path:"a.fam"}],ownership:[["a.cbm","viewer-id"]],blockedSources:[],pending:[],ifcPaths:[]};
- const reads=[];
- const source={input:p.input,readText:async path=>{reads.push(path);return "[工程属性]\n呼高=nominalHeight=0"}};
- await inventoryEvidence(source,p,{inventory});
- assert.deepEqual(reads,["a.fam"]);
- assert.equal(p.entities[0].id,"viewer-id");
- assert.equal(p.attributes[0].entityId,"viewer-id");
- assert.equal(p.attributes[0].raw,"0");
- await assert.rejects(inventoryEvidence(source,p,{inventory:{...inventory,magic:"GIMPKGS"}}),/不匹配/);
+test("line handoff uses the loaded CBM graph, reads owned evidence and matches standalone validation", async () => {
+  const input = {...identity, magic: "GIMPKGT"}, context = {discipline:"line", defaults:{stage:"construction"}};
+  const files = {
+    "project.cbm":"SUBSYSTEM=tower.cbm",
+    "tower.cbm":"ENTITYNAME=F4System\nGROUPTYPE=TOWER\nTOWER0=body.cbm\nBASE0=base.cbm",
+    "body.cbm":"ENTITYNAME=Tower_Device\nBASEFAMILY=tower.fam\nOBJECTMODELPOINTER=tower.dev",
+    "base.cbm":"ENTITYNAME=Tower_Device\nBASEFAMILY=base.fam",
+    "tower.dev":"DEVICETYPE=TOWER\nBASEFAMILY=template.fam",
+    "tower.fam":"呼高=NOMINALHEIGHT=0",
+    "base.fam":"杆塔编号=TOWERNUMBER=基础",
+    "template.fam":"杆塔编号=TOWERNUMBER=模板"
+  };
+  const graph = buildLineGimGraphFromTexts(Object.entries(files).map(([path,text])=>({path,text})));
+  const inventory = {...input,...lineInventoryHandoff(graph)};
+  const reads=[];
+  const source={...reader(files),input,readText:async path=>{reads.push(path);return files[path]}};
+  const handoff = await inventoryEvidence(source,snapshot(input,context),{inventory});
+  assert.ok(!reads.some(path=>path.endsWith(".cbm")));
+  const offline = await inventoryEvidence(source,snapshot(input,context),{});
+  assert.deepEqual(handoff.entities,offline.entities);
+  assert.deepEqual(handoff.attributes,offline.attributes);
+  const result = evaluatePresence(handoff);
+  assert.deepEqual(result,evaluatePresence(offline));
+  const tower=result.failedEntities.find(e=>e.identity.id==="tower:tower.cbm");
+  assert.ok(tower.missingAttributes.includes("杆塔编号"));
+  assert.ok(!tower.missingAttributes.includes("呼高"));
+  assert.equal(handoff.attributes.find(a=>a.raw==="模板").section,"模板技术属性");
+  await assert.rejects(inventoryEvidence(source,snapshot(input,context),{inventory:{...inventory,magic:"GIMPKGS"}}),/不匹配/);
+  await assert.rejects(inventoryEvidence(source,snapshot(input,context),{inventory:{...inventory,recognitionVersion:"line-map-v1"}}),/重新生成/);
+});
+
+test("a partial line inventory reports its unresolved source while retaining independently identified towers", async () => {
+  const files = {
+    "project.cbm": "SUBSYSTEM=a.cbm\nSUBSYSTEM=b.cbm\nSUBSYSTEM=missing.cbm",
+    "a.cbm": "ENTITYNAME=F4System\nGROUPTYPE=TOWER\nTOWER0=shared.cbm",
+    "b.cbm": "ENTITYNAME=F4System\nGROUPTYPE=TOWER\nTOWER0=shared.cbm",
+    "shared.cbm": "ENTITYNAME=Tower_Device\nBASEFAMILY=shared.fam",
+    "shared.fam": "呼高=NOMINALHEIGHT=0",
+  };
+  const input={...identity,magic:"GIMPKGT"};
+  const project=await inventoryEvidence({...reader(files),input},snapshot(input,{discipline:"line",defaults:{stage:"preliminary"}}),{});
+  const report=makeReport(project,{});
+  assert.equal(exitStatus(report),3);
+  assert.equal(report.runStatus,"PARTIAL");
+  assert.equal(report.pendingCount,1);
+  assert.equal(report.summary.candidateEntityCount,2);
+  assert.deepEqual(report.failedEntities.map(e=>e.identity.id).sort(),["tower:a.cbm","tower:b.cbm"]);
+  assert.ok(report.failedEntities.every(e=>!e.missingAttributes.includes("呼高")));
+  const diagnostic=report.diagnostics.find(d=>d.code==="line-inventory-incomplete");
+  assert.ok(report.locations.some(l=>diagnostic.locationIds.includes(l.locationId) && l.path==="project.cbm" && l.address.field==="SUBSYSTEM"));
 });
 
 test("required fields fail when absent, unreadable or truncated", async () => {

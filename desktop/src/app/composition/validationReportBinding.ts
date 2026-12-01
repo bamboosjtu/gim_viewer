@@ -126,12 +126,12 @@ export function openValidationPanel(state: AppState, chooseStage = false) {
     panel.message('正在校验当前工程…');
     const revision =
       state.currentProjectType === 'transmission_line'
-        ? state.projectSession.lineMap
+        ? state.currentGimGraph
         : state.engineering.snapshot;
     const stopRevision = observeValidationReady(state, () => {
       const current =
         state.currentProjectType === 'transmission_line'
-          ? state.projectSession.lineMap
+          ? state.currentGimGraph
           : state.engineering.snapshot;
       if (!validationReady(state) || revision !== current) controller.abort();
     });

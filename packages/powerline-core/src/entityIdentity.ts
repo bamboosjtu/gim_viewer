@@ -1,3 +1,4 @@
+import { towerSourceMembers } from "./lineSourceRelations.js";
 import { classifyCrossing } from "./crossingClassification.js";
 import {
   entity,
@@ -25,29 +26,35 @@ export function identifyCrossing(
 }
 export function identifyTower(
   n: GimGraphNode,
-  { cache, resolveNode, evidence }: ProjectSources,
+  { cache, evidence }: ProjectSources,
   attrs: BusinessObject["attributes"],
   refs?: string[],
 ) {
   const devices = n.children.filter((c) => entity(c) === "TOWER_DEVICE");
-  const towerRefs = new Set(
-    Object.entries(n.rawProps)
-      .filter(([key]) => /^TOWER\d+$/.test(key))
-      .map(([, ref]) => resolveNode(ref, n.path)?.path)
-      .filter(Boolean),
+  const members = new Set(
+    towerSourceMembers(n, (child) => {
+      const ev = evidence(child);
+      const types = new Set(
+        ev.attrs
+          .filter(
+            (a) =>
+              a.key.toUpperCase() === "DEVICETYPE" && /\.dev$/i.test(a.source),
+          )
+          .map((a) => a.value.trim().toUpperCase()),
+      );
+      if (types.size) return types.size === 1 ? [...types][0] : "?";
+      return ev.mods.some((p) =>
+        /^\uFEFF?\s*HNum\s*,/im.test(cache.getText(p) ?? ""),
+      )
+        ? "TOWER"
+        : "";
+    }),
   );
-  for (const c of devices) {
-    const ev = evidence(c);
+  for (const child of devices) {
+    if (!refs && !members.has(child)) continue;
+    const ev = evidence(child);
     refs?.push(...ev.refs);
-    const isTower = towerRefs.size
-      ? towerRefs.has(c.path)
-      : ev.attrs.some(
-          (a) => a.key === "DEVICETYPE" && a.value.toUpperCase() === "TOWER",
-        ) ||
-        ev.mods.some((p) =>
-          /^\uFEFF?\s*HNum\s*,/im.test(cache.getText(p) ?? ""),
-        );
-    if (isTower) attrs.push(...ev.attrs);
+    if (members.has(child)) attrs.push(...ev.attrs);
   }
   const name =
     pick(attrs, ["TOWERNUMBER", "TOWERNO", "杆塔编号", "塔号", "NAME"]) ??

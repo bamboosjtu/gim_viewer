@@ -1,3 +1,5 @@
+import { nodeAttributeFiles } from '@gim/powerline-core/lineSourceBindings.js';
+import { towerMemberSlots } from '@gim/powerline-core/lineSourceRelations.js';
 /** Pure line inspector projection: no DOM, AppState or platform IO. */
 import type { GimGraphNode } from '@gim/powerline-core/gimGraphTypes.js';
 import { formatNumber, renderHNumPreview } from './lineTowerProjection.js';
@@ -206,33 +208,22 @@ function indexedRawReferences(
  * FAM/DEV；不会把同一 F4 下数十个来源文件各自生成一整块“查看引用”。
  */
 function lineAttributeScopes(node: GimGraphNode): LineAttributeScope[] {
-  const scopes: LineAttributeScope[] = [
-    {
-      label: '当前对象',
-      famRefs: node.refs.famFiles,
-      devRefs: node.refs.devFiles,
-    },
-  ];
+  function sourceScope(label: string, source: GimGraphNode): LineAttributeScope {
+    const { families, models } = nodeAttributeFiles(source);
+    return {
+      label,
+      famRefs: families.map((f) => f.path),
+      devRefs: models.map((m) => m.path).filter((p) => /\.dev$/i.test(p)),
+    };
+  }
+  const scopes = [sourceScope('当前对象', node)];
   const entity = node.entityName.trim().toUpperCase();
   const groupType = (node.rawProps['GROUPTYPE'] || '').trim().toUpperCase();
   if (entity !== 'F4SYSTEM' || groupType !== 'TOWER') return scopes;
 
-  const addScope = (label: string, child: GimGraphNode | undefined): void => {
-    if (!child) return;
-    scopes.push({
-      label,
-      famRefs: child.refs.famFiles,
-      devRefs: child.refs.devFiles,
-    });
-  };
-  for (const { index, value } of indexedRawReferences(node, /^TOWER(\d+)$/i)) {
-    addScope(`杆塔实例 ${index + 1}`, childForReference(node, value));
-  }
-  for (const { index, value } of indexedRawReferences(node, /^BASE(\d+)$/i)) {
-    addScope(`基础 ${index + 1}`, childForReference(node, value));
-  }
-  for (const { index, value } of indexedRawReferences(node, /^STRING(\d+)\.STRING$/i)) {
-    addScope(`导线串 ${index + 1}`, childForReference(node, value));
+  const labels = { tower: '杆塔实例', base: '基础', string: '导线串' };
+  for (const { role, index, node: child, ambiguous } of towerMemberSlots(node)) {
+    if (child && !ambiguous) scopes.push(sourceScope(labels[role] + ' ' + (index + 1), child));
   }
   return scopes;
 }

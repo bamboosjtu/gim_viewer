@@ -160,6 +160,7 @@ describe('线路属性面板分组', () => {
     const tower = node({
       path: 'Cbm/tower.cbm',
       entityName: 'Tower_Device',
+      rawProps:{BASEFAMILY:'Other/type.fam'},
       refs: {
         cbmFiles: [], devFiles: [], famFiles: ['Other/type.fam'], phmFiles: [], modFiles: [],
         stlFiles: [], wireFiles: [], ifcFiles: [], rawRefs: {},
@@ -178,7 +179,7 @@ describe('线路属性面板分组', () => {
       path: 'Cbm/tower.cbm',
       entityName: 'Tower_Device',
       classifyName: '',
-      rawProps: { ENTITYNAME: 'Tower_Device' },
+      rawProps: { ENTITYNAME: 'Tower_Device', BASEFAMILY:'tower.fam', OBJECTMODELPOINTER:'tower.dev' },
       refs: {
         cbmFiles: [], devFiles: ['tower.dev'], famFiles: ['tower.fam'], phmFiles: [], modFiles: [],
         stlFiles: [], wireFiles: [], ifcFiles: [], rawRefs: {},

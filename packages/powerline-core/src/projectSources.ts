@@ -3,6 +3,7 @@ import {
   LineParserTextCache,
   type LineParserTextFile,
 } from "./lineParserCache.js";
+import { cbmBindings, familyField } from "./lineSourceBindings.js";
 import { parseLineFam } from "./lineFamParser.js";
 import { parseKeyValue } from "@gim/gim-primitives/kvParser.js";
 import type { GimGraphNode } from "./gimGraphTypes.js";
@@ -18,6 +19,28 @@ export const pathKey = (s: string) =>
   s.replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();
 export const entity = (n: GimGraphNode) => n.entityName.toUpperCase();
 export const unique = <T>(values: T[]) => [...new Set(values)];
+function followAttributeSources(
+  n: GimGraphNode,
+  cache: LineParserTextCache,
+  follow: (ref: string, depth: number, ownAttributes: boolean) => void,
+) {
+  const owned = cbmBindings(
+    n,
+    (ref, owner) => cache.resolveOriginalPath(ref, owner),
+    () => {},
+  );
+  const attributesFrom = new Set(
+    [...owned.families, ...owned.models].map((e) => e.path),
+  );
+  for (const ref of [
+    ...n.refs.famFiles,
+    ...n.refs.devFiles,
+    ...n.refs.phmFiles,
+    ...n.refs.modFiles,
+  ])
+    follow(ref, 0, attributesFrom.has(ref));
+}
+
 /** Source traversal is local to one project and memoized per declaring node. */
 function createEvidenceReader(
   cache: LineParserTextCache,
@@ -75,24 +98,19 @@ function createEvidenceReader(
         if (ownAttributes && /\.dev$/i.test(actual))
           attrs.push({ label: key, key, value, source: actual });
         if (
-          /^(BASEFAMILY|SOLIDMODEL\d+|SUBDEVICE\d+)$/.test(key) &&
+          (familyField.test(key) ||
+            /^(SOLIDMODEL\d+|SUBDEVICE\d+)$/.test(key)) &&
           /\.(fam|dev|phm|mod)$/i.test(value)
         )
           follow(
             value,
             depth + 1,
-            ownAttributes && /\.dev$/i.test(actual) && key === "BASEFAMILY",
+            ownAttributes && /\.dev$/i.test(actual) && familyField.test(key),
             actual,
           );
       }
     };
-    for (const ref of [
-      ...n.refs.famFiles,
-      ...n.refs.devFiles,
-      ...n.refs.phmFiles,
-      ...n.refs.modFiles,
-    ])
-      follow(ref);
+    followAttributeSources(n, cache, follow);
     const result = { attrs, refs: [...refs], mods: unique(mods) };
     attrMemo.set(n.path, result);
     return result;

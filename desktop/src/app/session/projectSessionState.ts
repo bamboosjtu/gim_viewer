@@ -12,7 +12,6 @@ export function reportProjectReleaseError(error: unknown): void {
 export class ProjectSessionState {
   projectType: GimProjectType | null = null;
   loaded = false;
-  lineMap: import('@gim/powerline-core/lineMapData.js').LineMapData | null = null;
   private generation = 0;
   currentSourceMagic: string | null = null;
   private readonly identityListeners = new Set<() => void>();
@@ -87,7 +86,6 @@ export class ProjectSessionState {
     const needsRelease = this.accepting || this.releasing;
     const generation = ++this.generation;
     this.loaded = false;
-    this.lineMap = null;
     resetIfcWorkCompletion();
     this.geometryToken++;
     this.accepting = false;

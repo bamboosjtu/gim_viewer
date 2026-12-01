@@ -1,5 +1,5 @@
 import { engineeringInventory } from '@gim/gim-sdk/source-adapter';
-import { lineInventory } from '@gim/powerline-core/lineMapData.js';
+import { lineInventoryHandoff } from '@gim/powerline-core/lineInventoryGraph.js';
 import type { AppState } from '../state.js';
 
 import { validationReady } from '../../shared/validationReadiness.js';
@@ -9,7 +9,7 @@ export function validationInventory(state: AppState) {
   const current = state.projectSession;
   const facts =
     state.currentProjectType === 'transmission_line'
-      ? lineInventory(state.currentGimGraph!, current.lineMap!)
+      ? lineInventoryHandoff(state.currentGimGraph!)
       : engineeringInventory(state.engineering.snapshot!, state.engineering.sources!);
   return { sha256: state.currentSourceSha256, magic: current.currentSourceMagic, ...facts };
 }

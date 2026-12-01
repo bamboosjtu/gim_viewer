@@ -13,6 +13,10 @@
     "./lineAttrParserCore.js": "./src/lineAttrParserCore.ts",
     "./lineCbmParserCore.js": "./src/lineCbmParserCore.ts",
     "./lineFamParser.js": "./src/lineFamParser.ts",
+    "./lineInventoryGraph.js": "./src/lineInventoryGraph.ts",
+    "./lineInventory.js": "./src/lineInventory.ts",
+    "./lineSourceBindings.js": "./src/lineSourceBindings.ts",
+    "./lineSourceRelations.js": "./src/lineSourceRelations.ts",
     "./lineMapData.js": "./src/lineMapData.ts",
     "./linePathNormalize.js": "./src/linePathNormalize.ts"
   },

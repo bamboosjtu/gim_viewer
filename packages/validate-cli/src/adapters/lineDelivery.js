@@ -1,3 +1,4 @@
+import { crossingTypeId } from "@gim/powerline-core/crossingClassification.js";
 import { declaredField, rawDocument } from "../readers/declarations.js";
 import { crossingRecords } from "./modEvidence.js";
 import { addFamily, fileEdges } from "./lineEvidenceSources.js";
@@ -6,11 +7,6 @@ const ids = {
   railway: "line:annex:铁路",
   building: "line:annex:房屋",
   string: "line:STRING",
-  road: "line:annex:等级公路",
-  tree: "line:annex:树木/林木区",
-  river: "line:annex:河流",
-  powerline: "line:annex:与线路相交的架空输电线路",
-  "underground-communication-cable": "line:annex:通信线、地下通信线",
 };
 
 const foundationTypes = new Map([
@@ -128,8 +124,7 @@ function crossingTopology(builder, source, target, path, single) {
     );
 }
 async function crossing(builder, reader, source, o, node) {
-  const entityTypeId =
-    o.crossing?.status === "identified" ? ids[o.crossing.kind] : undefined;
+  const entityTypeId = o.crossing && crossingTypeId(o.crossing);
   if (!entityTypeId) return false;
   const target = {
     id: o.id,

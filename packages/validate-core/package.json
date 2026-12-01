@@ -8,6 +8,7 @@
     "test": "python scripts/check_workbooks.py && python -B scripts/check_workbooks_test.py && node --test"
   },
   "dependencies": {
+    "@gim/gim-primitives": "file:../gim-primitives",
     "ajv": "8.17.1"
   },
   "files": [

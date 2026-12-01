@@ -1,6 +1,7 @@
 // @vitest-environment node
 import {describe,it,expect} from 'vitest';
 
+import { buildLineGimGraphFromTexts } from '@gim/powerline-core/lineCbmParserCore.js';
 import type { LineAttributeIndex } from '@gim/powerline-core/lineAttributeTypes.js';
 import type { LineFamPropertyRecord } from '@desktop/database.js';
 
@@ -22,7 +23,13 @@ describe('line navigation projection without DOM',()=>{
   });
 function crossingFixture(families: [string, string][], refs = ['cross.fam']) {
     const fixture = makeLineFixture();
-    fixture.nodes.cross.children.push(node({ path: 'Cbm/actual-cross.cbm', entityName: 'CROSS', rawProps: { CODE: '201' }, refs: { ...node().refs, famFiles: refs } }));
+    const path='Cbm/actual-cross.cbm';
+    const graph=buildLineGimGraphFromTexts([
+      {path:'Cbm/project.cbm',text:'SUBSYSTEM=actual-cross.cbm'},
+      {path,text:['ENTITYNAME=CROSS','CODE=201',...refs.map((ref,i)=>'BASEFAMILY'+i+'='+ref)].join('\n')},
+      ...families.map(([path,text])=>({path,text})),
+    ]);
+    fixture.nodes.cross.children.push(graph.nodesByPath.get(path)!);
     const attrs: LineAttributeIndex = { famBySourcePath: new Map(), famByFileNameLower: new Map(), devBySourcePath: new Map(), devByFileNameLower: new Map() };
     for (const [path, text] of families) {
       const rows = new Map<string, LineFamPropertyRecord[]>();

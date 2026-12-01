@@ -66,6 +66,31 @@ function suffixOf(value: string): string | null {
   return null;
 }
 
+function collectAdditionalRefs(
+  kv: Record<string, string>,
+  refs: GimGraphNode["refs"],
+  recordRef: (value: string, key: string, recursive?: boolean) => void,
+) {
+  const nonRecursiveKeysList = NON_RECURSIVE_SINGLE_KEYS as readonly string[];
+  const arrayPrefixes = ARRAY_REF_SPECS.map((s) => s.prefix);
+  for (const [k, v] of Object.entries(kv)) {
+    if (!v) continue;
+    if (k === "SUBSYSTEM" || nonRecursiveKeysList.includes(k)) continue;
+    if (ARRAY_REF_SPECS.some((s) => s.num === k)) continue;
+    if (
+      /^(?:BASEFAMILY(?:POINTER|\d*)|(?:TOWER|BASE|SUBDEVICE|SUBSYSTEM|GROUP|STRAINSECTION|SECTION)\d+|BASE\d+\.BASE|STRING\d+\.STRING)$/i.test(
+        k,
+      )
+    ) {
+      if (!refs.rawRefs[k]) recordRef(v, k, !k.startsWith("BASEFAMILY"));
+      continue;
+    }
+    if (arrayPrefixes.some((p) => k.startsWith(p))) continue;
+    if (k === STRING_NUM_KEY || k.startsWith("STRING")) continue;
+    if (suffixOf(v)) recordRef(v, k);
+  }
+}
+
 function emptyGraph(filesByType: GimGraph["filesByType"]): GimGraph {
   return {
     projectType: "transmission_line",
@@ -272,16 +297,7 @@ export function buildLineGimGraphFromTexts(
         refs.rawRefs[`STRING${i}.GPOINT`].push(gpoint);
       }
     }
-    const nonRecursiveKeysList = NON_RECURSIVE_SINGLE_KEYS as readonly string[];
-    const arrayPrefixes = ARRAY_REF_SPECS.map((s) => s.prefix);
-    for (const [k, v] of Object.entries(kv)) {
-      if (!v) continue;
-      if (k === "SUBSYSTEM" || nonRecursiveKeysList.includes(k)) continue;
-      if (ARRAY_REF_SPECS.some((s) => s.num === k)) continue;
-      if (arrayPrefixes.some((p) => k.startsWith(p))) continue;
-      if (k === STRING_NUM_KEY || k.startsWith("STRING")) continue;
-      if (suffixOf(v)) recordRef(v, k);
-    }
+    collectAdditionalRefs(kv, refs, recordRef);
     if (entityName === "CROSS") {
       const code = resolveCrossCode(kv["OBJECTMODELPOINTER"] || "", actualPath);
       if (code) kv["CODE"] = code;

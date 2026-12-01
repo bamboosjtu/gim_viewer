@@ -1,7 +1,6 @@
 interface ReadinessState {
   projectSession: {
     loaded: boolean;
-    lineMap: unknown;
     observeIdentity(listener: () => void): () => void;
   };
   currentProjectType: string | null;
@@ -21,8 +20,7 @@ interface ReadinessState {
 
 export function validationReady(state: ReadinessState) {
   if (!state.projectSession.loaded) return false;
-  if (state.currentProjectType === 'transmission_line')
-    return !!state.projectSession.lineMap && !!state.currentGimGraph;
+  if (state.currentProjectType === 'transmission_line') return !!state.currentGimGraph;
   const e = state.engineering;
   return (
     (!state.currentIfcEntries.length || e.ifcGeometryFinished) &&

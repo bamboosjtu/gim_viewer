@@ -1,6 +1,7 @@
 import type { GimGraphNode } from "./gimGraphTypes.js";
 import type { LineAttributeIndex } from "./lineAttributeTypes.js";
-import { getFileNameLower, normalizeGimPath } from "./linePathNormalize.js";
+import { nodeAttributeFiles } from "./lineSourceBindings.js";
+import { normalizeGimPath } from "./linePathNormalize.js";
 import { classifyCrossing } from "./crossingClassification.js";
 import type { CrossMarker } from "./lineMapData.js";
 
@@ -11,31 +12,9 @@ function buildCrossFamResolver(attrs?: LineAttributeIndex) {
       rows,
     ]),
   );
-  const byName = new Map<string, string[]>();
-  for (const path of byPath.keys()) {
-    const name = getFileNameLower(path);
-    const paths = byName.get(name) ?? [];
-    paths.push(path);
-    byName.set(name, paths);
-  }
   return (node: GimGraphNode) =>
-    node.refs.famFiles.flatMap((ref) => {
-      const path = normalizeGimPath(ref).toLowerCase();
-      const folder = normalizeGimPath(node.path)
-        .split("/")
-        .slice(0, -1)
-        .join("/")
-        .toLowerCase();
-      const sibling = !path.includes("/")
-        ? byPath.get(`${folder}/${path}`)
-        : undefined;
-      const candidates = byName.get(getFileNameLower(path));
-      const rows =
-        sibling ??
-        byPath.get(path) ??
-        (!path.includes("/") && candidates?.length === 1
-          ? byPath.get(candidates[0])
-          : undefined);
+    nodeAttributeFiles(node).families.flatMap(({ path }) => {
+      const rows = byPath.get(normalizeGimPath(path).toLowerCase());
       return [...(rows ?? [])].flatMap(([key, records]) =>
         records.map((row) => ({
           key,

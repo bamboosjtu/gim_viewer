@@ -9,56 +9,63 @@ import {
 import {
   buildLineGimGraphFromTexts,
   createLineParserCache,
-  parseLineAttributesFromCache,
+  parseLineDev,
+  parseLineFam,
 } from "@gim/powerline-core";
 import {
-  extractLineMapData,
-  lineInventory,
-  identifyMapCrossings,
-} from "@gim/powerline-core/lineMapData.js";
+  lineInventoryVersion,
+  restoreLineInventoryGraph,
+} from "@gim/powerline-core/lineInventoryGraph.js";
+import { lineInventory } from "@gim/powerline-core/lineInventory.js";
 import { substationHierarchy, lineHierarchy } from "./modelHierarchy.js";
 import { findRoot } from "./substation.js";
 import { collectIfcModels, bindIfcEvidence } from "./ifc/adapter.js";
 import { EvidenceBuilder } from "./snapshot.js";
 import { readFamily, recordFamily } from "./familyEvidence.js";
 
-function attributeIndex(rows, column) {
-  const result = new Map();
-  for (const r of rows) {
-    const groups = result.get(r[column]) ?? new Map();
-    const values = groups.get(r.prop_key) ?? [];
-    values.push(r);
-    groups.set(r.prop_key, values);
-    result.set(r[column], groups);
+async function structureText(reader, path, signal) {
+  try {
+    return (await reader.readText(path)) ?? "";
+  } catch {
+    signal?.throwIfAborted();
+    // An unreadable declaration produces a local coverage gap. Archive integrity errors still fail the run.
+    return "";
   }
-  return result;
 }
 
-async function offlineLine(reader) {
+async function offlineLine(reader, signal, sourceGraph) {
   const files = [];
   for (const path of reader.paths) {
-    // The graph resolver needs even the unloaded geometry entries in its path index.
-    const text = /\.(cbm|dev|fam)$/i.test(path)
-      ? await reader.readText(path)
-      : "";
-    files.push({ path, text });
+    signal?.throwIfAborted();
+    // All paths participate in resolution. Only CBM is needed to build the source graph.
+    files.push({
+      path,
+      text:
+        !sourceGraph && /\.cbm$/i.test(path)
+          ? await structureText(reader, path, signal)
+          : "",
+    });
   }
   const cache = createLineParserCache(files);
-  const graph = buildLineGimGraphFromTexts(files, cache);
-  if (!graph.root) throw Error("未找到线路工程根节点");
-  const { famPayloads: fam, devPayloads: dev } = parseLineAttributesFromCache(
+  const graph = sourceGraph
+    ? restoreLineInventoryGraph(
+        sourceGraph,
+        files.filter((f) => /\.cbm$/i.test(f.path)).map((f) => f.path),
+      )
+    : buildLineGimGraphFromTexts(files, cache);
+  async function readFields(path, parse) {
+    const text = await reader.readText(path);
+    return typeof text === "string" ? parse(text) : null;
+  }
+  return lineInventory(
     graph,
-    cache,
+    {
+      resolve: (ref, owner) => cache.resolveOriginalPath(ref, owner),
+      modelFields: (path) => readFields(path, parseLineDev),
+      familyFields: (path) => readFields(path, parseLineFam),
+    },
+    signal,
   );
-  const attrs = {
-    famBySourcePath: attributeIndex(fam, "source_path"),
-    famByFileNameLower: attributeIndex(fam, "file_name_lower"),
-    devBySourcePath: attributeIndex(dev, "source_path"),
-    devByFileNameLower: attributeIndex(dev, "file_name_lower"),
-  };
-  const map = extractLineMapData(graph, attrs);
-  identifyMapCrossings(map.crosses, attrs);
-  return lineInventory(graph, map);
 }
 
 async function offlineStation(reader, b, options) {
@@ -87,30 +94,40 @@ function applyInventory(b, inventory, discipline) {
   p.recognitionVersion = inventory.recognitionVersion;
   p.inventoryComplete = inventory.complete;
   p.pending = inventory.pending;
-  p.blockedOwners = new Set();
+  p.blockedOwners = new Set(inventory.blockedEntityIds);
   const owners = new Map(inventory.ownership);
   const ids = new Set();
   for (const e of inventory.entities) {
     if (ids.has(e.id)) throw Error("实体清单标识重复");
     ids.add(e.id);
     p.entities.push({ ...e, discipline, devices: [] });
-    if (e.level === "component") owners.set(e.id, e.id);
-    if (e.ownerId)
+    if (discipline !== "line" && e.level === "component")
+      owners.set(e.id, e.id);
+    if (e.level === "component" && e.ownerId)
       p.relations.push({ kind: "component-of", from: e.id, to: e.ownerId });
-    if (discipline === "line")
+    if (discipline === "line" && e.level === "instance")
       for (const path of e.sourceIds)
         b.locate(path, path, { kind: "line", objectId: e.id });
   }
-  for (const id of inventory.blockedSources)
-    p.blockedOwners.add(owners.get(id));
+  for (const relation of inventory.relations ?? []) p.relations.push(relation);
+  if (discipline === "line") {
+    for (const { sourceIds, field, reason } of inventory.pending) {
+      const paths = sourceIds.map((path) =>
+        b.locate(path, path, { kind: "record", field }),
+      );
+      b.diagnostic("line-inventory-incomplete", reason, undefined, paths);
+    }
+  } else
+    for (const id of inventory.blockedSources)
+      p.blockedOwners.add(owners.get(id));
   return owners;
 }
 
-async function readFamilies(reader, b, inventory, owners, station) {
+async function readFamilies(reader, b, inventory, owners, station, signal) {
   const cache = new Map();
-  const targets = new Map(b.project.entities.map((e) => [e.id, e]));
-  for (const { sourceId, path } of inventory.families) {
-    const owner = owners.get(sourceId);
+  for (const { entityId, section, sourceId, path } of inventory.families) {
+    signal?.throwIfAborted();
+    const owner = station ? owners.get(sourceId) : entityId;
     if (!owner) continue;
     if (!cache.has(path)) {
       let parsed;
@@ -118,7 +135,7 @@ async function readFamilies(reader, b, inventory, owners, station) {
         const text = await reader.readText(path);
         if (typeof text === "string") parsed = readFamily(text, station);
       } catch {
-        /* Mark every affected owner below. */
+        signal?.throwIfAborted();
       }
       cache.set(path, parsed);
     }
@@ -153,9 +170,7 @@ async function readFamilies(reader, b, inventory, owners, station) {
         owner,
         path,
         sourceId,
-        targets.get(owner)?.entityTypeId?.startsWith("line:annex:")
-          ? "地物属性"
-          : "工程属性",
+        section,
         groups,
         !!parsed,
         complete,
@@ -168,18 +183,30 @@ export async function inventoryEvidence(reader, project, options) {
   const station = project.context.discipline === "substation";
   let inventory = options.inventory,
     ifc;
-  if (inventory) {
+  if (
+    inventory &&
+    (inventory.sha256 !== reader.input.sha256 ||
+      inventory.magic !== reader.input.magic)
+  )
+    throw Error("实体清单与源工程身份不匹配");
+  if (!station) {
     if (
-      inventory.sha256 !== reader.input.sha256 ||
-      inventory.magic !== reader.input.magic
+      inventory &&
+      (inventory.recognitionVersion !== lineInventoryVersion ||
+        !inventory.sourceGraph)
     )
-      throw Error("实体清单与源工程身份不匹配");
-  } else if (station)
+      throw Error("请重新生成线路工程实体清单");
+    inventory = await offlineLine(
+      reader,
+      options.signal,
+      inventory?.sourceGraph,
+    );
+  } else if (!inventory) {
     ({ inventory, ifc } = await offlineStation(reader, b, options));
-  else inventory = await offlineLine(reader);
+  }
   linkHierarchy(project, b, station, inventory);
   const owners = applyInventory(b, inventory, project.context.discipline);
-  await readFamilies(reader, b, inventory, owners, station);
+  await readFamilies(reader, b, inventory, owners, station, options.signal);
   if (inventory.ifcPaths.length) {
     ifc ??= await collectIfcModels(reader, inventory.ifcPaths, b, options);
     const available = new Set(

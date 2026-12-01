@@ -17,6 +17,8 @@
  * 仍能生成完整 LineMapData，不抛错、不读原 GIM。
  */
 
+import { towerSourceMembers } from "./lineSourceRelations.js";
+import { nodeAttributeFiles } from "./lineSourceBindings.js";
 import type { GimGraph, GimGraphNode } from "./gimGraphTypes.js";
 import type { LineAttributeIndex } from "./lineAttributeTypes.js";
 import { normalizeGimPath, getFileNameLower } from "./linePathNormalize.js";
@@ -305,30 +307,6 @@ function findAttrValue<T extends { prop_value?: string | null }>(
   return undefined;
 }
 
-/** 收集 TOWER F4 节点及其 Tower_Device 子节点的 FAM 文件引用（去重） */
-function gatherFamRefs(towerF4: GimGraphNode): string[] {
-  const set = new Set<string>();
-  for (const f of towerF4.refs.famFiles) if (f) set.add(f);
-  for (const child of towerF4.children) {
-    if (child.entityName.trim().toUpperCase() === "TOWER_DEVICE") {
-      for (const f of child.refs.famFiles) if (f) set.add(f);
-    }
-  }
-  return Array.from(set);
-}
-
-/** 收集 TOWER F4 节点及其 Tower_Device 子节点的 DEV 文件引用（去重） */
-function gatherDevRefs(towerF4: GimGraphNode): string[] {
-  const set = new Set<string>();
-  for (const d of towerF4.refs.devFiles) if (d) set.add(d);
-  for (const child of towerF4.children) {
-    if (child.entityName.trim().toUpperCase() === "TOWER_DEVICE") {
-      for (const d of child.refs.devFiles) if (d) set.add(d);
-    }
-  }
-  return Array.from(set);
-}
-
 /** 查找 FAM 属性表并返回 (propMap, source)。返回类型由 attrs 推断，避免强转。 */
 function lookupFamPropMap(refs: string[], attrs: LineAttributeIndex) {
   for (const ref of refs) {
@@ -536,6 +514,77 @@ export function isLineMapDataValid(data: LineMapData): boolean {
 // 主提取函数
 // ---------------------------------------------------------------------------
 
+function towerMarker(
+  node: GimGraphNode,
+  blha: BlhaCoord,
+  attrs: LineAttributeIndex,
+  unresolved: LineMapUnresolved,
+): TowerMarker {
+  const bindings = new Map<
+    GimGraphNode,
+    ReturnType<typeof nodeAttributeFiles>
+  >();
+  function files(n: GimGraphNode) {
+    if (!bindings.has(n)) bindings.set(n, nodeAttributeFiles(n));
+    return bindings.get(n)!;
+  }
+  const members = towerSourceMembers(node, (child) => {
+    const codes = new Set<string>();
+    for (const { path } of files(child).models) {
+      const rows = lookupDevPropMap([path], attrs).propMap;
+      for (const [key, records] of rows ?? []) {
+        if (key.toUpperCase() === "DEVICETYPE")
+          for (const r of records)
+            if (r.prop_value) codes.add(r.prop_value.trim().toUpperCase());
+      }
+    }
+    return codes.size > 1 ? "?" : ([...codes][0] ?? "");
+  });
+  const sources = [node, ...members];
+  for (const source of sources) {
+    for (const ref of source.refs.unresolvedFiles ?? []) {
+      if (/\.fam$/i.test(ref)) unresolved.famSources.push(ref);
+      if (/\.dev$/i.test(ref)) unresolved.devSources.push(ref);
+    }
+  }
+  const families = sources.flatMap((n) => files(n).families.map((f) => f.path));
+  const matches = families
+    .map((path) => lookupFamPropMap([path], attrs))
+    .filter((m) => m.propMap);
+  const famValue = (keys: string[]) =>
+    matches.map((m) => findAttrValue(m.propMap, keys)).find(Boolean);
+  if (!matches.length) unresolved.famSources.push(...families);
+  const devices = sources
+    .flatMap((n) => files(n).models.map((m) => m.path))
+    .filter((p) => /\.dev$/i.test(p));
+  const dev = lookupDevPropMap(devices, attrs);
+  if (!dev.propMap) unresolved.devSources.push(...devices);
+  const towerNumber = famValue(TOWER_NUMBER_KEYS),
+    towerHeight = famValue(TOWER_HEIGHT_KEYS);
+  const towerType =
+    famValue(TOWER_TYPE_KEYS) || findAttrValue(dev.propMap, DEV_TYPE_KEYS);
+  const turnAngle = famValue(TURN_ANGLE_KEYS),
+    famSource = matches[0]?.source;
+  const values = towerNumber || towerHeight || towerType || turnAngle;
+  return {
+    cbmPath: node.path,
+    nodeRef: node,
+    ...blha,
+    towerNumber,
+    towerHeight,
+    towerType,
+    turnAngle,
+    famSource,
+    devSource: dev.source || undefined,
+    dataQuality:
+      famSource && values
+        ? "full"
+        : famSource || values
+          ? "partial"
+          : "coords-only",
+  };
+}
+
 /**
  * 从 GimGraph + LineAttributeIndex 提取地图展示所需的 LineMapData。
  *
@@ -586,68 +635,9 @@ export function extractLineMapData(
       }
       towerWithBlha++;
 
-      for (const source of [
-        node,
-        ...node.children.filter((child) => child.entityName === "Tower_Device"),
-      ]) {
-        for (const ref of source.refs.unresolvedFiles ?? []) {
-          if (/\.fam$/i.test(ref)) unresolved.famSources.push(ref);
-          else if (/\.dev$/i.test(ref)) unresolved.devSources.push(ref);
-        }
-      }
-
-      // FAM 属性查找
-      const famRefs = gatherFamRefs(node);
-      const famLookup = lookupFamPropMap(famRefs, attrs);
-      const famPropMap = famLookup.propMap;
-      const famSource = famLookup.source || undefined;
-      if (!famPropMap && famRefs.length > 0) {
-        for (const r of famRefs) unresolved.famSources.push(r);
-      }
-
-      const towerNumber = findAttrValue(famPropMap, TOWER_NUMBER_KEYS);
-      const towerType = findAttrValue(famPropMap, TOWER_TYPE_KEYS);
-      const towerHeight = findAttrValue(famPropMap, TOWER_HEIGHT_KEYS);
-      const turnAngle = findAttrValue(famPropMap, TURN_ANGLE_KEYS);
-
-      // DEV 属性查找（设备类型，用于耐张/直线分类）
-      const devRefs = gatherDevRefs(node);
-      const devLookup = lookupDevPropMap(devRefs, attrs);
-      const devPropMap = devLookup.propMap;
-      const devSource = devLookup.source || undefined;
-      if (!devPropMap && devRefs.length > 0) {
-        for (const r of devRefs) unresolved.devSources.push(r);
-      }
-      // DEVICETYPE 补充塔型（若 FAM 未命中塔型）
-      const devType = findAttrValue(devPropMap, DEV_TYPE_KEYS);
-      const finalTowerType = towerType || devType;
-
-      if (famSource) towerWithFam++;
-      const hasAttr = !!(
-        towerNumber ||
-        finalTowerType ||
-        towerHeight ||
-        turnAngle
-      );
-      let dataQuality: TowerMarker["dataQuality"] = "coords-only";
-      if (famSource && hasAttr) dataQuality = "full";
-      else if (famSource || hasAttr) dataQuality = "partial";
-
-      towers.push({
-        cbmPath: path,
-        lat: blha.lat,
-        lng: blha.lng,
-        elev: blha.elev,
-        azimuth: blha.azimuth,
-        towerNumber,
-        towerType: finalTowerType,
-        towerHeight,
-        turnAngle,
-        dataQuality,
-        famSource,
-        devSource,
-        nodeRef: node,
-      });
+      const marker = towerMarker(node, blha, attrs, unresolved);
+      if (marker.famSource) towerWithFam++;
+      towers.push(marker);
       continue;
     }
 
@@ -795,5 +785,4 @@ export function extractLineMapData(
   };
 }
 
-export { lineInventory } from "./lineInventory.js";
 export { identifyMapCrossings } from "./mapCrossings.js";

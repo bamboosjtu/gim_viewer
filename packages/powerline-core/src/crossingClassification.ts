@@ -220,3 +220,20 @@ export function classifyCrossing(
   }
   return result;
 }
+
+const annexNames = {
+  railway: "铁路",
+  building: "房屋",
+  road: "等级公路",
+  tree: "树木/林木区",
+  river: "河流",
+  powerline: "与线路相交的架空输电线路",
+  "underground-communication-cable": "通信线、地下通信线",
+} as const;
+export function crossingTypeId(
+  c: Pick<CrossingClassification, "kind" | "status">,
+) {
+  return c.status === "identified" && c.kind !== "unknown"
+    ? "line:annex:" + annexNames[c.kind]
+    : null;
+}

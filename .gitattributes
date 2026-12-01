@@ -9,6 +9,8 @@
 # Retain space/tab checks for existing CRLF blobs in the repository.
 /desktop/src/gim/substationEvidence.ts whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
 /desktop/src/gim/__tests__/substationEvidence.test.ts whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+/packages/powerline-core/src/lineCbmParserCore.ts whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+/packages/powerline-core/src/lineMapData.ts whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
 
 # Tauri regenerates these tracked schemas and permission files with LF.
 /app/src-tauri/gen/schemas/desktop-schema.json text eol=lf

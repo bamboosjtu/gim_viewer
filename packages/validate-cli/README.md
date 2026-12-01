@@ -36,7 +36,9 @@ node dist/command.js line.gim --stage preliminary --entity-type line:TOWER --dim
 
 ## 识别与取证
 
-桌面在工程加载与识别完成后，将当前会话的 SHA、magic、识别版本、实体 ID、部件归属和属性来源地址一并交给本地 CLI。CLI 核对源身份后按清单读取 FAM 和 IFC 属性。单独运行命令时，变电使用 SDK 的工程识别与清单投影，线路使用共享的源图、地图分类与跨越物来源裁决。[桌面交接](../../desktop/src/app/composition/validationInventory.ts) · [离线取证](src/adapters/inventory.js)
+桌面在工程加载完成后将当前会话的 SHA 和 magic 交给本地 CLI。变电工程随附实体 ID、部件归属和属性来源地址。单独运行时由 SDK 生成同一清单。线路工程随附已加载的 CBM 来源图，单独运行时由 CLI 从归档构图。两种线路入口使用同一套来源关系和实体识别规则。[桌面交接](../../desktop/src/app/composition/validationInventory.ts) · [离线取证](src/adapters/inventory.js)
+
+线路清册包含塔位、导地线、跨越物、基础、绝缘子串及线路附件。塔位实例读取自己的 FAM 和已确认塔身子节点的 FAM。基础和串的 FAM 归各自实例，DEV 的 FAM 归物理模板。一个可达 DEV 只登记一个模板，装配中每个金具或绝缘子的放置槽位都保留所属实例。报告按独立实例计数。坐标缺失不影响识别。未归属 CBM、未解析的结构或物理引用、类型冲突和装配循环会留下带来源的待确认项，报告标为 `PARTIAL`。未被引用的库存 DEV 不计入工程装配。[线路清册](../powerline-core/src/lineInventory.ts)
 
 初步设计使用工作簿「通用」列，施工图设计使用「产品」列。仅检查已启用且该阶段为「√」的属性。未取得非空值的必填属性列入所属实体的缺项。几何、类型、单位和值域均保留作人工参考。
 
