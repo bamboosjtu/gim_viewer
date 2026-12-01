@@ -27,7 +27,7 @@
   "devDependencies": {
     "@tauri-apps/cli": "^2.11.3",
     "@types/node": "^22.0.0",
-    "typescript": "5.9.3",
+    "typescript": "7.0.2",
     "vite": "^5.4.21",
     "vitest": "2.0.0"
   }
