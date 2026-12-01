@@ -47,6 +47,11 @@ fn bare_sources_keep_bytes_and_publish_before_semantics() {
     let prepared = prepare(&root, stage(&root, &bytes), &flag, |_, _, _| {}).unwrap();
     let id = &prepared.meta.id;
     assert_eq!(prepared.meta.source_magic.as_deref(), Some("zip"));
+    let ranges = [
+        gim_native_core::MobileEntryRange { entry_id:2, offset:1, length:3 },
+        gim_native_core::MobileEntryRange { entry_id:1, offset:0, length:2 },
+    ];
+    assert_eq!(project_source_batch(&root, id, &ranges).unwrap(), b"eco\0\xff");
     assert!(prepared.meta.parser_version.is_empty() && source_committed(&prepared.meta));
     clean_imports(&root).unwrap();
     assert_eq!(list(&root).len(), 1);

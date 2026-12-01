@@ -97,6 +97,7 @@ export const MOBILE_COMMANDS = {
   "prepare_source_catalog": "prepare_source_catalog",
   "project_source_page": "project_source_page",
   "project_source_bytes": "project_source_bytes",
+  "project_source_batch": "project_source_batch",
   "publish_project_route": "publish_project_route",
   "list_projects": "list_projects",
   "prepare_project": "prepare_project",
@@ -637,6 +638,12 @@ export interface MobileSourceEntry {
   id: number;
   path: string;
   bytes: number;
+}
+
+export interface MobileEntryRange {
+  entryId: number;
+  offset: number;
+  length: number;
 }
 
 export interface MobileSourceSession {

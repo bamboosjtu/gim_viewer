@@ -158,7 +158,7 @@ SDK 发布构建检验各入口的运行时依赖闭包。
 
 [Source Core](source.md) 定义文档、FAM 索引和两类 occurrence 遍历的所有权及会话边界。
 
-SDK 的实现及模块测试归 `packages/gim-sdk/src/`，IFC 运行时解析器仍在桌面；其共享对象/空间类型由 SDK 的 ifcSpatialTypes 提供。桌面与 Vitest 使用 gim-source 条件读取当前源码，默认包 import 消费构建后的 ESM。
+SDK 的实现及模块测试归 `packages/gim-sdk/src/`。桌面与 Android 共用 SDK Source 的 IFC 单模型空间扫描及对象、空间类型；各宿主负责文件读取、运行时和跨模型索引。桌面与 Vitest 使用 gim-source 条件读取当前源码，默认包 import 消费构建后的 ESM。
 
 构建按八个顶层目录为模块分配能力角色（`semantic/catalog/` 为词典角色），未知路径直接失败；运行时和类型依赖闭包都只能包含该入口允许的角色。SDK 包清单仅公开根入口与七个能力子路径。桌面分层门禁直接拒绝内部路径，隔离消费门禁核对包清单的完整出口集合。
 

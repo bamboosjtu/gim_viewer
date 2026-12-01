@@ -20,6 +20,10 @@ async function request<T>(
 }
 export const beginSourceSession = (id: string) =>
   request<MobileSourceSession>("begin_source_session", { id });
+export const sourceBatch = (
+  session: MobileSourceSession,
+  ranges: import("@gim/contracts-native").MobileEntryRange[],
+) => request<ArrayBuffer>("project_source_batch", { session, ranges });
 export const closeSourceSession = (session: MobileSourceSession) =>
   request<void>("close_source_session", { session });
 export const prepareSourceCatalog = (session: MobileSourceSession) =>

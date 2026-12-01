@@ -1,0 +1,159 @@
+import type { MobileEntryRange } from "@gim/contracts-native";
+import type { SourceEntry } from "../../native/projectSource";
+
+interface Waiting {
+  entry: SourceEntry;
+  promise: Promise<string>;
+  resolve: (text: string) => void;
+  reject: (error: unknown) => void;
+}
+const batchBytes = 4 * 1024 * 1024,
+  smallText = 256 * 1024;
+const decode = (bytes: Uint8Array) => {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("gb18030", { fatal: true }).decode(bytes);
+  }
+};
+
+/** Batches actual SDK reference hints, applying backpressure at the native bridge. */
+export class SemanticSourceReader {
+  private byPath: Map<string, SourceEntry>;
+  private hot = new Map<string, string>();
+  private pending = new Map<string, Waiting>();
+  private queue: Waiting[] = [];
+  private draining = false;
+  private hotBytes = 0;
+  readonly counts = { batches: 0, bytes: 0 };
+  constructor(
+    entries: readonly SourceEntry[],
+    private transfer: (ranges: MobileEntryRange[]) => Promise<ArrayBuffer>,
+  ) {
+    this.byPath = new Map(entries.map((entry) => [entry.path, entry]));
+  }
+  prefetch = (paths: readonly string[]) => {
+    for (const path of paths) {
+      if (this.pending.size >= 256) break;
+      const entry = this.byPath.get(path);
+      if (entry && entry.bytes <= smallText)
+        void this.read(path).catch(() => {});
+    }
+  };
+  read = (path: string): Promise<string> => {
+    const value = this.hot.get(path);
+    if (value !== undefined) return Promise.resolve(value);
+    const already = this.pending.get(path);
+    if (already) return already.promise;
+    const entry = this.byPath.get(path);
+    if (!entry) return Promise.reject(Error("缺少来源条目 " + path));
+    let resolve!: Waiting["resolve"], reject!: Waiting["reject"];
+    const promise = new Promise<string>((ok, fail) => {
+      resolve = ok;
+      reject = fail;
+    });
+    const request = { entry, promise, resolve, reject };
+    this.pending.set(path, request);
+    this.queue.push(request);
+    if (!this.draining) {
+      this.draining = true;
+      void Promise.resolve().then(() => this.drain());
+    }
+    return promise;
+  };
+  private remember(path: string, value: string) {
+    const bytes = value.length * 2;
+    if (bytes > smallText * 2) return;
+    while (this.hotBytes + bytes > 4 * batchBytes && this.hot.size) {
+      const first = this.hot.keys().next().value!;
+      this.hotBytes -= this.hot.get(first)!.length * 2;
+      this.hot.delete(first);
+    }
+    this.hot.set(path, value);
+    this.hotBytes += bytes;
+  }
+  private async block(ranges: MobileEntryRange[]) {
+    const raw = await this.transfer(ranges);
+    const size = ranges.reduce((n, r) => n + r.length, 0);
+    if (raw.byteLength !== size) throw Error("来源批次长度不符");
+    this.counts.batches++;
+    this.counts.bytes += size;
+    return new Uint8Array(raw);
+  }
+  private async large(entry: SourceEntry) {
+    const data = new Uint8Array(entry.bytes);
+    for (let offset = 0; offset < data.length; offset += batchBytes) {
+      data.set(
+        await this.block([
+          {
+            entryId: entry.id,
+            offset,
+            length: Math.min(batchBytes, data.length - offset),
+          },
+        ]),
+        offset,
+      );
+    }
+    return decode(data);
+  }
+  private async readBatch(batch: Waiting[]) {
+    if (batch[0].entry.bytes > batchBytes) {
+      batch[0].resolve(await this.large(batch[0].entry));
+      return;
+    }
+    const bytes = await this.block(
+      batch.map(({ entry }) => ({
+        entryId: entry.id,
+        offset: 0,
+        length: entry.bytes,
+      })),
+    );
+    let start = 0;
+    for (const request of batch) {
+      const end = start + request.entry.bytes;
+      try {
+        const text = decode(bytes.subarray(start, end));
+        this.remember(request.entry.path, text);
+        request.resolve(text);
+      } catch (error) {
+        request.reject(error);
+      }
+      start = end;
+    }
+  }
+  private async drain() {
+    try {
+      while (this.queue.length) {
+        const batch = [this.queue.shift()!];
+        let total = batch[0].entry.bytes;
+        while (
+          this.queue.length &&
+          batch.length < 256 &&
+          total + this.queue[0].entry.bytes <= batchBytes
+        ) {
+          const next = this.queue.shift()!;
+          total += next.entry.bytes;
+          batch.push(next);
+        }
+        try {
+          await this.readBatch(batch);
+        } catch (error) {
+          // A failed grouped read must not suppress healthy siblings.
+          if (batch.length > 1) {
+            for (const request of batch) {
+              try {
+                await this.readBatch([request]);
+              } catch (single) {
+                request.reject(single);
+              }
+            }
+          } else batch[0].reject(error);
+        } finally {
+          for (const { entry } of batch) this.pending.delete(entry.path);
+        }
+      }
+    } finally {
+      this.draining = false;
+    }
+  }
+}

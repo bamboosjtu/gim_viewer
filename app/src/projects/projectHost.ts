@@ -29,6 +29,11 @@ export class ProjectHost {
   get visible() {
     return !!this.container?.isConnected;
   }
+  handleBack() {
+    return this.container?.querySelector(".semantic-workspace")?.dispatchEvent(
+      new Event("gim-workspace-back", { cancelable: true })
+    ) === false;
+  }
 
   async close() {
     const previous = this.lease;

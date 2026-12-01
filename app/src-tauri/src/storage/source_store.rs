@@ -157,6 +157,15 @@ pub fn project_source_bytes(
     source_pack::Reader::open(&pack_path(&dir(root, id)?), id)?.bytes(entry_id, offset, length)
 }
 
+pub fn project_source_batch(
+    root: &Path,
+    id: &str,
+    ranges: &[gim_native_core::MobileEntryRange],
+) -> Result<Vec<u8>, NativeError> {
+    super::validate_source(root, id)?;
+    source_pack::Reader::open(&pack_path(&dir(root, id)?), id)?.batch(ranges)
+}
+
 pub fn set_project_route(
     root: &Path,
     id: &str,

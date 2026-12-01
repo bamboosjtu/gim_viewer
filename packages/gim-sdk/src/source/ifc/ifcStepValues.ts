@@ -1,5 +1,5 @@
-import { decodeIfcString } from '@gim/gim-sdk/parser';
-import { isIfcNavigationObjectType } from '@gim/gim-sdk/source';
+import { decodeIfcString } from "../../parser/ifcString.js";
+import { isIfcNavigationObjectType } from "../ifcProductTypes.js";
 
 export function parseRefs(value: string | undefined): number[] {
   if (!value) return [];
@@ -16,14 +16,19 @@ export function parseRef(value: string | undefined): number | null {
 }
 
 export function parseString(value: string | undefined): string {
-  if (!value || value === '$' || value === '*') return '';
+  if (!value || value === "$" || value === "*") return "";
   const trimmed = value.trim();
-  if (trimmed.length < 2 || trimmed[0] !== "'" || trimmed[trimmed.length - 1] !== "'") return '';
+  if (
+    trimmed.length < 2 ||
+    trimmed[0] !== "'" ||
+    trimmed[trimmed.length - 1] !== "'"
+  )
+    return "";
   return decodeIfcString(trimmed.slice(1, -1).replace(/''/g, "'"));
 }
 
 export function parseIfcNumber(value: string | undefined): number | null {
-  if (!value || value === '$' || value === '*') return null;
+  if (!value || value === "$" || value === "*") return null;
   const number = Number(value.trim());
   return Number.isFinite(number) ? number : null;
 }
@@ -31,31 +36,33 @@ export function parseIfcNumber(value: string | undefined): number | null {
 export function isIfcPlaceholder(value: string): boolean {
   const normalized = value.trim().toLowerCase();
   return (
-    normalized === '' ||
-    normalized === '--' ||
-    normalized === '-' ||
-    normalized === '$' ||
-    normalized === '*' ||
-    normalized === 'n/a' ||
-    normalized === 'other' ||
-    normalized === 'others'
+    normalized === "" ||
+    normalized === "--" ||
+    normalized === "-" ||
+    normalized === "$" ||
+    normalized === "*" ||
+    normalized === "n/a" ||
+    normalized === "other" ||
+    normalized === "others"
   );
 }
 
 export function meaningfulIfcString(value: string): string {
-  return isIfcPlaceholder(value) ? '' : shortenIfcLabel(value);
+  return isIfcPlaceholder(value) ? "" : shortenIfcLabel(value);
 }
 
 export function meaningfulIfcEnum(value: string | undefined): string {
-  if (!value) return '';
+  if (!value) return "";
   const normalized = value.trim();
-  if (!normalized || normalized === '$' || normalized === '*') return '';
-  return normalized.replace(/^\.|\.$/g, '');
+  if (!normalized || normalized === "$" || normalized === "*") return "";
+  return normalized.replace(/^\.|\.$/g, "");
 }
 
 export function shortenIfcLabel(value: string, maxLength = 180): string {
-  const compact = value.replace(/\s+/g, ' ').trim();
-  return compact.length > maxLength ? `${compact.slice(0, maxLength - 1)}…` : compact;
+  const compact = value.replace(/\s+/g, " ").trim();
+  return compact.length > maxLength
+    ? `${compact.slice(0, maxLength - 1)}…`
+    : compact;
 }
 
 /**

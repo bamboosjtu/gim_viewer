@@ -158,18 +158,46 @@ impl Reader {
         start: u64,
         length: u32,
     ) -> Result<Vec<u8>, NativeError> {
-        if id == 0 || id > self.count || length > MAX_RANGE {
+        if length > MAX_RANGE {
+            return Err(bad_range());
+        }
+        let mut result = vec![0; length as usize];
+        self.read_into(id, start, &mut result)?;
+        Ok(result)
+    }
+
+    fn read_into(&mut self, id: u64, start: u64, output: &mut [u8]) -> Result<(), NativeError> {
+        if id == 0 || id > self.count {
             return Err(bad_range());
         }
         let row = self.records(id - 1, 1)?;
         let (offset, name, bytes) = self.record(&row)?;
-        if start > bytes || u64::from(length) > bytes - start {
+        if start > bytes || output.len() as u64 > bytes - start {
             return Err(bad_range());
         }
         self.file
             .seek(SeekFrom::Start(offset + u64::from(name) + start))?;
-        let mut result = vec![0; length as usize];
-        self.file.read_exact(&mut result).map_err(cache_io)?;
-        Ok(result)
+        self.file.read_exact(output).map_err(cache_io)
+    }
+
+    pub(super) fn batch(
+        &mut self,
+        ranges: &[gim_native_core::MobileEntryRange],
+    ) -> Result<Vec<u8>, NativeError> {
+        if ranges.len() > 256 {
+            return Err(bad_range());
+        }
+        let size: u64 = ranges.iter().map(|r| u64::from(r.length)).sum();
+        if size > u64::from(MAX_RANGE) {
+            return Err(bad_range());
+        }
+        let mut out = vec![0; size as usize];
+        let mut cursor = 0;
+        for r in ranges {
+            let end = cursor + r.length as usize;
+            self.read_into(r.entry_id, r.offset, &mut out[cursor..end])?;
+            cursor = end;
+        }
+        Ok(out)
     }
 }

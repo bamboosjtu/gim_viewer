@@ -293,6 +293,25 @@ async fn project_source_bytes(
     .map_err(|e| NativeError::new(NativeErrorCode::Internal, e.to_string()))?
 }
 #[tauri::command]
+async fn project_source_batch(
+    store: tauri::State<'_, Store>,
+    session: MobileSourceSession,
+    ranges: Vec<gim_native_core::MobileEntryRange>,
+) -> Result<tauri::ipc::Response, NativeError> {
+    let s = store.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        s.sessions.read(&session, |_| {
+            Ok(tauri::ipc::Response::new(storage::project_source_batch(
+                &s.root,
+                &session.id,
+                &ranges,
+            )?))
+        })
+    })
+    .await
+    .map_err(|e| NativeError::new(NativeErrorCode::Internal, e.to_string()))?
+}
+#[tauri::command]
 async fn publish_project_route(
     store: tauri::State<'_, Store>,
     session: MobileSourceSession,
@@ -333,6 +352,7 @@ pub fn run() {
             prepare_source_catalog,
             project_source_page,
             project_source_bytes,
+            project_source_batch,
             publish_project_route,
             list_projects,
             prepare_project,

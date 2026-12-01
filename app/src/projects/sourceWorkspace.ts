@@ -158,7 +158,10 @@ function sourceDirectory(
   render();
 }
 
-async function preview(entry: SourceEntry, session: MobileSourceSession) {
+export async function previewSourceEntry(
+  entry: SourceEntry,
+  session: MobileSourceSession,
+) {
   const isText =
     /\.(cbm|dev|fam|phm|mod|ifc|sch|std|sld|xml|txt|json|gl)$/i.test(
       entry.path,
@@ -189,6 +192,38 @@ export async function mountSourceWorkspace(
   const model =
     inspection ?? (await inspectSourceProject(meta, session, signal));
   checkActive(signal);
+  if (model.kind === "substation" || model.kind === "equipment") {
+    const { mountSemanticWorkspace } = await import("./semanticWorkspace");
+    checkActive(signal);
+    return mountSemanticWorkspace(
+      container,
+      meta,
+      session,
+      model,
+      signal,
+      onProjects,
+    );
+  }
+  return mountSourceDirectory(
+    container,
+    meta,
+    session,
+    model,
+    signal,
+    onProjects,
+  );
+}
+
+export function mountSourceDirectory(
+  container: HTMLElement,
+  meta: ProjectMeta,
+  session: MobileSourceSession,
+  model: SourceInspection,
+  signal: AbortSignal,
+  onExit: () => void,
+  exitLabel = "我的工程",
+) {
+  checkActive(signal);
   const root = element("section");
   root.className = "mobile-source-workspace";
   const header = element("header"),
@@ -196,7 +231,7 @@ export async function mountSourceWorkspace(
   name.title = meta.name;
   const title = element("div");
   title.append(name, element("small", labels[model.kind]));
-  header.append(title, button("我的工程", onProjects));
+  header.append(title, button(exitLabel, onExit));
   const summary = element(
     "p",
     [
@@ -229,7 +264,7 @@ export async function mountSourceWorkspace(
     const request = ++sequence;
     caption.textContent = entry.path;
     content.textContent = "正在读取…";
-    void preview(entry, session).then(
+    void previewSourceEntry(entry, session).then(
       (value) => {
         if (!closed && request === sequence) content.textContent = value;
       },

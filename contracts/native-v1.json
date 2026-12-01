@@ -1609,6 +1609,10 @@
       "path": { "type": "string" },
       "bytes": { "type": "u64" }
     },
+    "MobileEntryRange": {
+      "entry_id": { "type": "u64" }, "offset": { "type": "u64" }, "length": { "type": "u32" },
+      "$renameAll": "camelCase"
+    },
     "MobileSourceSession": {
       "id": { "type": "string" },
       "source_sha256": { "type": "string" },
@@ -2192,6 +2196,7 @@
         "prepare_source_catalog",
         "project_source_page",
         "project_source_bytes",
+        "project_source_batch",
         "publish_project_route",
         "list_projects",
         "prepare_project",

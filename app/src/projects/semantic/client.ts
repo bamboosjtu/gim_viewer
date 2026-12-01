@@ -1,0 +1,154 @@
+import type { MobileEntryRange, ProjectMeta } from "@gim/contracts-native";
+import {
+  sourceBatch,
+  type MobileSourceSession,
+} from "../../native/projectSource";
+import type { SourceInspection } from "../sourceWorkspace";
+import type { Detail, Row, View } from "./modelTypes";
+import type { Input, Output, Query, Ready, Result } from "./protocol";
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: Error) => void;
+  const promise = new Promise<T>((ok, fail) => {
+    resolve = ok;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
+}
+const cancelled = () => new DOMException("工程已关闭", "AbortError");
+
+/** A Worker and its raw-byte replies belong to exactly one native source session. */
+class SemanticConnection {
+  private readonly worker = import.meta.env.DEV
+    ? new Worker(new URL("./semantic.worker.ts", import.meta.url), {
+        type: "module",
+      })
+    : new Worker(new URL("./semantic.worker.ts", import.meta.url));
+  private readonly pending = new Map<
+    number,
+    ReturnType<typeof deferred<Result>>
+  >();
+  private readonly ready = deferred<Ready>();
+  private nextRequest = 0;
+  private current?: Ready;
+  private closed = false;
+  readonly abort = () => this.dispose(cancelled());
+
+  constructor(
+    private session: MobileSourceSession,
+    private signal: AbortSignal,
+  ) {
+    signal.addEventListener("abort", this.abort, { once: true });
+    this.worker.onerror = (e) =>
+      this.dispose(Error(e.message || "工程解析 Worker 失败"));
+    this.worker.onmessageerror = () =>
+      this.dispose(Error("工程解析 Worker 消息无效"));
+    this.worker.onmessage = ({ data }: MessageEvent<Output>) =>
+      this.receive(data);
+  }
+  initialize(message: Extract<Input, { type: "open" }>) {
+    try {
+      this.worker.postMessage(message);
+    } catch (error) {
+      this.dispose(error instanceof Error ? error : Error(String(error)));
+    }
+    return this.ready.promise;
+  }
+  private dispose(reason: Error) {
+    if (this.closed) return;
+    this.closed = true;
+    this.signal.removeEventListener("abort", this.abort);
+    this.worker.terminate();
+    this.ready.reject(reason);
+    for (const request of this.pending.values()) request.reject(reason);
+    this.pending.clear();
+  }
+  private receive(message: Output) {
+    if (this.closed) return;
+    switch (message.type) {
+      case "ready":
+        this.current = message.summary;
+        this.ready.resolve(message.summary);
+        break;
+      case "cache-settled":
+        if (this.current) this.current.cache = message.cache;
+        break;
+      case "read":
+        void this.read(message.id, message.ranges);
+        break;
+      case "result":
+        this.pending.get(message.id)?.resolve(message.value);
+        this.pending.delete(message.id);
+        break;
+      case "error":
+        if (message.id === undefined) this.dispose(Error(message.message));
+        else {
+          this.pending.get(message.id)?.reject(Error(message.message));
+          this.pending.delete(message.id);
+        }
+    }
+  }
+  private async read(id: number, ranges: MobileEntryRange[]) {
+    try {
+      const received = await sourceBatch(this.session, ranges);
+      const bytes =
+        received instanceof ArrayBuffer
+          ? received
+          : new Uint8Array(received).buffer;
+      if (!this.closed)
+        this.worker.postMessage({ type: "bytes", id, bytes } satisfies Input, [
+          bytes,
+        ]);
+    } catch (error) {
+      if (!this.closed)
+        this.worker.postMessage({
+          type: "bytes",
+          id,
+          error: String(error),
+        } satisfies Input);
+    }
+  }
+  async call<T extends Result>(query: Query): Promise<T> {
+    if (this.closed) throw cancelled();
+    const id = ++this.nextRequest,
+      reply = deferred<Result>();
+    this.pending.set(id, reply);
+    try {
+      this.worker.postMessage({ type: "query", id, query } satisfies Input);
+      return (await reply.promise) as T;
+    } finally {
+      this.pending.delete(id);
+    }
+  }
+}
+
+export async function openSemanticModel(
+  meta: ProjectMeta,
+  session: MobileSourceSession,
+  inspection: SourceInspection,
+  signal: AbortSignal,
+) {
+  if (signal.aborted) throw cancelled();
+  const connection = new SemanticConnection(session, signal);
+  const summary = await connection.initialize({
+    type: "open",
+    kind: inspection.kind,
+    rootEntry: inspection.rootEntry,
+    sourceSha256: meta.sha256,
+    entries: inspection.entries,
+  });
+  return {
+    summary,
+    dispose: connection.abort,
+    roots: (view: View) => connection.call<Row[]>({ method: "roots", view }),
+    children: (view: View, key: string) =>
+      connection.call<Row[]>({ method: "children", view, key }),
+    ancestors: (view: View, key: string) =>
+      connection.call<string[]>({ method: "ancestors", view, key }),
+    search: (view: View, text: string, limit = 100) =>
+      connection.call<Row[]>({ method: "search", view, text, limit }),
+    detail: (view: View, key: string) =>
+      connection.call<Detail>({ method: "detail", view, key }),
+  };
+}

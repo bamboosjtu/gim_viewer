@@ -203,6 +203,7 @@ class MobileApp {
       return true;
     }
     if (this.sourceHost.visible) {
+      if (this.sourceHost.handleBack()) return true;
       this.runUiTask(this.showProjects());
       return true;
     }
@@ -477,6 +478,10 @@ class MobileApp {
             if (this.sourceHost.session?.id === meta.id) {
               await this.sourceHost.close();
               localStorage.removeItem("gim-mobile-last-project");
+            }
+            if (meta.projectType && meta.projectType !== "transmission_line") {
+              const { clearSemanticCache } = await import("./projects/semantic/cache");
+              await clearSemanticCache(meta.id);
             }
             await bridge.deleteProject(meta.id);
             localStorage.removeItem(`gim-mobile-ui:${meta.id}`);

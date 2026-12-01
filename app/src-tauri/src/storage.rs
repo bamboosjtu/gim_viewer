@@ -8,8 +8,8 @@ use gim_native_core::{NativeError, NativeErrorCode};
 use rusqlite::{params, Connection};
 use sha2::{Digest, Sha256};
 pub use source_store::{
-    cancel_task, ensure_project_sources, project_source_bytes, project_source_page,
-    set_project_route,
+    cancel_task, ensure_project_sources, project_source_batch, project_source_bytes,
+    project_source_page, set_project_route,
 };
 use std::{
     collections::HashMap,
