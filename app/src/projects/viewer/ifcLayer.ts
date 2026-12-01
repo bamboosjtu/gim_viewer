@@ -12,6 +12,7 @@ import { createSemanticCache } from "../semantic/cache";
 import { convertIfcSource } from "./ifcWorkerPort";
 import { alignIfcFrame, matrixFromIfcCoordinates } from "./ifcFrame";
 import type { GeometryIdentity } from "./sceneBinding";
+import type { WorkActivity } from "./workActivity";
 
 export interface IfcProgress {
   expected: number;
@@ -81,6 +82,7 @@ export class IfcLayer {
     binds: SourceRepresentation[],
     private readonly session: MobileSourceSession,
     private readonly camera: PerspectiveCamera,
+    private readonly activity: WorkActivity,
     private readonly mount: MountModel,
     private readonly changed: () => void,
     private readonly redraw: () => void,
@@ -112,6 +114,7 @@ export class IfcLayer {
   }
   private async loadAll() {
     for (const path of this.paths) {
+      await this.activity.wait();
       if (!this.active) break;
       try {
         await this.load(path);
@@ -164,6 +167,8 @@ export class IfcLayer {
     }
   }
   private async loadModel(path: string, fragments: Uint8Array) {
+    await this.activity.wait();
+    if (!this.active) return;
     const size = fragments.byteLength;
     if (this.managedBytes + size > cacheBytes) {
       this.progress.deferred++;
@@ -211,13 +216,14 @@ export class IfcLayer {
     this.update();
   }
   update() {
-    if (!this.active || !this.models.size) return;
+    if (!this.active || !this.models.size || this.activity.wait()) return;
     this.refreshWanted = true;
     if (!this.updates) this.updates = this.drain();
   }
   private async drain() {
     try {
       while (this.active && this.refreshWanted) {
+        if (this.activity.wait()) break;
         this.refreshWanted = false;
         await this.manager.update(true);
         if (this.active) this.redraw();

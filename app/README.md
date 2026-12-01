@@ -1,6 +1,6 @@
 # GIM浏览器 Android 应用
 
-基于 Tauri 2、TypeScript、MapLibre 的本地线路查看应用。当前能力、边界和验收见
+面向本地线路、变电和独立设备 GIM 的 Android 浏览器。当前能力、边界和验收见
 [移动端规格](../docs/app/spec.md)，界面与响应式布局见[移动端 UI 规范](../docs/app/ui.md)。
 
 ## 开发与构建
@@ -92,7 +92,7 @@ Android 安装包不读取或内嵌 `.env` 密钥。首次安装的天地图密�
 - `crates/tauri-plugin-gim-import`：Android SAF、ContentResolver 流式复制、SHA、取消与进度，以及 Android 系统前台定位、WindowInsets 和地图沉浸窗口控制。
 - `packages/plugin-api`：中立 provider 接口；`src/plugins/host.ts` 提供注册、取消与 dispose。尚无实际外部业务插件。
 
-线路入口使用 Canvas 和按需加载的地图。Three.js、Fragments 和 web-ifc 由独立几何探针页面引入，常规发布构建仅打包产品入口。工程覆盖层先用 Canvas 显示，
+线路入口使用 Canvas 和按需加载的地图。变电和独立设备通过各自的工程工作区按需加载 Three.js。混合站逐源加载随包 Fragments 和 web-ifc WASM。线路工程覆盖层先用 Canvas 显示，
 底图按设置加载，天地图失败回退 OSM，再回退 Canvas。生产解析 Worker 为普通 IIFE，
 兼容 Android 10 的 WebView 74；旧 WebView 使用有界二维瓦片渲染，支持相同的天地图、
 OSM 和工程交互，新版 WebView 使用 MapLibre。瓦片缓存只在内存中，最多保留 192 项。

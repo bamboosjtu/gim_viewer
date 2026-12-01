@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import type { CameraView } from "./cameraView";
 
 export class ViewerHost {
   readonly scene = new THREE.Scene();
@@ -8,12 +9,15 @@ export class ViewerHost {
   readonly controls: OrbitControls;
   private frame = 0;
   private ended = false;
+  private paused = false;
+  private frameCount = 0;
   private observer: ResizeObserver;
   private first = false;
 
   constructor(
     readonly canvas: HTMLCanvasElement,
     private drawn: (geometry: { calls: number; triangles: number }) => void,
+    private rendered?: (frame: number) => void,
   ) {
     this.renderer = new THREE.WebGLRenderer({
       canvas,
@@ -32,7 +36,7 @@ export class ViewerHost {
     this.observer.observe(canvas);
   }
   invalidate = () => {
-    if (this.ended || this.frame) return;
+    if (this.ended || this.paused || this.frame) return;
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
       const w = this.canvas.clientWidth,
@@ -45,6 +49,7 @@ export class ViewerHost {
         this.camera.updateProjectionMatrix();
       }
       this.renderer.render(this.scene, this.camera);
+      this.rendered?.(++this.frameCount);
       const { calls, triangles } = this.renderer.info.render;
       if (!this.first && triangles > 0) {
         this.first = true;
@@ -52,6 +57,30 @@ export class ViewerHost {
       }
     });
   };
+  setPaused(paused: boolean) {
+    this.paused = paused;
+    if (paused) {
+      cancelAnimationFrame(this.frame);
+      this.frame = 0;
+    } else this.invalidate();
+  }
+  cameraView(): CameraView {
+    return {
+      position: this.camera.position.toArray(),
+      target: this.controls.target.toArray(),
+      near: this.camera.near,
+      far: this.camera.far,
+    };
+  }
+  restoreView(view: CameraView) {
+    this.camera.position.fromArray(view.position);
+    this.controls.target.fromArray(view.target);
+    this.camera.near = view.near;
+    this.camera.far = view.far;
+    this.camera.updateProjectionMatrix();
+    this.controls.update();
+    this.invalidate();
+  }
   fit(box: THREE.Box3) {
     if (box.isEmpty()) return;
     const center = box.getCenter(new THREE.Vector3());

@@ -40,10 +40,14 @@ const kindNames = {
 };
 const host = document.querySelector<HTMLDivElement>("#app")!;
 function projectSummary(meta: bridge.ProjectMeta) {
-  const kind = meta.projectType ?? (meta.sourceMagic && meta.sourceMagic !== "GIMPKGT" ? "unknown" : "transmission_line");
+  const kind =
+    meta.projectType ??
+    (meta.sourceMagic && meta.sourceMagic !== "GIMPKGT"
+      ? "unknown"
+      : "transmission_line");
   return kind === "transmission_line"
     ? `${meta.counts.tower ?? "—"} 基杆塔 · ${meta.counts.span ?? "—"} 档`
-    : projectKinds[kind] ?? "来源待识别";
+    : (projectKinds[kind] ?? "来源待识别");
 }
 host.innerHTML = `
   <header class="app-header"><button class="brand-button" id="projects-top" aria-label="我的工程">${icon("tower", 26)}</button><div class="title-block"><h1 id="project-title">GIM浏览器</h1><span id="project-subtitle">工程地图 · 现场查看</span></div><button class="header-button" id="search-open" aria-label="搜索工程对象">${icon("search", 22)}</button><button class="header-button" id="settings-open" aria-label="地图设置">${icon("settings", 22)}</button></header>
@@ -467,7 +471,7 @@ class MobileApp {
   private confirmDelete(meta: bridge.ProjectMeta) {
     this.modal(
       "删除本地工程",
-      `<p>删除「${esc(meta.name)}」的源包、SQLite 缓存、塔形预览与工程设置。再次查看时需要重新导入。</p>`,
+      `<p>删除「${esc(meta.name)}」的源包、派生缓存与视图设置。再次查看时需要重新导入。</p>`,
       '<button class="secondary" id="delete-cancel">保留工程</button><button class="danger" id="delete-confirm">删除工程</button>',
     );
     this.bind("delete-cancel", () => this.runUiTask(this.showProjects()));
@@ -480,11 +484,14 @@ class MobileApp {
               localStorage.removeItem("gim-mobile-last-project");
             }
             if (meta.projectType && meta.projectType !== "transmission_line") {
-              const { clearSemanticCache } = await import("./projects/semantic/cache");
+              const { clearSemanticCache } =
+                await import("./projects/semantic/cache");
               await clearSemanticCache(meta.id);
             }
             await bridge.deleteProject(meta.id);
             localStorage.removeItem(`gim-mobile-ui:${meta.id}`);
+            localStorage.removeItem(`gim-mobile-semantic-ui:${meta.id}`);
+            localStorage.removeItem(`gim-mobile-camera:${meta.id}`);
             if (this.project?.id === meta.id) {
               this.clearLineView();
               localStorage.removeItem(`gim-mobile-ui:${meta.id}`);
@@ -604,12 +611,12 @@ class MobileApp {
       started = performance.now() - input.copyMs;
       const prepared = await attempt.prepare(input);
       if (token !== this.session) return;
-      if (await this.routeNative(prepared.meta,token)) return;
+      if (await this.routeNative(prepared.meta, token)) return;
       const p =
         prepared.cache ??
         (await this.parseStoredProject(prepared.meta, token, (project) => {
           this.progress({ stage: "保存本地缓存" });
-          return attempt.commit(project,this.sourceHost.session);
+          return attempt.commit(project, this.sourceHost.session);
         }));
       if (!p) return;
       if (token !== this.session) return;
@@ -692,13 +699,13 @@ class MobileApp {
       start = performance.now();
     try {
       this.progress({ stage: "恢复本地缓存" });
-      if (bridge.native && await this.routeNative(meta,token)) return;
+      if (bridge.native && (await this.routeNative(meta, token))) return;
       let project = await bridge.loadCache(meta.id);
       if (token !== this.session) return;
       if (!project) {
         this.progress({ stage: "更新工程索引" });
         const rebuilt = await this.parseStoredProject(meta, token, (value) =>
-          bridge.commit(value,this.sourceHost.session),
+          bridge.commit(value, this.sourceHost.session),
         );
         if (!rebuilt) return;
         project = rebuilt;
@@ -720,14 +727,23 @@ class MobileApp {
     }
   }
 
-  private async routeNative(meta: bridge.ProjectMeta, token: number): Promise<boolean> {
-    const opened = await this.sourceHost.open(meta, () => this.session === token, () => this.runUiTask(this.showProjects()));
+  private async routeNative(
+    meta: bridge.ProjectMeta,
+    token: number,
+  ): Promise<boolean> {
+    const opened = await this.sourceHost.open(
+      meta,
+      () => this.session === token,
+      () => this.runUiTask(this.showProjects()),
+    );
     if (!opened) return false;
     if (token === this.session) {
       this.clearLineView();
       if (!this.mapPaused) {
         this.mapPaused = true;
-        this.runUiTask(this.map.setBase({ ...this.settings, baseLayer: "canvas" }));
+        this.runUiTask(
+          this.map.setBase({ ...this.settings, baseLayer: "canvas" }),
+        );
       }
       this.nativeImport = undefined;
       this.importing = false;
@@ -759,7 +775,7 @@ class MobileApp {
     token: number,
     save: (project: PowerlineProject) => Promise<void>,
   ): Promise<PowerlineProject | undefined> {
-    const files = await bridge.readEntries(meta.id,this.sourceHost.session);
+    const files = await bridge.readEntries(meta.id, this.sourceHost.session);
     if (token !== this.session) return;
     const { id, name, sha256, size } = meta;
     const project = await this.parser.project(

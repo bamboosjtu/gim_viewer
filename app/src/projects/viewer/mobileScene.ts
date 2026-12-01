@@ -8,6 +8,8 @@ import { DevLayer } from "./devLayer";
 import { ViewerHost } from "./viewerHost";
 import { SceneBinding, type GeometryIdentity } from "./sceneBinding";
 import type { IfcLayer, IfcProgress } from "./ifcLayer";
+import { WorkActivity } from "./workActivity";
+import { readCameraView, writeCameraView } from "./cameraView";
 import "./mobileScene.css";
 
 function button(label: string, action: () => void) {
@@ -25,6 +27,8 @@ export class MobileScene {
   private readonly element = document.createElement("div");
   private readonly canvas = document.createElement("canvas");
   private readonly status = document.createElement("output");
+  private readonly activity = new WorkActivity();
+  private readonly sourceSha: string;
   private selected?: Selected;
   private ifc?: IfcLayer;
   private noIfc?: IfcProgress;
@@ -36,6 +40,9 @@ export class MobileScene {
   private moved = false;
   private disposed = false;
   private release?: Promise<void>;
+  private lost = false;
+  private lastPreview = 0;
+  private previewTimer: ReturnType<typeof setTimeout> | undefined;
   private start = performance.now();
   constructor(
     private readonly root: HTMLElement,
@@ -43,6 +50,7 @@ export class MobileScene {
     session: MobileSourceSession,
     entries: SourceEntry[],
   ) {
+    this.sourceSha = session.sourceSha256;
     this.binding = new SceneBinding(plan);
     this.element.className = "mobile-geometry";
     this.canvas.setAttribute("aria-label", "三维工程模型");
@@ -52,30 +60,36 @@ export class MobileScene {
     this.element.classList.add("geom-loading");
     root.querySelector(".semantic-viewport")!.append(this.element);
     try {
-      this.viewer = new ViewerHost(this.canvas, ({ calls, triangles }) => {
-        this.status.dataset.firstDrawMs = String(
-          Math.round(performance.now() - this.start),
-        );
-        this.status.dataset.firstCalls = String(calls);
-        this.status.dataset.firstTriangles = String(triangles);
-      });
+      this.viewer = new ViewerHost(
+        this.canvas,
+        ({ calls, triangles }) => {
+          this.status.dataset.firstDrawMs = String(
+            Math.round(performance.now() - this.start),
+          );
+          this.status.dataset.firstCalls = String(calls);
+          this.status.dataset.firstTriangles = String(triangles);
+        },
+        (frame) => {
+          this.status.dataset.frame = String(frame);
+        },
+      );
     } catch (error) {
       this.element.remove();
       throw error;
     }
-    this.layer = new DevLayer(plan.roots, entries, session, (event) =>
-      this.changed(event),
+    this.layer = new DevLayer(
+      plan.roots,
+      entries,
+      session,
+      this.activity,
+      (event) => this.changed(event),
     );
     this.viewer.scene.add(this.layer.object);
     this.viewer.controls.addEventListener("start", () => {
       this.moved = true;
     });
     this.viewer.controls.addEventListener("change", () => this.ifc?.update());
-    this.canvas.addEventListener("webglcontextlost", (event) => {
-      event.preventDefault();
-      if (!this.disposed)
-        this.status.textContent = "图形上下文已丢失，可继续查阅工程资料";
-    });
+    this.bindLifecycle();
     this.bindInteraction();
     void this.startModels(entries, session);
     this.changed("status");
@@ -100,6 +114,7 @@ export class MobileScene {
         this.plan.bindings,
         session,
         this.viewer.camera,
+        this.activity,
         (model, anchor) => {
           if (this.disposed) return;
           if (!this.anchorSet) {
@@ -129,6 +144,52 @@ export class MobileScene {
     }
     this.changed("status");
   }
+  private frameKey() {
+    const frame = this.ifc?.progress;
+    return JSON.stringify(
+      frame?.matrix ? [frame.anchor, frame.matrix] : ["local"],
+    );
+  }
+  private saveView() {
+    if (!this.visible) return;
+    writeCameraView(this.sourceSha, this.frameKey(), this.viewer.cameraView());
+  }
+  private restoreView() {
+    const stored = readCameraView(this.sourceSha, this.frameKey());
+    if (stored) {
+      this.moved = true;
+      this.viewer.restoreView(stored);
+    } else this.viewer.fit(this.bounds());
+  }
+  private syncForeground = () => {
+    if (this.disposed) return;
+    const paused = document.hidden || this.lost;
+    if (paused) this.saveView();
+    this.activity.setPaused(paused);
+    this.viewer.setPaused(paused);
+    if (!paused) this.ifc?.update();
+    this.status.dataset.paused = String(paused);
+  };
+  private bindLifecycle() {
+    this.viewer.controls.addEventListener("end", () => this.saveView());
+    document.addEventListener("visibilitychange", this.syncForeground);
+    this.canvas.addEventListener("webglcontextlost", (event) => {
+      event.preventDefault();
+      if (this.disposed) return;
+      this.lost = true;
+      this.status.dataset.context = "lost";
+      this.syncForeground();
+      this.status.textContent = "图形上下文中断，可继续查阅工程资料";
+    });
+    this.canvas.addEventListener("webglcontextrestored", () => {
+      if (this.disposed) return;
+      this.lost = false;
+      this.status.dataset.context = "restored";
+      this.syncForeground();
+      this.renderProgress();
+    });
+    this.syncForeground();
+  }
   private bindInteraction() {
     let down: { x: number; y: number; id: number } | undefined;
     this.canvas.onpointerdown = (e) => {
@@ -151,7 +212,10 @@ export class MobileScene {
     const bar = document.createElement("div");
     bar.className = "geom-tools";
     bar.append(
-      button("全图", () => this.viewer.fit(this.bounds())),
+      button("全图", () => {
+        this.viewer.fit(this.bounds());
+        this.saveView();
+      }),
       button("定位", () => {
         void this.locate();
       }),
@@ -180,8 +244,10 @@ export class MobileScene {
     } catch (error) {
       if (!this.disposed) this.status.dataset.locateError = String(error);
     }
-    if (!this.disposed && revision === this.selectionRevision)
+    if (!this.disposed && revision === this.selectionRevision) {
       this.viewer.fit(box);
+      this.saveView();
+    }
   }
   private async pick(x: number, y: number) {
     const token = ++this.pickRequest,
@@ -258,16 +324,28 @@ export class MobileScene {
   }
   private changed(event: "geometry" | "status" | "settled") {
     if (this.disposed) return;
-    this.renderProgress();
+    if (!this.lost) this.renderProgress();
     if (event === "geometry") {
       if (!this.visible) {
         this.visible = true;
-        this.viewer.fit(this.bounds());
+        this.restoreView();
         this.show();
+      } else {
+        this.previewWhileLoading();
       }
+    } else if (event === "settled" && this.visible) {
+      if (!this.moved) this.viewer.fit(this.bounds());
       this.viewer.invalidate();
-    } else if (event === "settled" && !this.moved && this.visible)
-      this.viewer.fit(this.bounds());
+    }
+  }
+  private previewWhileLoading() {
+    if (this.previewTimer !== undefined) return;
+    const delay = Math.max(0, 140 - (performance.now() - this.lastPreview));
+    this.previewTimer = setTimeout(() => {
+      this.previewTimer = undefined;
+      this.lastPreview = performance.now();
+      this.viewer.invalidate();
+    }, delay);
   }
   private renderProgress() {
     const p = this.layer.progress;
@@ -290,7 +368,11 @@ export class MobileScene {
   }
   dispose() {
     if (this.disposed) return this.release;
+    this.saveView();
     this.disposed = true;
+    clearTimeout(this.previewTimer);
+    document.removeEventListener("visibilitychange", this.syncForeground);
+    this.activity.setPaused(false);
     this.layer.dispose();
     if (this.ifc) {
       this.release = this.ifc

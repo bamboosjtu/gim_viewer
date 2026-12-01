@@ -20,7 +20,7 @@
 |---|---|---|
 | 离线校验 | `packages/validate-cli/`、`packages/validate-core/`、`crates/gim-archive-reader/` | CLI 组装快照，Core 执行规则。桌面通过原生命令启动随包 CLI，并通过本地报告读取结果。[模块契约](../../packages/validate-core/README.md) |
 | 桌面 Tauri | `desktop/` | 变电、线路、独立设备；Rust 负责 SQLite、SHA、解压和受权读取 |
-| Android | `app/` | 仅线路；独立 npm、私有 SQLite、SAF 导入 |
+| Android | `app/` | 线路地图、变电和独立设备浏览。宿主持有 SAF、私有来源与派生缓存 |
 | 共享线路 core | `packages/powerline-core/` | 线路图、领域投影、HNum 预览 |
 | 原生契约 | `packages/contracts-native/` | 生成的 v1 命令、DTO、常量和结构化错误 |
 | 格式原语 | `packages/gim-primitives/` | 来源文档、KV、FAM 物理记录、数量边界和 MOD 格式解析 |

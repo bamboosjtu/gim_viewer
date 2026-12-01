@@ -11,6 +11,7 @@ import { DevWorker } from "../geometry/devWorker";
 import type { DevTemplate } from "../geometry/devTemplate";
 import { DevDrawGroup } from "./devDrawGroups";
 import type { GeometryIdentity } from "./sceneBinding";
+import type { WorkActivity } from "./workActivity";
 
 type RootSet = { path: string; roots: SourceGeometryOccurrence[] };
 type ActiveGroup = { draw: DevDrawGroup; lod: GeometryLod; bytes: number };
@@ -47,6 +48,7 @@ export class DevLayer {
     roots: SourceGeometryOccurrence[],
     entries: SourceEntry[],
     session: MobileSourceSession,
+    private readonly activity: WorkActivity,
     private changed: (event: "geometry" | "status" | "settled") => void,
   ) {
     for (const root of roots) {
@@ -116,6 +118,8 @@ export class DevLayer {
     let lastYield = performance.now();
     try {
       while (this.active) {
+        await this.activity.wait();
+        if (!this.active) break;
         const task = this.queue.shift();
         if (task) await this.publish(task, 0, true);
         else {
@@ -137,6 +141,7 @@ export class DevLayer {
   private async publish(set: RootSet, lod: GeometryLod, base: boolean) {
     try {
       const { template, cached } = await this.worker.compile(set.path, lod);
+      await this.activity.wait();
       if (!this.active) return;
       this.progress.templates++;
       if (cached) this.progress.cached++;
