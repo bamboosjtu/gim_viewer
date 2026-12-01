@@ -15,7 +15,7 @@ export function appendPatrolProduct(
 ) {
   const role =
     product.door || product.leaves?.length ? 'solid' : ifcWalkRole(product.type, product.label);
-  if (role === 'decoration') return;
+  if (role === 'decoration' && !product.windowRole) return;
   const add = (sourceId: string, box: Box3, door: typeof product.door, indices?: number[]) =>
     sources.push({
       id: sourceId,
@@ -28,6 +28,8 @@ export function appendPatrolProduct(
       },
       assetKey: 'ifc:' + sourceId,
       residentModel: path,
+      windowRole: product.windowRole,
+      windowHostId: product.windowRole && product.openingHost,
       bounds: box,
       matrix: toEngineering,
       // The descriptor comes from IFC placements in Z-up engineering metres.
@@ -48,7 +50,7 @@ export function appendPatrolProduct(
           .filter(({ partIndex: i }) => (indices ? indices.includes(i) : !used.has(i)));
         if (!parts.some(({ part }) => part.indices.length))
           throw new UnsupportedPatrolSourceError(sourceId + ': IFC source has no triangles');
-        return parts.map((part) => toPatrolPart(part, !!product.preparedDoor));
+        return parts.map((part) => toPatrolPart(part, !!product.preparedDoor, product.windowRole));
       },
     });
   const leaves = product.leaves ?? [];
@@ -83,6 +85,7 @@ function toPatrolPart(
     partIndex,
   }: { part: import('../../../viewer/ifcObjectFineData.js').ObjectFinePart; partIndex: number },
   retainDoorMesh: boolean,
+  windowRole?: PatrolSource['windowRole'],
 ) {
   const positions = new Float32Array(p.vertices.length / 2);
   for (let i = 0; i < positions.length; i += 3)
@@ -94,6 +97,7 @@ function toPatrolPart(
       triangles: p.sourceTriangles,
     },
     positions,
+    display: windowRole ? { role: windowRole, vertices: p.vertices, color: p.color } : undefined,
     // A prepared door still needs its original buffer for rendering after this transfer.
     indices: retainDoorMesh ? p.indices.slice() : p.indices,
     matrix: p.matrix,

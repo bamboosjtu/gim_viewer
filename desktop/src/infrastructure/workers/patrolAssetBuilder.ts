@@ -33,7 +33,13 @@ export class PatrolAssetBuilder {
         worker.postMessage(
           { id, parts },
           Array.from(
-            new Set(parts.flatMap((p) => [p.positions.buffer, p.indices.buffer])),
+            new Set(
+              parts.flatMap((p) => [
+                p.positions.buffer,
+                p.indices.buffer,
+                ...(p.display ? [p.display.vertices.buffer] : []),
+              ]),
+            ),
           ) as ArrayBuffer[],
         );
       } catch (error) {

@@ -42,11 +42,26 @@ it('falls back to dragging, caps long-frame motion, and stops all walking input 
     () => true,
   );
   try {
+    camera.near=1;
     controller.takeCamera();
+    expect(camera.near).toBeLessThan(.05);
     controller.walk();
     await Promise.resolve();
     expect(commands.dragLook).toBe(true);
     expect(commands.mode).toBe('walking');
+    const action=vi.fn();
+    commands.execute=action;
+    window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyF'}));
+    expect(action.mock.calls).toEqual([['inspect']]);
+    commands.set('inspecting');
+    window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyF',repeat:true}));
+    const input=document.body.appendChild(document.createElement('input'));
+    input.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyF',bubbles:true}));
+    expect(action).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyF'}));
+    window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyF'}));
+    expect(action.mock.calls).toEqual([['inspect'],['resume']]);
+    commands.set('walking');
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
     frame!(performance.now() + 2000);
     expect(query.step).toHaveBeenCalledTimes(5);
@@ -60,4 +75,5 @@ it('falls back to dragging, caps long-frame motion, and stops all walking input 
   } finally {
     controller.dispose();
   }
+  expect(camera.near).toBe(1);
 });

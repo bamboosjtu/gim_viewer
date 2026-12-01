@@ -412,7 +412,7 @@ describe('source coverage and navigation cache', () => {
     leaf.doorAddress={path:'example.ifc',expressId:1};
     for (const warm of [false,true]) {
       const rt=fixture('door-space',warm?[]:[slab(),leaf]);await rt.prepareScene(new AbortController().signal);
-      expect(rt.metrics.fromCache).toBe(warm);expect(rt.nearestDoor(p(2,2),0)).toBe(leaf.id);
+      expect(rt.metrics.fromCache).toBe(warm);expect(rt.nearestInteraction(p(2,2),0)).toBe(leaf.id);
       rt.dispose();
     }
   });

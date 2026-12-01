@@ -203,7 +203,7 @@ it('temporarily shows an animated patrol preview and restores the selected sourc
   try {
     f.fine.load.mockResolvedValue(f.result);
     const selected=await f.runtime.refine(object);
-    const restore=await f.runtime.preparePatrolDoor(f.result,signal);
+    const restore=await f.runtime.preparePatrolRepresentation(f.result,signal,'door');
     const preview=f.internal.groups.get(7)!;
     expect(preview).not.toBe(selected);
     const door={kind:'swing' as const,hingeAxis:[0,0,1],hingePosition:[0,0,0],closedTip:[1,0,0],radius:1,closedAngle:0,openAngle:Math.PI/2,assembly:'door',sourceId:'7',leafRepresentationId:'0',evidence:[]};
@@ -224,7 +224,7 @@ it('keeps the source wall opening drawn while a door is open and releases it on 
   const mesh = vi.spyOn(f.runtime, 'patrolSource').mockResolvedValue({ ...f.result, ...wall });
   const signal = new AbortController().signal;
   try {
-    const release = await f.runtime.preparePatrolDoor(f.result, signal);
+    const release = await f.runtime.preparePatrolRepresentation(f.result, signal, 'door');
     const open = await f.runtime.bindPatrolDoor(7, [], new THREE.Matrix4(), signal, 8);
     expect(mesh).toHaveBeenCalledWith('patrol-mesh', expect.any(AbortSignal), wall);
     expect(f.model.setVisible).toHaveBeenCalledWith([18], false);

@@ -55,9 +55,11 @@ export class PatrolSession {
       state.navigation,
       () => {
         const pose = this.walker?.position();
-        return pose && this.frameValid() ? this.nav.nearestDoor(pose.feet, pose.yaw) : undefined;
+        return pose && this.frameValid()
+          ? this.nav.nearestInteraction(pose.feet, pose.yaw, pose.pitch)
+          : undefined;
       },
-      (id) => this.nav.doorPrompt(id),
+      (id) => this.nav.interactionPrompt(id),
     );
     this.unsubscribeDoor = this.hub.subscribe(this.door.refresh);
     this.hub.claim('orbit', scope.session.generation);

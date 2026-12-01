@@ -1,4 +1,5 @@
 import { Box3, Line3, Matrix4, Plane, Triangle, Vector3 } from "three";
+import { windowGeometry } from "../window.js";
 import type { PatrolPart } from "../navigationQueryPort.js";
 import { patrolProfile as profile } from "../navigationQueryPort.js";
 
@@ -84,11 +85,36 @@ export function buildPatrolAsset(parts: PatrolPart[]): PatrolAsset {
   ];
   return {
     partRanges,
+    ...patrolDisplayParts(parts),
     vertices,
     order,
     nodes,
     ...(previewShapes.length ? { previewShapes } : {}),
   };
+}
+
+function patrolDisplayParts(parts: PatrolPart[]) {
+  if (!parts[0]?.display) return {};
+  const displayParts = parts.flatMap((p) =>
+    p.display
+      ? [
+          {
+            vertices: p.display.vertices,
+            color: p.display.color,
+            indices: p.indices,
+            matrix: p.matrix,
+            geometryId: p.sourcePart?.geometryId,
+            sourcePartIndex: p.sourcePart?.partIndex,
+          },
+        ]
+      : [],
+  );
+  const role = parts[0]?.display?.role;
+  const window =
+    role && role !== "window-host"
+      ? windowGeometry(displayParts, role === "window")
+      : undefined;
+  return { displayParts, window };
 }
 
 export interface PlacedAsset {
@@ -229,6 +255,15 @@ function segmentTriangle(a: Vector3, b: Vector3, t: Triangle): number {
     segmentDistance(a, b, t.b, t.c),
     segmentDistance(a, b, t.c, t.a),
   );
+}
+
+export function sphereSweepHits(
+  triangle: Triangle,
+  from: Vector3,
+  to: Vector3,
+  radius: number,
+) {
+  return segmentTriangle(from, to, triangle) < radius * radius;
 }
 
 /** At a step, the capsule travels vertically at the lower endpoint and horizontally at the upper level. */

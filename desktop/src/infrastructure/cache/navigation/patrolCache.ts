@@ -127,7 +127,13 @@ async function changeEntry(
           const a = value as PatrolAsset;
           const size = remove
             ? 0
-            : a.vertices.byteLength + a.order.byteLength + a.nodes.length * 80;
+            : a.vertices.byteLength +
+              a.order.byteLength +
+              a.nodes.length * 80 +
+              (a.displayParts ?? []).reduce(
+                (bytes, p) => bytes + p.vertices.byteLength + p.indices.byteLength,
+                0,
+              );
           const total = owner.bytes + size - ((previous.result as number | undefined) ?? 0);
           if (!Number.isSafeInteger(total) || total < 0 || total > maxAssetBytesPerProject) {
             tx.abort();

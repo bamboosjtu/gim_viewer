@@ -1,3 +1,4 @@
+import { PatrolWindows } from './patrolWindows.js';
 import { DoorAnimation } from '../../../viewer/patrol/doorAnimation.js';
 import { inspectPassage } from '@gim/patrol-core/doors';
 import { compilePatrolAssets } from './patrolSceneCompiler.js';
@@ -6,6 +7,7 @@ import { Box3, Matrix4, Vector3 } from 'three';
 import {
   gateApproaches,
   stationGateRank,
+  isGateVehicle,
   type GateApproach,
   type GateBounds,
 } from './patrolGate.js';
@@ -52,7 +54,7 @@ const codec = [
   'door-descriptor-v1',
   'door-geometry-partition-v1',
   'door-collision-v1',
-  'door-color-v1',
+  'patrol-window-ground-v1',
   'source-oriented-door-preview-v1',
   'bvh-v1',
   'grid-' + size,
@@ -76,12 +78,14 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
   private hasEstimatedSources = false;
   private unknownSources: string[] = [];
   private approaches: GateApproach[] = [];
+  private vehicles: Box3[] = [];
   private siteCenter?: Vector3;
   inwardYaw(feet: Vector3) {
     if (!this.siteCenter) return;
     const d = this.siteCenter.clone().sub(feet);
     if (Math.hypot(d.x, d.y) > 1e-6) return Math.atan2(d.x, d.y);
   }
+  private readonly windows = new PatrolWindows();
   private readonly doors = new Map<string, PreparedSource>();
   private readonly opened = new Map<string, { animation: DoorAnimation; close: () => void }>();
   private readonly trustedDoors = new Set<string>();
@@ -150,6 +154,7 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
     if (hasDev && !base)
       unknown.push(...state.sourceGeometry.catalog.occurrences.map((row) => row.id));
     const gates: GateBounds[] = [];
+    const vehicles: Box3[] = [];
     const perimeter = new Box3();
     for (const entry of state.currentIfcEntries) {
       const runtime = state.ifc.regionalRuntimes.get(entry.modelId);
@@ -170,6 +175,7 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
           new Vector3().fromArray(b),
           new Vector3().fromArray(b, 3),
         ).applyMatrix4(toEngineering);
+        if (isGateVehicle(product.type, product.label)) vehicles.push(bounds);
         if (/围墙|周界围栏|\bfence\b/i.test(product.label)) perimeter.union(bounds);
         if (/^(IFCDOOR(STANDARDCASE)?|IFCGATE|IFCBUILDINGELEMENTPROXY)$/.test(product.type)) {
           const rank = stationGateRank(product.label);
@@ -179,6 +185,17 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
       }
     }
     this.check(signal);
+    return this.catalogLayout(sources, unknown, gates, vehicles, perimeter, base?.sources ?? []);
+  }
+  private catalogLayout(
+    sources: PatrolSource[],
+    unknown: string[],
+    gates: GateBounds[],
+    vehicles: Box3[],
+    perimeter: Box3,
+    base: PatrolSource[],
+  ) {
+    const state = this.state;
     const usable = sources.filter((row) => {
       if (isUsableAffineMatrix(row.matrix.elements)) return true;
       unknown.push(row.id);
@@ -186,7 +203,7 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
     });
     const site = new Box3();
     if (!perimeter.isEmpty()) site.copy(perimeter);
-    else for (const row of base?.sources.length ? base.sources : usable) site.union(row.bounds);
+    else for (const row of base.length ? base : usable) site.union(row.bounds);
     const stationCenter = site.getCenter(new Vector3());
     for (const source of usable) {
       const door = source.door;
@@ -197,8 +214,9 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
       door.openAngle = ((tip.x * inside.y - tip.y * inside.x >= 0 ? 1 : -1) * Math.PI) / 2;
     }
     const byId = new Map(usable.map((row) => [row.id, row]));
-    for (const occurrence of state.sourceGeometry.catalog.occurrences) {
+    for (const occurrence of state.sourceGeometry.catalog!.occurrences) {
       const source = byId.get(occurrence.id);
+      if (source && isGateVehicle('', occurrence.name)) vehicles.push(source.bounds);
       const rank = source && stationGateRank(occurrence.name);
       if (rank && source) gates.push({ rank, bounds: source.bounds });
     }
@@ -206,6 +224,7 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
       sources: usable,
       unknown,
       center: site.isEmpty() ? undefined : stationCenter.toArray(),
+      vehicles: vehicles.map(boxCoordinates),
       approaches: gateApproaches(gates, site),
     };
   }
@@ -305,6 +324,7 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
       unknown: catalog.unknown,
       unavailable: [...unavailable],
       center: catalog.center,
+      vehicles: catalog.vehicles,
       approaches: catalog.approaches.map((row) => ({ point: row.point.toArray(), yaw: row.yaw })),
     };
     this.memoryRepair = needsRetry ? { assets, unavailable } : undefined;
@@ -351,7 +371,7 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
         this.unavailable.add(row.id);
         continue;
       }
-      this.placements.set(row.id, {
+      const placed: PlacedAsset = {
         id: row.id,
         matrix,
         inverse: matrix.clone().invert(),
@@ -361,10 +381,15 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
         surfaceOnly: row.surfaceOnly,
         groundFitting: row.groundFitting,
         asset,
-      });
+      };
+      this.placements.set(row.id, placed);
+      this.windows.add(source, placed);
     }
     this.doorAudit = manifest.doorAudit ?? [];
     this.siteCenter = manifest.center ? new Vector3(...manifest.center) : undefined;
+    this.vehicles = (manifest.vehicles ?? []).map(
+      (b) => new Box3(new Vector3().fromArray(b), new Vector3().fromArray(b, 3)),
+    );
     this.approaches = manifest.approaches.map((row) => ({
       point: new Vector3(...row.point),
       yaw: row.yaw,
@@ -424,11 +449,31 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
         });
       }
       for (const z of [...heights].sort((a, b) => Math.abs(a - point.z) - Math.abs(b - point.z))) {
-        const feet = point.clone().setZ(z);
-        const result = this.step(feet, feet);
-        if ('feet' in result) return { ...result, yaw, pitch: 0 };
+        const pose = this.gatePose(point, yaw, z);
+        if (pose) return pose;
       }
     }
+  }
+
+  private gatePose(point: Vector3, yaw: number, z: number): PatrolPose | undefined {
+    const feet = point.clone().setZ(z);
+    const hit = this.step(feet, feet);
+    if (!('feet' in hit)) return;
+    const source = this.sourcesById.get(hit.sourceId);
+    if (
+      !source ||
+      source.stairs ||
+      /\/sill$/.test(source.id) ||
+      source.sourceIdentity?.ifcType === 'IFCROOF' ||
+      (!source.surfaceOnly && hit.feet.z > point.z + profile.stepUp)
+    )
+      return;
+    const body = new Box3(
+      hit.feet.clone().add(new Vector3(-profile.radius, -profile.radius, -profile.stepDown)),
+      hit.feet.clone().add(new Vector3(profile.radius, profile.radius, profile.height)),
+    );
+    if (this.vehicles.some((b) => b.intersectsBox(body))) return;
+    return { ...hit, yaw, pitch: 0 };
   }
 
   private inBounds(box: Box3, missing?: Set<string>) {
@@ -510,7 +555,11 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
         for (const product of catalog.products) {
           if (!product.preparedDoor) continue;
           try {
-            const release = await rt.preparePatrolDoor(product.preparedDoor, signal);
+            const release = await rt.preparePatrolRepresentation(
+              product.preparedDoor,
+              signal,
+              'door',
+            );
             this.doorOwners.push(release);
             this.check(signal);
           } catch (error) {
@@ -530,7 +579,17 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
           }
         }
       }
+      const runtimes = new Map<
+        string,
+        import('../../../viewer/ifcRegionalRuntime.js').IfcRegionalRuntime
+      >();
+      for (const entry of this.state.currentIfcEntries) {
+        const rt = this.state.ifc.regionalRuntimes.get(entry.modelId);
+        if (rt) runtimes.set(entry.path, rt);
+      }
+      await this.windows.activate(runtimes, signal, () => this.check(signal));
     } catch (error) {
+      this.windows.leave();
       this.releasePreparedDoors();
       throw error;
     } finally {
@@ -544,7 +603,7 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
   get hasDoors() {
     return this.trustedDoors.size > 0;
   }
-  nearestDoor(feet: Vector3, yaw: number) {
+  nearestInteraction(feet: Vector3, yaw: number, pitch = 0) {
     const fx = Math.sin(yaw),
       fy = Math.cos(yaw);
     let nearest: string | undefined,
@@ -575,9 +634,36 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
         }
       }
     }
+    const pose = { feet, yaw, pitch, sourceId: '' };
+    const box = new Box3().setFromCenterAndSize(
+      feet.clone().setZ(feet.z + profile.eyeHeight),
+      new Vector3(4, 4, 5),
+    );
+    for (const id of this.inBounds(box).keys()) {
+      const target = this.windows.aim(id, pose);
+      if (target && target.distance - 0.4 < best) {
+        nearest = id;
+        best = target.distance - 0.4;
+      }
+    }
     return nearest;
   }
-  doorPrompt(id?: string) {
+  isWindow(id: string) {
+    return this.windows.has(id);
+  }
+  crossWindow(id: string, pose: PatrolPose) {
+    return this.windows.cross(
+      id,
+      pose,
+      (b) => this.inBounds(b),
+      (p) => {
+        const hit = this.step(p, p);
+        return 'feet' in hit ? { ...pose, ...hit } : undefined;
+      },
+    );
+  }
+  interactionPrompt(id?: string) {
+    if (id && this.windows.has(id)) return '翻窗';
     const door = id && this.doors.get(id)?.door;
     if (!door || !id) return '';
     const open = this.opened.get(id)?.animation.open;
@@ -685,6 +771,7 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
     for (const close of closers) close();
     this.opened.clear();
     this.releasePreparedDoors();
+    this.windows.leave();
     if (this.metrics.persisted || this.memoryRepair) this.clearScene();
   }
   dispose() {
@@ -698,6 +785,7 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
   }
   private clearScene() {
     this.prepared = false;
+    this.windows.clear();
     this.doors.clear();
     this.doorCatalogs.clear();
     this.doorAudit = [];
@@ -711,6 +799,7 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
     this.large.length = 0;
     this.unknownSources = [];
     this.approaches = [];
+    this.vehicles = [];
   }
 }
 
@@ -724,6 +813,8 @@ function cachedPatrolSource(
     support: row.support,
     stairs: row.stairs,
     sourceIdentity: row.sourceIdentity,
+    windowRole: row.windowRole,
+    windowHostId: row.windowHostId,
     surfaceOnly: row.surfaceOnly,
     groundFitting: row.groundFitting,
     estimatedSteelSections: row.estimatedSteelSections,
@@ -736,4 +827,8 @@ function cachedPatrolSource(
     door: row.door,
     doorAddress: row.doorAddress,
   };
+}
+
+function boxCoordinates(box: Box3): [number, number, number, number, number, number] {
+  return [...box.min.toArray(), ...box.max.toArray()];
 }

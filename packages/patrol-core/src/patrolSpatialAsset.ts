@@ -3,6 +3,11 @@ export class UnsupportedPatrolSourceError extends Error {}
 
 /** Structured-clone payload shared by the Worker, cache and spatial query. */
 export interface PatrolPart {
+  display?: {
+    role: "window" | "window-frame" | "window-host";
+    vertices: Float32Array;
+    color: number[];
+  };
   sourcePart?: { partIndex: number; geometryId?: number; triangles?: number[] };
   previewShapes?: readonly string[];
   positions: Float32Array;
@@ -18,6 +23,8 @@ export interface PatrolBranch {
   right?: number;
 }
 export interface PatrolAsset {
+  displayParts?: import("./doorMesh.js").PatrolMeshPart[];
+  window?: import("./window.js").PatrolWindow;
   partRanges?: Array<{
     first: number;
     end: number;

@@ -57,7 +57,7 @@ export function gateApproaches(gates: GateBounds[], site: Box3): GateApproach[] 
   const lane = Math.min(2, Math.max(span.x, span.y) / 4);
   const yaw = Math.atan2(-outward.x, -outward.y);
   const result: GateApproach[] = [];
-  for (const distance of [9, 4, 1.5, -1.5, -4]) {
+  for (const distance of [1.5, 4, -1.5, -4, 9]) {
     for (const shift of [0, lane, -lane]) {
       const point = center
         .clone()
@@ -67,4 +67,13 @@ export function gateApproaches(gates: GateBounds[], site: Box3): GateApproach[] 
     }
   }
   return result;
+}
+
+export function isGateVehicle(type: string, label: string) {
+  return (
+    /^IFCVEHICLE/.test(type) ||
+    /(?:卡车|货车|轿车|客车|面包车|工程车辆|汽车)(?=$|[:：\s（(\d_-])|\b(?:car|truck|vehicle|bus|van)\b/i.test(
+      label,
+    )
+  );
 }

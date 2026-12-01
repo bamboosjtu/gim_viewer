@@ -110,6 +110,7 @@ export class IfcRegionalRuntime {
   });
   private groups = new Map<number, THREE.Group>();
   /** Explicit L2 objects remain visible until the user returns to browsing. */
+  private patrolObjects?: Map<number, RegionalObject>;
   private fineOwners = new Map<number, Set<'selection' | symbol>>();
   private patrolMeshRequests = new Map<number, AbortController>();
   /** Deduplicate concurrent clicks on the same IFC object. */
@@ -888,12 +889,19 @@ export class IfcRegionalRuntime {
       provider: 'ifc-object-fine',
     };
   }
-  async preparePatrolDoor(mesh: ObjectFineResult, signal: AbortSignal): Promise<() => void> {
+  private patrolObject(id: number) {
+    this.patrolObjects ??= new Map(this.index.objects.map((o) => [o.expressId, o]));
+    return this.patrolObjects.get(id);
+  }
+  async preparePatrolRepresentation(
+    mesh: ObjectFineResult,
+    signal: AbortSignal,
+    kind: 'door' | 'window' | 'window-host',
+  ) {
     signal.throwIfAborted();
-    const object = this.index.objects.find(
-      (o) => o.expressId === mesh.expressId && o.globalId === mesh.globalId,
-    );
-    if (!object) throw Error('门来源身份与当前工程不匹配');
+    const object = this.patrolObject(mesh.expressId);
+    if (!object || object.globalId !== mesh.globalId) throw Error('巡视表示与当前 IFC 来源不匹配');
+    if (kind === 'window-host') return this.retainPatrolOpening(mesh.expressId, signal, mesh);
     const id = object.expressId,
       owner = Symbol('patrol representation');
     const existing = this.groups.get(id)?.userData.lod === 2 || this.finePending.has(id);
@@ -914,7 +922,7 @@ export class IfcRegionalRuntime {
         group.removeFromParent();
         this.root.add(preview);
         this.groups.set(id, preview);
-        preview.userData.approximate = true;
+        preview.userData.approximate = kind === 'door';
         preview.visible = group.visible;
         restore = () => {
           if (this.groups.get(id) === preview) {
@@ -927,7 +935,7 @@ export class IfcRegionalRuntime {
         };
         await this.representationChanged(object, preview, this.localIds.get(id));
       } else {
-        group.userData.approximate = true;
+        group.userData.approximate = kind === 'door';
         restore = () => {
           release();
           // Selection made during the walk returns to the source representation.
@@ -937,6 +945,7 @@ export class IfcRegionalRuntime {
           }
         };
       }
+      if (kind === 'window') enableWindowTransparency(this.groups.get(id));
       signal.throwIfAborted();
       return restore;
     } catch (error) {
@@ -946,8 +955,12 @@ export class IfcRegionalRuntime {
   }
 
   /** Keep the original IFC void visible while its door opens, including on a coarse browse scene. */
-  private async retainPatrolOpening(hostId: number, signal: AbortSignal) {
-    const host = this.index.objects.find((item) => item.expressId === hostId);
+  private async retainPatrolOpening(
+    hostId: number,
+    signal: AbortSignal,
+    prepared?: ObjectFineResult,
+  ) {
+    const host = this.patrolObject(hostId);
     if (!host) throw Error('门洞所属构件不在当前 IFC 目录中');
     const owner = Symbol('patrol opening');
     const release = () => {
@@ -957,7 +970,7 @@ export class IfcRegionalRuntime {
     signal.throwIfAborted();
     signal.addEventListener('abort', release, { once: true });
     try {
-      const group = await this.acquireFine(host, owner);
+      const group = await this.acquireFine(host, owner, prepared);
       signal.throwIfAborted();
       if (!group || !this.current()) throw Error('门洞的原始几何暂不可用');
       signal.removeEventListener('abort', release);
@@ -1125,4 +1138,14 @@ export class IfcRegionalRuntime {
     this.instances.release();
     this.root.removeFromParent();
   }
+}
+
+function enableWindowTransparency(group: THREE.Group | undefined) {
+  if (!group) return;
+  for (const child of group.children) {
+    if (!(child instanceof THREE.Mesh)) continue;
+    const materials = Array.isArray(child.material) ? child.material : [child.material];
+    for (const mat of materials as THREE.Material[]) if (mat.transparent) mat.depthWrite = false;
+  }
+  requestObjectRender(group);
 }

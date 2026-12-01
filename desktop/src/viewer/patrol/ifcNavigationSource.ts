@@ -19,6 +19,7 @@ export interface NavigationProduct {
   doorDescriptor?: DoorDescriptor;
   preparedDoor?: ObjectFineResult;
   openingHost?: number;
+  windowRole?: 'window' | 'window-frame' | 'window-host';
 }
 export interface IfcNavigationCatalog {
   products: NavigationProduct[];
@@ -77,6 +78,7 @@ export function navigationCatalog(
   const bounds = new Map(index.objects.map((o) => [o.expressId, o.bounds]));
   const center = fileCenter(bounds.values());
   const hosts = openingHosts(api, model, index);
+  const windowHosts = new Set<number>();
   const ids = api.GetLineIDsWithType(model, IFCPRODUCT, true),
     products: NavigationProduct[] = [],
     unknown: string[] = [];
@@ -102,19 +104,7 @@ export function navigationCatalog(
         const globalId = String(line.GlobalId?.value ?? '');
         let evaluated: ReturnType<typeof extractIfcObjectFine> | undefined;
         const read = () => (evaluated ??= extractIfcObjectFine(api, model, id, globalId));
-        let box = bounds.get(id);
-        if (!box) {
-          const mesh = read(),
-            extent = new Box3(),
-            p = new Vector3();
-          for (const part of mesh.parts) {
-            const m = new Matrix4().fromArray(part.matrix);
-            for (const idx of part.indices)
-              extent.expandByPoint(p.fromArray(part.vertices, idx * 6).applyMatrix4(m));
-          }
-          if (extent.isEmpty()) throw Error('无可用空间范围');
-          box = [...extent.min.toArray(), ...extent.max.toArray()];
-        }
+        const box = bounds.get(id) ?? meshBounds(read());
         if (!globalId || box.length !== 6 || !box.every(Number.isFinite))
           throw Error('来源身份或范围未知');
         const label = [line.Name?.value, line.ObjectType?.value].filter(Boolean).join(' ');
@@ -127,6 +117,10 @@ export function navigationCatalog(
           center,
           String(line.ObjectType?.value ?? ''),
         );
+        const windowRole = windowDisplayRole(type, label);
+        const openingHost =
+          windowRole || candidate?.leaves?.length ? hosts.get(id) || undefined : undefined;
+        if (windowRole && openingHost) windowHosts.add(openingHost);
         products.push({
           expressId: id,
           globalId,
@@ -137,7 +131,8 @@ export function navigationCatalog(
           allPartsMovable: candidate?.allPartsMovable,
           doorDescriptor: candidate?.descriptor,
           preparedDoor: candidate?.mesh,
-          openingHost: candidate?.leaves?.length ? hosts.get(id) || undefined : undefined,
+          openingHost,
+          windowRole,
         });
       } catch {
         unknown.push(String(id));
@@ -146,5 +141,29 @@ export function navigationCatalog(
   } finally {
     (ids as unknown as { delete?: () => void }).delete?.();
   }
+  for (const product of products) {
+    if (windowHosts.has(product.expressId) && !product.preparedDoor && !product.windowRole)
+      product.windowRole = 'window-host';
+  }
   return { products, unknown };
+}
+
+function windowDisplayRole(type: string, label: string) {
+  const isWindow =
+    /^IFCWINDOW(?:STANDARDCASE)?$/.test(type) ||
+    (type === 'IFCBUILDINGELEMENTPROXY' &&
+      /建筑窗定位|建筑窗|PBArchWindow|\bwindow\b/i.test(label) &&
+      !/窗洞|窗框/.test(label));
+  return isWindow ? (/百叶|louv[er]/i.test(label) ? 'window-frame' : 'window') : undefined;
+}
+function meshBounds(mesh: ObjectFineResult) {
+  const extent = new Box3(),
+    point = new Vector3();
+  for (const part of mesh.parts) {
+    const matrix = new Matrix4().fromArray(part.matrix);
+    for (const index of part.indices)
+      extent.expandByPoint(point.fromArray(part.vertices, index * 6).applyMatrix4(matrix));
+  }
+  if (extent.isEmpty()) throw Error('无可用空间范围');
+  return [...extent.min.toArray(), ...extent.max.toArray()];
 }

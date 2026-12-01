@@ -51,8 +51,9 @@ vi.mock('../../runtime/patrolNavigationRuntime.js', () => ({
     toggleDoor = f.toggle;
     leave = vi.fn();
     dispose = vi.fn();
-    nearestDoor = f.pick;
-    doorPrompt = (id?: string) => id ? '开门' : '';
+    isWindow = () => false;
+    nearestInteraction = f.pick;
+    interactionPrompt = (id?: string) => id ? '开门' : '';
     stationEntrance = async () => pose();
     prepareScene = f.prepare;
     step = pose;

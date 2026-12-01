@@ -18,7 +18,7 @@ it('groups adjacent leaves, faces inward, and needs an explicit main gate when e
   const a = { rank: 'gate' as const, bounds: bounds(90, 30, 0.3, 3) },
     b = { ...a, bounds: bounds(90, 33.1, 0.3, 3) };
   const start = gateApproaches([a, b], site)[0];
-  expect(start.point.x).toBeCloseTo(99.15);
+  expect(start.point.x).toBeCloseTo(91.65);
   expect(Math.sin(start.yaw)).toBeCloseTo(-1);
   const second = { ...a, bounds: bounds(5, 30, 0.3, 4) };
   expect(gateApproaches([a, second], site)).toEqual([]);

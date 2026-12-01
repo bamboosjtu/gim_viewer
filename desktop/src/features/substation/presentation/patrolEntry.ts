@@ -102,7 +102,7 @@ export class PatrolEntry {
         }
       });
       if (!eligible()) return;
-      port.set('preparing', '正在绑定门扇场景…');
+      port.set('preparing', '正在准备门窗显示…');
       await session.nav.activateDoors(signal);
       if (!eligible()) return;
       port.compiling = false;

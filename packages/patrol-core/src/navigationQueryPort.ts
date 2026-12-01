@@ -1,18 +1,9 @@
 import type { Box3, Matrix4, Vector3 } from "three";
 export { ifcWalkRole } from "./ifcWalkRole.js";
 export { walkStep } from "./walking.js";
+export { windowDestination, type PatrolWindow } from "./window.js";
 
-export const patrolProfile = Object.freeze({
-  version: 1,
-  eyeHeight: 1.68,
-  height: 1.78,
-  radius: 0.27,
-  stepUp: 0.3,
-  stepDown: 0.3,
-  maxSlopeDegrees: 38,
-  walk: 1.45,
-  fast: 2.8,
-});
+export { patrolProfile } from "./patrolProfile.js";
 import type { PatrolPart } from "./patrolSpatialAsset.js";
 export type { PatrolPart } from "./patrolSpatialAsset.js";
 export interface PatrolSource {
@@ -31,6 +22,8 @@ export interface PatrolSource {
     name?: string;
   };
   surfaceOnly?: boolean;
+  windowRole?: "window" | "window-frame" | "window-host";
+  windowHostId?: number;
   stairs?: boolean;
   groundFitting?: boolean;
   estimatedSteelSections?: number;

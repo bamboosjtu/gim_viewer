@@ -128,11 +128,18 @@ async function interactWithDoor(
   try {
     const id = session.door.pick();
     if (!current()) return;
+    if (id && session.nav.isWindow(id)) {
+      const next = session.nav.crossWindow(id, walker.position());
+      if (next) walker.relocate(next);
+      session.port.set('walking', next ? '已穿过窗户' : '窗户另一侧没有可用落脚点或通道受阻');
+      session.door.refresh();
+      return;
+    }
     const message = id
       ? await session.nav.toggleDoor(id, walker.feet, signal, () => {
           if (current()) walker.retryMovement();
         })
-      : '前方没有可操作的门';
+      : '前方没有可操作的门窗';
     if (!current()) return;
     session.port.set('walking', message);
     if (id) {

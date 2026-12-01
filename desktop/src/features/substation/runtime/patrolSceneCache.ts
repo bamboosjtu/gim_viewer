@@ -13,6 +13,7 @@ export interface PatrolSceneManifest {
   sources: CachedSource[];
   unknown: string[];
   unavailable: string[];
+  vehicles?: [number, number, number, number, number, number][];
   approaches: { point: Vec3; yaw: number }[];
 }
 const vector = (v: unknown, n: number): v is number[] =>
@@ -27,6 +28,7 @@ export function usableManifest(v: PatrolSceneManifest | undefined): v is PatrolS
       (d) => d && typeof d.path === 'string' && usableDoorDescriptor(d.descriptor),
     ) &&
     (!v.center || vector(v.center, 3)) &&
+    (!v.vehicles || (Array.isArray(v.vehicles) && v.vehicles.every(bounds))) &&
     Array.isArray(v.sources) &&
     v.sources.every(
       (row) =>
@@ -67,6 +69,13 @@ export function usableAsset(a: PatrolAsset | undefined): a is PatrolAsset {
   )
     return false;
   const nodes = a.nodes;
+  if (
+    a.window &&
+    (!vector(a.window.center, 3) ||
+      !vector(a.window.normal, 3) ||
+      ![a.window.width, a.window.height, a.window.depth].every((x) => Number.isFinite(x) && x >= 0))
+  )
+    return false;
   if (nodes[0]?.start !== 0 || nodes[0]?.end !== a.order.length) return false;
   return nodes.every((n, i) => {
     if (

@@ -176,7 +176,12 @@ function renderPatrolStatus(
 ) {
   status.textContent = isWalking
     ? activeMessage
-    : port.message || (mode === 'paused' ? '继续从当前位置巡视' : '');
+    : port.message ||
+      (mode === 'inspecting' && !port.measuring
+        ? '再按 F 继续巡视'
+        : mode === 'paused'
+          ? '继续从当前位置巡视'
+          : '');
   if ((isWalking || mode === 'paused') && port.estimated)
     status.textContent = [status.textContent, '附近使用近似碰撞模型'].filter(Boolean).join(' · ');
   if ((mode === 'paused' || mode === 'ready') && port.unknownSourceCount)

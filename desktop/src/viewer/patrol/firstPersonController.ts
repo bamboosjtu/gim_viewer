@@ -33,6 +33,7 @@ export class FirstPersonController {
   private dy = 0;
   readonly feet: Vector3;
   private sourceId: string;
+  private browseNear?: number;
   constructor(
     ctx: ViewerContext,
     private canvas: HTMLCanvasElement,
@@ -51,29 +52,8 @@ export class FirstPersonController {
     this.yaw = start.yaw;
     this.pitch = start.pitch;
     const { signal } = this.events;
-    const key = (e: KeyboardEvent, down: boolean) => {
-      if (commands.mode !== 'walking' || e.ctrlKey || e.altKey || e.metaKey) return;
-      if (
-        !['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight', 'KeyF', 'KeyE'].includes(
-          e.code,
-        )
-      )
-        return;
-      e.preventDefault();
-      if (e.code === 'KeyE') {
-        if (down && !e.repeat) commands.execute?.('door');
-        return;
-      }
-      if (e.code === 'KeyF') {
-        if (down && !e.repeat) commands.execute?.('inspect');
-        return;
-      }
-      if (down) this.keys.add(e.code);
-      else this.keys.delete(e.code);
-      this.wake();
-    };
-    window.addEventListener('keydown', (e) => key(e, true), { signal });
-    window.addEventListener('keyup', (e) => key(e, false), { signal });
+    window.addEventListener('keydown', (e) => this.handleKey(e, true), { signal });
+    window.addEventListener('keyup', (e) => this.handleKey(e, false), { signal });
     canvas.addEventListener(
       'pointerdown',
       (e) => {
@@ -147,8 +127,48 @@ export class FirstPersonController {
       { signal },
     );
   }
+  private handleKey(e: KeyboardEvent, down: boolean) {
+    if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+    if (e.code === 'KeyF' && this.commands.mode === 'inspecting' && !this.commands.measuring) {
+      if (
+        e.target instanceof Element &&
+        e.target.closest(
+          'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
+        )
+      )
+        return;
+      e.preventDefault();
+      if (down && !e.repeat) this.commands.execute?.('resume');
+      return;
+    }
+    if (this.commands.mode !== 'walking') return;
+    if (
+      !['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight', 'KeyF', 'KeyE'].includes(e.code)
+    )
+      return;
+    e.preventDefault();
+    if (e.code === 'KeyE') {
+      if (down && !e.repeat) this.commands.execute?.('door');
+      return;
+    }
+    if (e.code === 'KeyF') {
+      if (down && !e.repeat) this.commands.execute?.('inspect');
+      return;
+    }
+    if (down) this.keys.add(e.code);
+    else this.keys.delete(e.code);
+    this.wake();
+  }
   takeCamera() {
     this.owner = this.hub.claim('patrol', this.generation);
+    const camera = this.camera.threePersp;
+    this.browseNear ??= camera.near;
+    // Keep even the corners of the near plane inside the walker's wall clearance.
+    const tangent = Math.tan((camera.getEffectiveFOV() * Math.PI) / 360);
+    const diagonal = Math.hypot(1, tangent, tangent * camera.aspect);
+    camera.near =
+      Math.min(0.04, profile.radius / (2 * diagonal)) * this.sourceFrame.getMaxScaleOnAxis();
+    camera.updateProjectionMatrix();
     this.camera.controls.enabled = false;
     this.apply();
   }
@@ -280,5 +300,9 @@ export class FirstPersonController {
   dispose() {
     this.events.abort();
     this.stop();
+    if (this.browseNear !== undefined && this.hub.current === this.owner) {
+      this.camera.threePersp.near = this.browseNear;
+      this.camera.threePersp.updateProjectionMatrix();
+    }
   }
 }
