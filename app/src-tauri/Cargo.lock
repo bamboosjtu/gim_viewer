@@ -1152,7 +1152,7 @@ dependencies = [
 
 [[package]]
 name = "gim-powerline-mobile"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "gim-native-core",
  "rusqlite",

@@ -88,7 +88,9 @@ function checkSource(file, owner, android) {
           fail("undeclared or private package export " + value);
       } else if (
         android &&
-        /^(?:three|web-ifc|@thatopen|@desktop)(?:\/|$)/.test(value)
+        /^(?:three|web-ifc|@thatopen|@desktop)(?:\/|$)/.test(value) &&
+        !(file.startsWith(resolve(dir, "src/spike") + sep) &&
+          /^(?:three|web-ifc|@thatopen\/fragments)(?:\/|$)/.test(value))
       )
         fail("desktop rendering dependency " + value);
     }

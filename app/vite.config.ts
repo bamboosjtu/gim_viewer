@@ -4,7 +4,12 @@ import { resolve } from 'node:path';
 export default defineConfig(({ mode }) => ({
   clearScreen: false,
   server: { strictPort: true, fs: { allow: ['..'] } },
-  build: { target: 'chrome74', chunkSizeWarningLimit: 700 },
+  build: {
+    target: 'chrome74', chunkSizeWarningLimit: 700,
+    rollupOptions: mode === 'geometry-probe' ? {
+      input: { app: resolve('index.html'), probe: resolve('geometry-probe.html') }
+    } : undefined,
+  },
   worker: { format: 'iife' },
   plugins: [{ name: 'local-mobile-preview', configureServer(server) {
     // Development harness only. These routes are absent from production builds.

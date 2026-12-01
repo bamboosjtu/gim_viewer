@@ -222,7 +222,7 @@ pub fn run() {
             save_settings
         ])
         .run(tauri::generate_context!())
-        .expect("无法启动线路 GIM 应用");
+        .expect("无法启动GIM浏览器 应用");
 }
 
 #[cfg(test)]

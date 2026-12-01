@@ -1,6 +1,6 @@
 # 移动端 UI 规范
 
-本页维护 Android「线路 GIM」的地图工作区、响应式面板、触控交互和界面反馈。导入、存储、网络与设备验收见[移动端规格](spec.md)，Windows 界面另见[桌面端 UI 规范](../desktop/ui.md)。
+本页维护 Android「GIM浏览器」的线路地图工作区、响应式面板、触控交互和界面反馈。导入、存储、网络与设备验收见[移动端规格](spec.md)，Windows 界面另见[桌面端 UI 规范](../desktop/ui.md)。
 
 <img src="screenshots/android-powerline.png" width="300" alt="线路 GIM 手机布局，显示无底图工程图、杆塔与底部导航">
 

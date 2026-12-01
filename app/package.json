@@ -1,11 +1,12 @@
 {
   "name": "gim-powerline-app",
-  "version": "0.1.6",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 1421",
     "build": "node ../scripts/with-workspace-temp.mjs node_modules/typescript/bin/tsc --noEmit && node ../scripts/with-workspace-temp.mjs node_modules/vite/bin/vite.js build",
+    "build:probe": "npm run build -- --mode geometry-probe",
     "test": "node ../scripts/with-workspace-temp.mjs node_modules/vitest/vitest.mjs run",
     "test:module": "node ../scripts/with-workspace-temp.mjs ../desktop/scripts/test-module.mjs",
     "test:sample": "node ../scripts/with-workspace-temp.mjs node_modules/vitest/vitest.mjs run --config vitest.samples.config.ts",
@@ -17,6 +18,11 @@
     "check:native-contracts": "node ../contracts/generate-native.mjs --check"
   },
   "dependencies": {
+    "@gim/gim-sdk": "file:../packages/gim-sdk",
+    "@thatopen/fragments": "3.4.6",
+    "fast-xml-parser": "5.7.2",
+    "three": "0.184.0",
+    "web-ifc": "0.0.78",
     "@gim/plugin-api": "file:../packages/plugin-api",
     "@gim/powerline-core": "file:../packages/powerline-core",
     "@tauri-apps/api": "^2.10.1",
@@ -25,6 +31,7 @@
     "@gim/gim-primitives": "file:../packages/gim-primitives"
   },
   "devDependencies": {
+    "@types/three": "0.184.1",
     "@tauri-apps/cli": "^2.11.3",
     "@types/node": "^22.0.0",
     "typescript": "5.9.3",
