@@ -7,6 +7,7 @@ export interface Selected {
   key: string;
   title: string;
   sourceId?: string;
+  entityId?: string;
 }
 export interface LayoutState {
   tree: boolean;
@@ -64,6 +65,10 @@ export function readLayout(sha: string, device: boolean): LayoutState {
               sourceId:
                 typeof selected.sourceId === "string"
                   ? selected.sourceId
+                  : undefined,
+              entityId:
+                typeof selected.entityId === "string"
+                  ? selected.entityId
                   : undefined,
             }
           : undefined,

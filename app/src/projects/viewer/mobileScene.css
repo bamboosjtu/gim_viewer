@@ -1,0 +1,63 @@
+.semantic-viewport {
+  position: relative;
+}
+.mobile-geometry {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #ebf1f6;
+}
+.has-mobile-geometry .sem-dashboard {
+  visibility: hidden;
+}
+.mobile-geometry.geom-loading {
+  background: transparent;
+  pointer-events: none;
+}
+.mobile-geometry.geom-loading canvas {
+  opacity: 0;
+}
+.mobile-geometry.geom-loading .geom-tools {
+  display: none;
+}
+.mobile-geometry canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+.geom-state {
+  position: absolute;
+  left: 8px;
+  bottom: 10px;
+  max-width: calc(100% - 16px);
+  padding: 6px 9px;
+  color: #19334c;
+  background: #fffffff0;
+  border: 1px solid #d2deea;
+  border-radius: 7px;
+  font-size: 12px;
+  pointer-events: none;
+}
+.geom-tools {
+  position: absolute;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  top: 8px;
+  right: 8px;
+  left: 8px;
+  pointer-events: none;
+}
+.geom-tools button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid #c7d9ea;
+  background: #fffffff0;
+  color: #19334c;
+  border-radius: 8px;
+  padding: 0 8px;
+  font-size: 13px;
+  pointer-events: auto;
+}

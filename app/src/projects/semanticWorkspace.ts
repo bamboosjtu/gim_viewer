@@ -3,6 +3,7 @@ import type { MobileSourceSession } from "../native/projectSource";
 import { icon } from "../ui/icons";
 import { openSemanticModel } from "./semantic/client";
 import type { Detail, View } from "./semantic/modelTypes";
+import type { MobileScene } from "./viewer/mobileScene";
 import { showInspector, tabs, type Tab } from "./semanticInspector";
 import { readLayout, saveLayout, type Selected } from "./semanticLayout";
 import { SemanticTree } from "./semanticTree";
@@ -57,6 +58,7 @@ class SemanticWorkspace {
   private readonly byPath;
   private readonly device;
   private model?: SemanticModel;
+  private geometry?: MobileScene;
   private detail?: Detail;
   private selectionRequest = 0;
   private tabRequest = 0;
@@ -188,6 +190,7 @@ class SemanticWorkspace {
       case "overview":
         this.state.tree = false;
         this.state.inspector = false;
+        this.geometry?.show();
         break;
       default:
         return;
@@ -293,10 +296,33 @@ class SemanticWorkspace {
         }
       }
       if (this.state.selected) await this.select(this.state.selected, false);
+      void this.startGeometry(model);
     } catch (error) {
       if (!this.closed)
         status.textContent =
           "语义读取失败，可在原始目录查阅来源。" + String(error);
+    }
+  }
+  private async startGeometry(model: SemanticModel) {
+    try {
+      const plan = await model.scene();
+      if (this.closed || !plan.roots.length) return;
+      const { MobileScene } = await import("./viewer/mobileScene");
+      if (this.closed) return;
+      this.geometry = new MobileScene(
+        this.root,
+        plan,
+        this.session,
+        this.inspection.entries,
+      );
+      this.geometry.select(this.state.selected);
+      const title = this.find(".sem-nav [data-sem-action=overview] span");
+      title.textContent = "模型";
+      title.parentElement?.setAttribute("aria-label", "模型");
+    } catch (error) {
+      if (!this.closed)
+        this.find(".sem-status").textContent =
+          "三维暂不可用，可继续查阅资料。" + String(error);
     }
   }
   private async select(row: Selected, open: boolean) {
@@ -308,12 +334,14 @@ class SemanticWorkspace {
       key: row.key,
       title: row.title,
       sourceId: row.sourceId,
+      entityId: row.entityId,
     };
     if (open) {
       this.state.inspector = true;
       if (innerWidth < 600) this.state.tree = false;
     }
     this.detail = undefined;
+    this.geometry?.select(this.state.selected);
     this.layout();
     this.renderDetails();
     this.persist();
@@ -375,6 +403,7 @@ class SemanticWorkspace {
     this.signal.removeEventListener("abort", this.dispose);
     this.closeCatalog?.();
     this.tree.dispose();
+    this.geometry?.dispose();
     this.model?.dispose();
     this.root.remove();
   };

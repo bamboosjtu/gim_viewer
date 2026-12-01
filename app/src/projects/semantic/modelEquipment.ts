@@ -4,6 +4,7 @@ import {
   resolveBaseFamilyReferences,
 } from "@gim/gim-sdk/source";
 import { PARSER_LIMITS } from "@gim/gim-primitives/parserLimits.js";
+import { identityPlacement, isUsableAffineMatrix } from "@gim/gim-sdk/geometry";
 import {
   cachedDomain,
   checkModelSignal,
@@ -11,6 +12,7 @@ import {
   type NavNode,
 } from "./modelQuery";
 import type { Detail, MobileModel, MobileModelInput } from "./modelTypes";
+import type { MobileScenePlan } from "./scenePlan";
 
 interface EquipmentNode extends NavNode {
   paths: string[];
@@ -26,6 +28,7 @@ interface Assembly {
   diagnostics: string[];
   issues: number;
   retry: boolean;
+  rootMatrix?: number[];
 }
 
 class EquipmentAssembly {
@@ -74,6 +77,14 @@ class EquipmentAssembly {
     const roots: string[] = [];
     if (/\.cbm$/i.test(root)) {
       const cbm = parseCbmText(await this.input.readText(root), root);
+      const values = cbm.properties.TRANSFORMMATRIX?.split(",");
+      if (values) {
+        const matrix = values.map((value) =>
+          value.trim() ? Number(value) : NaN,
+        );
+        if (isUsableAffineMatrix(matrix)) this.result.rootMatrix = matrix;
+        else this.warn(root + " · 无效放置矩阵");
+      }
       for (const f of resolveBaseFamilyReferences(cbm.properties)) {
         const path = this.resolve(f.path, root);
         if (path) roots.push(path);
@@ -183,9 +194,11 @@ export async function buildEquipment(
 ): Promise<MobileModel> {
   const root = input.rootEntry;
   if (!root) throw Error("独立设备缺少可解析的根入口");
-  const key = [input.sourceSha256, root, "equipment-assembly-source-v1"].join(
-    "|",
-  );
+  const key = [
+    input.sourceSha256,
+    root,
+    "equipment-assembly-source-v1-placement",
+  ].join("|");
   const source = await cachedDomain(
     input,
     "equipment-source",
@@ -213,12 +226,53 @@ export async function buildEquipment(
     partial: source.issues > 0,
     diagnostics: source.diagnostics,
   };
-  return queryTrees(summary, { assembly: source }, async (_, row) => {
+  const model = queryTrees(summary, { assembly: source }, async (_, row) => {
     const node = source.nodes.get(row.key)!;
     const result = assemblyDetail(source, node);
     await addFamilies(input, node, result, families);
     return result;
   });
+  return { ...model, scene: () => equipmentScenePlan(source) };
+}
+
+function equipmentScenePlan(source: Assembly): MobileScenePlan {
+  const root = source.nodes.get(source.root)!;
+  const plan: MobileScenePlan = {
+    kind: "equipment",
+    roots: [],
+    ifcPaths: [],
+    bindings: [],
+    sourceRows: new Map(),
+    ownerRows: new Map(),
+    diagnostics: source.diagnostics,
+    membership: { entities: [], pending: [], memberships: [] },
+  };
+  if (root.documentPath)
+    plan.roots.push({
+      id: root.key,
+      sourceId: root.key,
+      sourceContextId: root.key,
+      devPath: root.documentPath,
+      name: root.title,
+      placementMatrix: source.rootMatrix ?? [...identityPlacement],
+    });
+  for (const node of source.nodes.values()) {
+    plan.sourceRows.set(node.key, {
+      view: "assembly",
+      key: node.key,
+      title: node.title,
+      sourceId: node.key,
+    });
+    if (node.documentPath)
+      plan.bindings.push({
+        kind: "dev",
+        rootOccurrence: root.key,
+        sourceId: node.key,
+        assemblyPath: node.key.slice(root.key.length + 1),
+        devPath: node.documentPath,
+      });
+  }
+  return plan;
 }
 
 function assemblyDetail(source: Assembly, node: EquipmentNode): Detail {

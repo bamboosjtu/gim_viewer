@@ -89,8 +89,11 @@ function checkSource(file, owner, android) {
       } else if (
         android &&
         /^(?:three|web-ifc|@thatopen|@desktop)(?:\/|$)/.test(value) &&
-        !(file.startsWith(resolve(dir, "src/spike") + sep) &&
-          /^(?:three|web-ifc|@thatopen\/fragments)(?:\/|$)/.test(value))
+        !(
+          [resolve(dir, "src/spike"), resolve(dir, "src/projects/viewer")].some(
+            (layer) => file.startsWith(layer + sep),
+          ) && /^(?:three|web-ifc|@thatopen\/fragments)(?:\/|$)/.test(value)
+        )
       )
         fail("desktop rendering dependency " + value);
     }

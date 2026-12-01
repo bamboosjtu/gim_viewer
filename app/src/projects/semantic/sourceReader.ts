@@ -80,6 +80,15 @@ export class SemanticSourceReader {
     this.counts.bytes += size;
     return new Uint8Array(raw);
   }
+  async readBinary(path: string): Promise<Uint8Array> {
+    const entry = this.byPath.get(path);
+    if (!entry) throw Error("缺少来源条目 " + path);
+    if (entry.bytes <= batchBytes)
+      return this.block([
+        { entryId: entry.id, offset: 0, length: entry.bytes },
+      ]);
+    return this.large(entry);
+  }
   private async large(entry: SourceEntry) {
     const data = new Uint8Array(entry.bytes);
     for (let offset = 0; offset < data.length; offset += batchBytes) {
@@ -94,11 +103,11 @@ export class SemanticSourceReader {
         offset,
       );
     }
-    return decode(data);
+    return data;
   }
   private async readBatch(batch: Waiting[]) {
     if (batch[0].entry.bytes > batchBytes) {
-      batch[0].resolve(await this.large(batch[0].entry));
+      batch[0].resolve(decode(await this.large(batch[0].entry)));
       return;
     }
     const bytes = await this.block(

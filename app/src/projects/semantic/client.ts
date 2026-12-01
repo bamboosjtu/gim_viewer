@@ -5,6 +5,7 @@ import {
 } from "../../native/projectSource";
 import type { SourceInspection } from "../sourceWorkspace";
 import type { Detail, Row, View } from "./modelTypes";
+import type { MobileScenePlan } from "./scenePlan";
 import type { Input, Output, Query, Ready, Result } from "./protocol";
 
 function deferred<T>() {
@@ -140,6 +141,7 @@ export async function openSemanticModel(
   });
   return {
     summary,
+    scene: () => connection.call<MobileScenePlan>({ method: "scene" }),
     dispose: connection.abort,
     roots: (view: View) => connection.call<Row[]>({ method: "roots", view }),
     children: (view: View, key: string) =>

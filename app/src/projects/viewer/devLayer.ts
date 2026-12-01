@@ -1,0 +1,210 @@
+import * as THREE from "three";
+import type {
+  SourceGeometryOccurrence,
+  GeometryLod,
+} from "@gim/gim-sdk/geometry";
+import type {
+  SourceEntry,
+  MobileSourceSession,
+} from "../../native/projectSource";
+import { DevWorker } from "../geometry/devWorker";
+import type { DevTemplate } from "../geometry/devTemplate";
+import { DevDrawGroup } from "./devDrawGroups";
+import type { GeometryIdentity } from "./sceneBinding";
+
+type RootSet = { path: string; roots: SourceGeometryOccurrence[] };
+type ActiveGroup = { draw: DevDrawGroup; lod: GeometryLod; bytes: number };
+export interface DevProgress {
+  expected: number;
+  processed: number;
+  templates: number;
+  cached: number;
+  visible: number;
+  incomplete: number;
+  deferred: number;
+  approximated: number;
+  detailed: number;
+  empty: number;
+  diagnostics: string[];
+}
+
+export class DevLayer {
+  readonly object = new THREE.Group();
+  private worker: DevWorker;
+  private loaded = new Map<string, ActiveGroup>();
+  private readonly byPath = new Map<string, RootSet>();
+  private queue: RootSet[];
+  private pending = new Map<string, GeometryLod>();
+  private active = true;
+  private busy = false;
+  private bytes = 0;
+  private readonly translation = new THREE.Box3();
+  private match = (_: GeometryIdentity) => false;
+  private isolated = false;
+  readonly progress: DevProgress;
+
+  constructor(
+    roots: SourceGeometryOccurrence[],
+    entries: SourceEntry[],
+    session: MobileSourceSession,
+    private changed: (event: "geometry" | "status" | "settled") => void,
+  ) {
+    for (const root of roots) {
+      const set = this.byPath.get(root.devPath) ?? {
+        path: root.devPath,
+        roots: [],
+      };
+      set.roots.push(root);
+      this.byPath.set(root.devPath, set);
+      this.translation.expandByPoint(
+        new THREE.Vector3().fromArray(root.placementMatrix, 12),
+      );
+    }
+    const center = this.translation.getCenter(new THREE.Vector3());
+    const distance = ({ roots: [r] }: RootSet) =>
+      center.distanceToSquared(
+        new THREE.Vector3().fromArray(r.placementMatrix, 12),
+      );
+    this.queue = [...this.byPath.values()].sort(
+      (a, b) => distance(a) - distance(b),
+    );
+    this.progress = {
+      expected: roots.length,
+      processed: 0,
+      templates: 0,
+      cached: 0,
+      visible: 0,
+      incomplete: 0,
+      deferred: 0,
+      approximated: 0,
+      detailed: 0,
+      empty: 0,
+      diagnostics: [],
+    };
+    this.worker = new DevWorker(session, entries);
+    this.object.rotation.x = -Math.PI / 2;
+    this.object.scale.setScalar(0.001);
+  }
+  start() {
+    void this.run();
+  }
+  select(match: (identity: GeometryIdentity) => boolean, isolated: boolean) {
+    this.match = match;
+    this.isolated = isolated;
+    for (const group of this.loaded.values())
+      group.draw.update(match, isolated);
+  }
+  requestDetail(root: string) {
+    for (const [path, set] of this.byPath)
+      if (set.roots.some((r) => r.id === root)) this.request(path, 1);
+  }
+  private request(path: string, lod: GeometryLod) {
+    if (this.loaded.get(path)?.lod === lod || this.pending.get(path) === lod)
+      return;
+    this.pending.set(path, lod);
+    this.start();
+  }
+  private async run() {
+    if (this.busy || !this.active) return;
+    this.busy = true;
+    let lastYield = performance.now();
+    try {
+      while (this.active) {
+        const task = this.queue.shift();
+        if (task) await this.publish(task, 0, true);
+        else {
+          const update = this.pending.entries().next().value;
+          if (!update) break;
+          this.pending.delete(update[0]);
+          await this.publish(this.byPath.get(update[0])!, update[1], false);
+        }
+        if (performance.now() - lastYield > 12) {
+          await new Promise<void>((resolve) => setTimeout(resolve, 0));
+          lastYield = performance.now();
+        }
+      }
+    } finally {
+      this.busy = false;
+      if (this.active) this.changed("settled");
+    }
+  }
+  private async publish(set: RootSet, lod: GeometryLod, base: boolean) {
+    try {
+      const { template, cached } = await this.worker.compile(set.path, lod);
+      if (!this.active) return;
+      this.progress.templates++;
+      if (cached) this.progress.cached++;
+      this.admit(set,template,base);
+    } catch (error) {
+      if (this.active && base) {
+        this.progress.incomplete += set.roots.length;
+        if (this.progress.diagnostics.length < 60)
+          this.progress.diagnostics.push(set.path + " · " + String(error));
+      }
+    } finally {
+      if (this.active && base) {
+        this.progress.processed += set.roots.length;
+        this.changed("status");
+      }
+    }
+  }
+  private admit(set:RootSet,template:DevTemplate,base:boolean) {
+    const previous=this.loaded.get(set.path);
+    const count=set.roots.length;
+    const bytes=template.bytes+template.parts.length*count*96;
+    const managed=this.bytes+bytes-(previous?.bytes??0);
+    if(managed>224*1024*1024) {
+      if(base) this.progress.deferred+=count;
+      return;
+    }
+    if(base) this.recordCoverage(template,count);
+    if(!template.parts.length) return;
+    const draw=new DevDrawGroup(template,set.roots);
+    draw.update(this.match,this.isolated);
+    previous?.draw.dispose();
+    this.object.add(draw.object);this.loaded.set(set.path,{draw,lod:template.lod,bytes});this.bytes=managed;
+    if(!previous) this.progress.visible+=count;
+    if(template.lod===1&&previous?.lod!==1) this.progress.detailed+=count;
+    this.changed("geometry");
+  }
+  private recordCoverage(template:DevTemplate,count:number) {
+    if(template.missing) this.progress.incomplete+=count;
+    else if(!template.parts.length) this.progress.empty+=count;
+    if(template.parts.some(part=>part.approximated)) this.progress.approximated+=count;
+    this.progress.diagnostics.push(...template.diagnostics.slice(0,Math.max(0,60-this.progress.diagnostics.length)));
+  }
+  bounds() {
+    const b = new THREE.Box3(),
+      temp = new THREE.Box3();
+    this.object.updateWorldMatrix(true, false);
+    for (const group of this.loaded.values())
+      b.union(
+        temp.copy(group.draw.bounds).applyMatrix4(this.object.matrixWorld),
+      );
+    return b;
+  }
+  selectedBounds() {
+    const bounds = new THREE.Box3();
+    for (const group of this.loaded.values())
+      group.draw.selectedBounds(this.match, bounds);
+    return bounds;
+  }
+  pick(ray: THREE.Raycaster) {
+    let best: ReturnType<DevDrawGroup["pick"]>;
+    for (const { draw } of this.loaded.values()) {
+      const current = draw.pick(ray);
+      if (current && (!best || current.distance < best.distance))
+        best = current;
+    }
+    return best;
+  }
+  dispose() {
+    this.active = false;
+    this.queue = [];
+    this.pending.clear();
+    this.worker.dispose();
+    for (const group of this.loaded.values()) group.draw.dispose();
+    this.loaded.clear();
+    this.object.removeFromParent();
+  }
+}

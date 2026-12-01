@@ -9,6 +9,7 @@ import {
 import {
   collectSourceGeometryOccurrences,
   sourceGeometryLocations,
+  type SourceGeometryOccurrenceCatalog,
 } from "@gim/gim-sdk/geometry";
 import {
   normalizeEngineeringSources,
@@ -34,6 +35,7 @@ import {
   type MobileTree,
 } from "./modelQuery";
 import { stationInspector } from "./modelStationDetail";
+import { stationScenePlan } from "./scenePlan";
 import type { MobileModelInput, MobileModel, View } from "./modelTypes";
 
 async function buildSources(input: MobileModelInput) {
@@ -70,8 +72,11 @@ async function buildSources(input: MobileModelInput) {
     sources.complete = false;
     sources.incompleteReasons.push("physical-catalog-truncated");
   }
-  return sources;
+  return { ...sources, physical };
 }
+type StationSources = EngineeringSources & {
+  physical?: SourceGeometryOccurrenceCatalog;
+};
 
 function reusable(source: EngineeringSources) {
   return (
@@ -155,11 +160,26 @@ export async function buildStation(
     (s) => !!s.recognitionCoverage?.complete,
   );
   const nav = await loadNavigation(downstream, entityKey, source, snapshot);
-  return queryTrees(
+  const model = queryTrees(
     stationSummary(input, source, snapshot, nav),
     navTrees(nav),
     stationInspector(input, source, snapshot, nav),
   );
+  return {
+    ...model,
+    scene() {
+      const catalog = (source.physical ??= collectSourceGeometryOccurrences(
+        source.graph,
+      ));
+      return stationScenePlan(
+        source,
+        snapshot,
+        nav,
+        catalog.occurrences,
+        catalog.diagnostics.map((d) => d.documentPath + " · " + d.reason),
+      );
+    },
+  };
 }
 
 function stationSummary(
@@ -203,8 +223,8 @@ function loadStationSources(input: MobileModelInput, sourceKey: string) {
     input,
     "source",
     sourceKey,
-    (v): v is EngineeringSources => {
-      const s = v as EngineeringSources | undefined;
+    (v): v is StationSources => {
+      const s = v as StationSources | undefined;
       return (
         s?.version === ENGINEERING_SOURCE_VERSION &&
         Array.isArray(s.graph?.records) &&

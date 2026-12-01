@@ -1,4 +1,5 @@
 import type { SourceEntry } from "../../native/projectSource";
+import type { MobileScenePlan } from "./scenePlan";
 
 export type View = "inventory" | "composition" | "source" | "assembly";
 export interface Row {
@@ -42,4 +43,5 @@ export interface MobileModel {
   ancestors(view: View, key: string): string[];
   search(view: View, query: string, limit: number): Row[];
   detail(view: View, key: string): Promise<Detail>;
+  scene?(): MobileScenePlan;
 }

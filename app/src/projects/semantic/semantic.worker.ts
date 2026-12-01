@@ -54,6 +54,10 @@ async function open(input: Init) {
 function query(q: Query) {
   if (!model) throw Error("模型尚未就绪");
   switch (q.method) {
+    case "scene": {
+      if (!model.scene) throw Error("工程没有可用的几何目录");
+      return model.scene();
+    }
     case "roots":
       return model.roots(q.view);
     case "children":
