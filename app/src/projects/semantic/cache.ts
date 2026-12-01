@@ -39,6 +39,20 @@ export function createSemanticCache(scope: string) {
     reads,
     writes,
     failures,
+    async forget(domain: string) {
+      const db = await connection;
+      if (!db) return;
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const tx = db.transaction(storeName, "readwrite");
+          tx.oncomplete = () => resolve();
+          tx.onabort = () => reject(tx.error);
+          tx.objectStore(storeName).delete([scope, domain]);
+        });
+      } catch {
+        failures.push(domain);
+      }
+    },
     async load(domain: string, identity: string) {
       const db = await connection;
       if (!db) return;

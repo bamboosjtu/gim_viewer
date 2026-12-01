@@ -63,6 +63,7 @@ class SemanticWorkspace {
   private selectionRequest = 0;
   private tabRequest = 0;
   private closed = false;
+  private closing?: Promise<void>;
   private closeCatalog?: () => void;
   constructor(
     private meta: ProjectMeta,
@@ -306,7 +307,7 @@ class SemanticWorkspace {
   private async startGeometry(model: SemanticModel) {
     try {
       const plan = await model.scene();
-      if (this.closed || !plan.roots.length) return;
+      if (this.closed || (!plan.roots.length && !plan.ifcPaths.length)) return;
       const { MobileScene } = await import("./viewer/mobileScene");
       if (this.closed) return;
       this.geometry = new MobileScene(
@@ -396,16 +397,17 @@ class SemanticWorkspace {
     );
   }
   dispose = () => {
-    if (this.closed) return;
+    if (this.closed) return this.closing;
     this.closed = true;
     this.selectionRequest++;
     this.tabRequest++;
     this.signal.removeEventListener("abort", this.dispose);
     this.closeCatalog?.();
     this.tree.dispose();
-    this.geometry?.dispose();
+    this.closing = this.geometry?.dispose();
     this.model?.dispose();
     this.root.remove();
+    return this.closing;
   };
 }
 

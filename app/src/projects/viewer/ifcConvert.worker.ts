@@ -1,9 +1,11 @@
-import { IfcImporter } from '@thatopen/fragments';
-import { IfcAPI } from 'web-ifc';
+import { IfcImporter } from "@thatopen/fragments";
+import { IfcAPI } from "web-ifc";
 
-// One isolated conversion per Worker. The importer creates its own IfcAPI
+// One source conversion per Worker. The importer creates its own IfcAPI
 // instances; route them to the exact single-thread WASM bundled by Vite.
-self.onmessage = async ({ data }: MessageEvent<{ bytes: ArrayBuffer; wasmUrl: string }>) => {
+self.onmessage = async ({
+  data,
+}: MessageEvent<{ bytes: ArrayBuffer; wasmUrl: string }>) => {
   const init = IfcAPI.prototype.Init;
   const stream = IfcAPI.prototype.StreamMeshes;
   IfcAPI.prototype.Init = function () {
@@ -20,7 +22,10 @@ self.onmessage = async ({ data }: MessageEvent<{ bytes: ArrayBuffer; wasmUrl: st
   try {
     const importer = new IfcImporter();
     importer.webIfcSettings = { COORDINATE_TO_ORIGIN: true };
-    const converted = await importer.process({ bytes: new Uint8Array(data.bytes), raw: false });
+    const converted = await importer.process({
+      bytes: new Uint8Array(data.bytes),
+      raw: false,
+    });
     const buffer = converted.buffer as ArrayBuffer;
     self.postMessage({ bytes: converted }, { transfer: [buffer] });
   } catch (error) {

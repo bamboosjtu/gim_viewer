@@ -20,7 +20,7 @@ export class ProjectHost {
   private controller?: AbortController;
   private lease?: MobileSourceSession;
   private container?: HTMLElement;
-  private disposeView?: () => void;
+  private disposeView?: () => void | Promise<void>;
   private opening: Promise<unknown> = Promise.resolve();
 
   get session() {
@@ -30,9 +30,13 @@ export class ProjectHost {
     return !!this.container?.isConnected;
   }
   handleBack() {
-    return this.container?.querySelector(".semantic-workspace")?.dispatchEvent(
-      new Event("gim-workspace-back", { cancelable: true })
-    ) === false;
+    return (
+      this.container
+        ?.querySelector(".semantic-workspace")
+        ?.dispatchEvent(
+          new Event("gim-workspace-back", { cancelable: true }),
+        ) === false
+    );
   }
 
   async close() {
@@ -40,12 +44,15 @@ export class ProjectHost {
     this.lease = undefined;
     this.controller?.abort();
     this.controller = undefined;
-    this.disposeView?.();
+    const release = this.disposeView?.();
     this.disposeView = undefined;
     this.container?.remove();
     this.container = undefined;
     document.getElementById("app")?.classList.remove("source-open");
-    if (previous) await closeSourceSession(previous);
+    await Promise.all([
+      release,
+      previous ? closeSourceSession(previous) : undefined,
+    ]);
   }
 
   async open(

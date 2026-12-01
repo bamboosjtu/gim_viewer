@@ -88,6 +88,12 @@ export class DevLayer {
   start() {
     void this.run();
   }
+  setAnchor(anchor: THREE.Matrix4) {
+    this.object.updateMatrix();
+    this.object.matrix.premultiply(anchor);
+    this.object.matrixAutoUpdate = false;
+    this.object.matrixWorldNeedsUpdate = true;
+  }
   select(match: (identity: GeometryIdentity) => boolean, isolated: boolean) {
     this.match = match;
     this.isolated = isolated;
@@ -134,7 +140,7 @@ export class DevLayer {
       if (!this.active) return;
       this.progress.templates++;
       if (cached) this.progress.cached++;
-      this.admit(set,template,base);
+      this.admit(set, template, base);
     } catch (error) {
       if (this.active && base) {
         this.progress.incomplete += set.roots.length;
@@ -148,30 +154,39 @@ export class DevLayer {
       }
     }
   }
-  private admit(set:RootSet,template:DevTemplate,base:boolean) {
-    const previous=this.loaded.get(set.path);
-    const count=set.roots.length;
-    const bytes=template.bytes+template.parts.length*count*96;
-    const managed=this.bytes+bytes-(previous?.bytes??0);
-    if(managed>224*1024*1024) {
-      if(base) this.progress.deferred+=count;
+  private admit(set: RootSet, template: DevTemplate, base: boolean) {
+    const previous = this.loaded.get(set.path);
+    const count = set.roots.length;
+    const bytes = template.bytes + template.parts.length * count * 96;
+    const managed = this.bytes + bytes - (previous?.bytes ?? 0);
+    if (managed > 224 * 1024 * 1024) {
+      if (base) this.progress.deferred += count;
       return;
     }
-    if(base) this.recordCoverage(template,count);
-    if(!template.parts.length) return;
-    const draw=new DevDrawGroup(template,set.roots);
-    draw.update(this.match,this.isolated);
+    if (base) this.recordCoverage(template, count);
+    if (!template.parts.length) return;
+    const draw = new DevDrawGroup(template, set.roots);
+    draw.update(this.match, this.isolated);
     previous?.draw.dispose();
-    this.object.add(draw.object);this.loaded.set(set.path,{draw,lod:template.lod,bytes});this.bytes=managed;
-    if(!previous) this.progress.visible+=count;
-    if(template.lod===1&&previous?.lod!==1) this.progress.detailed+=count;
+    this.object.add(draw.object);
+    this.loaded.set(set.path, { draw, lod: template.lod, bytes });
+    this.bytes = managed;
+    if (!previous) this.progress.visible += count;
+    if (template.lod === 1 && previous?.lod !== 1)
+      this.progress.detailed += count;
     this.changed("geometry");
   }
-  private recordCoverage(template:DevTemplate,count:number) {
-    if(template.missing) this.progress.incomplete+=count;
-    else if(!template.parts.length) this.progress.empty+=count;
-    if(template.parts.some(part=>part.approximated)) this.progress.approximated+=count;
-    this.progress.diagnostics.push(...template.diagnostics.slice(0,Math.max(0,60-this.progress.diagnostics.length)));
+  private recordCoverage(template: DevTemplate, count: number) {
+    if (template.missing) this.progress.incomplete += count;
+    else if (!template.parts.length) this.progress.empty += count;
+    if (template.parts.some((part) => part.approximated))
+      this.progress.approximated += count;
+    this.progress.diagnostics.push(
+      ...template.diagnostics.slice(
+        0,
+        Math.max(0, 60 - this.progress.diagnostics.length),
+      ),
+    );
   }
   bounds() {
     const b = new THREE.Box3(),
