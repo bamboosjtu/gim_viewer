@@ -1,3 +1,11 @@
+export function isPatrolRailing(type: string, label: string) {
+  return (
+    type === "IFCRAILING" ||
+    (type === "IFCBUILDINGELEMENTPROXY" &&
+      /栏杆|扶手|PBStructRailing|\brailing\b/i.test(label))
+  );
+}
+
 /** Roles used by the GIM Blender IFC navigation bake. Visual geometry stays in the scene. */
 export function ifcWalkRole(type: string, label: string) {
   if (
@@ -15,7 +23,7 @@ export function ifcWalkRole(type: string, label: string) {
   if (type !== "IFCBUILDINGELEMENTPROXY") return "decoration";
   if (/门洞|门框|柜门|箱门|\b(?:cabinet|opening|frame)\b/i.test(label))
     return "decoration";
-  if (/栏杆|扶手|PBStructRailing|\brailing\b/i.test(label)) return "solid";
+  if (isPatrolRailing(type, label)) return "solid";
   if (
     /建筑墙|防爆墙|防火墙|百叶墙|围护墙|幕墙|楼梯间墙|建筑柱|建筑梁|建筑窗|设备基础|PBStruct(?:Wall|Beam|Column)|\b(?:wall|column|beam|window)\b/i.test(
       label,

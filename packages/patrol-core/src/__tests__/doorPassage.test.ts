@@ -45,3 +45,15 @@ it('adds a shared upward sill at the source elevation, padded only through the d
   const wall = () => ({ reason: '前方受阻', blockerId: 'wall' });
   expect(inspectPassage([door], new Vector3(), wall).status).toBe('missing-approach-support');
 });
+
+it('checks from outside a lower screen and respects a walking step that crosses it',()=>{
+  let crossed=false;
+  const probe=(from:Vector3,to:Vector3)=>{
+    if(Math.abs(from.y)<.42 && from.equals(to))return {reason:'low screen'};
+    if(crossed && to.y>from.y)return {reason:'backtracked over screen'};
+    if(from.y>0 && to.y<.42){crossed=true;return {feet:to.clone().setY(-.5),sourceId:'inside'};}
+    return {feet:to,sourceId:'floor'};
+  };
+  expect(inspectPassage([door],new Vector3(),probe).status).toBe('collision-verified');
+  expect(crossed).toBe(true);
+});

@@ -57,7 +57,7 @@ export async function operateWalker(
   const { walker, port, door, patrol, operations, home, snapshot } = session;
   const tools = session.state.viewerCommands;
   if (!walker) return;
-  if (action === 'door') return interactWithDoor(session, owner, walker);
+  if (action === 'door') return interactAhead(session, owner, walker);
   session.pendingDoor?.abort();
   const operate = (
     mode: PatrolOperationMode,
@@ -115,7 +115,19 @@ export async function operateWalker(
   }
 }
 
-async function interactWithDoor(
+function crossOpening(session: PatrolSession, walker: FirstPersonController, id: string) {
+  const rail = session.nav.isRailing(id);
+  if (!rail && !session.nav.isWindow(id)) return false;
+  const pose = walker.position();
+  const next = rail ? session.nav.crossRailing(id, pose) : session.nav.crossWindow(id, pose);
+  if (next) walker.relocate(next);
+  const action = rail ? '已翻越栏杆' : '已穿过窗户';
+  session.port.set('walking', next ? action : '另一侧没有可用落脚点或通道受阻');
+  session.door.refresh();
+  return true;
+}
+
+async function interactAhead(
   session: PatrolSession,
   owner: AbortController,
   walker: FirstPersonController,
@@ -128,18 +140,12 @@ async function interactWithDoor(
   try {
     const id = session.door.pick();
     if (!current()) return;
-    if (id && session.nav.isWindow(id)) {
-      const next = session.nav.crossWindow(id, walker.position());
-      if (next) walker.relocate(next);
-      session.port.set('walking', next ? '已穿过窗户' : '窗户另一侧没有可用落脚点或通道受阻');
-      session.door.refresh();
-      return;
-    }
+    if (id && crossOpening(session, walker, id)) return;
     const message = id
       ? await session.nav.toggleDoor(id, walker.feet, signal, () => {
           if (current()) walker.retryMovement();
         })
-      : '前方没有可操作的门窗';
+      : '请靠近并面向门、窗或栏杆';
     if (!current()) return;
     session.port.set('walking', message);
     if (id) {

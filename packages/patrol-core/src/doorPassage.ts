@@ -87,17 +87,30 @@ export function inspectPassage(
     .normalize()
     .multiplyScalar(offset);
   const middle = a.clone().lerp(b, 0.5).setZ(feet.z);
-  const left = test(middle.clone().add(side), middle.clone().add(side));
-  const right = test(middle.clone().sub(side), middle.clone().sub(side));
+  // A fixed low louvre can intersect the standing capsule at the first probe.
+  // Start farther out in that case and traverse the entire opening from there.
+  const approach = (distance: number) => {
+    const delta = side.clone().setLength(distance);
+    const a = middle.clone().add(delta),
+      b = middle.clone().sub(delta);
+    return [test(a, a), test(b, b)] as const;
+  };
+  let [left, right] = approach(offset);
   if (!("feet" in left) || !("feet" in right))
-    return { status: "missing-approach-support", left, right };
-  return cross(left.feet, right.feet, test);
+    [left, right] = approach(offset + patrolProfile.radius + 0.12);
+  return "feet" in left && "feet" in right
+    ? cross(left.feet, right.feet, test)
+    : { status: "missing-approach-support", left, right };
 }
 
 export function cross(left: Vector3, right: Vector3, test: TestStep) {
   let from = left;
+  const direction = right.clone().sub(left).setZ(0);
   for (let i = 1; i <= 10; i++) {
-    const hit = test(from, left.clone().lerp(right, i / 10));
+    const target = left.clone().lerp(right, i / 10);
+    // A confirmed threshold crossing may already have advanced past this probe.
+    if (target.clone().sub(from).dot(direction) <= 0) continue;
+    const hit = test(from, target);
     if (!("feet" in hit))
       return {
         status: hit.blockerId ? "blocked" : "support-gap",

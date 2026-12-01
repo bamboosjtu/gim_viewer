@@ -52,6 +52,7 @@ vi.mock('../../runtime/patrolNavigationRuntime.js', () => ({
     leave = vi.fn();
     dispose = vi.fn();
     isWindow = () => false;
+    isRailing = () => false;
     nearestInteraction = f.pick;
     interactionPrompt = (id?: string) => id ? '开门' : '';
     stationEntrance = async () => pose();
@@ -252,7 +253,7 @@ describe('patrol command ownership', () => {
       else if (outcome === 'failure') f.toggle.mockRejectedValue(Error('门扇显示暂不可用'));
       else f.toggle.mockResolvedValue('门已开启');
       port.execute!('door');
-      const expected = outcome === 'miss' ? '前方没有' : outcome === 'failure' ? '门扇显示暂不可用' : '门已开启';
+      const expected = outcome === 'miss' ? '面向门、窗或栏杆' : outcome === 'failure' ? '门扇显示暂不可用' : '门已开启';
       await vi.waitFor(() => expect(port.message).toContain(expected));
       expect(port.mode).toBe('walking');
       expect(f.stop).not.toHaveBeenCalled();
