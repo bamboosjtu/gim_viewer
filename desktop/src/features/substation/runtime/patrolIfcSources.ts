@@ -1,3 +1,4 @@
+import { doorSill } from '../../../viewer/patrol/doorPassage.js';
 import { Box3, Vector3, Matrix4 } from 'three';
 import type { PatrolSource } from '../../../viewer/patrol/navigationQueryPort.js';
 import type { NavigationProduct } from '../../../viewer/patrol/ifcNavigationSource.js';
@@ -70,12 +71,15 @@ export function appendPatrolProduct(
     }
   };
   if (!product.allPartsMovable) add(id, bounds, product.door);
+  if (leaves[0]?.motion.assembly === 'door') sources.push(doorSill(id, bounds));
   for (const l of leaves) {
     const leafBox = new Box3(
       new Vector3().fromArray(l.bounds),
       new Vector3().fromArray(l.bounds, 3),
     );
-    add(id + '/leaf/' + l.parts[0], leafBox, l.motion, l.parts);
+    const leafId = id + '/leaf/' + l.parts[0];
+    if (l.motion.assembly?.startsWith('frame/')) sources.push(doorSill(leafId, leafBox));
+    add(leafId, leafBox, l.motion, l.parts);
   }
 }
 

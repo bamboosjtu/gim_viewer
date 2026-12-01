@@ -52,12 +52,12 @@ export class PatrolSession {
     this.batch = state.geometryLoadToken;
     this.nav = new PatrolNavigationRuntime(state, state.captureProjectSession());
     this.door = bindPatrolDoorTarget(
-      ctx,
-      state,
-      canvas,
-      patrol.clip,
-      () => this.nav,
-      () => scope.isCurrent(),
+      state.navigation,
+      () => {
+        const pose = this.walker?.position();
+        return pose && this.frameValid() ? this.nav.nearestDoor(pose.feet, pose.yaw) : undefined;
+      },
+      (id) => this.nav.doorPrompt(id),
     );
     this.unsubscribeDoor = this.hub.subscribe(this.door.refresh);
     this.hub.claim('orbit', scope.session.generation);

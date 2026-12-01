@@ -47,12 +47,12 @@ function fixture(
   sources: PatrolSource[],
   unknown: string[] = [],
   occurrences = [{ id: 'dev', name: '' }],
-  ifc?: {path: string; movePatrolDoor: ReturnType<typeof vi.fn>},
+  ifc?: {path: string; bindPatrolDoor: ReturnType<typeof vi.fn>},
 ) {
   const session = { sourceSha256: id, geometryToken: 1 } as ProjectLoadSession;
   const state = {
     geometryLoadToken: 1,
-    ifc: { regionalRuntimes: new Map(ifc ? [[1, {movePatrolDoor: ifc.movePatrolDoor, patrolSource: async () => ({products: [], unknown: []})}]] : []) },
+    ifc: { regionalRuntimes: new Map(ifc ? [[1, {bindPatrolDoor: ifc.bindPatrolDoor, patrolSource: async () => ({products: [], unknown: []})}]] : []) },
     currentIfcEntries: ifc ? [{modelId: 1, path: ifc.path}] : [],
     projectSourceToViewerMatrix: identity,
     sourceGeometry: { catalog: { occurrences } },
@@ -412,7 +412,7 @@ describe('source coverage and navigation cache', () => {
     leaf.doorAddress={path:'example.ifc',expressId:1};
     for (const warm of [false,true]) {
       const rt=fixture('door-space',warm?[]:[slab(),leaf]);await rt.prepareScene(new AbortController().signal);
-      expect(rt.metrics.fromCache).toBe(warm);expect(rt.canOperate(leaf.id)).toBe(true);
+      expect(rt.metrics.fromCache).toBe(warm);expect(rt.nearestDoor(p(2,2),0)).toBe(leaf.id);
       rt.dispose();
     }
   });
@@ -494,28 +494,33 @@ it('opens both mapped leaves near the gate, keeps the frame solid and closes onl
     leaf.doorAddress = {path, expressId:42, parts:[i]};
     return leaf;
   });
-  const close = vi.fn(), movePatrolDoor = vi.fn(async () => close);
-  const rt = fixture('passable-pair', [slab(), ...leaves, panel('post', 3, 3.5)], [], undefined, {path, movePatrolDoor});
+  const close = vi.fn(), bindPatrolDoor = vi.fn(async () => ({close,pose:vi.fn()}));
+  const rt = fixture('passable-pair', [slab(), ...leaves, panel('post', 3, 3.5)], [], undefined, {path, bindPatrolDoor});
   const signal = new AbortController().signal;
+  let draw:FrameRequestCallback=()=>{};
+  vi.stubGlobal('requestAnimationFrame',(cb:FrameRequestCallback)=>{draw=cb;return 1});
+  vi.stubGlobal('cancelAnimationFrame',()=>{});
   const cross = (x: number) => rt.step(p(x, 2.8), p(x, 3.2));
   try {
     await rt.prepareScene(signal);
     expect(cross(1.5)).toMatchObject({blockerId:leaves[0].id});
     expect(cross(2.5)).toMatchObject({blockerId:leaves[1].id});
     expect(await rt.toggleDoor(leaves[0].id, p(1.5, 2.72), signal)).toBe('门已开启');
-    expect(movePatrolDoor).toHaveBeenCalledWith(42,[{motion:expect.any(Matrix4),parts:[0]},{motion:expect.any(Matrix4),parts:[1]}],identity,signal);
+    expect(cross(1.5)).toHaveProperty('blockerId');
+    draw(performance.now()+500);
     expect(cross(1.5)).toHaveProperty('feet');
     expect(cross(2.5)).toHaveProperty('feet');
     expect(cross(3.25)).toMatchObject({blockerId:'post'});
-    expect(await rt.toggleDoor(leaves[1].id,p(1.5,3),signal)).toBe('请离开门洞后关门');
+
     expect(close).not.toHaveBeenCalled();
     expect(await rt.toggleDoor(leaves[1].id,p(2,4),signal)).toBe('门已关闭');
+    draw(performance.now()+500);
     expect(cross(1.5)).toMatchObject({blockerId:leaves[0].id});
     expect(cross(2.5)).toMatchObject({blockerId:leaves[1].id});
     await rt.toggleDoor(leaves[1].id,p(2,4),signal);
     rt.leave();
     expect(close).toHaveBeenCalledTimes(2);
-  } finally { rt.dispose(); }
+  } finally { rt.dispose();vi.unstubAllGlobals(); }
 });
 
 it('walks through the side of a road junction and stops at an independent wall',async()=>{
@@ -547,4 +552,34 @@ it('gives the collision worker its own indices when the visual door reuses prepa
  structuredClone(payload,{transfer:[payload[0].indices.buffer as ArrayBuffer]});
  expect([...indices]).toEqual([0,1,2]);
  expect(reopen).not.toHaveBeenCalled();
+});
+
+it('walks over the wall foot at a raised source sill, but stops at an independent panel', async () => {
+  const { doorSill } = await import('../../../../viewer/patrol/doorPassage.js');
+  const signal = new AbortController().signal;
+  const face = (id: string, minZ: number, maxZ: number, y: number) =>
+    source(id, new Box3(p(2, y, minZ), p(4, y, maxZ)), false, async () => [{
+      positions: Float32Array.of(2, y, minZ, 4, y, minZ, 4, y, maxZ, 2, y, maxZ),
+      indices: Uint32Array.of(0, 1, 2, 0, 2, 3), matrix: identity.toArray(),
+    }]);
+  const base = [slab(), face('wall-foot', -.2, .05, 3)];
+  const sill = doorSill('door', new Box3(p(2.5, 2.95, .05), p(3.5, 3.05, 2.15)));
+  const scenarios = [
+    { id: 'without-sill', sources: base, blocker: 'wall-foot' },
+    { id: 'with-sill', sources: [...base, sill], blocker: undefined },
+    { id: 'independent-panel', sources: [...base, sill, face('panel', .15, 2, 3)], blocker: 'panel' },
+  ];
+  for (const { id, sources, blocker } of scenarios) {
+    const rt = fixture(id, sources);
+    await rt.prepareScene(signal);
+    let at = p(3, 2.25), hit: string | undefined;
+    for (let tick = 1; tick <= 60; tick++) {
+      const step = rt.step(at, p(3, 2.25 + tick * .025, at.z));
+      if ('reason' in step) { hit = step.blockerId ?? step.reason; break; }
+      at = step.feet;
+    }
+    expect(hit).toBe(blocker);
+    if (!blocker) expect(at.y).toBeCloseTo(3.75);
+    rt.dispose();
+  }
 });

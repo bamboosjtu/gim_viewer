@@ -126,11 +126,13 @@ async function interactWithDoor(
   const signal = AbortSignal.any([operation.signal, owner.signal]);
   const current = () => !signal.aborted && session.frameValid() && session.port.mode === 'walking';
   try {
-    const id = await session.door.pick();
+    const id = session.door.pick();
     if (!current()) return;
     const message = id
-      ? await session.nav.toggleDoor(id, walker.feet, signal)
-      : '准星未命中可操作的门';
+      ? await session.nav.toggleDoor(id, walker.feet, signal, () => {
+          if (current()) walker.retryMovement();
+        })
+      : '前方没有可操作的门';
     if (!current()) return;
     session.port.set('walking', message);
     if (id) {

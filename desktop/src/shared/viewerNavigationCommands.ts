@@ -50,7 +50,7 @@ export class ViewerNavigationCommands extends EventTarget {
   browseReady = false;
   preparationProgress?: { done: number; total: number };
   unknownSourceCount = 0;
-  doorHint = false;
+  doorHint = '';
   revision = 0;
   evidence?: () => Record<string, unknown>;
   execute?: (action: NavigationAction) => void;

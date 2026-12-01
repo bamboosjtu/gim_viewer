@@ -2,7 +2,8 @@ import { inspectDoorCandidate, usableDoorDescriptor } from '../doorDescriptor.js
 import { doorTransform } from '../doorMotion.js';
 import { expect, it } from 'vitest';
 import { BoxGeometry, Matrix4 } from 'three';
-import { mappedDoorLeaves, canInspectDoorPanels } from '../mappedDoorLeaves.js';
+import { proxyDoorLabel, buildGatePreview } from '../doorPreview.js';
+import { mappedDoorLeaves } from '../mappedDoorLeaves.js';
 function panel(x: number, id: number) {
   const g = new BoxGeometry(1, 2, 0.05);
   const p = g.getAttribute('position'),
@@ -17,14 +18,14 @@ function panel(x: number, id: number) {
   };
 }
 it('recognizes proxy labels used by Blender and rejects frame/opening labels', () => {
-  expect(canInspectDoorPanels('IFCBUILDINGELEMENTPROXY', 'PBArchDoor')).toBe(true);
-  expect(canInspectDoorPanels('IFCBUILDINGELEMENTPROXY', '建筑门')).toBe(true);
-  expect(canInspectDoorPanels('IFCBUILDINGELEMENTPROXY', '门')).toBe(true);
-  expect(canInspectDoorPanels('IFCBUILDINGELEMENTPROXY', '建筑门框')).toBe(false);
-  expect(canInspectDoorPanels('IFCBUILDINGELEMENTPROXY', '门洞')).toBe(false);
+  expect(proxyDoorLabel('PBArchDoor')).toBe(true);
+  expect(proxyDoorLabel('建筑门')).toBe(true);
+  expect(proxyDoorLabel('门')).toBe(true);
+  expect(proxyDoorLabel('建筑门框')).toBe(false);
+  expect(proxyDoorLabel('门洞')).toBe(false);
 });
 
-it('paints generic IFC door leaves and frame with the Blender door palette', () => {
+it('builds Blender preview leaves and a fixed jamb for a typed IFC door from its product bounds', () => {
   const raw = {
     expressId: 3,
     globalId: 'painted',
@@ -36,23 +37,25 @@ it('paints generic IFC door leaves and frame with the Blender door palette', () 
   };
   const door = inspectDoorCandidate('IFCDOOR', '木门', 3, 'painted', () => raw);
   expect(door?.descriptor.status).toBe('operable');
-  const wood = 92 / 255;
-  expect(
-    door?.descriptor.leaves.every((leaf) =>
-      leaf.rgba.every((rgba) => Math.abs(rgba[0] - wood) < 1e-9 && rgba[3] === 1),
-    ),
-  ).toBe(true);
+  expect(door?.descriptor.leaves).toHaveLength(2);
+  expect(door?.descriptor.staticParts).toEqual([0, 1, 2]);
+  expect(door?.descriptor.leaves[0].rgba[0]).toEqual([1, 1, 1, 1]);
 });
 
-it('assigns the two actual touching panels to separate hinges, leaving other types static', () => {
-  const a = panel(-0.5, 11),
-    b = panel(0.5, 12),
-    ls = mappedDoorLeaves('IFCBUILDINGELEMENTPROXY', '平开大门', [a, b]);
-  expect(ls.map((l) => l.parts)).toEqual([[0], [1]]);
-  expect(ls[0].motion.hingePosition[0]).toBeCloseTo(-1, 1);
-  expect(ls[1].motion.hingePosition[0]).toBeCloseTo(1, 1);
-  expect(mappedDoorLeaves('IFCBUILDINGELEMENTPROXY', '墙体', [a, b])).toEqual([]);
-  expect(mappedDoorLeaves('IFCBUILDINGELEMENTPROXY', '平开大门', [a, panel(3, 13)])).toEqual([]);
+it('binds both leaves of a station gate and keeps their outer hinges fixed', () => {
+  const raw = {
+    expressId: 3,
+    globalId: 'gate',
+    ifcType: 'IFCBUILDINGELEMENTPROXY',
+    parts: [panel(-1.5, 12), panel(1.5, 13)],
+    coordinationMatrix: new Matrix4().toArray(),
+    geometryMs: 0,
+    wasmHeapBytes: 0,
+  };
+  const gate = buildGatePreview(raw)!;
+  expect(gate.leaves).toHaveLength(2);
+  expect(gate.leaves.map((leaf) => leaf.motion.hingePosition[0])).toEqual([-1.75, 1.75]);
+  expect(gate.leaves[0].parts.some((index) => gate.leaves[1].parts.includes(index))).toBe(false);
 });
 
 it('recognizes a separate roll-up curtain and preserves source material and fixed parts', () => {
@@ -71,18 +74,18 @@ it('recognizes a separate roll-up curtain and preserves source material and fixe
   };
   const door = inspectDoorCandidate('IFCDOOR', '卷帘门', 3, 'rolling', () => raw);
   expect(door?.descriptor.status).toBe('operable');
-  expect(door?.descriptor.staticParts).toEqual([1]);
-  const leaf = mappedDoorLeaves('IFCDOOR', '卷帘门', [moving])[0];
-  expect(leaf.motion.kind).toBe('rollup');
-  expect(doorTransform(leaf.motion, leaf.motion.openAngle).elements[14]).toBeCloseTo(2);
+  expect(door?.descriptor.staticParts).toEqual([0, 1, 2]);
   const single = inspectDoorCandidate('IFCDOOR', '卷帘门', 3, 'rolling', () => ({
     ...raw,
     parts: [moving],
   }));
   expect(usableDoorDescriptor(single?.descriptor)).toBe(true);
+  const motion = single!.descriptor.leaves[0].motion;
+  expect(motion.kind).toBe('rollup');
+  expect(doorTransform(motion, motion.openAngle).elements[14]).toBeCloseTo((2 - 0.06) * 0.92);
   expect(single?.descriptor.leaves[0].rgba).toEqual([[0.2, 0.4, 0.6, 0.8]]);
-  expect(canInspectDoorPanels('IFCBUILDINGELEMENTPROXY', '建筑门定位 防火门')).toBe(true);
-  expect(canInspectDoorPanels('IFCBUILDINGELEMENTPROXY', '柜门')).toBe(false);
+  expect(proxyDoorLabel('建筑门定位 防火门')).toBe(true);
+  expect(proxyDoorLabel('柜门')).toBe(false);
 });
 
 it('retains the hollow frame of a composite host and rejects a solid frame-shaped cover', () => {
@@ -118,8 +121,8 @@ it('retains the hollow frame of a composite host and rejects a solid frame-shape
     indices: Uint32Array.from(ids),
   };
   const leaf = panel(0, 81);
-  const leaves = mappedDoorLeaves('IFCWALL', '防爆墙', [fixed, leaf]);
+  const leaves = mappedDoorLeaves([fixed, leaf]);
   expect(leaves).toHaveLength(1);
   expect(leaves[0].parts).toEqual([1]);
-  expect(mappedDoorLeaves('IFCWALL', '防爆墙', [box(0, 1, 1.2, 2.2, 80), leaf])).toEqual([]);
+  expect(mappedDoorLeaves([box(0, 1, 1.2, 2.2, 80), leaf])).toEqual([]);
 });

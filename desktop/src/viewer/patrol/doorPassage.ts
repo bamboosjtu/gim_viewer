@@ -1,17 +1,35 @@
 import { Box3, Matrix4, Vector3 } from 'three';
-import { buildPatrolAsset, type PlacedAsset } from './collision/patrolGeometry.js';
 import type { DoorMotionDescriptor } from './doorMotion.js';
-import type { StepResult } from './navigationQueryPort.js';
+import type { PatrolSource, StepResult } from './navigationQueryPort.js';
 import { patrolProfile } from './navigationQueryPort.js';
 
-export interface DoorThreshold {
-  asset: PlacedAsset;
-  bounds: Box3;
-  supportIds: string[];
+/** Blender adds floor at the source sill and extends it 0.35 m normal to the opening. */
+export function doorSill(id: string, opening: Box3): PatrolSource {
+  const bounds = opening.clone();
+  const axis = bounds.max.x - bounds.min.x < bounds.max.y - bounds.min.y ? 'x' : 'y';
+  bounds.min[axis] -= 0.35;
+  bounds.max[axis] += 0.35;
+  bounds.max.z = bounds.min.z;
+  const size = bounds.getSize(new Vector3());
+  return {
+    id: id + '/sill',
+    assetKey: 'door-sill-v1',
+    matrix: new Matrix4().makeScale(size.x, size.y, 1).setPosition(bounds.min),
+    bounds,
+    support: true,
+    surfaceOnly: true,
+    approximate: true,
+    load: async () => [
+      {
+        positions: Float32Array.of(0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0),
+        indices: Uint32Array.of(0, 1, 2, 0, 2, 3),
+        matrix: new Matrix4().toArray(),
+      },
+    ],
+  };
 }
 interface PassageResult {
   status: string;
-  threshold?: DoorThreshold;
   blocker?: StepResult;
   left?: StepResult;
   right?: StepResult;
@@ -20,7 +38,6 @@ interface PassageResult {
 type TestStep = (from: Vector3, to: Vector3) => StepResult;
 
 export function inspectPassage(
-  id: string,
   doors: readonly DoorMotionDescriptor[],
   feet: Vector3,
   test: TestStep,
@@ -28,7 +45,11 @@ export function inspectPassage(
   const a = new Vector3(...doors[0].hingePosition),
     b = new Vector3(...doors[0].closedTip);
   if (doors.length === 2) b.fromArray(doors[1].hingePosition);
-  if (doors[0].kind === 'rollup') a.z = b.z = Math.min(a.z, b.z);
+  if (doors[0].kind === 'rollup') {
+    const half = b.clone().sub(a).multiplyScalar(0.5);
+    b.copy(a).add(half);
+    a.sub(half);
+  }
   const direction = b.clone().sub(a).setZ(0);
   if (direction.lengthSq() < 0.25) return { status: 'unverified' };
   // Door jambs are capsule blockers. Sample inside the clear opening rather than at a
@@ -42,37 +63,7 @@ export function inspectPassage(
   const right = test(middle.clone().sub(side), middle.clone().sub(side));
   if (!('feet' in left) || !('feet' in right))
     return { status: 'missing-approach-support', left, right };
-  const initial = cross(left.feet, right.feet, test);
-  if (initial.status !== 'support-gap') return initial;
-  if (Math.abs(left.feet.z - right.feet.z) > 0.08) return initial;
-  const z = (left.feet.z + right.feet.z) / 2;
-  const corners = [a.clone().lerp(b, 0.15), a.clone().lerp(b, 0.85)].flatMap((v) => [
-    v.clone().sub(side).setZ(z),
-    v.clone().add(side).setZ(z),
-  ]);
-  const evidence = corners.map((v) => test(v, v));
-  if (evidence.some((hit) => !('feet' in hit) || Math.abs(hit.feet.z - z) > 0.08)) return initial;
-  const matrix = new Matrix4(),
-    threshold = {
-      asset: {
-        id: 'threshold:' + id,
-        support: true,
-        surfaceOnly: true,
-        mirror: false,
-        matrix,
-        inverse: matrix,
-        asset: buildPatrolAsset([
-          {
-            positions: new Float32Array(corners.flatMap((v) => v.toArray())),
-            indices: Uint32Array.of(0, 2, 1, 2, 3, 1),
-            matrix: matrix.toArray(),
-          },
-        ]),
-      },
-      bounds: new Box3().setFromPoints(corners),
-      supportIds: [...new Set(evidence.flatMap((hit) => ('feet' in hit ? [hit.sourceId] : [])))],
-    };
-  return { ...initial, threshold };
+  return cross(left.feet, right.feet, test);
 }
 
 export function cross(left: Vector3, right: Vector3, test: TestStep) {

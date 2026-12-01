@@ -1,4 +1,5 @@
-import { inspectPassage, type DoorThreshold } from '../../../viewer/patrol/doorPassage.js';
+import { DoorAnimation } from '../../../viewer/patrol/doorAnimation.js';
+import { inspectPassage } from '../../../viewer/patrol/doorPassage.js';
 import { compilePatrolAssets } from './patrolSceneCompiler.js';
 import { usableAsset, usableManifest, type PatrolSceneManifest } from './patrolSceneCache.js';
 import { Box3, Matrix4, Vector3 } from 'three';
@@ -22,7 +23,6 @@ import { PatrolAssetBuilder } from '../../../infrastructure/workers/patrolAssetB
 import { solvePatrolStep } from '../../../viewer/patrol/collision/patrolStep.js';
 import { doorTransform } from '../../../viewer/patrol/doorMotion.js';
 import {
-  bodyHits,
   supportHeight,
   visitTriangles,
   type PatrolAsset,
@@ -52,7 +52,7 @@ const codec = [
   'door-geometry-partition-v1',
   'door-collision-v1',
   'door-color-v1',
-  'door-clearance-v1',
+  'blender-door-preview-v1',
   'bvh-v1',
   'grid-' + size,
 ].join('/');
@@ -82,7 +82,7 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
     if (Math.hypot(d.x, d.y) > 1e-6) return Math.atan2(d.x, d.y);
   }
   private readonly doors = new Map<string, PreparedSource>();
-  private readonly opened = new Map<string, { matrix: Matrix4; close: () => void }>();
+  private readonly opened = new Map<string, { animation: DoorAnimation; close: () => void }>();
   private readonly trustedDoors = new Set<string>();
   private prepared = false;
   // If storage is unavailable, keep successful template buffers for the next entrance.
@@ -103,9 +103,7 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
     open: boolean;
     leafCount: number;
     passage?: unknown;
-    thresholdSources?: string[];
   };
-  private readonly thresholds = new Map<string, DoorThreshold>();
   readonly metrics = {
     estimatedSectionOccurrences: 0,
     assetHits: 0,
@@ -434,7 +432,11 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
   private inBounds(box: Box3, missing?: Set<string>) {
     const rows = new Map<string, PlacedAsset>();
     const include = (row: PreparedSource) => {
-      if (!row.bounds.intersectsBox(box) || this.opened.has(row.id)) return;
+      if (
+        !row.bounds.intersectsBox(box) ||
+        (this.opened.get(row.id)?.animation.progress ?? 0) > 0.55
+      )
+        return;
       const asset = this.placements.get(row.id);
       if (asset) rows.set(row.id, asset);
       else missing?.add(row.id);
@@ -443,8 +445,6 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
       for (let y = Math.floor(box.min.y / size); y <= Math.floor(box.max.y / size); y++)
         for (const row of this.grid.get(xy(x, y)) ?? []) include(row);
     for (const row of this.large) include(row);
-    for (const t of this.thresholds.values())
-      if (t.bounds.intersectsBox(box)) rows.set(t.asset.id, t.asset);
     return rows;
   }
 
@@ -480,14 +480,10 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
         result.estimated = true;
       }
       if ('feet' in result) this.metrics.residentSweepSteps++;
-      if (this.hasEstimatedSources || this.thresholds.size) {
+      if (this.hasEstimatedSources) {
         for (const id of rows.keys()) {
           const source = this.sourcesById.get(id);
-          if (
-            id.startsWith('threshold:') ||
-            source?.estimatedSteelSections ||
-            source?.approximate
-          ) {
+          if (source?.estimatedSteelSections || source?.approximate) {
             result.estimated = true;
             break;
           }
@@ -549,40 +545,53 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
   get hasDoors() {
     return this.trustedDoors.size > 0;
   }
-  canOperate(id: string) {
-    return this.trustedDoors.has(id);
-  }
-  doorReach(id: string) {
-    return Math.min(5, Math.max(3.4, (this.doors.get(id)?.door?.radius ?? 0) + 1));
-  }
-  resolveDoor(id: string, world: Vector3, partIndex?: number) {
-    if (this.canOperate(id)) return id;
-    const frame = this.state.projectSourceToViewerMatrix;
-    if (!frame) return;
-    const hit = world.clone().applyMatrix4(frame.clone().invert());
-    let distance = 0.2,
-      nearest: string | undefined;
-    for (const [key, row] of this.doors) {
-      if (!this.trustedDoors.has(key) || !key.startsWith(id + '/leaf/')) continue;
-      if (partIndex !== undefined) {
-        if (row.doorAddress?.parts?.includes(partIndex)) return key;
-        continue;
-      }
-      const placed = this.placements.get(key);
-      if (!placed) continue;
-      const box = new Box3(
-        new Vector3().fromArray(placed.asset.nodes[0].bounds),
-        new Vector3().fromArray(placed.asset.nodes[0].bounds, 3),
-      ).applyMatrix4(this.opened.get(key)?.matrix ?? placed.matrix);
-      const d = box.distanceToPoint(hit);
-      if (d < distance) {
-        distance = d;
-        nearest = key;
+  nearestDoor(feet: Vector3, yaw: number) {
+    const fx = Math.sin(yaw),
+      fy = Math.cos(yaw);
+    let nearest: string | undefined,
+      best = Infinity;
+    for (const id of this.trustedDoors) {
+      const row = this.doors.get(id)!;
+      if (feet.z + 1.7 < row.bounds.min.z - 0.1 || feet.z > row.bounds.max.z + 0.1) continue;
+      const point = row.bounds.getCenter(new Vector3());
+      const state = this.opened.get(id);
+      const points = row.door!.openingCenter ? [new Vector3(...row.door!.openingCenter)] : [];
+      if (state) {
+        const t = state.animation.progress;
+        points.push(
+          point
+            .clone()
+            .applyMatrix4(doorTransform(row.door!, row.door!.openAngle * t * t * (3 - 2 * t))),
+        );
+      } else points.push(point);
+      for (const p of points) {
+        const dx = p.x - feet.x,
+          dy = p.y - feet.y,
+          d = Math.hypot(dx, dy);
+        const dot = d < 0.05 ? 1 : (dx * fx + dy * fy) / d,
+          score = d - dot * 0.4;
+        if (d <= 3.8 && dot >= 0.28 && score < best) {
+          best = score;
+          nearest = id;
+        }
       }
     }
     return nearest;
   }
-  async toggleDoor(id: string, feet: Vector3, signal: AbortSignal): Promise<string> {
+  doorPrompt(id?: string) {
+    const door = id && this.doors.get(id)?.door;
+    if (!door || !id) return '';
+    const open = this.opened.get(id)?.animation.open;
+    if (door.assembly === 'gate') return open ? '关闭大门' : '开启大门';
+    if (door.kind === 'rollup') return open ? '关闭卷帘门' : '升起卷帘门';
+    return open ? '关门' : '开门';
+  }
+  async toggleDoor(
+    id: string,
+    feet: Vector3,
+    signal: AbortSignal,
+    passageChanged = () => {},
+  ): Promise<string> {
     const row = this.doors.get(id),
       descriptor = row?.door;
     const address = row?.doorAddress;
@@ -609,82 +618,62 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
           )
         : [row];
     if (paired && leaves.length !== 2) return '双扇门的部件表示不完整';
-    const opened = this.opened.get(id);
-    if (opened) {
-      const box = sweepBounds(feet, feet);
-      if (
-        leaves.some((leaf) =>
-          visitTriangles(this.placements.get(leaf.id)!, box, (t) => bodyHits(t, feet, feet)),
-        )
-      )
-        return '请离开门洞后关门';
-      opened.close();
-      for (const leaf of leaves) {
-        this.opened.delete(leaf.id);
-        this.thresholds.delete(leaf.id);
-      }
-    } else {
-      const poses = leaves.map((leaf) => ({
-        motion: doorTransform(leaf.door!, leaf.door!.openAngle),
-        parts: leaf.doorAddress!.parts,
-      }));
-      const close = await runtime.movePatrolDoor(address.expressId, poses, frame, signal);
+    let moving = this.opened.get(id);
+    if (!moving) {
+      const view = await runtime.bindPatrolDoor(
+        address.expressId,
+        leaves.map((l) => ({ door: l.door!, parts: l.doorAddress!.parts })),
+        frame,
+        signal,
+      );
       try {
         this.check(signal);
-        if (frame !== this.state.projectSourceToViewerMatrix) throw Error('巡视坐标框架已变更');
       } catch (error) {
-        close();
+        view.close();
         throw error;
       }
-      leaves.forEach((leaf, i) => {
-        this.opened.set(leaf.id, { matrix: poses[i].motion.multiply(leaf.matrix), close });
-      });
+      const close = () => {
+        animation.dispose();
+        view.close();
+        for (const l of leaves) {
+          this.opened.delete(l.id);
+        }
+      };
+      const animation = new DoorAnimation(
+        descriptor.kind === 'rollup',
+        view.pose,
+        (open) => {
+          if (open) this.recordPassage(id, leaves, feet);
+          else close();
+        },
+        passageChanged,
+      );
+      moving = { animation, close };
+      for (const l of leaves) this.opened.set(l.id, moving);
     }
-    this.lastDoorCheck = { id, open: !opened, leafCount: leaves.length };
-    if (!opened) this.recordPassage(id, leaves, feet);
-    const passage = this.lastDoorCheck?.passage as
-      { status?: string; blocker?: { blockerId?: string } } | undefined;
-    if (!opened && passage?.status === 'blocked')
-      return '门已开启，但门洞仍受阻 [' + (passage.blocker?.blockerId ?? '未知来源') + ']';
-    return opened ? '门已关闭' : '门已开启';
+    moving.animation.toggle();
+    this.lastDoorCheck = { id, open: moving.animation.open, leafCount: leaves.length };
+    return moving.animation.open ? '门已开启' : '门已关闭';
   }
   private recordPassage(id: string, leaves: PreparedSource[], feet: Vector3) {
-    if (!this.lastDoorCheck) return;
+    if (!this.lastDoorCheck || this.lastDoorCheck.id !== id) return;
     const test = (from: Vector3, to: Vector3) => {
       const previous = this.lastBlocker;
       const hit = this.step(from, to);
       this.lastBlocker = previous;
       return hit;
     };
-    const { threshold, ...initial } = inspectPassage(
-      id,
+    this.lastDoorCheck.passage = inspectPassage(
       leaves.map((l) => l.door!),
       feet,
       test,
     );
-    this.lastDoorCheck.passage = initial;
-    if (!threshold) return;
-    const key = leaves[0].id;
-    this.thresholds.set(key, threshold);
-    const { threshold: unused, ...verified } = inspectPassage(
-      id,
-      leaves.map((l) => l.door!),
-      feet,
-      test,
-    );
-    if (unused || verified.status !== 'collision-verified') {
-      this.thresholds.delete(key);
-      return;
-    }
-    this.lastDoorCheck.passage = verified;
-    this.lastDoorCheck.thresholdSources = threshold.supportIds;
   }
 
   leave() {
     const closers = new Set([...this.opened.values()].map((leaf) => leaf.close));
     for (const close of closers) close();
     this.opened.clear();
-    this.thresholds.clear();
     this.releasePreparedDoors();
     if (this.metrics.persisted || this.memoryRepair) this.clearScene();
   }

@@ -1,3 +1,4 @@
+import { doorTransform, type DoorMotionDescriptor } from './patrol/doorMotion.js';
 import type { InspectorIfcProperties as RegionalProperties } from '../shared/inspectorIfcProperties.js';
 import { WorkerRequests } from '../runtime/workerRequests.js';
 import { ifcProductAddress } from '../gim/geometry/ifcObject.js';
@@ -893,86 +894,100 @@ export class IfcRegionalRuntime {
       (o) => o.expressId === mesh.expressId && o.globalId === mesh.globalId,
     );
     if (!object) throw Error('门来源身份与当前工程不匹配');
-    const owner = Symbol('prepared patrol door'),
-      release = () => this.releaseOwner(object.expressId, owner);
-    signal.addEventListener('abort', release, { once: true });
+    const id = object.expressId,
+      owner = Symbol('patrol representation');
+    const existing = this.groups.get(id)?.userData.lod === 2 || this.finePending.has(id);
+    const release = () => this.releaseOwner(id, owner);
+    let restore = release;
     try {
       const group = await this.acquireFine(object, owner, mesh);
       signal.throwIfAborted();
-      if (!group || !this.current() || this.groups.get(object.expressId) !== group)
-        throw Error('门扇表示已变更');
-      if (
-        mesh.parts.some((p) => p.sourceTriangles) &&
-        group.userData.patrolPartition !== mesh.parts.length
-      )
-        throw Error('当前精细表示无法绑定门扇子网格');
-      return release;
-    } catch (e) {
-      release();
-      throw e;
-    } finally {
-      signal.removeEventListener('abort', release);
+      if (!group || !this.current() || this.groups.get(id) !== group) throw Error('门扇表示已变更');
+      if (existing) {
+        const preview = objectFineGroup(
+          mesh,
+          this.fineIdentity(object),
+          this.transform,
+          this.index.sourceSha256 ?? this.options.cacheKey,
+          2,
+        );
+        group.removeFromParent();
+        this.root.add(preview);
+        this.groups.set(id, preview);
+        preview.userData.approximate = true;
+        preview.visible = group.visible;
+        restore = () => {
+          if (this.groups.get(id) === preview) {
+            this.disposeGroup(preview);
+            this.groups.set(id, group);
+            this.root.add(group);
+            void this.representationChanged(object, group, this.localIds.get(id)).catch(() => {});
+          } else this.disposeGroup(group);
+          release();
+        };
+        await this.representationChanged(object, preview, this.localIds.get(id));
+      } else {
+        group.userData.approximate = true;
+        restore = () => {
+          release();
+          // Selection made during the walk returns to the source representation.
+          if (this.groups.get(id) === group && this.fineOwners.get(id)?.has('selection')) {
+            this.releaseRepresentation(id);
+            void this.refine(object).catch(() => {});
+          }
+        };
+      }
+      signal.throwIfAborted();
+      return restore;
+    } catch (error) {
+      restore();
+      throw error;
     }
   }
 
-  /** An articulated source leaf owns an exact, unbatched representation while open. */
-  async movePatrolDoor(
+  /** Bind only the current patrol representation. Every frame starts at the original closed pose. */
+  async bindPatrolDoor(
     id: number,
-    leaves: ReadonlyArray<{ motion: THREE.Matrix4; parts?: readonly number[] }>,
+    leaves: ReadonlyArray<{ door: DoorMotionDescriptor; parts?: readonly number[] }>,
     frame: THREE.Matrix4,
     signal: AbortSignal,
-  ): Promise<() => void> {
-    const object = this.index.objects.find((o) => o.expressId === id);
-    if (!object || !this.permits(id) || !this.root.visible) throw Error('门扇表示不可用');
+  ) {
+    if (this.finePending.has(id)) await this.finePending.get(id);
+    const group = this.groups.get(id);
     signal.throwIfAborted();
-    const owner = Symbol('patrol-door');
-    const release = () => this.releaseOwner(id, owner);
-    signal.addEventListener('abort', release, { once: true });
-    try {
-      const group = await this.acquireFine(object, owner);
-      signal.throwIfAborted();
-      if (
-        !group ||
-        !this.current() ||
-        this.groups.get(id) !== group ||
-        !this.permits(id) ||
-        !this.root.visible
-      )
-        throw Error('门扇表示已变更');
-      // Resolve both leaves before changing either mesh. A paired gate owns one L2 group.
-      const poses = leaves.flatMap(({ motion, parts }) => {
-        const nodes = parts
-          ? group.children.filter((node) =>
-              parts.includes(
-                Number(
-                  (node.userData.geometrySourceAddress as GeometrySourceAddress | undefined)
-                    ?.partIndex,
-                ),
+    if (!group || !this.permits(id) || !this.root.visible) throw Error('门扇表示不可用');
+    group.updateWorldMatrix(true, false);
+    const parent = (group.parent?.matrixWorld ?? new THREE.Matrix4()).clone();
+    const poses = leaves.flatMap(({ door, parts }) => {
+      const nodes = parts
+        ? group.children.filter((n) =>
+            parts.includes(
+              Number(
+                (n.userData.geometrySourceAddress as GeometrySourceAddress | undefined)?.partIndex,
               ),
-            )
-          : [group];
-        if (!nodes.length || (parts && nodes.length !== parts.length))
-          throw Error('门扇部件表示不完整');
-        const delta = frame.clone().multiply(motion).multiply(frame.clone().invert());
-        if (parts) delta.premultiply(group.matrix.clone().invert()).multiply(group.matrix);
-        return nodes.map((node) => ({ node, original: node.matrix.clone(), delta }));
-      });
-      for (const { node, delta } of poses) node.matrix.premultiply(delta);
+            ),
+          )
+        : [group];
+      if (!nodes.length || (parts && nodes.length !== parts.length))
+        throw Error('门扇部件表示不完整');
+      const local = (parts ? group.matrixWorld : parent).clone().invert().multiply(frame);
+      const inverse = local.clone().invert();
+      return nodes.map((node) => ({ node, door, local, inverse, original: node.matrix.clone() }));
+    });
+    const pose = (eased: number) => {
+      if (this.groups.get(id) !== group) return;
+      for (const { node, door, local, inverse, original } of poses) {
+        node.matrix
+          .copy(local)
+          .multiply(doorTransform(door, door.openAngle * eased))
+          .multiply(inverse)
+          .multiply(original);
+        node.matrixWorldNeedsUpdate = true;
+      }
       group.updateMatrixWorld(true);
       requestObjectRender(group);
-      return () => {
-        if (!this.fineOwners.get(id)?.has(owner)) return;
-        for (const { node, original } of poses) node.matrix.copy(original);
-        group.updateMatrixWorld(true);
-        requestObjectRender(group);
-        release();
-      };
-    } catch (error) {
-      release();
-      throw error;
-    } finally {
-      signal.removeEventListener('abort', release);
-    }
+    };
+    return { pose, close: () => pose(0) };
   }
   releaseFine(expressId: number): void {
     this.releaseOwner(expressId, 'selection');

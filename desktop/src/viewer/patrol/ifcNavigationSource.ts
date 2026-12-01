@@ -1,7 +1,7 @@
 import { inspectDoorCandidate, type DoorDescriptor } from './doorDescriptor.js';
 import type { ObjectFineResult } from '../ifcObjectFineData.js';
 import { type MappedDoorLeaf } from './mappedDoorLeaves.js';
-import { readDoorMotion, type DoorMotionDescriptor } from './doorMotion.js';
+import type { DoorMotionDescriptor } from './doorMotion.js';
 import { IFCPRODUCT, type IfcAPI } from 'web-ifc';
 import { Box3, Matrix4, Vector3 } from 'three';
 import type { RegionalIndex } from '../ifcRegionalData.js';
@@ -24,6 +24,15 @@ export interface IfcNavigationCatalog {
   unknown: string[];
 }
 
+function fileCenter(bounds: Iterable<number[]>) {
+  const fileBounds = new Box3();
+  for (const b of bounds) {
+    fileBounds.expandByPoint(new Vector3().fromArray(b));
+    fileBounds.expandByPoint(new Vector3().fromArray(b, 3));
+  }
+  return fileBounds.getCenter(new Vector3()).applyAxisAngle(new Vector3(1, 0, 0), Math.PI / 2);
+}
+
 /** The display index can omit products. Establish the expected physical source set from the original model. */
 export function navigationCatalog(
   api: IfcAPI,
@@ -31,6 +40,7 @@ export function navigationCatalog(
   index: RegionalIndex,
 ): IfcNavigationCatalog {
   const bounds = new Map(index.objects.map((o) => [o.expressId, o.bounds]));
+  const center = fileCenter(bounds.values());
   const ids = api.GetLineIDsWithType(model, IFCPRODUCT, true),
     products: NavigationProduct[] = [],
     unknown: string[] = [];
@@ -72,15 +82,21 @@ export function navigationCatalog(
         if (!globalId || box.length !== 6 || !box.every(Number.isFinite))
           throw Error('来源身份或范围未知');
         const label = [line.Name?.value, line.ObjectType?.value].filter(Boolean).join(' ');
-        const door = readDoorMotion(api, model, id, type, label, index.unitScale);
-        const candidate = inspectDoorCandidate(type, label, id, globalId, read, door);
+        const candidate = inspectDoorCandidate(
+          type,
+          String(line.Name?.value ?? ''),
+          id,
+          globalId,
+          read,
+          center,
+          String(line.ObjectType?.value ?? ''),
+        );
         products.push({
           expressId: id,
           globalId,
           type,
           label,
           bounds: box,
-          door,
           leaves: candidate?.leaves,
           allPartsMovable: candidate?.allPartsMovable,
           doorDescriptor: candidate?.descriptor,

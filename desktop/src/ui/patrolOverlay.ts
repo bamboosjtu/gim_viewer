@@ -41,10 +41,8 @@ export function mountPatrolOverlay(
     '<span><kbd>WASD</kbd> 行走</span><span><kbd>Shift</kbd> 加速</span>' +
     '<span><kbd>鼠标</kbd> <span data-patrol-look></span></span><span><kbd>F</kbd> 查看属性</span>';
   const look = keys.querySelector('[data-patrol-look]')!;
-  const door = document.createElement('div');
-  door.className = 'patrol-door';
-  door.innerHTML = '<kbd>E</kbd> 操作门';
-  walking.append(cross, keys, door);
+  walking.append(cross, keys);
+  const updateDoor = mountDoorHint(walking);
 
   const backdrop = document.createElement('div');
   backdrop.className = 'patrol-backdrop';
@@ -97,7 +95,7 @@ export function mountPatrolOverlay(
     preparation(compiling);
     hud.hidden = !active;
     walking.hidden = !isWalking;
-    door.hidden = !port.doorHint;
+    updateDoor(port.doorHint);
     look.textContent = port.dragLook ? '按住左键拖动' : '环顾';
     backdrop.hidden = mode !== 'paused';
     const activeMessage = isWalking && port.message !== '开始巡视' ? port.message : '';
@@ -156,6 +154,18 @@ export function mountPatrolOverlay(
       enter.remove();
       hud.remove();
     },
+  };
+}
+
+function mountDoorHint(parent: HTMLElement) {
+  const door = document.createElement('div');
+  door.className = 'patrol-door';
+  door.innerHTML = '<kbd>E</kbd> <span></span>';
+  const action = door.querySelector('span')!;
+  parent.append(door);
+  return (prompt: string) => {
+    door.hidden = !prompt;
+    action.textContent = prompt;
   };
 }
 

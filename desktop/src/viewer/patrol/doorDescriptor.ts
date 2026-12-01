@@ -1,6 +1,8 @@
+import { Vector3 } from 'three';
+import { buildDoorPreview, buildGatePreview, proxyDoorLabel } from './doorPreview.js';
 import type { ObjectFineResult } from '../ifcObjectFineData.js';
 import type { MappedDoorLeaf } from './mappedDoorLeaves.js';
-import { canInspectDoorPanels, mappedDoorLeaves } from './mappedDoorLeaves.js';
+import { mappedDoorLeaves } from './mappedDoorLeaves.js';
 import type { DoorMotionDescriptor } from './doorMotion.js';
 import { partitionDoorParts } from './doorPartition.js';
 export interface DoorDescriptor {
@@ -19,49 +21,23 @@ export interface DoorDescriptor {
     motion: DoorMotionDescriptor;
   }[];
 }
-// Blender's Offline scene paints generic IFC doors with the same three source materials.
-const DOOR_PAINT = [198 / 255, 198 / 255, 190 / 255, 1];
-const DOOR_WOOD = [92 / 255, 55 / 255, 30 / 255, 1];
-const DOOR_METAL = [118 / 255, 124 / 255, 128 / 255, 1];
-export function doorPaintColor(label: string): number[] {
-  if (/卷帘|roll[ -]?(?:up|ing)|shutter/i.test(label)) return DOOR_METAL;
-  if (/木|wood/i.test(label)) return DOOR_WOOD;
-  return DOOR_PAINT;
-}
-function paintDoorMesh(mesh: ObjectFineResult, label: string, used: ReadonlySet<number>) {
-  const leaf = doorPaintColor(label);
-  // Authored panel colours are source facts and stay verbatim (the source-panel
-  // regression covers this). Only the neutral/white door material is replaced.
-  const authored = (color: number[]) =>
-    color[3] > 0.5 && color.slice(0, 3).some((channel) => channel < 0.9);
-  return {
-    ...mesh,
-    parts: mesh.parts.map((part, i) => ({
-      ...part,
-      color:
-        used.has(i) && authored(part.color)
-          ? [...part.color]
-          : used.has(i)
-            ? [...leaf]
-            : [...DOOR_PAINT],
-    })),
-  };
-}
 export function inspectDoorCandidate(
   type: string,
   label: string,
   id: number,
   guid: string,
   read: () => ObjectFineResult,
-  explicit?: DoorMotionDescriptor,
+  fileCenter = new Vector3(),
+  objectType = '',
 ) {
-  if (
-    !explicit &&
-    !canInspectDoorPanels(type, label) &&
-    !/^(?:IFCDOOR(?:STANDARDCASE)?|IFCGATE)$/.test(type) &&
-    !/门洞|门框|柜门|箱门|门柱/.test(label)
-  )
-    return;
+  const ordinary =
+    /^IFCDOOR(?:STANDARDCASE)?$/.test(type) ||
+    (type === 'IFCBUILDINGELEMENTPROXY' && proxyDoorLabel((label + ' ' + objectType).trim()));
+  const gate = type === 'IFCBUILDINGELEMENTPROXY' && label.includes('平开大门');
+  const composite =
+    /防爆墙|百叶(?:墙|围护)|幕墙/.test(label) &&
+    /^IFC(?:WALL(?:STANDARDCASE)?|CURTAINWALL|BUILDINGELEMENTPROXY)$/.test(type);
+  if (!ordinary && !gate && !composite && !/门洞|门框|柜门|箱门|门柱/.test(label)) return;
   const descriptor: DoorDescriptor = {
     schemaVersion: 1,
     expressId: id,
@@ -73,32 +49,34 @@ export function inspectDoorCandidate(
     leaves: [],
     staticParts: [],
   };
-  if (!explicit && !canInspectDoorPanels(type, label)) return { descriptor };
+  if (!ordinary && !gate && !composite) return { descriptor };
   descriptor.status = 'recognized';
   descriptor.reason = '缺少可独立分离的门板或可靠运动依据';
   try {
     let mesh = read();
-    let leaves: MappedDoorLeaf[] = explicit ? [] : mappedDoorLeaves(type, label, mesh.parts);
-    if (!explicit && !leaves.length && /防爆墙|百叶(?:墙|围护)|幕墙/.test(label)) {
+    let leaves: MappedDoorLeaf[];
+    if (ordinary || gate) {
+      const preview = gate ? buildGatePreview(mesh) : buildDoorPreview(mesh, label, fileCenter);
+      if (!preview) {
+        descriptor.status = 'rejected';
+        descriptor.reason = '代理门尺寸不符';
+        return { descriptor };
+      }
+      ({ mesh, leaves } = preview);
+    } else leaves = mappedDoorLeaves(mesh.parts);
+    if (composite && !leaves.length) {
       const split = partitionDoorParts(mesh.parts);
-      const found = mappedDoorLeaves(type, label, split);
+      const found = mappedDoorLeaves(split);
       if (found.length) {
         mesh = { ...mesh, parts: split };
         leaves = found;
       }
     }
     const all = mesh.parts.map((_, i) => i);
-    const moving = explicit ? [{ parts: all, motion: explicit }] : leaves;
-    const used = new Set(moving.flatMap((l) => l.parts));
+    const used = new Set(leaves.flatMap((l) => l.parts));
     descriptor.staticParts = all.filter((i) => !used.has(i));
-    if (!moving.length) return { descriptor };
-    // Generic IFC doors have no authored leaf material in Blender's pipeline; it paints
-    // leaves by door kind and keeps the frame light. Tint the shared source mesh so both
-    // the visual group and the patrol descriptor use the same colour.
-    if (!explicit && /^IFCDOOR/.test(type)) {
-      mesh = paintDoorMesh(mesh, label, used);
-    }
-    descriptor.leaves = moving.map((l) => ({
+    if (!leaves.length) return { descriptor };
+    descriptor.leaves = leaves.map((l) => ({
       parts: l.parts,
       motion: l.motion,
       selectors: l.parts.map((i) => ({
@@ -109,8 +87,8 @@ export function inspectDoorCandidate(
       rgba: l.parts.map((i) => mesh.parts[i].color),
     }));
     descriptor.status = 'operable';
-    descriptor.reason = explicit ? '来源开启弧' : '已分离来源门板';
-    return { descriptor, mesh, leaves, allPartsMovable: used.size === all.length && !explicit };
+    descriptor.reason = ordinary ? '巡视门扇' : '已分离来源门板';
+    return { descriptor, mesh, leaves, allPartsMovable: used.size === all.length };
   } catch {
     descriptor.reason = '门候选几何读取失败';
     return { descriptor };

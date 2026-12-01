@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { Vector3 } from 'three';
-import { inspectPassage } from '../doorPassage.js';
+import { Vector3, Box3 } from 'three';
+import { inspectPassage, doorSill } from '../doorPassage.js';
 import type { DoorMotionDescriptor } from '../doorMotion.js';
 const door: DoorMotionDescriptor = {
   sourceId: 'p',
@@ -23,40 +23,25 @@ it('samples inside a narrow door clearance instead of a fixed 0.38 m offset', ()
       : Math.abs(to.y) < 0.18
         ? { reason: '无连续落脚面' }
         : { feet: to, sourceId: 'floor' };
-  const result = inspectPassage('n', [narrow], feet, test);
+  const result = inspectPassage([narrow], feet, test);
   expect(result.status).toBe('support-gap');
-  expect(result.threshold).toBeTruthy();
   expect(
-    inspectPassage(
-      'n',
-      [{ ...narrow, closedTip: [0.56, 0, 0] as [number, number, number] }],
-      feet,
-      test,
-    ).status,
+    inspectPassage([{ ...narrow, closedTip: [0.56, 0, 0] as [number, number, number] }], feet, test)
+      .status,
   ).toBe('narrow-opening');
 });
 
-it('bridges only a short supported threshold gap and preserves host collisions', () => {
-  const feet = new Vector3(0.5, 0, 0);
-  const support = (_: Vector3, to: Vector3) =>
-    Math.abs(to.y) > 0.12
-      ? { feet: to, sourceId: to.y < 0 ? 'outer' : 'inner' }
-      : { reason: '无连续落脚面' };
-  expect(inspectPassage('p', [door], feet, support).threshold?.supportIds.sort()).toEqual([
-    'inner',
-    'outer',
-  ]);
-  expect(
-    inspectPassage('p', [door], feet, (_, to) =>
-      to.y < 0 ? { feet: to, sourceId: 'outer' } : { reason: '无连续落脚面' },
-    ).threshold,
-  ).toBeUndefined();
-  const wall = (_: Vector3, to: Vector3) =>
-    Math.abs(to.y) > 0.12
-      ? { feet: to, sourceId: 'floor' }
-      : { reason: '前方受阻', blockerId: 'wall' };
-  expect(inspectPassage('p', [door], feet, wall)).toMatchObject({
-    status: 'blocked',
-    blocker: { blockerId: 'wall' },
-  });
+it('adds a shared upward sill at the source elevation, padded only through the doorway', async () => {
+  const sill = doorSill('door', new Box3(new Vector3(2, 3, 1), new Vector3(3, 3.2, 3)));
+  expect(sill.bounds.min.toArray()).toEqual([2, 2.65, 1]);
+  expect(sill.bounds.max.x).toBe(3);
+  expect(sill.bounds.max.y).toBeCloseTo(3.55);
+  expect(sill.bounds.max.z).toBe(1);
+  const [part] = await sill.load(new AbortController().signal);
+  const corners = [0, 1, 2].map((i) =>
+    new Vector3().fromArray(part.positions, i * 3).applyMatrix4(sill.matrix),
+  );
+  expect(corners[1].sub(corners[0]).cross(corners[2].sub(corners[0])).z).toBeGreaterThan(0);
+  const wall = () => ({ reason: '前方受阻', blockerId: 'wall' });
+  expect(inspectPassage([door], new Vector3(), wall).status).toBe('missing-approach-support');
 });

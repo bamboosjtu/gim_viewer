@@ -27,7 +27,7 @@ vi.mock('../../../../services/presentation/viewerUIBinding.js', () => ({
 vi.mock('../../../../services/selection/selectionCommands.js', () => ({
   clearCurrentSelection: f.clear,
 }));
-vi.mock('../../../../viewer/selection.js', () => ({ pickVisibleRay: f.pick }));
+
 vi.mock('../../../../viewer/cameraPoseHub.js', () => ({
   cameraPoseHub: () => ({
     subscribe: () => () => {},
@@ -51,8 +51,8 @@ vi.mock('../../runtime/patrolNavigationRuntime.js', () => ({
     toggleDoor = f.toggle;
     leave = vi.fn();
     dispose = vi.fn();
-    canOperate = () => true;
-    doorReach = () => 3.4;
+    nearestDoor = f.pick;
+    doorPrompt = (id?: string) => id ? '开门' : '';
     stationEntrance = async () => pose();
     prepareScene = f.prepare;
     step = pose;
@@ -118,9 +118,7 @@ async function bindProject(gridVisible = true) {
       visibility: { getVisibility: () => ({}), setVisibility: f.visible },
     },
   });
-  f.pick.mockResolvedValue({
-    near: { distance: 1, runtime: { sourcePath: 'door.ifc' }, object: { expressId: 7 } },
-  });
+  f.pick.mockReturnValue('door.ifc#7');
   const show = vi.fn();
   await bindPatrol(state as unknown as AppState, scope as unknown as SessionScope, show);
   return {
@@ -249,11 +247,11 @@ describe('patrol command ownership', () => {
   it.each(['success', 'miss', 'failure'])('keeps walking after a door interaction (%s)', async outcome => {
     const { navigation: port, cleanup } = await walking();
     try {
-      if (outcome === 'miss') f.pick.mockResolvedValue({});
+      if (outcome === 'miss') f.pick.mockReturnValue(undefined);
       else if (outcome === 'failure') f.toggle.mockRejectedValue(Error('门扇显示暂不可用'));
       else f.toggle.mockResolvedValue('门已开启');
       port.execute!('door');
-      const expected = outcome === 'miss' ? '准星未命中' : outcome === 'failure' ? '门扇显示暂不可用' : '门已开启';
+      const expected = outcome === 'miss' ? '前方没有' : outcome === 'failure' ? '门扇显示暂不可用' : '门已开启';
       await vi.waitFor(() => expect(port.message).toContain(expected));
       expect(port.mode).toBe('walking');
       expect(f.stop).not.toHaveBeenCalled();
