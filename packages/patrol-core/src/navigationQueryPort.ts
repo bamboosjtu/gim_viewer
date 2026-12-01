@@ -1,5 +1,5 @@
 import type { Box3, Matrix4, Vector3 } from "three";
-export { ifcWalkRole } from "./ifcWalkRole.js";
+export { ifcWalkRole, isPatrolRailing } from "./ifcWalkRole.js";
 export { walkStep } from "./walking.js";
 export { windowDestination, type PatrolWindow } from "./window.js";
 

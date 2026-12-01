@@ -1,3 +1,4 @@
+import { PatrolBarriers } from './patrolBarriers.js';
 import { PatrolWindows } from './patrolWindows.js';
 import { DoorAnimation } from '../../../viewer/patrol/doorAnimation.js';
 import { inspectPassage } from '@gim/patrol-core/doors';
@@ -98,6 +99,13 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
   private readonly grid = new Map<string, PreparedSource[]>();
   private readonly large: PreparedSource[] = [];
   private readonly placements = new Map<string, PlacedAsset>();
+  private readonly barriers = new PatrolBarriers(
+    (box) => this.inBounds(box),
+    (p) => {
+      const box = sweepBounds(p, p);
+      return solvePatrolStep(this.inBounds(box), box, p, p);
+    },
+  );
   private readonly builder = new PatrolAssetBuilder();
   doorAudit: NonNullable<PatrolSceneManifest['doorAudit']> = [];
   private readonly doorCatalogs = new Map<string, IfcNavigationCatalog>();
@@ -384,6 +392,7 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
       };
       this.placements.set(row.id, placed);
       this.windows.add(source, placed);
+      this.barriers.add(source);
     }
     this.doorAudit = manifest.doorAudit ?? [];
     this.siteCenter = manifest.center ? new Vector3(...manifest.center) : undefined;
@@ -499,7 +508,12 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
       const box = sweepBounds(from, to);
       const missing = this.unavailable.size ? new Set<string>() : undefined;
       const rows = this.inBounds(box, missing);
-      const result = solvePatrolStep(rows, box, from, to);
+      let result = solvePatrolStep(rows, box, from, to);
+      if ('reason' in result && result.blockerId && this.opened.size) {
+        const obstacle = rows.get(result.blockerId);
+        if (obstacle)
+          result = this.barriers.throughDoor(obstacle, from, to, this.openDoorLeaves()) ?? result;
+      }
       if (import.meta.env.VITE_GIM_DIAGNOSTICS === '1' && 'reason' in result && result.blockerId) {
         const source = this.sourcesById.get(result.blockerId);
         result.sourceName = source?.sourceIdentity?.name ?? source?.assetKey.replace(/^dev:/, '');
@@ -639,7 +653,12 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
       feet.clone().setZ(feet.z + profile.eyeHeight),
       new Vector3(4, 4, 5),
     );
-    for (const id of this.inBounds(box).keys()) {
+    for (const [id, row] of this.inBounds(box)) {
+      const rail = this.barriers.railTarget(row, pose);
+      if (rail && rail.near - 0.4 < best) {
+        nearest = id;
+        best = rail.near - 0.4;
+      }
       const target = this.windows.aim(id, pose);
       if (target && target.distance - 0.4 < best) {
         nearest = id;
@@ -647,6 +666,19 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
       }
     }
     return nearest;
+  }
+  private *openDoorLeaves() {
+    for (const [id, state] of this.opened) {
+      const door = this.doors.get(id)?.door;
+      if (door && state.animation.open && state.animation.progress > 0.55) yield door;
+    }
+  }
+  isRailing(id: string) {
+    return this.barriers.isRailing(id);
+  }
+  crossRailing(id: string, pose: PatrolPose) {
+    const row = this.placements.get(id);
+    return row && this.barriers.crossRail(row, pose);
   }
   isWindow(id: string) {
     return this.windows.has(id);
@@ -663,6 +695,7 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
     );
   }
   interactionPrompt(id?: string) {
+    if (id && this.barriers.isRailing(id)) return '翻越栏杆';
     if (id && this.windows.has(id)) return '翻窗';
     const door = id && this.doors.get(id)?.door;
     if (!door || !id) return '';
@@ -786,6 +819,7 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
   private clearScene() {
     this.prepared = false;
     this.windows.clear();
+    this.barriers.clear();
     this.doors.clear();
     this.doorCatalogs.clear();
     this.doorAudit = [];
