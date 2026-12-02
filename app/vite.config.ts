@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from 'vite';
 import { readFile, readdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { devTemplateFingerprint } from './scripts/devTemplateFingerprint';
 export default defineConfig(({ mode }) => ({
   clearScreen: false,
   server: { strictPort: true, fs: { allow: ['..'] } },
@@ -12,6 +13,14 @@ export default defineConfig(({ mode }) => ({
   },
   worker: { format: 'iife' },
   plugins: [{
+    name: 'mobile-dev-template-policy',
+    async config(config, { command }) {
+      const fingerprint = command === 'build' && !config.build?.watch
+        ? await devTemplateFingerprint(resolve('src/projects/geometry/devTemplate.ts'))
+        : '';
+      return { define: { __GIM_DEV_TEMPLATE_BUILD__: JSON.stringify(fingerprint) } };
+    },
+  }, {
     name: 'webview74-preload',
     apply: 'build',
     transform(code, id) {

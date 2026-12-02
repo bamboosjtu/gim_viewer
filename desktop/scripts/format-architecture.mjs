@@ -233,6 +233,8 @@ export const architectureModules = [
   '../app/src/main.ts',
   '../app/src/native/projectSource.ts',
   '../app/src/projects/projectHost.ts',
+  '../app/scripts/devTemplateFingerprint.ts',
+  '../app/src/projects/geometry/dev.worker.ts',
   '../app/src/projects/semantic/ifcSources.ts',
   '../app/src/projects/semantic/ifcTextSegments.ts',
   '../app/src/projects/semantic/modelStation.ts',

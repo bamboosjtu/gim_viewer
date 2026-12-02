@@ -69,6 +69,7 @@ SQLite 共享 `gim_project`；变电表使用 `substation_*`，线路表使用 `
 | IFC 区域模板 | `near-templates-v1`，附加于浏览 LOD 键 | [features](../../desktop/src/config/features.ts) | 模板几何与逐对象放置；不重建有效远景 |
 | Android 线路语义 | `mobile-powerline-v1` | [移动存储](../../app/src-tauri/src/storage.rs)、[领域投影](../../packages/powerline-core/src/domain.ts) | 私有源 SHA/大小、对象与属性范围、FAM 分类 |
 | Android HNum | `hnum-xz-v1` | [领域定义](../../packages/powerline-core/src/domain.ts) | 源 SHA、MOD 路径；跨 Body 唯一点号 |
+| Android DEV 模板 | 共享几何契约、移动模板 v1 策略、模板编译器产物指纹 | [模板 Worker](../../app/src/projects/geometry/dev.worker.ts)、[构建指纹](../../app/scripts/devTemplateFingerprint.ts) | 源 SHA、精确 DEV 路径、LOD。构建一次计算编译器与依赖的指纹，策略变化后按需替换模板。开发服务器使用会话内复用，以支持热更新。 |
 | 视图状态 | `gim-view-state-v1`（localStorage） | [viewStateStore](../../desktop/src/services/project/viewStateStore.ts) | 工程 SHA/路径；相机、树展开、选择路径；不参与工程事实 |
 
 暖开 catalog 命中率只要求可成功表示的来源；有原始范围或引用证据的失败来源未产出目录缓存时，报告单列其未命中集合并与全部 DEV 来源数核对。其他 miss、读取错误和无证据失败不能被样本级白名单掩盖。
