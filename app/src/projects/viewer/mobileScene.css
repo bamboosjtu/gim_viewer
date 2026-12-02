@@ -73,3 +73,33 @@
   border-radius: 8px;
   pointer-events: auto;
 }
+.geom-coverage {
+  margin-block: 12px;
+  border-block: 1px solid #d8e2eb;
+}
+.geom-coverage summary {
+  padding-block: 12px;
+  min-height: 44px;
+  box-sizing: border-box;
+  color: #19334c;
+  font-weight: 600;
+  cursor: pointer;
+}
+.geom-coverage p {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #516982;
+}
+.geom-coverage dl {
+  margin: 0 0 12px;
+}
+.geom-coverage dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 4px;
+}
+.geom-coverage dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}

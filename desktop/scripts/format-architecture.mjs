@@ -240,6 +240,7 @@ export const architectureModules = [
   '../app/src/projects/semantic/semantic.worker.ts',
   '../app/src/projects/semantic/sourceReader.ts',
   '../app/src/projects/viewer/devLayer.ts',
+  '../app/src/projects/viewer/devCoverage.ts',
   '../app/src/projects/viewer/ifcLayer.ts',
   '../app/src/projects/viewer/ifcSourceTask.ts',
   '../app/src/projects/viewer/mobileScene.ts',

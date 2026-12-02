@@ -5,6 +5,7 @@ import type {
 import type { MobileScenePlan } from "../semantic/scenePlan";
 import type { Selected } from "../semanticLayout";
 import { DevLayer } from "./devLayer";
+import { createDevCoverage } from "./devCoverage";
 import { ViewerHost } from "./viewerHost";
 import { SceneBinding, type GeometryIdentity } from "./sceneBinding";
 import type { IfcLayer, IfcProgress } from "./ifcLayer";
@@ -22,6 +23,7 @@ function button(label: string, action: () => void) {
 
 export class MobileScene {
   private readonly layer: DevLayer;
+  private readonly coverage?: ReturnType<typeof createDevCoverage>;
   private readonly viewer: ViewerHost;
   private readonly binding: SceneBinding;
   private readonly element = document.createElement("div");
@@ -90,6 +92,12 @@ export class MobileScene {
       (event) => this.changed(event),
     );
     this.viewer.scene.add(this.layer.object);
+    if (plan.roots.length) {
+      this.coverage = createDevCoverage(this.layer.progress);
+      root
+        .querySelector(".sem-overview-actions")
+        ?.before(this.coverage.element);
+    }
     this.viewer.controls.addEventListener("start", () => {
       this.moved = true;
     });
@@ -372,6 +380,7 @@ export class MobileScene {
     this.skipIfc.hidden = !ifc?.current;
     this.skipIfc.title = ifc?.current ?? "";
     this.status.dataset.progress = JSON.stringify(p);
+    this.coverage?.update();
     if (ifc) this.status.dataset.ifc = JSON.stringify(ifc);
     this.status.textContent =
       `DEV ${p.processed}/${p.expected} · 已显示 ${p.visible}` +
@@ -405,6 +414,7 @@ export class MobileScene {
     } else this.finishRelease();
     this.element.remove();
     this.root.classList.remove("has-mobile-geometry");
+    this.coverage?.element.remove();
     return this.release;
   }
   private finishRelease() {
