@@ -618,8 +618,7 @@ class MobileApp {
           this.progress({ stage: "保存本地缓存" });
           return attempt.commit(project, this.sourceHost.session);
         }));
-      if (!p) return;
-      if (token !== this.session) return;
+      if (!p || token !== this.session) return;
       this.activate(p);
       this.timings.push({
         kind: prepared.cache ? "duplicate-warm-open" : "cold-import",

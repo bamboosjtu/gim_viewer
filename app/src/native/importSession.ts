@@ -13,8 +13,11 @@ export class NativeImportSession {
     return this.preparation;
   }
 
-  commit(project: PowerlineProject, session?: MobileSourceSession): Promise<void> {
-    this.cacheWrite = commit(project,session);
+  commit(
+    project: PowerlineProject,
+    session?: MobileSourceSession,
+  ): Promise<void> {
+    this.cacheWrite = commit(project, session);
     return this.cacheWrite;
   }
 

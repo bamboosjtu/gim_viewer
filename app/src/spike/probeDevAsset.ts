@@ -1,7 +1,7 @@
-import * as THREE from 'three';
-import type { ProbeAsset } from './probeScene';
-import { loadDevProbe } from './devProbe';
-import type { DevProbePart } from './devProbeTypes';
+import * as THREE from "three";
+import type { ProbeAsset } from "./probeScene";
+import { loadDevProbe } from "./devProbe";
+import type { DevProbePart } from "./devProbeTypes";
 
 type DevMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
 
@@ -23,14 +23,24 @@ class DevMeshes {
     if (!geometry) {
       geometry = new THREE.BufferGeometry();
       this.geometries.set(part.templateId, geometry);
-      geometry.setAttribute('position', new THREE.BufferAttribute(part.positions, 3));
-      geometry.setAttribute('normal', new THREE.BufferAttribute(part.normals, 3));
-      if (part.indices) geometry.setIndex(new THREE.BufferAttribute(part.indices, 1));
+      geometry.setAttribute(
+        "position",
+        new THREE.BufferAttribute(part.positions, 3),
+      );
+      geometry.setAttribute(
+        "normal",
+        new THREE.BufferAttribute(part.normals, 3),
+      );
+      if (part.indices)
+        geometry.setIndex(new THREE.BufferAttribute(part.indices, 1));
     }
     const color = part.color ?? 0x91a0ae;
     let material = this.materials.get(color);
     if (!material) {
-      material = new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide });
+      material = new THREE.MeshStandardMaterial({
+        color,
+        side: THREE.DoubleSide,
+      });
       this.materials.set(color, material);
     }
     const mesh = new THREE.Mesh(geometry, material);
@@ -41,14 +51,19 @@ class DevMeshes {
     this.group.add(mesh);
   }
 
-  get templateCount() { return this.geometries.size; }
+  get templateCount() {
+    return this.geometries.size;
+  }
 
   select(mesh?: DevMesh) {
     if (this.selected?.mesh === mesh) return;
     if (this.selected) this.selected.mesh.material = this.selected.original;
     this.selected = undefined;
     if (mesh) {
-      this.highlight ??= new THREE.MeshStandardMaterial({ emissive: 0xb36603, side: THREE.DoubleSide });
+      this.highlight ??= new THREE.MeshStandardMaterial({
+        emissive: 0xb36603,
+        side: THREE.DoubleSide,
+      });
       this.highlight.color.copy(mesh.material.color);
       this.selected = { mesh, original: mesh.material };
       mesh.material = this.highlight;
@@ -68,7 +83,12 @@ class DevMeshes {
   }
 }
 
-export async function openDevAsset(bytes: ArrayBuffer, name: string, camera: THREE.Camera, signal: AbortSignal): Promise<ProbeAsset> {
+export async function openDevAsset(
+  bytes: ArrayBuffer,
+  name: string,
+  camera: THREE.Camera,
+  signal: AbortSignal,
+): Promise<ProbeAsset> {
   const data = await loadDevProbe(bytes, name, signal);
   const display = new DevMeshes();
   function dispose() {
@@ -76,21 +96,45 @@ export async function openDevAsset(bytes: ArrayBuffer, name: string, camera: THR
     data.dispose();
   }
   try {
-    if (signal.aborted) throw new DOMException('已取消 DEV 探针', 'AbortError');
+    if (signal.aborted) throw new DOMException("已取消 DEV 探针", "AbortError");
     for (const part of data.parts) display.add(part);
     const bounds = new THREE.Box3().setFromObject(display.group);
     return {
-      object: display.group, bounds, dispose,
-      summary: { engine: 'SDK DEV', parts: display.meshes.length, templates: display.templateCount,
-        rootCbm: data.rootCbm, counts: data.counts, sourceSha256: data.sourceSha256, diagnostics: data.diagnostics },
-      async pick(canvas,x,y) {
+      object: display.group,
+      bounds,
+      dispose,
+      summary: {
+        engine: "SDK DEV",
+        parts: display.meshes.length,
+        templates: display.templateCount,
+        rootCbm: data.rootCbm,
+        counts: data.counts,
+        sourceSha256: data.sourceSha256,
+        diagnostics: data.diagnostics,
+      },
+      async pick(canvas, x, y) {
         const rect = canvas.getBoundingClientRect();
         const ray = new THREE.Raycaster();
-        ray.setFromCamera(new THREE.Vector2((x-rect.left)*2/rect.width-1, 1-(y-rect.top)*2/rect.height), camera);
+        ray.setFromCamera(
+          new THREE.Vector2(
+            ((x - rect.left) * 2) / rect.width - 1,
+            1 - ((y - rect.top) * 2) / rect.height,
+          ),
+          camera,
+        );
         const hit = ray.intersectObjects<DevMesh>(display.meshes, false)[0];
         display.select(hit?.object);
-        return hit ? { sourceId: hit.object.userData.sourceId, address: hit.object.userData.address, face: hit.faceIndex } : null;
+        return hit
+          ? {
+              sourceId: hit.object.userData.sourceId,
+              address: hit.object.userData.address,
+              face: hit.faceIndex,
+            }
+          : null;
       },
     };
-  } catch (e) { dispose(); throw e; }
+  } catch (e) {
+    dispose();
+    throw e;
+  }
 }

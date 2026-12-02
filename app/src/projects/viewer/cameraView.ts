@@ -15,9 +15,10 @@ export function readCameraView(
   try {
     const data = JSON.parse(localStorage.getItem(prefix + sha) ?? "null");
     if (data?.frame !== frame) return;
-    const position: unknown=data.position, target: unknown=data.target;
-    if(!vector(position)||!vector(target)) return;
-    const {near,far}=data;
+    const position: unknown = data.position,
+      target: unknown = data.target;
+    if (!vector(position) || !vector(target)) return;
+    const { near, far } = data;
     if (
       !Number.isFinite(near) ||
       !Number.isFinite(far) ||

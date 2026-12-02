@@ -163,7 +163,10 @@ export async function readEntries(
     ? invokeCommand(MOBILE_COMMANDS.read_text_entries, { id, session })
     : ((await local<{ path: string; text: string }[]>("sources", id)) ?? []);
 }
-export async function commit(project: PowerlineProject, session?: MobileSourceSession): Promise<void> {
+export async function commit(
+  project: PowerlineProject,
+  session?: MobileSourceSession,
+): Promise<void> {
   if (native)
     return invokeCommand(MOBILE_COMMANDS.commit_project, {
       id: project.id,

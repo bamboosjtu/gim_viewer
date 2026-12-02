@@ -32,10 +32,12 @@ export function parseProjectHeader(
   input: number[] | Uint8Array,
 ): ProjectHeader {
   const bytes = new Uint8Array(input);
-  if (bytes.length === 0) return { magic: "", layout: "裸归档，无自定义 GIM 头部", fields: [] };
+  if (bytes.length === 0)
+    return { magic: "", layout: "裸归档，无自定义 GIM 头部", fields: [] };
   if (bytes.length > 1024 * 1024 + 7) throw new Error("头部超过读取限额");
   const magic = new TextDecoder().decode(bytes.subarray(0, 7));
-  if (magic !== "GIMPKGT" && magic !== "GIMPKGS") throw new Error("未识别的 GIM 头部");
+  if (magic !== "GIMPKGT" && magic !== "GIMPKGS")
+    throw new Error("未识别的 GIM 头部");
   const slot = (start: number, end: number) => {
     const part = bytes.subarray(start, end),
       zero = part.indexOf(0);

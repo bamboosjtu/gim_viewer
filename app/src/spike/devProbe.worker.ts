@@ -7,6 +7,8 @@ scope.onmessage = (event: MessageEvent<ArrayBuffer>) => {
     const result = compileDevProbe(event.data);
     scope.postMessage({ result }, devProbeTransferList(result.parts));
   } catch (error) {
-    scope.postMessage({ error: error instanceof Error ? error.message : String(error) });
+    scope.postMessage({
+      error: error instanceof Error ? error.message : String(error),
+    });
   }
 };

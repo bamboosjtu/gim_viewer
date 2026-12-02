@@ -28,5 +28,11 @@ export interface DevProbeData {
   diagnostics: string[];
   sourceSha256: string;
   rootCbm: string;
-  counts: { placements: number; leaves: number; compiledLeaves: number; empty: number; unavailable: number };
+  counts: {
+    placements: number;
+    leaves: number;
+    compiledLeaves: number;
+    empty: number;
+    unavailable: number;
+  };
 }
