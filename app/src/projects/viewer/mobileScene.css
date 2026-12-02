@@ -61,3 +61,15 @@
   font-size: 13px;
   pointer-events: auto;
 }
+.geom-skip-ifc {
+  position: absolute;
+  right: 8px;
+  bottom: 68px;
+  min-height: 44px;
+  padding: 0 10px;
+  color: #19334c;
+  background: #fffffff0;
+  border: 1px solid #c7d9ea;
+  border-radius: 8px;
+  pointer-events: auto;
+}

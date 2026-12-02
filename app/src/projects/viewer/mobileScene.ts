@@ -27,6 +27,9 @@ export class MobileScene {
   private readonly element = document.createElement("div");
   private readonly canvas = document.createElement("canvas");
   private readonly status = document.createElement("output");
+  private readonly skipIfc = button("跳过当前 IFC", () =>
+    this.ifc?.skipCurrent(),
+  );
   private readonly activity = new WorkActivity();
   private readonly sourceSha: string;
   private selected?: Selected;
@@ -56,7 +59,9 @@ export class MobileScene {
     this.canvas.setAttribute("aria-label", "三维工程模型");
     this.status.className = "geom-state";
     this.status.setAttribute("aria-live", "polite");
-    this.element.append(this.canvas, this.status);
+    this.skipIfc.className = "geom-skip-ifc";
+    this.skipIfc.hidden = true;
+    this.element.append(this.canvas, this.status, this.skipIfc);
     this.element.classList.add("geom-loading");
     root.querySelector(".semantic-viewport")!.append(this.element);
     try {
@@ -91,7 +96,9 @@ export class MobileScene {
     this.viewer.controls.addEventListener("change", () => this.ifc?.update());
     this.bindLifecycle();
     this.bindInteraction();
-    void this.startModels(entries, session);
+    this.startModels(entries, session).catch((error) =>
+      this.reportError("loadError", error),
+    );
     this.changed("status");
   }
   private async startModels(
@@ -99,7 +106,11 @@ export class MobileScene {
     session: MobileSourceSession,
   ) {
     if (this.plan.ifcPaths.length) await this.startIfc(entries, session);
-    if (!this.disposed) this.layer.start();
+    if (!this.disposed) {
+      this.layer.start();
+      if (this.layer.progress.processed === this.layer.progress.expected)
+        this.changed("settled");
+    }
   }
 
   private async startIfc(entries: SourceEntry[], session: MobileSourceSession) {
@@ -128,7 +139,7 @@ export class MobileScene {
         () => this.changed("status"),
         this.viewer.invalidate,
       );
-      await this.ifc.start();
+      await this.ifc.start(() => this.layer.start());
     } catch (error) {
       if (this.disposed) return;
       const n = this.plan.ifcPaths.length;
@@ -207,7 +218,9 @@ export class MobileScene {
         press?.id === e.pointerId &&
         Math.hypot(e.clientX - press.x, e.clientY - press.y) < 9
       )
-        void this.pick(e.clientX, e.clientY);
+        this.pick(e.clientX, e.clientY).catch((error) =>
+          this.reportError("pickError", error),
+        );
     };
     const bar = document.createElement("div");
     bar.className = "geom-tools";
@@ -217,7 +230,7 @@ export class MobileScene {
         this.saveView();
       }),
       button("定位", () => {
-        void this.locate();
+        this.locate().catch((error) => this.reportError("locateError", error));
       }),
       button("隔离", () => {
         this.isolated = !this.isolated;
@@ -233,6 +246,12 @@ export class MobileScene {
     if (this.ifc) result.union(this.ifc.bounds());
     return result;
   }
+  private reportError(
+    key: "loadError" | "pickError" | "locateError",
+    error: unknown,
+  ) {
+    if (!this.disposed) this.status.dataset[key] = String(error);
+  }
   private async locate() {
     const revision = this.selectionRevision,
       box = this.layer.selectedBounds();
@@ -242,7 +261,7 @@ export class MobileScene {
           await this.ifc.selectedBounds(this.binding.mask(this.selected)),
         );
     } catch (error) {
-      if (!this.disposed) this.status.dataset.locateError = String(error);
+      this.reportError("locateError", error);
     }
     if (!this.disposed && revision === this.selectionRevision) {
       this.viewer.fit(box);
@@ -258,7 +277,7 @@ export class MobileScene {
     try {
       ifc = await this.ifc?.pick(this.canvas, x, y);
     } catch (error) {
-      if (!this.disposed) this.status.dataset.pickError = String(error);
+      this.reportError("pickError", error);
     }
     if (
       this.disposed ||
@@ -350,6 +369,8 @@ export class MobileScene {
   private renderProgress() {
     const p = this.layer.progress;
     const ifc = this.ifc?.progress ?? this.noIfc;
+    this.skipIfc.hidden = !ifc?.current;
+    this.skipIfc.title = ifc?.current ?? "";
     this.status.dataset.progress = JSON.stringify(p);
     if (ifc) this.status.dataset.ifc = JSON.stringify(ifc);
     this.status.textContent =

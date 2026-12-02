@@ -37,10 +37,11 @@ export class DevLayer {
   private queue: RootSet[];
   private pending = new Map<string, GeometryLod>();
   private active = true;
+  private started = false;
   private busy = false;
   private bytes = 0;
   private readonly translation = new THREE.Box3();
-  private match = (_: GeometryIdentity) => false;
+  private match: (identity: GeometryIdentity) => boolean = () => false;
   private isolated = false;
   readonly progress: DevProgress;
 
@@ -88,7 +89,9 @@ export class DevLayer {
     this.object.scale.setScalar(0.001);
   }
   start() {
-    void this.run();
+    if (this.started) return;
+    this.started = true;
+    this.resume();
   }
   setAnchor(anchor: THREE.Matrix4) {
     this.object.updateMatrix();
@@ -110,7 +113,14 @@ export class DevLayer {
     if (this.loaded.get(path)?.lod === lod || this.pending.get(path) === lod)
       return;
     this.pending.set(path, lod);
-    this.start();
+    if (this.started) this.resume();
+  }
+  private resume() {
+    this.run().catch((error) => {
+      if (!this.active) return;
+      this.progress.diagnostics.push(String(error));
+      this.changed("status");
+    });
   }
   private async run() {
     if (this.busy || !this.active) return;
@@ -118,15 +128,13 @@ export class DevLayer {
     let lastYield = performance.now();
     try {
       while (this.active) {
-        await this.activity.wait();
-        if (!this.active) break;
         const task = this.queue.shift();
-        if (task) await this.publish(task, 0, true);
+        if (task) await this.schedule(task, 0, true);
         else {
           const update = this.pending.entries().next().value;
           if (!update) break;
           this.pending.delete(update[0]);
-          await this.publish(this.byPath.get(update[0])!, update[1], false);
+          await this.schedule(this.byPath.get(update[0])!, update[1], false);
         }
         if (performance.now() - lastYield > 12) {
           await new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -137,6 +145,11 @@ export class DevLayer {
       this.busy = false;
       if (this.active) this.changed("settled");
     }
+  }
+  private schedule(set: RootSet, lod: GeometryLod, base: boolean) {
+    return this.activity.run(async () => {
+      if (this.active) await this.publish(set, lod, base);
+    });
   }
   private async publish(set: RootSet, lod: GeometryLod, base: boolean) {
     try {
