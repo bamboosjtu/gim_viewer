@@ -101,19 +101,31 @@ pub fn ensure_project_sources(
     root: &Path,
     id: &str,
     cancelled: &AtomicBool,
+    rebuild: bool,
 ) -> Result<(), NativeError> {
     let lock = owner(root, id)?;
     let _guard = lock.lock().map_err(internal)?;
     check_cancelled(cancelled)?;
     super::validate_source(root, id)?;
     let project = dir(root, id)?;
-    match source_pack::Reader::open(&pack_path(&project), id) {
-        Ok(_) => return Ok(()),
-        Err(e) if e.code != NativeErrorCode::IndexInvalid => return Err(e),
-        Err(_) => {}
+    if !rebuild {
+        match source_pack::Reader::open(&pack_path(&project), id) {
+            Ok(_) => return Ok(()),
+            Err(e) if e.code != NativeErrorCode::IndexInvalid => return Err(e),
+            Err(_) => {}
+        }
     }
+    rebuild_locked(root, id, &project, cancelled)
+}
+
+fn rebuild_locked(
+    root: &Path,
+    id: &str,
+    project: &Path,
+    cancelled: &AtomicBool,
+) -> Result<(), NativeError> {
     let src = verified_source(root, id, cancelled)?;
-    let temp = pending_path(&project, "pack");
+    let temp = pending_path(project, "pack");
     fs::create_dir_all(project.join("cache"))?;
     let result = (|| {
         let mut out = source_pack::Writer::create(&temp)?;
@@ -128,7 +140,7 @@ pub fn ensure_project_sources(
         )?;
         out.finish(id)?;
         super::validate_source(root, id)?;
-        publish(&temp, &pack_path(&project), cancelled)
+        publish(&temp, &pack_path(project), cancelled)
     })();
     if result.is_err() {
         let _ = fs::remove_file(temp);
@@ -136,14 +148,43 @@ pub fn ensure_project_sources(
     result
 }
 
+fn read_pack<T>(
+    root: &Path,
+    id: &str,
+    cancelled: &AtomicBool,
+    read: impl Fn(&mut source_pack::Reader) -> Result<T, NativeError>,
+) -> Result<T, NativeError> {
+    let project = dir(root, id)?;
+    let pack = pack_path(&project);
+    let attempt = || read(&mut source_pack::Reader::open(&pack, id)?);
+    check_cancelled(cancelled)?;
+    super::validate_source(root, id)?;
+    match attempt() {
+        Err(e) if e.code == NativeErrorCode::IndexInvalid => {}
+        result => return result,
+    }
+    // Another reader or explicit rebuild may have published a healthy pack
+    // while this reader waited. Check just the requested range under the lock.
+    let lock = owner(root, id)?;
+    let _guard = lock.lock().map_err(internal)?;
+    check_cancelled(cancelled)?;
+    super::validate_source(root, id)?;
+    match attempt() {
+        Err(e) if e.code == NativeErrorCode::IndexInvalid => {}
+        result => return result,
+    }
+    rebuild_locked(root, id, &project, cancelled)?;
+    attempt()
+}
+
 pub fn project_source_page(
     root: &Path,
     id: &str,
     after: u64,
     limit: u32,
+    cancelled: &AtomicBool,
 ) -> Result<Vec<MobileSourceEntry>, NativeError> {
-    super::validate_source(root, id)?;
-    source_pack::Reader::open(&pack_path(&dir(root, id)?), id)?.page(after, limit)
+    read_pack(root, id, cancelled, |r| r.page(after, limit))
 }
 
 pub fn project_source_bytes(
@@ -152,18 +193,18 @@ pub fn project_source_bytes(
     entry_id: u64,
     offset: u64,
     length: u32,
+    cancelled: &AtomicBool,
 ) -> Result<Vec<u8>, NativeError> {
-    super::validate_source(root, id)?;
-    source_pack::Reader::open(&pack_path(&dir(root, id)?), id)?.bytes(entry_id, offset, length)
+    read_pack(root, id, cancelled, |r| r.bytes(entry_id, offset, length))
 }
 
 pub fn project_source_batch(
     root: &Path,
     id: &str,
     ranges: &[gim_native_core::MobileEntryRange],
+    cancelled: &AtomicBool,
 ) -> Result<Vec<u8>, NativeError> {
-    super::validate_source(root, id)?;
-    source_pack::Reader::open(&pack_path(&dir(root, id)?), id)?.batch(ranges)
+    read_pack(root, id, cancelled, |r| r.batch(ranges))
 }
 
 pub fn set_project_route(
