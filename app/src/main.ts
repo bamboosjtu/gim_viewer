@@ -17,6 +17,7 @@ import { MapWorkspace, type Camera } from "./map/workspace";
 import { VirtualTree } from "./ui/virtual-tree";
 import { icon, esc } from "./ui/icons";
 import { PluginHost } from "./plugins/host";
+import type { PluginPanel } from "@gim/plugin-ui";
 
 type InspectorTab = "overview" | "attributes" | "relations" | "sources";
 interface UiState {
@@ -91,6 +92,7 @@ class MobileApp {
   private map: MapWorkspace;
   private tree: VirtualTree;
   private pluginHost = new PluginHost();
+  private pluginPanel?: PluginPanel;
   private session = 0;
   private previewSession = 0;
   private nativeImport?: NativeImportSession;
@@ -403,6 +405,7 @@ class MobileApp {
     if (open) this.renderInspector();
   }
   private modal(title: string, content: string, actions = "") {
+    this.closePluginPanel();
     if (this.immersive) this.runUiTask(this.setImmersive(false));
     const root = this.el("modal-root");
     root.innerHTML = `<div class="modal-scrim"><section class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="modal-heading"><h2>${esc(title)}</h2><button class="icon-button" id="modal-close" aria-label="关闭">${icon("close")}</button></div><div class="modal-body">${content}</div>${actions ? `<div class="modal-actions">${actions}</div>` : ""}</section></div>`;
@@ -440,7 +443,67 @@ class MobileApp {
       this.runUiTask(this.abortImport());
       return;
     }
+    this.closePluginPanel();
     this.el("modal-root").innerHTML = "";
+  }
+  private readonly closePluginPanel = () => {
+    if (!this.pluginPanel) return;
+    window.removeEventListener("pagehide", this.closePluginPanel);
+    this.pluginPanel.dispose();
+    this.pluginPanel = undefined;
+  };
+
+  private async showPluginManagement(
+    projects: readonly bridge.ProjectMeta[],
+    mode: "manage" | "data",
+  ) {
+    this.modal(
+      mode === "manage" ? "工程插件" : "工程数据",
+      '<div id="plugin-manager"></div>',
+    );
+    const container = this.el("plugin-manager");
+    const [
+      { mountPluginPanel },
+      { DatasetHost },
+      { createMobilePluginPanelAdapter },
+    ] = await Promise.all([
+      import("@gim/plugin-ui"),
+      import("@gim/plugin-api"),
+      import("./native/pluginPanel"),
+    ]);
+    if (!container.isConnected) return;
+    const adapter = createMobilePluginPanelAdapter(() => {
+      const source = this.sourceHost.session;
+      const project = projects.find((candidate) => candidate.id === source?.id);
+      if (project && source)
+        return {
+          name: project.name,
+          sourceSha256: source.sourceSha256,
+          sessionGeneration: this.session,
+        };
+      return null;
+    }, new DatasetHost());
+    this.pluginPanel = mountPluginPanel(container, adapter, mode);
+    window.addEventListener("pagehide", this.closePluginPanel, { once: true });
+  }
+  private bindProjectPlugins(projects: readonly bridge.ProjectMeta[]) {
+    this.bind("project-plugins", () =>
+      this.runUiTask(this.showPluginManagement(projects, "manage")),
+    );
+    const source = this.sourceHost.session;
+    if (!source) return;
+    const button = this.el("project-datasets");
+    button.onclick = () =>
+      this.runUiTask(this.showPluginManagement(projects, "data"));
+    import("./native/pluginPanel")
+      .then((api) => api.mobileHasProjectDatasets(source.sourceSha256))
+      .then((visible) => {
+        if (button.isConnected && this.sourceHost.session === source)
+          button.hidden = !visible;
+      })
+      .catch(() => {
+        /* Plugin management remains available if the registry cannot be read. */
+      });
   }
   private async showProjects() {
     if (this.importing) return;
@@ -450,8 +513,9 @@ class MobileApp {
     this.modal(
       "我的工程",
       `<div class="project-list">${projects.length ? projects.map((p, i) => `<div class="project-entry"><button data-open="${i}" class="project-open"><span class="project-symbol">${icon("tower", 24)}</span><span><strong>${esc(p.name)}</strong><small>${esc(projectSummary(p))} · ${(p.size / 1048576).toFixed(1)} MiB</small><small>${p.importedAt ? `导入 ${new Date(p.importedAt * 1000).toLocaleDateString("zh-CN")}` : "本地预览缓存"}${p.parserVersion ? "" : " · 待完成解析"}</small></span></button><button class="icon-button" data-delete="${i}" aria-label="删除 ${esc(p.name)}">${icon("trash", 18)}</button></div>`).join("") : '<div class="empty-state">尚未导入工程。<br>使用系统文件选择器打开本地 .gim。</div>'}</div>`,
-      `<button class="primary" id="import-project">${icon("plus", 18)}导入工程</button>`,
+      `${bridge.native ? '<button class="secondary" id="project-datasets" hidden>工程数据</button><button class="secondary" id="project-plugins">插件管理</button>' : ""}<button class="primary" id="import-project">${icon("plus", 18)}导入工程</button>`,
     );
+    if (bridge.native) this.bindProjectPlugins(projects);
     this.bind("import-project", () => this.runUiTask(this.showImport()));
     document.querySelectorAll<HTMLButtonElement>("[data-open]").forEach(
       (b) =>

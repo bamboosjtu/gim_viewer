@@ -26,6 +26,40 @@ pub struct TrustedPublisher<'a> {
     pub public_key: [u8; 32],
 }
 
+/// An independently obtained trust binding, never read from inside a plugin archive.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PublisherTrustFile {
+    pub plugin_id: String,
+    pub publisher: String,
+    pub public_key: String,
+}
+
+impl PublisherTrustFile {
+    pub fn parse(bytes: &[u8]) -> Result<Self> {
+        let file: Self = serde_json::from_slice(bytes)?;
+        if !identifier(&file.plugin_id) || file.publisher.trim().is_empty() {
+            return Err(Invalid("Invalid publisher identity"));
+        }
+        file.binding()?;
+        Ok(file)
+    }
+    pub fn binding(&self) -> Result<TrustedPublisher<'_>> {
+        let mut public_key = [0; 32];
+        hex::decode_to_slice(&self.public_key, &mut public_key)
+            .map_err(|_| Invalid("Invalid Ed25519 public key"))?;
+        VerifyingKey::from_bytes(&public_key).map_err(|_| Invalid("Invalid Ed25519 public key"))?;
+        Ok(TrustedPublisher {
+            plugin_id: &self.plugin_id,
+            publisher: &self.publisher,
+            public_key,
+        })
+    }
+    pub fn fingerprint(&self) -> Result<String> {
+        Ok(hex::encode(Sha256::digest(self.binding()?.public_key)))
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PackageInfo {

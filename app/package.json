@@ -24,6 +24,7 @@
     "three": "0.184.0",
     "web-ifc": "0.0.78",
     "@gim/plugin-api": "file:../packages/plugin-api",
+    "@gim/plugin-ui": "file:../packages/plugin-ui",
     "@gim/powerline-core": "file:../packages/powerline-core",
     "@tauri-apps/api": "^2.10.1",
     "maplibre-gl": "^5.24.0",

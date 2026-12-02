@@ -302,3 +302,117 @@ fn resource_reads_require_the_capability_and_an_active_revision() {
     assert!(store.read_entry(&enabled).is_ok());
     assert!(store.read_asset(&enabled, "assets/note.txt").is_err());
 }
+
+#[test]
+fn configuration_is_scoped_sealed_and_replaced_atomically() {
+    let mut m = declaration("1");
+    m["settings"] = json!([
+        {"key":"account","label":"Account","type":"text","scope":"installation","required":true},
+        {"key":"credential","label":"Credential","type":"secret","scope":"installation","required":true},
+        {"key":"group","label":"Group","type":"text","scope":"project","required":true,
+            "constraints":{"length":4,"asciiAlphanumeric":true}}
+    ]);
+    let mut files = source(m, b"text");
+    sign(&mut files, &signing_key());
+    let package = zip(files, false);
+    let dir = workspace_temp();
+    let path = dir.path().join("plugins.sqlite");
+    let mut store = PluginStore::open(&path).unwrap();
+    let first = store.install(prepare(&package).unwrap()).unwrap();
+    let sha = "a".repeat(64);
+    let other = "b".repeat(64);
+    let pair = |k: &str, v: &str| (k.to_string(), v.to_string());
+    let all = BTreeMap::from([
+        pair("account", "test"),
+        pair("credential", "fixture-value"),
+        pair("group", "0bCd"),
+    ]);
+    store
+        .save_settings(&first, Some(&sha), &all, |aad, secret| {
+            assert!(aad.ends_with("::credential"));
+            assert_eq!(secret, "fixture-value");
+            Ok(vec![5, 2, 9])
+        })
+        .unwrap();
+    assert!(store.settings(&first, Some(&sha)).is_err());
+    let get = |store: &PluginStore| store.get(ID).unwrap().unwrap();
+    let saved = get(&store);
+    let view = store.settings(&saved, Some(&sha)).unwrap();
+    assert_eq!(view.values.get("group").unwrap(), "0bCd");
+    assert_eq!(view.stored_secrets, ["credential"]);
+    assert!(!view.values.contains_key("credential"));
+    assert!(!store
+        .settings(&saved, Some(&other))
+        .unwrap()
+        .values
+        .contains_key("group"));
+    assert!(store
+        .runtime_settings(&saved, Some(&sha), |_, _| panic!())
+        .is_err());
+    let account_change = BTreeMap::from([pair("account", "another")]);
+    assert!(store
+        .save_settings(&saved, None, &account_change, |_, _| panic!())
+        .is_err());
+    assert!(store
+        .save_settings(&saved, Some(&sha), &all, |_, _| Err(StoreError::Invalid(
+            "no key"
+        )))
+        .is_err());
+    assert!(store
+        .save_settings(
+            &saved,
+            Some(&sha),
+            &BTreeMap::from([pair("group", "abc")]),
+            |_, _| panic!()
+        )
+        .is_err());
+    assert_eq!(get(&store).revision, saved.revision);
+    let running = store.set_enabled(&saved, true).unwrap();
+    let runtime = store
+        .runtime_settings(&running, Some(&sha), |aad, cipher| {
+            assert!(aad.ends_with("::credential"));
+            assert_eq!(cipher, [5, 2, 9]);
+            Ok("synthetic".into())
+        })
+        .unwrap();
+    assert_eq!(runtime["credential"], "synthetic");
+    store.clear_project_settings(&sha).unwrap();
+    let current = get(&store);
+    assert!(!store
+        .settings(&current, Some(&sha))
+        .unwrap()
+        .values
+        .contains_key("group"));
+    assert!(store
+        .settings(&current, None)
+        .unwrap()
+        .values
+        .contains_key("account"));
+    store.uninstall(&current).unwrap();
+    let connection = rusqlite::Connection::open(path).unwrap();
+    assert_eq!(
+        connection
+            .query_row("SELECT COUNT(*) FROM plugin_settings", [], |row| row
+                .get::<_, usize>(0))
+            .unwrap(),
+        0
+    );
+}
+
+#[test]
+fn independently_provisioned_trust_file_uses_the_raw_key_fingerprint() {
+    let key = signing_key().verifying_key().to_bytes();
+    let file = PublisherTrustFile::parse(
+        &serde_json::to_vec(
+            &json!({"pluginId":ID,"publisher":PUBLISHER,"publicKey":hex::encode(key)}),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(file.binding().unwrap().public_key, key);
+    assert_eq!(
+        file.fingerprint().unwrap(),
+        hex::encode(Sha256::digest(key))
+    );
+    assert!(PublisherTrustFile::parse(b"{}").is_err());
+}

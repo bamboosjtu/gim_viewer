@@ -40,7 +40,7 @@ pub struct InstalledPlugin {
 }
 
 pub struct PluginStore {
-    db: Connection,
+    pub(crate) db: Connection,
 }
 
 fn record(row: &Row<'_>) -> rusqlite::Result<InstalledPlugin> {
@@ -64,7 +64,7 @@ fn record(row: &Row<'_>) -> rusqlite::Result<InstalledPlugin> {
     })
 }
 
-fn get(db: &Connection, plugin_id: &str) -> Result<Option<InstalledPlugin>> {
+pub(crate) fn get(db: &Connection, plugin_id: &str) -> Result<Option<InstalledPlugin>> {
     Ok(db
         .query_row(&format!("{SELECT} WHERE i.plugin=?"), [plugin_id], record)
         .optional()?)
@@ -131,6 +131,7 @@ impl PluginStore {
             1 => (),
             _ => return Err(Invalid("Incompatible plugin store schema")),
         }
+        tx.execute_batch(crate::settings::SCHEMA)?;
         tx.commit()?;
         Ok(Self { db })
     }
@@ -145,6 +146,13 @@ impl PluginStore {
 
     pub fn get(&self, plugin_id: &str) -> Result<Option<InstalledPlugin>> {
         get(&self.db, plugin_id)
+    }
+
+    pub fn installation(&self, instance: &str) -> Result<Option<InstalledPlugin>> {
+        Ok(self
+            .db
+            .query_row(&format!("{SELECT} WHERE i.instance=?"), [instance], record)
+            .optional()?)
     }
 
     /// A fresh installation starts disabled. Updating retains its settings identity and enabled flag.

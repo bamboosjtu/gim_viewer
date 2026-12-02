@@ -7,6 +7,13 @@ export const architectureModules = [
   '../packages/plugin-api/manifest.ts',
   '../packages/plugin-api/dataset.ts',
   '../packages/plugin-api/runtime.ts',
+  '../packages/plugin-ui/index.ts',
+  '../packages/plugin-ui/contracts.ts',
+  '../packages/plugin-ui/controls.ts',
+  '../packages/plugin-ui/query.ts',
+  '../packages/plugin-ui/results.ts',
+  '../packages/plugin-ui/settings.ts',
+  '../app/src/native/pluginPanel.ts',
   '../packages/measurement-core/src/collector.ts',
   'scripts/benchmarks/measurement-acceptance.mjs',
   'scripts/benchmarks/test-fixtures.mjs',
@@ -717,6 +724,7 @@ export const typescriptSourceRoots = [
   'packages/patrol-core/src',
   'packages/contracts-native/src',
   'packages/plugin-api',
+  'packages/plugin-ui',
   'packages/gim-primitives/src',
 ];
 // Format the full tracked production tree, including modules predating typed-script lint adoption.

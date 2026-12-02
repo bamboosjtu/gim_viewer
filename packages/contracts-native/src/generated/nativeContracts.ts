@@ -92,6 +92,7 @@ export const DESKTOP_COMMANDS = {
 } as const;
 export type DesktopCommand = typeof DESKTOP_COMMANDS[keyof typeof DESKTOP_COMMANDS];
 export const MOBILE_COMMANDS = {
+  "plugin_management": "plugin_management",
   "begin_source_session": "begin_source_session",
   "close_source_session": "close_source_session",
   "prepare_source_catalog": "prepare_source_catalog",

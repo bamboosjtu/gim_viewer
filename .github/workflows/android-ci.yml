@@ -97,6 +97,10 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      - name: Install shared plugin UI dependencies
+        working-directory: packages/plugin-ui
+        run: npm ci
+
       - name: Install shared line package dependencies
         working-directory: packages/powerline-core
         run: npm ci
@@ -110,6 +114,10 @@ jobs:
 
       - name: Run frontend unit tests
         run: npm test
+
+      - name: Test isolated plugin runner protocol
+        working-directory: .
+        run: node --test crates/tauri-plugin-gim-import/android/runtime/plugin-runner.test.cjs
 
       - name: Build frontend
         run: npm run build
