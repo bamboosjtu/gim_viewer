@@ -25,3 +25,29 @@ it("recovers healthy entries after one failed grouped read", async () => {
   expect(results[0].status).toBe("rejected");
   expect(results[1]).toEqual({ status: "fulfilled", value: "DEV" });
 });
+
+it("rejects all outstanding reads after an unexpected batch setup error and allows a retry", async () => {
+  let fail = true;
+  const broken = {
+    id: 1,
+    path: "root.cbm",
+    get bytes() {
+      if (fail) throw Error("invalid source metadata");
+      return 1;
+    },
+  };
+  const reader = new SemanticSourceReader(
+    [broken, entries[1]],
+    async () => new TextEncoder().encode("A").buffer,
+  );
+  const result = await Promise.allSettled([
+    reader.read(broken.path),
+    reader.read(entries[1].path),
+  ]);
+  expect(result).toEqual([
+    { status: "rejected", reason: Error("invalid source metadata") },
+    { status: "rejected", reason: Error("invalid source metadata") },
+  ]);
+  fail = false;
+  await expect(reader.read(broken.path)).resolves.toBe("A");
+});

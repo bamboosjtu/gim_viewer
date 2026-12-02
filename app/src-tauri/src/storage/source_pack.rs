@@ -100,21 +100,28 @@ impl Reader {
         // after and count have been checked against the footer, which fits in the file.
         self.file
             .seek(SeekFrom::Start(self.directory + after * ROW as u64))?;
-        let mut rows = vec![0; ROW * count];
+        // Include the following offset in the same small read to check the
+        // writer's contiguous entry boundaries without scanning the directory.
+        let following = usize::from(after + (count as u64) < self.count);
+        let mut rows = vec![0; ROW * (count + following)];
         self.file.read_exact(&mut rows).map_err(cache_io)?;
         Ok(rows)
     }
 
-    fn record(&self, row: &[u8]) -> Result<(u64, u32, u64), NativeError> {
+    fn record(&self, rows: &[u8], first: bool) -> Result<(u64, u32, u64), NativeError> {
+        let row = &rows[..ROW];
         let offset = u64::from_le_bytes(row[..8].try_into().unwrap());
         let name = u32::from_le_bytes(row[8..12].try_into().unwrap());
         let bytes = u64::from(u32::from_le_bytes(row[12..16].try_into().unwrap()));
-        if name == 0
+        let end = rows
+            .get(ROW..ROW + 8)
+            .map(|n| u64::from_le_bytes(n.try_into().unwrap()))
+            .unwrap_or(self.directory);
+        if (first && offset != 0)
+            || name == 0
             || name > 4096
-            || offset
-                .checked_add(u64::from(name) + bytes)
-                .filter(|end| *end <= self.directory)
-                .is_none()
+            || end > self.directory
+            || offset.checked_add(u64::from(name) + bytes) != Some(end)
         {
             return Err(invalid());
         }
@@ -133,8 +140,8 @@ impl Reader {
         let rows = self.records(after, count)?;
         let mut out = Vec::with_capacity(count);
         let mut path_bytes = 0;
-        for (i, row) in rows.chunks_exact(ROW).enumerate() {
-            let (offset, name, bytes) = self.record(row)?;
+        for i in 0..count {
+            let (offset, name, bytes) = self.record(&rows[i * ROW..], after == 0 && i == 0)?;
             path_bytes += name as usize;
             if path_bytes > PAGE_PATH_BYTES {
                 break;
@@ -171,7 +178,7 @@ impl Reader {
             return Err(bad_range());
         }
         let row = self.records(id - 1, 1)?;
-        let (offset, name, bytes) = self.record(&row)?;
+        let (offset, name, bytes) = self.record(&row, id == 1)?;
         if start > bytes || output.len() as u64 > bytes - start {
             return Err(bad_range());
         }

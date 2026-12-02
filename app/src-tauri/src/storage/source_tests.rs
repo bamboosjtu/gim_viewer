@@ -60,30 +60,35 @@ fn bare_sources_keep_bytes_and_publish_before_semantics() {
         },
     ];
     assert_eq!(
-        project_source_batch(&root, id, &ranges).unwrap(),
+        project_source_batch(&root, id, &ranges, &flag).unwrap(),
         b"eco\0\xff"
     );
     assert!(prepared.meta.parser_version.is_empty() && source_committed(&prepared.meta));
     clean_imports(&root).unwrap();
     assert_eq!(list(&root).len(), 1);
     assert!(header(&root, id).unwrap().is_empty());
-    let first = project_source_page(&root, id, 0, 1).unwrap();
-    let next = project_source_page(&root, id, first[0].id, 2).unwrap();
+    let first = project_source_page(&root, id, 0, 1, &flag).unwrap();
+    let next = project_source_page(&root, id, first[0].id, 2, &flag).unwrap();
     assert_eq!(
         (first[0].id, first[0].bytes, first[0].path.as_str()),
         (1, 4, "a/x.stl")
     );
     assert_eq!(next[0].path, "b/x.stl");
-    assert_eq!(project_source_bytes(&root, id, 1, 1, 2).unwrap(), b"\xffA");
-    assert!(project_source_bytes(&root, id, 1, u64::MAX, 1).is_err());
-    assert!(project_source_bytes(&root, id, 1, 3, 2).is_err());
-    assert!(project_source_bytes(&root, id, 0, 0, 0).is_err());
     assert_eq!(
-        project_source_bytes(&root, id, 3, 0, 0).unwrap(),
+        project_source_bytes(&root, id, 1, 1, 2, &flag).unwrap(),
+        b"\xffA"
+    );
+    assert!(project_source_bytes(&root, id, 1, u64::MAX, 1, &flag).is_err());
+    assert!(project_source_bytes(&root, id, 1, 3, 2, &flag).is_err());
+    assert!(project_source_bytes(&root, id, 0, 0, 0, &flag).is_err());
+    assert_eq!(
+        project_source_bytes(&root, id, 3, 0, 0, &flag).unwrap(),
         Vec::<u8>::new()
     );
-    assert!(project_source_page(&root, id, 3, 1).unwrap().is_empty());
-    assert!(project_source_page(&root, id, 4, 1).is_err());
+    assert!(project_source_page(&root, id, 3, 1, &flag)
+        .unwrap()
+        .is_empty());
+    assert!(project_source_page(&root, id, 4, 1, &flag).is_err());
     set_project_route(&root, id, "equipment", Some("d/empty.dev")).unwrap();
     assert_eq!(
         read_meta(&root, id).unwrap().project_type.as_deref(),
@@ -94,26 +99,119 @@ fn bare_sources_keep_bytes_and_publish_before_semantics() {
     assert!(commit(&root, id, serde_json::Value::Null).is_err());
     let pack = source_store::pack_path(&dir(&root, id).unwrap());
     fs::write(&pack, b"damaged").unwrap();
-    assert_eq!(
-        project_source_page(&root, id, 0, 1).unwrap_err().code,
-        NativeErrorCode::IndexInvalid
-    );
     let cancelled = AtomicBool::new(true);
     assert_eq!(
-        ensure_project_sources(&root, id, &cancelled)
+        ensure_project_sources(&root, id, &cancelled, false)
             .unwrap_err()
             .code,
         NativeErrorCode::Cancelled
     );
     assert_eq!(fs::read(&pack).unwrap(), b"damaged");
-    ensure_project_sources(&root, id, &flag).unwrap();
+    ensure_project_sources(&root, id, &flag, false).unwrap();
     assert_eq!(
-        project_source_bytes(&root, id, 1, 0, 4).unwrap(),
+        project_source_bytes(&root, id, 1, 0, 4, &flag).unwrap(),
         b"\0\xffAB"
     );
     assert_eq!(
         fs::read(dir(&root, id).unwrap().join("source/original.gim")).unwrap(),
         bytes
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn damaged_directory_recovers_on_page_range_and_batch_reads() {
+    let root = test_root();
+    clean_imports(&root).unwrap();
+    let flag = AtomicBool::new(false);
+    let original = zip_entries();
+    let prepared = prepare(&root, stage(&root, &original), &flag, |_, _, _| {}).unwrap();
+    let id = &prepared.meta.id;
+    let project = dir(&root, id).unwrap();
+    let pack = source_store::pack_path(&project);
+    let healthy = fs::read(&pack).unwrap();
+    let mut damaged = healthy.clone();
+    // Change only the recorded offset of the second entry. It still points
+    // inside the payload, but no longer agrees with its contiguous neighbors.
+    let footer = damaged.len() - 88;
+    let directory =
+        u64::from_le_bytes(damaged[footer + 72..footer + 80].try_into().unwrap()) as usize;
+    damaged[directory + 16] += 1;
+    let ranges = [gim_native_core::MobileEntryRange {
+        entry_id: 2,
+        offset: 0,
+        length: 6,
+    }];
+    fs::write(&pack, &damaged).unwrap();
+    ensure_project_sources(&root, id, &flag, false).unwrap();
+    assert_eq!(fs::read(&pack).unwrap(), damaged);
+    assert_eq!(
+        project_source_page(&root, id, 1, 1, &flag).unwrap()[0].path,
+        "b/x.stl"
+    );
+    fs::write(&pack, &damaged).unwrap();
+    assert_eq!(
+        project_source_bytes(&root, id, 2, 0, 6, &flag).unwrap(),
+        b"second"
+    );
+    fs::write(&pack, &damaged).unwrap();
+    let barrier = std::sync::Barrier::new(4);
+    std::thread::scope(|scope| {
+        for _ in 0..4 {
+            scope.spawn(|| {
+                barrier.wait();
+                assert_eq!(
+                    project_source_batch(&root, id, &ranges, &flag).unwrap(),
+                    b"second"
+                );
+            });
+        }
+    });
+    assert_eq!(fs::read(&pack).unwrap(), healthy);
+    assert_eq!(
+        fs::read(project.join("source/original.gim")).unwrap(),
+        original
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn explicit_rebuild_restores_silent_payload_damage() {
+    let root = test_root();
+    clean_imports(&root).unwrap();
+    let flag = AtomicBool::new(false);
+    let original = zip_entries();
+    let prepared = prepare(&root, stage(&root, &original), &flag, |_, _, _| {}).unwrap();
+    let id = &prepared.meta.id;
+    let project = dir(&root, id).unwrap();
+    let pack = source_store::pack_path(&project);
+    let healthy = fs::read(&pack).unwrap();
+    let mut damaged = healthy.clone();
+    damaged["a/x.stl".len()] = 1;
+    fs::write(&pack, &damaged).unwrap();
+    assert_eq!(
+        project_source_bytes(&root, id, 1, 0, 1, &flag).unwrap(),
+        [1]
+    );
+    assert_eq!(
+        project_source_bytes(&root, id, 1, 4, 1, &flag)
+            .unwrap_err()
+            .code,
+        NativeErrorCode::InvalidInput
+    );
+    let cancelled = AtomicBool::new(true);
+    assert_eq!(
+        ensure_project_sources(&root, id, &cancelled, true)
+            .unwrap_err()
+            .code,
+        NativeErrorCode::Cancelled
+    );
+    assert_eq!(fs::read(&pack).unwrap(), damaged);
+    ensure_project_sources(&root, id, &flag, true).unwrap();
+    assert_eq!(fs::read(&pack).unwrap(), healthy);
+    assert_eq!(
+        fs::read(project.join("source/original.gim")).unwrap(),
+        original
     );
     fs::remove_dir_all(root).unwrap();
 }
@@ -135,8 +233,11 @@ fn gimpkgs_magic_matches_on_cold_warm_and_rebuild() {
         true
     );
     fs::remove_file(source_store::pack_path(&dir(&root, id).unwrap())).unwrap();
-    ensure_project_sources(&root, id, &flag).unwrap();
-    assert_eq!(project_source_page(&root, id, 0, 4).unwrap().len(), 3);
+    ensure_project_sources(&root, id, &flag, false).unwrap();
+    assert_eq!(
+        project_source_page(&root, id, 0, 4, &flag).unwrap().len(),
+        3
+    );
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -156,12 +257,12 @@ fn local_source_ranges_match_independent_decoder() {
         let project = prepare(&root, stage(&root, &bytes), &flag, |_, _, _| {}).unwrap();
         assert_eq!(project.meta.id, c["sha256"].as_str().unwrap());
         assert_eq!(project.meta.source_magic.as_deref(), c["magic"].as_str());
-        ensure_project_sources(&root, &project.meta.id, &flag).unwrap();
+        ensure_project_sources(&root, &project.meta.id, &flag, false).unwrap();
         let mut paths = HashMap::new();
         let mut cursor = 0;
         let mut pages = 0;
         loop {
-            let page = project_source_page(&root, &project.meta.id, cursor, 256).unwrap();
+            let page = project_source_page(&root, &project.meta.id, cursor, 256, &flag).unwrap();
             if page.is_empty() {
                 break;
             }
@@ -182,6 +283,7 @@ fn local_source_ranges_match_independent_decoder() {
                 paths[r["path"].as_str().unwrap()],
                 r["offset"].as_u64().unwrap(),
                 r["length"].as_u64().unwrap() as u32,
+                &flag,
             )
             .unwrap();
             assert_eq!(

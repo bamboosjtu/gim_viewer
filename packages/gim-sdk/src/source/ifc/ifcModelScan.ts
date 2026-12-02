@@ -10,10 +10,16 @@ import { isIfcNavigationObjectType } from "../ifcProductTypes.js";
 import { type IfcEntry } from "./scanTypes.js";
 import {
   type RawIfcEntity,
-  scanIfcEntityBoundaries,
-  materializeIfcEntity,
   type ScannedIfcEntity,
 } from "../../parser/ifcStep.js";
+import {
+  IfcStepSegments,
+  type IfcModelText,
+  materializeModelEntity,
+  matchModelToken,
+  scanModelText,
+} from "./ifcModelText.js";
+import { IfcPlacementOffsets } from "./ifcPlacementOffsets.js";
 import { createIfcPlacementResolver, parseLengthUnit } from "./ifcPlacement.js";
 import {
   type SelectiveIfcScanResult,
@@ -205,7 +211,7 @@ function collectIfcNavigationIds(
 
 function scanModelRecords(
   entry: IfcEntry,
-  text: string,
+  text: IfcModelText,
   sourceBytes?: number,
   observer?: IfcStepScanObserver,
 ) {
@@ -257,7 +263,7 @@ function scanModelRecords(
 }
 
 function readModelProperties(
-  text: string,
+  text: IfcModelText,
   records: ReturnType<typeof scanModelRecords>,
   fields: readonly string[],
 ) {
@@ -471,6 +477,33 @@ export function parseIfcModel(
   observer?: IfcStepScanObserver,
   eagerPropertyNames: readonly string[] = [],
 ): ParsedIfcModel {
+  return parseModelText(entry, text, sourceBytes, observer, eagerPropertyNames);
+}
+
+/** Segments are consecutive decoded text, split only between complete STEP statements. */
+export function parseIfcModelSegments(
+  entry: IfcEntry,
+  segments: readonly string[],
+  sourceBytes?: number,
+  observer?: IfcStepScanObserver,
+  eagerPropertyNames: readonly string[] = [],
+): ParsedIfcModel {
+  return parseModelText(
+    entry,
+    new IfcStepSegments(segments),
+    sourceBytes,
+    observer,
+    eagerPropertyNames,
+  );
+}
+
+function parseModelText(
+  entry: IfcEntry,
+  text: IfcModelText,
+  sourceBytes: number | undefined,
+  observer: IfcStepScanObserver | undefined,
+  eagerPropertyNames: readonly string[],
+): ParsedIfcModel {
   const parseStarted = performance.now();
   const records = scanModelRecords(entry, text, sourceBytes, observer);
   const properties = readModelProperties(text, records, eagerPropertyNames);
@@ -522,8 +555,11 @@ function addRelationReference(
  * 首遍尚未满足产品白名单，随后以 expressId 定向补齐，不会把资源实体
  * 全量带入内存。
  */
-function selectModelRecords(text: string) {
-  const placementCandidates = new Map<number, number>();
+function selectModelRecords(text: IfcModelText) {
+  const placementCandidates =
+    typeof text === "string"
+      ? new Map<number, number>()
+      : new IfcPlacementOffsets();
   const retained: RawIfcEntity[] = [];
   // STEP repeats the same resource types millions of times. Use the per-type
   // counter to share the classification and placement decision across records.
@@ -531,7 +567,7 @@ function selectModelRecords(text: string) {
     string,
     { count: number; retain: boolean; placementCode: number }
   >();
-  const rawEntityCount = scanIfcEntityBoundaries(
+  const rawEntityCount = scanModelText(
     text,
     (expressId, ifcType, bodyStart, bodyEnd) => {
       let type = types.get(ifcType);
@@ -552,7 +588,7 @@ function selectModelRecords(text: string) {
         placementCandidates.set(expressId, bodyStart * 8 + type.placementCode);
       if (type.retain)
         retained.push(
-          materializeIfcEntity(text, {
+          materializeModelEntity(text, {
             expressId,
             ifcType,
             bodyStart,
@@ -675,7 +711,7 @@ function gatherRelationFacts(retained: readonly RawIfcEntity[]) {
   return facts;
 }
 
-function scanIfcSemanticPass1(text: string): SelectiveIfcScanResult {
+function scanIfcSemanticPass1(text: IfcModelText): SelectiveIfcScanResult {
   const { retained, placementCandidates, rawEntityCount, totalTypeCounts } =
     selectModelRecords(text);
   const {
@@ -694,11 +730,11 @@ function scanIfcSemanticPass1(text: string): SelectiveIfcScanResult {
     [...referencedIds].filter((id) => !selectedById.has(id)),
   );
   if (rescueIds.size > 0) {
-    scanIfcEntityBoundaries(text, (expressId, ifcType, bodyStart, bodyEnd) => {
+    scanModelText(text, (expressId, ifcType, bodyStart, bodyEnd) => {
       if (rescueIds.has(expressId))
         selectedById.set(
           expressId,
-          materializeIfcEntity(text, {
+          materializeModelEntity(text, {
             expressId,
             ifcType,
             bodyStart,
@@ -756,9 +792,9 @@ function scanIfcSemanticPass1(text: string): SelectiveIfcScanResult {
  * `closure` 同时也负责打断循环引用。
  */
 function collectIfcPlacementClosure(
-  text: string,
+  text: IfcModelText,
   roots: Set<number>,
-  candidates: Map<number, number>,
+  candidates: SelectiveIfcScanResult["placementCandidates"],
 ): Map<number, RawIfcEntity> {
   const wanted = new Set<number>(roots);
   const closure = new Map<number, RawIfcEntity>();
@@ -769,7 +805,7 @@ function collectIfcPlacementClosure(
     const encoded = candidates.get(id);
     if (encoded == null) continue;
     const candidate = decodePlacementCandidate(id, encoded);
-    const record = materializeIfcEntity(text, candidate);
+    const record = materializeModelEntity(text, candidate);
     closure.set(record.expressId, record);
     for (const ref of placementReferenceIds(record)) {
       if (wanted.has(ref)) continue;
@@ -895,7 +931,7 @@ function propertyRelations(
 }
 
 function selectPropertyCandidates(
-  text: string,
+  text: IfcModelText,
   products: RawIfcEntity[],
   propertyNames: readonly string[],
   relations: ReturnType<typeof propertyRelations>,
@@ -917,11 +953,16 @@ function selectPropertyCandidates(
   const nameToken = /\s*('(?:[^']|'')*')\s*(?=,|\))/y;
   // STEP references can point forward or backward. Gather offsets in one pass,
   // then materialize only the Psets and named values reached by the links.
-  scanIfcEntityBoundaries(text, (expressId, ifcType, bodyStart, bodyEnd) => {
+  scanModelText(text, (expressId, ifcType, bodyStart, bodyEnd) => {
     if (typeLinks.has(expressId) && !typeRecords.has(expressId)) {
       typeRecords.set(
         expressId,
-        materializeIfcEntity(text, { expressId, ifcType, bodyStart, bodyEnd }),
+        materializeModelEntity(text, {
+          expressId,
+          ifcType,
+          bodyStart,
+          bodyEnd,
+        }),
       );
     }
     if (
@@ -931,8 +972,9 @@ function selectPropertyCandidates(
       setCandidates.set(expressId, { expressId, ifcType, bodyStart, bodyEnd });
     }
     if (ifcType === "IFCPROPERTYSINGLEVALUE") {
-      nameToken.lastIndex = bodyStart;
-      const name = parseString(nameToken.exec(text)?.[1]);
+      const name = parseString(
+        matchModelToken(text, nameToken, bodyStart)?.[1],
+      );
       if (keys.has(name.toUpperCase())) {
         valueCandidates.push({
           entity: { expressId, ifcType, bodyStart, bodyEnd },
@@ -945,7 +987,7 @@ function selectPropertyCandidates(
 }
 
 function publishPropertySets(
-  text: string,
+  text: IfcModelText,
   candidates: ReturnType<typeof selectPropertyCandidates>,
   links: Map<number, Link[]>,
   result: Map<number, IfcPropertyGroup[]>,
@@ -955,7 +997,7 @@ function publishPropertySets(
     wanted = new Set<number>();
   for (const [id, candidate] of setCandidates) {
     if (!links.has(id)) continue;
-    const record = materializeIfcEntity(text, candidate);
+    const record = materializeModelEntity(text, candidate);
     const refs = parseRefs(record.args[4]);
     sets.set(id, { name: parseString(record.args[2]), refs });
     refs.forEach((ref) => wanted.add(ref));
@@ -963,7 +1005,7 @@ function publishPropertySets(
   const values = new Map<number, IfcPropertyValue>();
   for (const { entity, name } of valueCandidates) {
     if (!wanted.has(entity.expressId)) continue;
-    const record = materializeIfcEntity(text, entity);
+    const record = materializeModelEntity(text, entity);
     const nominal = record.args[2]?.match(/^(IFC\w+)\((.*)\)$/i);
     const raw = nominal?.[2] ?? record.args[2] ?? "";
     const value =
@@ -1001,7 +1043,7 @@ function publishPropertySets(
 }
 
 function collectProxyIdentityProperties(
-  text: string,
+  text: IfcModelText,
   products: RawIfcEntity[],
   relationships: RawIfcEntity[],
   propertyNames: readonly string[] = [],

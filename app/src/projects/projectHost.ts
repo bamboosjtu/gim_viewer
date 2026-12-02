@@ -15,6 +15,21 @@ export const projectKinds: Record<string, string> = {
   unknown: "来源待识别",
 };
 
+async function prepareCatalog(
+  session: MobileSourceSession,
+  current: () => boolean,
+  rebuild: boolean,
+) {
+  if (rebuild) {
+    // Explicit repair also invalidates derivatives of silently damaged bytes.
+    const { clearSemanticCache } = await import("./semantic/cache");
+    if (!current()) return;
+    await clearSemanticCache(session.sourceSha256);
+    if (!current()) return;
+  }
+  await prepareSourceCatalog(session, rebuild);
+}
+
 /** Owns the source session and any non-line workspace mounted for it. */
 export class ProjectHost {
   private controller?: AbortController;
@@ -59,6 +74,7 @@ export class ProjectHost {
     meta: ProjectMeta,
     isCurrent: () => boolean,
     projects: () => void,
+    rebuild = false,
   ) {
     await this.close();
     if (!isCurrent()) return true;
@@ -78,7 +94,7 @@ export class ProjectHost {
     }
     this.lease = session;
     if ((meta.sourceMagic ?? "GIMPKGT") === "GIMPKGT") return false;
-    await prepareSourceCatalog(session);
+    await prepareCatalog(session, current, rebuild);
     if (!current()) return true;
     const { inspectSourceProject, mountSourceWorkspace } =
       await import("./sourceWorkspace");

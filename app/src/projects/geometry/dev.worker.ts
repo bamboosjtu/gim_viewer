@@ -1,11 +1,22 @@
-import type { MobileEntryRange } from "@gim/contracts-native";
+import {
+  GEOMETRY_CACHE_VERSION,
+  type MobileEntryRange,
+} from "@gim/contracts-native";
 import { SemanticSourceReader } from "../semantic/sourceReader";
 import { createSemanticCache } from "../semantic/cache";
 import { DevTemplateCompiler, type DevTemplate } from "./devTemplate";
 import type { DevInput, DevOutput } from "./devWorkerProtocol";
 
+declare const __GIM_DEV_TEMPLATE_BUILD__: string;
+const fingerprint =
+  typeof __GIM_DEV_TEMPLATE_BUILD__ === "string"
+    ? __GIM_DEV_TEMPLATE_BUILD__
+    : "";
+const policy =
+  fingerprint &&
+  [GEOMETRY_CACHE_VERSION, "mobile-dev-template-v1", fingerprint].join("|");
 let compiler: DevTemplateCompiler,
-  cache: ReturnType<typeof createSemanticCache>;
+  cache: ReturnType<typeof createSemanticCache> | undefined;
 let nextRead = 0,
   managedCacheBytes = 0;
 let work = Promise.resolve();
@@ -24,9 +35,9 @@ function transfer(ranges: MobileEntryRange[]): Promise<ArrayBuffer> {
 async function build(input: Extract<DevInput, { type: "build" }>) {
   const { id, path, lod } = input,
     domain = JSON.stringify(["dev", path, lod]);
-  const policy = "mobile-dev-template-v1-lod";
   try {
-    const saved = (await cache.load(domain, policy)) as DevTemplate | undefined;
+    const saved = (await cache?.load(domain, policy)) as
+      DevTemplate | undefined;
     if (
       saved?.path === path &&
       saved.lod === lod &&
@@ -41,6 +52,7 @@ async function build(input: Extract<DevInput, { type: "build" }>) {
     // Reply first. The cached geometry remains owned by the Worker.
     send({ type: "template", id, cached: false, template });
     if (
+      cache &&
       !template.retryable &&
       managedCacheBytes + template.bytes <= 160 * 1024 * 1024
     ) {
@@ -64,7 +76,7 @@ self.onmessage = ({ data }: MessageEvent<DevInput>) => {
       },
       data.sha,
     );
-    cache = createSemanticCache(data.sha);
+    cache = policy ? createSemanticCache(data.sha) : undefined;
   } else if (data.type === "bytes") {
     const reply = reads.get(data.id);
     reads.delete(data.id);

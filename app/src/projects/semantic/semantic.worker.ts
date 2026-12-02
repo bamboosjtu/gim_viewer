@@ -19,13 +19,15 @@ function transfer(ranges: MobileEntryRange[]): Promise<ArrayBuffer> {
   });
 }
 async function open(input: Init) {
-  const reader = new SemanticSourceReader(input.entries, transfer);
+  const signal = new AbortController().signal;
+  const reader = new SemanticSourceReader(input.entries, transfer, signal);
   const cache = createSemanticCache(input.sourceSha256);
   model = await buildMobileModel({
     ...input,
-    signal: new AbortController().signal,
+    signal,
     cache,
     readText: reader.read,
+    readIfcSegments: reader.readIfcSegments,
     prefetchDocuments: reader.prefetch,
   });
   send({

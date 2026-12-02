@@ -1,5 +1,6 @@
 import type { MobileEntryRange } from "@gim/contracts-native";
 import type { SourceEntry } from "../../native/projectSource";
+import { readLargeIfc, type IfcTextSegments } from "./ifcTextSegments";
 
 interface Waiting {
   entry: SourceEntry;
@@ -22,6 +23,7 @@ export class SemanticSourceReader {
   private byPath: Map<string, SourceEntry>;
   private hot = new Map<string, string>();
   private pending = new Map<string, Waiting>();
+  private ifcReads = new Map<string, Promise<IfcTextSegments>>();
   private queue: Waiting[] = [];
   private draining = false;
   private hotBytes = 0;
@@ -29,6 +31,7 @@ export class SemanticSourceReader {
   constructor(
     entries: readonly SourceEntry[],
     private transfer: (ranges: MobileEntryRange[]) => Promise<ArrayBuffer>,
+    private signal?: AbortSignal,
   ) {
     this.byPath = new Map(entries.map((entry) => [entry.path, entry]));
   }
@@ -57,7 +60,14 @@ export class SemanticSourceReader {
     this.queue.push(request);
     if (!this.draining) {
       this.draining = true;
-      void Promise.resolve().then(() => this.drain());
+      Promise.resolve()
+        .then(() => this.drain())
+        .catch((error: unknown) => {
+          for (const request of this.pending.values()) request.reject(error);
+          this.pending.clear();
+          this.queue.length = 0;
+          this.draining = false;
+        });
     }
     return promise;
   };
@@ -80,6 +90,20 @@ export class SemanticSourceReader {
     this.counts.bytes += size;
     return new Uint8Array(raw);
   }
+  readIfcSegments = (path: string) => {
+    const entry = this.byPath.get(path);
+    if (!entry || entry.bytes <= batchBytes) return undefined;
+    const pending = this.ifcReads.get(path);
+    if (pending) return pending;
+    const reading = readLargeIfc(
+      entry.bytes,
+      (offset, length) => this.block([{ entryId: entry.id, offset, length }]),
+      batchBytes,
+      this.signal,
+    ).finally(() => this.ifcReads.delete(path));
+    this.ifcReads.set(path, reading);
+    return reading;
+  };
   async readBinary(path: string): Promise<Uint8Array> {
     const entry = this.byPath.get(path);
     if (!entry) throw Error("缺少来源条目 " + path);
@@ -131,38 +155,35 @@ export class SemanticSourceReader {
     }
   }
   private async drain() {
-    try {
-      while (this.queue.length) {
-        const batch = [this.queue.shift()!];
-        let total = batch[0].entry.bytes;
-        while (
-          this.queue.length &&
-          batch.length < 256 &&
-          total + this.queue[0].entry.bytes <= batchBytes
-        ) {
-          const next = this.queue.shift()!;
-          total += next.entry.bytes;
-          batch.push(next);
-        }
-        try {
-          await this.readBatch(batch);
-        } catch (error) {
-          // A failed grouped read must not suppress healthy siblings.
-          if (batch.length > 1) {
-            for (const request of batch) {
-              try {
-                await this.readBatch([request]);
-              } catch (single) {
-                request.reject(single);
-              }
-            }
-          } else batch[0].reject(error);
-        } finally {
-          for (const { entry } of batch) this.pending.delete(entry.path);
-        }
+    while (this.queue.length) {
+      const batch = [this.queue.shift()!];
+      let total = batch[0].entry.bytes;
+      while (
+        this.queue.length &&
+        batch.length < 256 &&
+        total + this.queue[0].entry.bytes <= batchBytes
+      ) {
+        const next = this.queue.shift()!;
+        total += next.entry.bytes;
+        batch.push(next);
       }
-    } finally {
-      this.draining = false;
+      try {
+        await this.readBatch(batch);
+      } catch (error) {
+        // A failed grouped read must not suppress healthy siblings.
+        if (batch.length > 1) {
+          for (const request of batch) {
+            try {
+              await this.readBatch([request]);
+            } catch (single) {
+              request.reject(single);
+            }
+          }
+        } else batch[0].reject(error);
+      } finally {
+        for (const { entry } of batch) this.pending.delete(entry.path);
+      }
     }
+    this.draining = false;
   }
 }

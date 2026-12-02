@@ -1,5 +1,6 @@
 import type { SourceEntry } from "../../native/projectSource";
 import type { MobileScenePlan } from "./scenePlan";
+import type { IfcTextSegments } from "./ifcTextSegments";
 
 export type View = "inventory" | "composition" | "source" | "assembly";
 export interface Row {
@@ -23,7 +24,7 @@ export interface MobileSummary {
   diagnostics: string[];
 }
 export interface MobileSemanticCache {
-  load(domain: string, identity: string): Promise<unknown | undefined>;
+  load(domain: string, identity: string): Promise<unknown>;
   save(domain: string, identity: string, payload: unknown): Promise<void>;
 }
 export interface MobileModelInput {
@@ -31,8 +32,9 @@ export interface MobileModelInput {
   rootEntry?: string;
   sourceSha256: string;
   entries: SourceEntry[];
-  readText(path: string): Promise<string>;
-  prefetchDocuments?(paths: readonly string[]): void;
+  readText: (path: string) => Promise<string>;
+  readIfcSegments?: (path: string) => Promise<IfcTextSegments> | undefined;
+  prefetchDocuments?: (paths: readonly string[]) => void;
   signal: AbortSignal;
   cache?: MobileSemanticCache;
 }

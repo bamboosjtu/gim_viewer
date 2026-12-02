@@ -243,11 +243,12 @@ async fn close_source_session(
 async fn prepare_source_catalog(
     store: tauri::State<'_, Store>,
     session: MobileSourceSession,
+    rebuild: Option<bool>,
 ) -> Result<(), NativeError> {
     let s = store.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         s.sessions.read(&session, |flag| {
-            storage::ensure_project_sources(&s.root, &session.id, flag)
+            storage::ensure_project_sources(&s.root, &session.id, flag, rebuild.unwrap_or(false))
         })
     })
     .await
@@ -262,8 +263,8 @@ async fn project_source_page(
 ) -> Result<Vec<MobileSourceEntry>, NativeError> {
     let s = store.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        s.sessions.read(&session, |_| {
-            storage::project_source_page(&s.root, &session.id, after, limit)
+        s.sessions.read(&session, |flag| {
+            storage::project_source_page(&s.root, &session.id, after, limit, flag)
         })
     })
     .await
@@ -279,13 +280,14 @@ async fn project_source_bytes(
 ) -> Result<tauri::ipc::Response, NativeError> {
     let s = store.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        s.sessions.read(&session, |_| {
+        s.sessions.read(&session, |flag| {
             Ok(tauri::ipc::Response::new(storage::project_source_bytes(
                 &s.root,
                 &session.id,
                 entry_id,
                 offset,
                 length,
+                flag,
             )?))
         })
     })
@@ -300,11 +302,12 @@ async fn project_source_batch(
 ) -> Result<tauri::ipc::Response, NativeError> {
     let s = store.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        s.sessions.read(&session, |_| {
+        s.sessions.read(&session, |flag| {
             Ok(tauri::ipc::Response::new(storage::project_source_batch(
                 &s.root,
                 &session.id,
                 &ranges,
+                flag,
             )?))
         })
     })

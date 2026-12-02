@@ -13,6 +13,7 @@ import { convertIfcSource } from "./ifcWorkerPort";
 import { alignIfcFrame, matrixFromIfcCoordinates } from "./ifcFrame";
 import type { GeometryIdentity } from "./sceneBinding";
 import type { WorkActivity } from "./workActivity";
+import { IfcSourceTask } from "./ifcSourceTask";
 
 export interface IfcProgress {
   expected: number;
@@ -24,6 +25,7 @@ export interface IfcProgress {
   diagnostics: string[];
   anchor?: string;
   matrix?: number[];
+  current?: string;
 }
 type SiteIfcRow = Extract<SourceRepresentation, { kind: "ifc" }>;
 type MountModel = (model: FragmentsModel, frame: Matrix4) => void;
@@ -65,11 +67,13 @@ export class IfcLayer {
   private readonly controller = new AbortController();
   private readonly entries: Map<string, SourceEntry>;
   private readonly bindings = new Map<string, SiteIfcRow[]>();
+  private readonly ambiguousIds = new Set<string>();
   private readonly models = new Map<string, FragmentsModel>();
   private readonly cache: ReturnType<typeof createSemanticCache>;
   private anchor?: Matrix4;
-  private loadId?: string;
+  private current?: IfcSourceTask;
   private managedBytes = 0;
+  private writes = Promise.resolve();
   private task?: Promise<void>;
   private updates?: Promise<void>;
   private selection = Promise.resolve();
@@ -89,6 +93,12 @@ export class IfcLayer {
   ) {
     this.manager.settings.autoCoordinate = false;
     this.entries = new Map(entries.map((e) => [e.path, e]));
+    const seen = new Set<string>();
+    for (const path of paths) {
+      const id = createIfcModelId(path);
+      if (seen.has(id)) this.ambiguousIds.add(id);
+      seen.add(id);
+    }
     this.cache = createSemanticCache(session.sourceSha256);
     this.progress = {
       expected: paths.length,
@@ -109,25 +119,54 @@ export class IfcLayer {
   get active() {
     return !this.controller.signal.aborted;
   }
-  start() {
-    return (this.task ??= this.loadAll());
+  start(allowDev: () => void) {
+    return (this.task ??= this.loadAll(allowDev));
   }
-  private async loadAll() {
+  private async loadAll(allowDev: (() => void) | undefined) {
     for (const path of this.paths) {
-      await this.activity.wait();
       if (!this.active) break;
-      try {
-        await this.load(path);
-      } catch (error) {
-        if (!this.active) break;
+      await this.activity.run(() => this.loadSource(path));
+      if (this.active && this.anchor) {
+        allowDev?.();
+        allowDev = undefined;
+      }
+    }
+    if (this.active) allowDev?.();
+  }
+  skipCurrent() {
+    this.current?.stop("用户跳过");
+  }
+  private async loadSource(path: string) {
+    if (!this.active) return;
+    const source = new IfcSourceTask(path, this.activity);
+    this.current = source;
+    this.progress.current = path;
+    this.changed();
+    try {
+      await source.wait(this.load(source));
+    } catch (error) {
+      if (!this.active) return;
+      if (source.reason) {
+        this.progress.deferred++;
+        this.progress.diagnostics.push(path + " · " + source.reason);
+      } else {
         this.progress.failed++;
         this.progress.diagnostics.push(path + " · " + String(error));
       }
+    } finally {
+      source.finish();
+      this.current = undefined;
+      this.progress.current = undefined;
+    }
+    if (this.active) {
       this.progress.processed++;
       this.changed();
     }
   }
-  private async load(path: string) {
+  private async load(source: IfcSourceTask) {
+    const path = source.path;
+    if (this.ambiguousIds.has(createIfcModelId(path)))
+      throw Error("IFC 来源路径对应多个同一模型标识");
     const entry = this.entries.get(path);
     if (!entry) throw Error("IFC 来源未入库");
     if (entry.bytes > 64 * 1024 * 1024 || this.managedBytes >= cacheBytes) {
@@ -138,6 +177,7 @@ export class IfcLayer {
     const domain = JSON.stringify(["ifc", path]);
     const policy = "mobile-ifc-v1-web-ifc-0.0.78-fragments-3.4.6-origin";
     const cached = await this.cache.load(domain, policy);
+    source.check();
     const saved =
       cached instanceof Uint8Array &&
       cached.byteLength > 0 &&
@@ -146,40 +186,50 @@ export class IfcLayer {
         : undefined;
     if (saved) {
       try {
-        const shown = await this.loadModel(path, saved);
+        const shown = await this.loadModel(source, saved);
         if (shown) this.progress.cached++;
         return;
       } catch (error) {
-        if (!this.active) return;
+        source.check();
         await this.cache.forget(domain);
+        source.check();
         this.progress.diagnostics.push(path + " · 缓存重建：" + String(error));
       }
     }
     const fragments = await convertIfcSource(
-      await readIfc(entry, this.session, this.controller.signal),
-      this.controller.signal,
+      await readIfc(entry, this.session, source.signal),
+      source.signal,
     );
-    if (!this.active) return;
-    const shown = await this.loadModel(path, fragments);
-    if (shown && this.active) {
-      await this.cache.save(domain, policy, fragments);
-      await this.cache.flush();
-    }
+    source.check();
+    const shown = await this.loadModel(source, fragments);
+    if (shown && this.active) this.persist(domain, policy, fragments);
   }
-  private async loadModel(path: string, fragments: Uint8Array) {
+  private persist(domain: string, policy: string, fragments: Uint8Array) {
+    // Only admitted fragments queue writes, bounded by this layer's managed byte budget.
+    this.writes = this.writes.then(async () => {
+      try {
+        await this.cache.save(domain, policy, fragments);
+        await this.cache.flush();
+      } catch (error) {
+        this.progress.diagnostics.push("IFC 缓存写入：" + String(error));
+      }
+    });
+  }
+  private async loadModel(source: IfcSourceTask, fragments: Uint8Array) {
     await this.activity.wait();
-    if (!this.active) return;
+    source.check();
     const size = fragments.byteLength;
     if (this.managedBytes + size > cacheBytes) {
       this.progress.deferred++;
-      this.progress.diagnostics.push(path + " · IFC 产物超过预算");
+      this.progress.diagnostics.push(source.path + " · IFC 产物超过预算");
       return;
     }
-    const id = createIfcModelId(path);
-    this.loadId = id;
+    const id = createIfcModelId(source.path);
+    const cancel = () => this.manager.abort(id);
+    source.signal.addEventListener("abort", cancel, { once: true });
     try {
-      await this.publish(id, path, fragments);
-      if (!this.active) return;
+      await this.publish(id, source, fragments);
+      source.check();
       this.managedBytes += size;
       this.progress.loaded++;
       return true;
@@ -188,21 +238,27 @@ export class IfcLayer {
       await this.manager.disposeModel(id).catch(() => {});
       throw error;
     } finally {
-      this.loadId = undefined;
+      source.signal.removeEventListener("abort", cancel);
     }
   }
-  private async publish(id: string, path: string, fragments: Uint8Array) {
+  private async publish(
+    id: string,
+    source: IfcSourceTask,
+    fragments: Uint8Array,
+  ) {
     const model = await this.manager.load(fragments, {
       modelId: id,
       camera: this.camera,
     });
-    if (!this.active) return;
-    const frame = matrixFromIfcCoordinates(await model.getCoordinates());
-    if (!this.active) return;
+    source.check();
+    const frame = matrixFromIfcCoordinates(
+      await source.wait(model.getCoordinates()),
+    );
+    source.check();
     if (model.box.isEmpty()) throw Error("IFC 无可绘制范围");
     if (!this.anchor) {
       this.anchor = frame;
-      this.progress.anchor = path;
+      this.progress.anchor = source.path;
       this.progress.matrix = frame.toArray();
     }
     model.object.matrixAutoUpdate = false;
@@ -301,13 +357,14 @@ export class IfcLayer {
   }
   async dispose() {
     this.controller.abort();
-    if (this.loadId) this.manager.abort(this.loadId);
+    this.current?.stop("工程已关闭");
     await this.task;
     await this.selection;
     await this.updates;
     for (const model of this.models.values()) model.object.removeFromParent();
     this.models.clear();
     await this.manager.dispose();
+    await this.writes;
     await this.cache.close();
   }
 }

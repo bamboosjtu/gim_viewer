@@ -10,7 +10,8 @@ import {
 } from "@gim/powerline-core";
 import * as bridge from "./native/bridge";
 import { NativeImportSession } from "./native/importSession";
-import { ProjectHost, projectKinds } from "./projects/projectHost";
+import { ProjectHost } from "./projects/projectHost";
+import { projectList } from "./ui/projectList";
 import { parseProjectHeader, type ProjectHeader } from "./core/header";
 import { ParserWorker } from "./core/parser";
 import { MapWorkspace, type Camera } from "./map/workspace";
@@ -39,16 +40,6 @@ const kindNames = {
   cross: "跨越物",
 };
 const host = document.querySelector<HTMLDivElement>("#app")!;
-function projectSummary(meta: bridge.ProjectMeta) {
-  const kind =
-    meta.projectType ??
-    (meta.sourceMagic && meta.sourceMagic !== "GIMPKGT"
-      ? "unknown"
-      : "transmission_line");
-  return kind === "transmission_line"
-    ? `${meta.counts.tower ?? "—"} 基杆塔 · ${meta.counts.span ?? "—"} 档`
-    : (projectKinds[kind] ?? "来源待识别");
-}
 host.innerHTML = `
   <header class="app-header"><button class="brand-button" id="projects-top" aria-label="我的工程">${icon("tower", 26)}</button><div class="title-block"><h1 id="project-title">GIM浏览器</h1><span id="project-subtitle">工程地图 · 现场查看</span></div><button class="header-button" id="search-open" aria-label="搜索工程对象">${icon("search", 22)}</button><button class="header-button" id="settings-open" aria-label="地图设置">${icon("settings", 22)}</button></header>
   <main class="workspace" id="workspace"><aside class="tree-panel" id="tree-panel"><div class="panel-heading"><span>工程导航</span><button class="icon-button" id="tree-close" aria-label="关闭工程树">${icon("close")}</button></div><label class="tree-search">${icon("search", 18)}<input id="tree-search" placeholder="搜索塔号、塔型、耐张段…" aria-label="搜索工程对象"></label><div id="tree-host"></div></aside>
@@ -449,7 +440,7 @@ class MobileApp {
     if (session !== this.session || this.importing) return;
     this.modal(
       "我的工程",
-      `<div class="project-list">${projects.length ? projects.map((p, i) => `<div class="project-entry"><button data-open="${i}" class="project-open"><span class="project-symbol">${icon("tower", 24)}</span><span><strong>${esc(p.name)}</strong><small>${esc(projectSummary(p))} · ${(p.size / 1048576).toFixed(1)} MiB</small><small>${p.importedAt ? `导入 ${new Date(p.importedAt * 1000).toLocaleDateString("zh-CN")}` : "本地预览缓存"}${p.parserVersion ? "" : " · 待完成解析"}</small></span></button><button class="icon-button" data-delete="${i}" aria-label="删除 ${esc(p.name)}">${icon("trash", 18)}</button></div>`).join("") : '<div class="empty-state">尚未导入工程。<br>使用系统文件选择器打开本地 .gim。</div>'}</div>`,
+      projectList(projects),
       `<button class="primary" id="import-project">${icon("plus", 18)}导入工程</button>`,
     );
     this.bind("import-project", () => this.runUiTask(this.showImport()));
@@ -457,7 +448,12 @@ class MobileApp {
       (b) =>
         (b.onclick = () => {
           this.closeModal();
-          this.runUiTask(this.openProject(projects[Number(b.dataset.open)]));
+          this.runUiTask(
+            this.openProject(
+              projects[Number(b.dataset.open)],
+              b.hasAttribute("data-rebuild"),
+            ),
+          );
         }),
     );
     document
@@ -691,14 +687,15 @@ class MobileApp {
       }
     }
   }
-  private async openProject(meta: bridge.ProjectMeta) {
+  private async openProject(meta: bridge.ProjectMeta, rebuild = false) {
     if (this.importing) return;
     this.persist();
     const token = this.beginImport(),
       start = performance.now();
     try {
-      this.progress({ stage: "恢复本地缓存" });
-      if (bridge.native && (await this.routeNative(meta, token))) return;
+      this.progress({ stage: rebuild ? "从原包重建来源缓存" : "恢复本地缓存" });
+      if (bridge.native && (await this.routeNative(meta, token, rebuild)))
+        return;
       let project = await bridge.loadCache(meta.id);
       if (token !== this.session) return;
       if (!project) {
@@ -729,11 +726,13 @@ class MobileApp {
   private async routeNative(
     meta: bridge.ProjectMeta,
     token: number,
+    rebuild = false,
   ): Promise<boolean> {
     const opened = await this.sourceHost.open(
       meta,
       () => this.session === token,
       () => this.runUiTask(this.showProjects()),
+      rebuild,
     );
     if (!opened) return false;
     if (token === this.session) {
