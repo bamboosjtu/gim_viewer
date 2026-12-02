@@ -3,6 +3,10 @@ import { fileURLToPath } from 'node:url';
 
 // The same bounded adoption scope drives Prettier and type-checked ESLint.
 export const architectureModules = [
+  '../packages/plugin-api/index.ts',
+  '../packages/plugin-api/manifest.ts',
+  '../packages/plugin-api/dataset.ts',
+  '../packages/plugin-api/runtime.ts',
   '../packages/measurement-core/src/collector.ts',
   'scripts/benchmarks/measurement-acceptance.mjs',
   'scripts/benchmarks/test-fixtures.mjs',
@@ -712,6 +716,7 @@ export const typescriptSourceRoots = [
   'packages/powerline-core/src',
   'packages/patrol-core/src',
   'packages/contracts-native/src',
+  'packages/plugin-api',
   'packages/gim-primitives/src',
 ];
 // Format the full tracked production tree, including modules predating typed-script lint adoption.
