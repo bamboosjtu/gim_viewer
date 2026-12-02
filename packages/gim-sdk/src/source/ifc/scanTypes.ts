@@ -39,7 +39,7 @@ export interface SelectiveIfcScanResult {
   >;
   /** 所有 placement 候选只保存文本偏移，不物化参数；供闭包按 ID 取值。 */
   /** 编码后的 placement 候选（bodyStart + 类型），避免为数百万候选分配对象。 */
-  placementCandidates: Map<number, number>;
+  placementCandidates: Pick<ReadonlyMap<number, number>, "get">;
   rawEntityCount: number;
   totalTypeCounts: Map<string, number>;
   spatialContainedIds: Set<number>;

@@ -58,3 +58,37 @@ it("does not publish a previous session after an asynchronous read", async () =>
   ).rejects.toMatchObject({ name: "AbortError" });
   expect(read).toHaveBeenCalledTimes(1);
 });
+
+it("uses the segmented scanner for a large IFC and the original text path for a small sibling", async () => {
+  const parts = [
+    "#1=IFCWALL('A',$,'墙',$,$,$,$,$);",
+    "#3=IFCBUILDINGSTOREY('B',$,'楼层',$,$,$,$,$,.ELEMENT.,0.);",
+    "#5=IFCRELCONTAINEDINSPATIALSTRUCTURE('R',$,$,$,(#1),#3);",
+  ];
+  const empty = [
+    "ISO-10303-21; HEADER; ENDSEC; DATA;",
+    " \n ENDSEC; END-ISO-10303-21;",
+  ];
+  const fixtures: Record<string, string[]> = {
+    "wall.ifc": parts,
+    "empty.ifc": empty,
+  };
+  const read = vi.fn(async () => "#4=IFCWINDOW('W',$,'窗',$,$,$,$,$);");
+  const paths = ["wall.ifc", "window.ifc", "empty.ifc"];
+  const baseline = await collectMobileIfc(
+    paths,
+    async (path) => fixtures[path]?.join("") ?? read(),
+  );
+  read.mockClear();
+  const segmented = await collectMobileIfc(paths, read, undefined, (path) =>
+    fixtures[path]
+      ? Promise.resolve({
+          segments: fixtures[path],
+          sourceBytes: new TextEncoder().encode(fixtures[path].join("")).length,
+        })
+      : undefined,
+  );
+  expect(segmented).toEqual(baseline);
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(read).toHaveBeenCalledWith("window.ifc");
+});

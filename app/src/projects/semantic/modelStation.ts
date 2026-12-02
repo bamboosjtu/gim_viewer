@@ -60,6 +60,7 @@ async function buildSources(input: MobileModelInput) {
     graph.ifcPaths,
     input.readText,
     input.signal,
+    input.readIfcSegments,
   );
   const sources = collectEngineeringSources(
     graph,

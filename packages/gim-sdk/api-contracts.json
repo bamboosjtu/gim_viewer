@@ -182,6 +182,7 @@
           "parseFamSections",
           "parseFamSectionsWithDiagnostics",
           "parseIfcModel",
+          "parseIfcModelSegments",
           "parseSourceDocument",
           "resolveBaseFamilyReference",
           "resolveBaseFamilyReferences",
