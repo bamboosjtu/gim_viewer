@@ -1,0 +1,134 @@
+import * as THREE from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import type { CameraView } from "./cameraView";
+
+export class ViewerHost {
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(42, 1, 0.01, 10000);
+  readonly renderer: THREE.WebGLRenderer;
+  readonly controls: OrbitControls;
+  private frame = 0;
+  private ended = false;
+  private paused = false;
+  private frameCount = 0;
+  private observer: ResizeObserver;
+  private first = false;
+
+  constructor(
+    readonly canvas: HTMLCanvasElement,
+    private drawn: (geometry: { calls: number; triangles: number }) => void,
+    private rendered?: (frame: number) => void,
+  ) {
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: "low-power",
+    });
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
+    this.scene.background = new THREE.Color(0xebf1f6);
+    const main = new THREE.DirectionalLight(0xffffff, 2.4);
+    main.position.set(3, 6, 5);
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x889bab, 1.8), main);
+    this.camera.position.set(3, 2.4, 3);
+    this.controls = new OrbitControls(this.camera, canvas);
+    this.controls.addEventListener("change", this.invalidate);
+    this.observer = new ResizeObserver(this.invalidate);
+    this.observer.observe(canvas);
+  }
+  invalidate = () => {
+    if (this.ended || this.paused || this.frame) return;
+    this.frame = requestAnimationFrame(() => {
+      this.frame = 0;
+      const w = this.canvas.clientWidth,
+        h = this.canvas.clientHeight;
+      if (!w || !h) return;
+      const size = this.renderer.getSize(new THREE.Vector2());
+      if (size.x !== w || size.y !== h) {
+        this.renderer.setSize(w, h, false);
+        this.camera.aspect = w / h;
+        this.camera.updateProjectionMatrix();
+      }
+      this.renderer.render(this.scene, this.camera);
+      this.rendered?.(++this.frameCount);
+      const { calls, triangles } = this.renderer.info.render;
+      if (!this.first && triangles > 0) {
+        this.first = true;
+        this.drawn({ calls, triangles });
+      }
+    });
+  };
+  setPaused(paused: boolean) {
+    this.paused = paused;
+    if (paused) {
+      cancelAnimationFrame(this.frame);
+      this.frame = 0;
+    } else this.invalidate();
+  }
+  cameraView(): CameraView {
+    return {
+      position: this.camera.position.toArray(),
+      target: this.controls.target.toArray(),
+      near: this.camera.near,
+      far: this.camera.far,
+    };
+  }
+  restoreView(view: CameraView) {
+    this.camera.position.fromArray(view.position);
+    this.controls.target.fromArray(view.target);
+    this.camera.near = view.near;
+    this.camera.far = view.far;
+    this.camera.updateProjectionMatrix();
+    this.controls.update();
+    this.invalidate();
+  }
+  fit(box: THREE.Box3) {
+    if (box.isEmpty()) return;
+    const center = box.getCenter(new THREE.Vector3());
+    const radius = Math.max(
+      0.005,
+      box.getSize(new THREE.Vector3()).length() / 2,
+    );
+    const aspect =
+      this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
+    const angle = Math.atan(
+      Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) *
+        Math.min(1, aspect),
+    );
+    const distance = (radius * 1.1) / Math.max(0.05, Math.sin(angle));
+    const direction = new THREE.Vector3()
+      .subVectors(this.camera.position, this.controls.target)
+      .normalize();
+    this.camera.position.copy(center).addScaledVector(direction, distance);
+    this.camera.near = Math.max(0.002, distance / 1000);
+    this.camera.far = distance + radius * 12 + 50;
+    this.camera.updateProjectionMatrix();
+    this.controls.target.copy(center);
+    this.controls.update();
+    this.invalidate();
+  }
+  ray(x: number, y: number) {
+    const box = this.canvas.getBoundingClientRect();
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(
+      new THREE.Vector2(
+        ((x - box.left) * 2) / box.width - 1,
+        1 - ((y - box.top) * 2) / box.height,
+      ),
+      this.camera,
+    );
+    return ray;
+  }
+  dispose() {
+    this.ended = true;
+    cancelAnimationFrame(this.frame);
+    this.observer.disconnect();
+    this.controls.dispose();
+    this.scene.clear();
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+    return {
+      memory: { ...this.renderer.info.memory },
+      contextLost: this.renderer.getContext().isContextLost(),
+    };
+  }
+}

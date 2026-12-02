@@ -1,6 +1,6 @@
-# 线路 GIM Android 应用
+# GIM浏览器 Android 应用
 
-基于 Tauri 2、TypeScript、MapLibre 的本地线路查看应用。当前能力、边界和验收见
+面向本地线路、变电和独立设备 GIM 的 Android 浏览器。当前能力、边界和验收见
 [移动端规格](../docs/app/spec.md)，界面与响应式布局见[移动端 UI 规范](../docs/app/ui.md)。
 
 ## 开发与构建
@@ -8,6 +8,9 @@
 ```powershell
 cd packages/powerline-core
 npm ci
+cd ../gim-sdk
+npm ci
+npm run build
 cd ../../app
 npm ci
 npm run dev
@@ -42,6 +45,34 @@ Release 开启 R8，并加载 Android 默认优化规则及项目的 Jackson 枚
 不能仅凭 Debug 启动成功认定 Release 可用。发布 APK 需用正式 keystore 签名。
 本地内部测试包使用 Android 调试证书签署优化 Release，供安装验收，不作为正式发布签名。
 
+## 变电与独立设备几何验证（M0）
+
+M0 在 Android WebView 中读取真实来源条目，验证 DEV 和 IFC 的绘制、拾取与释放。用上节的开发命令先构建共享 GIM SDK，安装 `app/` 依赖并设置 JDK、Android SDK/NDK 与目标 ABI。准备本地输入需要 Python 3.11 或以上及 `py7zr`。以下命令在 `app/` 下运行，示例使用开发者持有的 110-B1-2 整站与 1T-S-D1-F-K-1a 独立设备包。
+
+```powershell
+$probeTmp = (New-Item -ItemType Directory -Force ../tmp/android-m0).FullName
+$env:TEMP = $env:TMP = $env:TMPDIR = $probeTmp
+$stationGim = '../demo/变电站通用设计模型/110-B1-2 三维设计.gim'
+$deviceGim = '../demo/通用模型/2025/1.主变压器/1T-S-D1-F-K-1a.gim'
+python scripts/prepare-dev-probe.py $stationGim "$probeTmp/station.devprobe" --cbm 'CBM/db875729-d49a-4aec-b41a-346a2f5737d5.cbm'
+python scripts/prepare-dev-probe.py $stationGim "$probeTmp/station-stl.devprobe" --cbm 'CBM/0467dc23-c384-49d2-87e7-6f2337f4a492.cbm'
+python scripts/prepare-dev-probe.py $deviceGim "$probeTmp/equipment.devprobe"
+python scripts/prepare-ifc-probe.py $stationGim 'CBM/预制辅助用房.ifc' "$probeTmp/station.ifc"
+npm run tauri -- android build --config src-tauri/tauri.probe.conf.json --target aarch64 --apk --debug
+```
+
+验证配置会执行 `build:probe`，将开发页、Worker 和单线程 web-ifc WASM 一起打进 Debug APK。x86_64 模拟器将 `--target` 换成 `x86_64`。安装并启动此次构建的 APK，在 Chrome 的 `chrome://inspect/#devices` 中检查包名为 `com.gimviewer.powerline.geometryprobe` 的 WebView，在其控制台执行 `location.assign(new URL('./geometry-probe.html', location.href).href)`。页面标题为“Android 几何验证”。普通构建继续通过 `index.html` 启动线路工作区。[验证配置](src-tauri/tauri.probe.conf.json) · [前端入口配置](vite.config.ts)
+
+把准备好的 `.devprobe` 和 `.ifc` 放在测试设备可选择的位置，并保留本机 `.source.json` 与原包 SHA。进入开发页后，断网逐项点击“载入来源”。
+
+| 输入和模式 | 在 Android 上实际执行的工作 |
+| --- | --- |
+| 整站或独立设备的 `.devprobe` | 跟随指定 CBM 的真实 DEV/PHM 装配与逐边矩阵，在 Worker 中编译可达 MOD/STL 并放置实例。输入载体保存原始来源字节、根 CBM 和源包 SHA。结果覆盖所选设备根。 |
+| 原始 IFC 条目，选“Fragments 整源” | 单一转换 Worker 用随包 web-ifc 转换当前 IFC，交接后终止。随后 Fragments 3.4.6 用 classic Worker 加载和绘制模型，内部线程池上限取该版本的最小值 2。拾取返回来源和 Express ID。 |
+| 同一 IFC 条目，选“web-ifc 单对象” | 重新选择同一文件，直接提取首个有三角面的真实构件，关闭源模型后绘制和拾取该对象。该模式单独记录。 |
+
+每次实测在工作区 `output/log/` 记录构建及 APK SHA、设备型号、物理真机或模拟器、Android/WebView 版本、源包 SHA、选用的 CBM／IFC 条目及 IFC 字节 SHA。保存视口截图与页面报告。对 DEV 核对 `parts`、`templates`、`diagnostics` 及拾取的 `sourceId/address`；对 IFC 核对模式、`fragmentBytes` 或单对象 `expressId`，以及实际点击得到的 `picked.expressId`。两条链都要看到真实模型、`status: drawn`、正数 `triangles`，并记录 `drawCalls` 和 `firstDrawMs`。点击“释放”后保存 `status: released`、`resources.before/after` 和 `contextLost`，再重开同一来源核对。Three 的资源计数用于观察本次视口释放；进程内存及跨次保留量另行测量。原始 GIM 的手机端导入、内容路由及整站完整覆盖分别按后续阶段验证。
+
 ## 密钥与存储
 
 Android 安装包不读取或内嵌 `.env` 密钥。首次安装的天地图密钥为空，用户在“地图设置”
@@ -61,7 +92,7 @@ Android 安装包不读取或内嵌 `.env` 密钥。首次安装的天地图密�
 - `crates/tauri-plugin-gim-import`：Android SAF、ContentResolver 流式复制、SHA、取消与进度，以及 Android 系统前台定位、WindowInsets 和地图沉浸窗口控制。
 - `packages/plugin-api`：中立 provider 接口；`src/plugins/host.ts` 提供注册、取消与 dispose。尚无实际外部业务插件。
 
-应用不依赖 IFC、Three.js、桌面 Viewer 或悬链线运行时。工程覆盖层先用 Canvas 显示，
+线路入口使用 Canvas 和按需加载的地图。变电和独立设备通过各自的工程工作区按需加载 Three.js。混合站逐源加载随包 Fragments 和 web-ifc WASM。线路工程覆盖层先用 Canvas 显示，
 底图按设置加载，天地图失败回退 OSM，再回退 Canvas。生产解析 Worker 为普通 IIFE，
 兼容 Android 10 的 WebView 74；旧 WebView 使用有界二维瓦片渲染，支持相同的天地图、
 OSM 和工程交互，新版 WebView 使用 MapLibre。瓦片缓存只在内存中，最多保留 192 项。

@@ -20,7 +20,7 @@
 |---|---|---|
 | 离线校验 | `packages/validate-cli/`、`packages/validate-core/`、`crates/gim-archive-reader/` | CLI 组装快照，Core 执行规则。桌面通过原生命令启动随包 CLI，并通过本地报告读取结果。[模块契约](../../packages/validate-core/README.md) |
 | 桌面 Tauri | `desktop/` | 变电、线路、独立设备；Rust 负责 SQLite、SHA、解压和受权读取 |
-| Android | `app/` | 仅线路；独立 npm、私有 SQLite、SAF 导入 |
+| Android | `app/` | 线路地图、变电和独立设备浏览。宿主持有 SAF、私有来源与派生缓存 |
 | 共享线路 core | `packages/powerline-core/` | 线路图、领域投影、HNum 预览 |
 | 原生契约 | `packages/contracts-native/` | 生成的 v1 命令、DTO、常量和结构化错误 |
 | 格式原语 | `packages/gim-primitives/` | 来源文档、KV、FAM 物理记录、数量边界和 MOD 格式解析 |
@@ -158,7 +158,7 @@ SDK 发布构建检验各入口的运行时依赖闭包。
 
 [Source Core](source.md) 定义文档、FAM 索引和两类 occurrence 遍历的所有权及会话边界。
 
-SDK 的实现及模块测试归 `packages/gim-sdk/src/`，IFC 运行时解析器仍在桌面；其共享对象/空间类型由 SDK 的 ifcSpatialTypes 提供。桌面与 Vitest 使用 gim-source 条件读取当前源码，默认包 import 消费构建后的 ESM。
+SDK 的实现及模块测试归 `packages/gim-sdk/src/`。桌面与 Android 共用 SDK Source 的 IFC 单模型空间扫描及对象、空间类型；各宿主负责文件读取、运行时和跨模型索引。桌面与 Vitest 使用 gim-source 条件读取当前源码，默认包 import 消费构建后的 ESM。
 
 构建按八个顶层目录为模块分配能力角色（`semantic/catalog/` 为词典角色），未知路径直接失败；运行时和类型依赖闭包都只能包含该入口允许的角色。SDK 包清单仅公开根入口与七个能力子路径。桌面分层门禁直接拒绝内部路径，隔离消费门禁核对包清单的完整出口集合。
 

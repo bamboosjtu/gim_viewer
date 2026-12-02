@@ -105,7 +105,7 @@
 
 ## 空间索引的代码归属
 
-`ifcSpatialParser.ts` 管理 Builder 和跨模型索引。STEP 两遍扫描与 IFC 关系提取位于 `ifcModelScan.ts`，单值解析位于 `ifcStepValues.ts`，单位及坐标变换位于 `ifcPlacement.ts`。CBM 放置分桶和来源引用索引归 `spatialAssetIndex.ts`。宿主与 Worker 共用的 DTO 在 `ifcSpatialTypes.ts`。
+桌面 `ifcSpatialParser.ts` 管理 Builder 和跨模型索引，CBM 放置分桶和来源引用索引归 `spatialAssetIndex.ts`。两端通过 SDK Source 的 `parseIfcModel` 从单个 IFC 文本取得产品、空间、关系及按识别字段选择的属性。单值读取、放置闭包与空间归属共用同一实现。每个宿主负责取得条目字节、Worker 调度以及模型级失败记录。[共享单模型扫描](../../packages/gim-sdk/src/source/ifc/ifcModelScan.ts)
 
 ## 相关文档
 

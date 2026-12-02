@@ -1,0 +1,392 @@
+import type {
+  MobileSourceSession,
+  SourceEntry,
+} from "../../native/projectSource";
+import type { MobileScenePlan } from "../semantic/scenePlan";
+import type { Selected } from "../semanticLayout";
+import { DevLayer } from "./devLayer";
+import { ViewerHost } from "./viewerHost";
+import { SceneBinding, type GeometryIdentity } from "./sceneBinding";
+import type { IfcLayer, IfcProgress } from "./ifcLayer";
+import { WorkActivity } from "./workActivity";
+import { readCameraView, writeCameraView } from "./cameraView";
+import "./mobileScene.css";
+
+function button(label: string, action: () => void) {
+  const el = document.createElement("button");
+  el.type = "button";
+  el.textContent = label;
+  el.onclick = action;
+  return el;
+}
+
+export class MobileScene {
+  private readonly layer: DevLayer;
+  private readonly viewer: ViewerHost;
+  private readonly binding: SceneBinding;
+  private readonly element = document.createElement("div");
+  private readonly canvas = document.createElement("canvas");
+  private readonly status = document.createElement("output");
+  private readonly activity = new WorkActivity();
+  private readonly sourceSha: string;
+  private selected?: Selected;
+  private ifc?: IfcLayer;
+  private noIfc?: IfcProgress;
+  private anchorSet = false;
+  private pickRequest = 0;
+  private selectionRevision = 0;
+  private isolated = false;
+  private visible = false;
+  private moved = false;
+  private disposed = false;
+  private release?: Promise<void>;
+  private lost = false;
+  private lastPreview = 0;
+  private previewTimer: ReturnType<typeof setTimeout> | undefined;
+  private start = performance.now();
+  constructor(
+    private readonly root: HTMLElement,
+    private readonly plan: MobileScenePlan,
+    session: MobileSourceSession,
+    entries: SourceEntry[],
+  ) {
+    this.sourceSha = session.sourceSha256;
+    this.binding = new SceneBinding(plan);
+    this.element.className = "mobile-geometry";
+    this.canvas.setAttribute("aria-label", "三维工程模型");
+    this.status.className = "geom-state";
+    this.status.setAttribute("aria-live", "polite");
+    this.element.append(this.canvas, this.status);
+    this.element.classList.add("geom-loading");
+    root.querySelector(".semantic-viewport")!.append(this.element);
+    try {
+      this.viewer = new ViewerHost(
+        this.canvas,
+        ({ calls, triangles }) => {
+          this.status.dataset.firstDrawMs = String(
+            Math.round(performance.now() - this.start),
+          );
+          this.status.dataset.firstCalls = String(calls);
+          this.status.dataset.firstTriangles = String(triangles);
+        },
+        (frame) => {
+          this.status.dataset.frame = String(frame);
+        },
+      );
+    } catch (error) {
+      this.element.remove();
+      throw error;
+    }
+    this.layer = new DevLayer(
+      plan.roots,
+      entries,
+      session,
+      this.activity,
+      (event) => this.changed(event),
+    );
+    this.viewer.scene.add(this.layer.object);
+    this.viewer.controls.addEventListener("start", () => {
+      this.moved = true;
+    });
+    this.viewer.controls.addEventListener("change", () => this.ifc?.update());
+    this.bindLifecycle();
+    this.bindInteraction();
+    void this.startModels(entries, session);
+    this.changed("status");
+  }
+  private async startModels(
+    entries: SourceEntry[],
+    session: MobileSourceSession,
+  ) {
+    if (this.plan.ifcPaths.length) await this.startIfc(entries, session);
+    if (!this.disposed) this.layer.start();
+  }
+
+  private async startIfc(entries: SourceEntry[], session: MobileSourceSession) {
+    try {
+      const { IfcLayer, ifcRuntimeSupport } = await import("./ifcLayer");
+      if (this.disposed) return;
+      const reason = ifcRuntimeSupport();
+      if (reason) throw Error(reason);
+      this.ifc = new IfcLayer(
+        this.plan.ifcPaths,
+        entries,
+        this.plan.bindings,
+        session,
+        this.viewer.camera,
+        this.activity,
+        (model, anchor) => {
+          if (this.disposed) return;
+          if (!this.anchorSet) {
+            this.layer.setAnchor(anchor);
+            this.anchorSet = true;
+          }
+          this.viewer.scene.add(model.object);
+          this.select(this.selected);
+          this.changed("geometry");
+        },
+        () => this.changed("status"),
+        this.viewer.invalidate,
+      );
+      await this.ifc.start();
+    } catch (error) {
+      if (this.disposed) return;
+      const n = this.plan.ifcPaths.length;
+      this.noIfc = {
+        expected: n,
+        processed: n,
+        loaded: 0,
+        cached: 0,
+        failed: n,
+        deferred: 0,
+        diagnostics: [String(error)],
+      };
+    }
+    this.changed("status");
+  }
+  private frameKey() {
+    const frame = this.ifc?.progress;
+    return JSON.stringify(
+      frame?.matrix ? [frame.anchor, frame.matrix] : ["local"],
+    );
+  }
+  private saveView() {
+    if (!this.visible) return;
+    writeCameraView(this.sourceSha, this.frameKey(), this.viewer.cameraView());
+  }
+  private restoreView() {
+    const stored = readCameraView(this.sourceSha, this.frameKey());
+    if (stored) {
+      this.moved = true;
+      this.viewer.restoreView(stored);
+    } else this.viewer.fit(this.bounds());
+  }
+  private syncForeground = () => {
+    if (this.disposed) return;
+    const paused = document.hidden || this.lost;
+    if (paused) this.saveView();
+    this.activity.setPaused(paused);
+    this.viewer.setPaused(paused);
+    if (!paused) this.ifc?.update();
+    this.status.dataset.paused = String(paused);
+  };
+  private bindLifecycle() {
+    this.viewer.controls.addEventListener("end", () => this.saveView());
+    document.addEventListener("visibilitychange", this.syncForeground);
+    this.canvas.addEventListener("webglcontextlost", (event) => {
+      event.preventDefault();
+      if (this.disposed) return;
+      this.lost = true;
+      this.status.dataset.context = "lost";
+      this.syncForeground();
+      this.status.textContent = "图形上下文中断，可继续查阅工程资料";
+    });
+    this.canvas.addEventListener("webglcontextrestored", () => {
+      if (this.disposed) return;
+      this.lost = false;
+      this.status.dataset.context = "restored";
+      this.syncForeground();
+      this.renderProgress();
+    });
+    this.syncForeground();
+  }
+  private bindInteraction() {
+    let down: { x: number; y: number; id: number } | undefined;
+    this.canvas.onpointerdown = (e) => {
+      down = e.isPrimary
+        ? { x: e.clientX, y: e.clientY, id: e.pointerId }
+        : undefined;
+    };
+    this.canvas.onpointercancel = () => {
+      down = undefined;
+    };
+    this.canvas.onpointerup = (e) => {
+      const press = down;
+      down = undefined;
+      if (
+        press?.id === e.pointerId &&
+        Math.hypot(e.clientX - press.x, e.clientY - press.y) < 9
+      )
+        void this.pick(e.clientX, e.clientY);
+    };
+    const bar = document.createElement("div");
+    bar.className = "geom-tools";
+    bar.append(
+      button("全图", () => {
+        this.viewer.fit(this.bounds());
+        this.saveView();
+      }),
+      button("定位", () => {
+        void this.locate();
+      }),
+      button("隔离", () => {
+        this.isolated = !this.isolated;
+        this.select(this.selected);
+      }),
+      button("近景", () => this.detail()),
+      button("概览", () => this.overview()),
+    );
+    this.element.append(bar);
+  }
+  private bounds() {
+    const result = this.layer.bounds();
+    if (this.ifc) result.union(this.ifc.bounds());
+    return result;
+  }
+  private async locate() {
+    const revision = this.selectionRevision,
+      box = this.layer.selectedBounds();
+    try {
+      if (this.ifc)
+        box.union(
+          await this.ifc.selectedBounds(this.binding.mask(this.selected)),
+        );
+    } catch (error) {
+      if (!this.disposed) this.status.dataset.locateError = String(error);
+    }
+    if (!this.disposed && revision === this.selectionRevision) {
+      this.viewer.fit(box);
+      this.saveView();
+    }
+  }
+  private async pick(x: number, y: number) {
+    const token = ++this.pickRequest,
+      revision = this.selectionRevision;
+    const ray = this.viewer.ray(x, y),
+      dev = this.layer.pick(ray);
+    let ifc: Awaited<ReturnType<IfcLayer["pick"]>>;
+    try {
+      ifc = await this.ifc?.pick(this.canvas, x, y);
+    } catch (error) {
+      if (!this.disposed) this.status.dataset.pickError = String(error);
+    }
+    if (
+      this.disposed ||
+      token !== this.pickRequest ||
+      revision !== this.selectionRevision
+    )
+      return;
+    const hit = ifc && (!dev || ifc.distance < dev.distance) ? ifc : dev;
+    if (!hit) return;
+    const selected = this.binding.pick(hit.identity);
+    this.status.dataset.pickRoot = hit.identity.root;
+    this.status.dataset.pickAssembly = hit.identity.assembly;
+    this.status.dataset.pickModel = hit.identity.modelId ?? "";
+    this.status.dataset.pickExpressId =
+      hit.identity.expressId === undefined
+        ? ""
+        : String(hit.identity.expressId);
+    if (selected)
+      this.root.dispatchEvent(
+        new CustomEvent("gim-workspace-pick", { detail: selected }),
+      );
+    else this.status.dataset.pickBinding = "无唯一来源";
+  }
+  private detail() {
+    if (!this.selected) return;
+    const mask = this.binding.mask(this.selected);
+    for (const binding of this.plan.bindings)
+      if (binding.kind === "dev" && mask.has(binding.sourceId))
+        this.layer.requestDetail(binding.rootOccurrence);
+  }
+  private overview() {
+    this.element.hidden = true;
+    this.root.classList.remove("has-mobile-geometry");
+  }
+  show() {
+    if (!this.visible) return;
+    this.element.hidden = false;
+    this.element.classList.remove("geom-loading");
+    this.root.classList.add("has-mobile-geometry");
+    this.viewer.invalidate();
+  }
+  select(selection?: Selected) {
+    ++this.selectionRevision;
+    this.selected = selection;
+    if (!selection) this.isolated = false;
+    const mask = this.binding.mask(selection);
+    const resolutions = new Map<string, boolean>();
+    const matches = (identity: GeometryIdentity) => {
+      if (!mask.size) return false;
+      const key = identity.root + "\0" + identity.assembly;
+      const cached = resolutions.get(key);
+      if (cached !== undefined) return cached;
+      const sources = this.binding.sources(identity);
+      const result = sources.length > 0 && sources.every((id) => mask.has(id));
+      resolutions.set(key, result);
+      return result;
+    };
+    this.layer.select(matches, this.isolated);
+    this.ifc?.select(mask, this.isolated);
+    this.viewer.invalidate();
+    this.status.dataset.selected = selection?.key ?? "";
+    this.status.dataset.isolated = String(this.isolated);
+  }
+  private changed(event: "geometry" | "status" | "settled") {
+    if (this.disposed) return;
+    if (!this.lost) this.renderProgress();
+    if (event === "geometry") {
+      if (!this.visible) {
+        this.visible = true;
+        this.restoreView();
+        this.show();
+      } else {
+        this.previewWhileLoading();
+      }
+    } else if (event === "settled" && this.visible) {
+      if (!this.moved) this.viewer.fit(this.bounds());
+      this.viewer.invalidate();
+    }
+  }
+  private previewWhileLoading() {
+    if (this.previewTimer !== undefined) return;
+    const delay = Math.max(0, 140 - (performance.now() - this.lastPreview));
+    this.previewTimer = setTimeout(() => {
+      this.previewTimer = undefined;
+      this.lastPreview = performance.now();
+      this.viewer.invalidate();
+    }, delay);
+  }
+  private renderProgress() {
+    const p = this.layer.progress;
+    const ifc = this.ifc?.progress ?? this.noIfc;
+    this.status.dataset.progress = JSON.stringify(p);
+    if (ifc) this.status.dataset.ifc = JSON.stringify(ifc);
+    this.status.textContent =
+      `DEV ${p.processed}/${p.expected} · 已显示 ${p.visible}` +
+      (p.incomplete ? ` · 来源缺口 ${p.incomplete}` : "") +
+      (p.deferred ? ` · 资源限制 ${p.deferred}` : "") +
+      (p.detailed ? ` · 近景 ${p.detailed}` : "") +
+      (ifc
+        ? ` · IFC ${ifc.loaded}/${ifc.expected}`
+        : this.plan.ifcPaths.length
+          ? " · IFC 准备中"
+          : "") +
+      (ifc?.failed ? ` · IFC 缺口 ${ifc.failed}` : "") +
+      (ifc?.deferred ? ` · IFC 暂缓 ${ifc.deferred}` : "");
+    if (ifc?.diagnostics.length) this.status.title = ifc.diagnostics.join("\n");
+  }
+  dispose() {
+    if (this.disposed) return this.release;
+    this.saveView();
+    this.disposed = true;
+    clearTimeout(this.previewTimer);
+    document.removeEventListener("visibilitychange", this.syncForeground);
+    this.activity.setPaused(false);
+    this.layer.dispose();
+    if (this.ifc) {
+      this.release = this.ifc
+        .dispose()
+        .catch((error) => {
+          this.root.dataset.geometryReleaseError = String(error);
+        })
+        .finally(() => this.finishRelease());
+    } else this.finishRelease();
+    this.element.remove();
+    this.root.classList.remove("has-mobile-geometry");
+    return this.release;
+  }
+  private finishRelease() {
+    this.root.dataset.geometryRelease = JSON.stringify(this.viewer.dispose());
+  }
+}

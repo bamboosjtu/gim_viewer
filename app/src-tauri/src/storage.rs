@@ -1,8 +1,16 @@
-use gim_native_core::extract_from_path_with_quota;
+mod source_pack;
+mod source_store;
+#[cfg(test)]
+mod source_tests;
+use gim_native_core::extract_from_path_cancellable;
 pub use gim_native_core::{ImportFile, Prepared, ProjectMeta, TextEntry};
 use gim_native_core::{NativeError, NativeErrorCode};
 use rusqlite::{params, Connection};
 use sha2::{Digest, Sha256};
+pub use source_store::{
+    cancel_task, ensure_project_sources, project_source_batch, project_source_bytes,
+    project_source_page, set_project_route,
+};
 use std::{
     collections::HashMap,
     sync::{Mutex, OnceLock},
@@ -139,10 +147,10 @@ fn open_private_source(root: &Path, id: &str) -> Result<fs::File, NativeError> {
     }
     let mut magic = [0u8; 7];
     file.read_exact(&mut magic).map_err(NativeError::from)?;
-    if &magic != b"GIMPKGT" {
+    if source_magic(&magic) != Some(meta.source_magic.as_deref().unwrap_or("GIMPKGT")) {
         return Err(NativeError::new(
             NativeErrorCode::SourceChanged,
-            "私有源包类型错误，不能使用线路缓存",
+            "私有源包类型错误，不能使用工程缓存",
         ));
     }
     file.rewind().map_err(NativeError::from)?;
@@ -179,6 +187,9 @@ pub fn header(root: &Path, id: &str) -> Result<Vec<u8>, NativeError> {
     file.take(1024 * 1024 + 7)
         .read_to_end(&mut bytes)
         .map_err(NativeError::from)?;
+    if matches!(source_magic(&bytes), Some("zip" | "7z")) {
+        return Ok(vec![]);
+    }
     let end = (7..bytes.len())
         .find(|&i| {
             bytes[i..].starts_with(&[0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c])
@@ -197,12 +208,26 @@ fn write_meta(path: &Path, meta: &ProjectMeta) -> Result<(), NativeError> {
     let temp = path.join("metadata.pending");
     fs::write(&temp, serde_json::to_vec(meta).map_err(internal)?).map_err(NativeError::from)?;
     let target = path.join("metadata.json");
-    // Android rename replaces atomically. On Windows the destination must first be removed.
-    #[cfg(target_os = "windows")]
-    if target.exists() {
-        fs::remove_file(&target).map_err(NativeError::from)?;
-    }
     fs::rename(temp, target).map_err(NativeError::from)
+}
+
+fn source_magic(head: &[u8]) -> Option<&'static str> {
+    if head.starts_with(b"GIMPKGT") {
+        Some("GIMPKGT")
+    } else if head.starts_with(b"GIMPKGS") {
+        Some("GIMPKGS")
+    } else if head.starts_with(b"7z\xbc\xaf\x27\x1c") {
+        Some("7z")
+    } else if head.starts_with(b"PK\x03\x04") {
+        Some("zip")
+    } else {
+        None
+    }
+}
+
+pub fn source_committed(meta: &ProjectMeta) -> bool {
+    meta.source_committed
+        .unwrap_or(!meta.parser_version.is_empty())
 }
 pub fn list(root: &Path) -> Vec<ProjectMeta> {
     let mut result = vec![];
@@ -258,80 +283,48 @@ fn stored_text_entries(root: &Path, id: &str) -> Result<Vec<TextEntry>, NativeEr
     rows.collect::<Result<Vec<_>, _>>().map_err(sqlite_error)
 }
 pub fn text_entries(root: &Path, id: &str) -> Result<Vec<TextEntry>, NativeError> {
+    text_entries_cancellable(root, id, &AtomicBool::new(false))
+}
+pub fn text_entries_cancellable(
+    root: &Path,
+    id: &str,
+    cancelled: &AtomicBool,
+) -> Result<Vec<TextEntry>, NativeError> {
+    let lock = source_store::owner(root, id)?;
+    let _guard = lock.lock().map_err(internal)?;
+    source_store::check_cancelled(cancelled)?;
     validate_source(root, id)?;
+    if !line_project(&read_meta(root, id)?) {
+        return Err(NativeError::new(
+            NativeErrorCode::InvalidInput,
+            "线路文本入口只接收线路工程",
+        ));
+    }
     match stored_text_entries(root, id) {
         Ok(v) if !v.is_empty() => Ok(v),
         Err(error) if error.code != NativeErrorCode::IndexInvalid => Err(error),
         _ => {
-            rebuild_entries(root, id)?;
+            rebuild_entries(root, id, cancelled)?;
             stored_text_entries(root, id)
         }
     }
 }
-fn rebuild_entries(root: &Path, id: &str) -> Result<(), NativeError> {
+fn rebuild_entries(root: &Path, id: &str, cancelled: &AtomicBool) -> Result<(), NativeError> {
     let project = dir(root, id)?;
     let meta = read_meta(root, id)?;
-    let source = project.join("source/original.gim");
-    let mut file = fs::File::open(&source).map_err(NativeError::from)?;
-    if file.metadata().map_err(NativeError::from)?.len() != meta.size || meta.sha256 != id {
-        return Err(NativeError::new(
-            NativeErrorCode::SourceChanged,
-            "私有源包身份不匹配，不能重建缓存",
-        ));
-    }
-    let mut hash = Sha256::new();
-    let mut buffer = [0u8; 256 * 1024];
-    loop {
-        let n = file.read(&mut buffer).map_err(NativeError::from)?;
-        if n == 0 {
-            break;
-        }
-        hash.update(&buffer[..n]);
-    }
-    if format!("{:x}", hash.finalize()) != id {
-        return Err(NativeError::new(
-            NativeErrorCode::SourceChanged,
-            "私有源包 SHA 校验失败，不能重建缓存",
-        ));
-    }
-    drop(file);
-    let pending = project.join("cache/project.rebuilding.sqlite");
-    if pending.exists() {
-        fs::remove_file(&pending).map_err(NativeError::from)?;
-    }
+    let source = source_store::verified_source(root, id, cancelled)?;
+    fs::create_dir_all(project.join("cache"))?;
+    let pending = source_store::pending_path(&project, "sqlite");
     let result = (|| {
         let mut db = Connection::open(&pending).map_err(sqlite_error)?;
         initialize_cache_schema(&db)?;
         let tx = db.transaction().map_err(sqlite_error)?;
         let quota = gim_native_core::extraction_limits().mobile.clone();
-        let decoded = extract_from_path_with_quota(&source, &quota, |path, bytes| {
-            if ["cbm", "fam", "dev", "phm", "mod"].contains(
-                &path
-                    .rsplit('.')
-                    .next()
-                    .unwrap_or("")
-                    .to_lowercase()
-                    .as_str(),
-            ) {
-                let text = String::from_utf8(bytes).map_err(|_| {
-                    NativeError::new(
-                        NativeErrorCode::InputCorrupt,
-                        format!("文本编码无效: {}", path),
-                    )
-                })?;
-                tx.execute(
-                    "INSERT INTO entries(key,path,text) VALUES(?1,?2,?3)",
-                    params![
-                        normalize_entry_key(&path),
-                        path,
-                        text.trim_start_matches('\u{feff}')
-                    ],
-                )
-                .map_err(sqlite_error)?;
-            }
-            Ok(())
+        let decoded = extract_from_path_cancellable(&source, &quota, cancelled, |path, bytes| {
+            source_store::check_cancelled(cancelled)?;
+            insert_line_text(&tx, &path, &bytes)
         })?;
-        if decoded.magic != "GIMPKGT" {
+        if decoded.magic != meta.source_magic.as_deref().unwrap_or("GIMPKGT") {
             return Err(NativeError::new(
                 NativeErrorCode::SourceChanged,
                 "私有源包类型错误",
@@ -340,16 +333,49 @@ fn rebuild_entries(root: &Path, id: &str) -> Result<(), NativeError> {
         tx.commit().map_err(sqlite_error)?;
         drop(db);
         let target = project.join("cache/project.sqlite");
-        #[cfg(target_os = "windows")]
-        if target.exists() {
-            fs::remove_file(&target).map_err(NativeError::from)?;
-        }
-        fs::rename(&pending, target).map_err(NativeError::from)
+        source_store::publish(&pending, &target, cancelled)
     })();
     if pending.exists() {
         let _ = fs::remove_file(&pending);
     }
     result
+}
+
+fn insert_line_text(db: &Connection, path: &str, bytes: &[u8]) -> Result<(), NativeError> {
+    if !matches!(
+        path.rsplit('.')
+            .next()
+            .unwrap_or("")
+            .to_ascii_lowercase()
+            .as_str(),
+        "cbm" | "fam" | "dev" | "phm" | "mod"
+    ) {
+        return Ok(());
+    }
+    let text = std::str::from_utf8(bytes).map_err(|_| {
+        NativeError::new(
+            NativeErrorCode::InputCorrupt,
+            format!("文本编码无效: {path}"),
+        )
+    })?;
+    db.execute(
+        "INSERT INTO entries(key,path,text) VALUES(?1,?2,?3)",
+        params![
+            normalize_entry_key(path),
+            path,
+            text.trim_start_matches('\u{feff}')
+        ],
+    )
+    .map_err(sqlite_error)?;
+    Ok(())
+}
+
+fn line_project(meta: &ProjectMeta) -> bool {
+    match meta.project_type.as_deref() {
+        Some("transmission_line") => true,
+        None => meta.source_magic.as_deref().unwrap_or("GIMPKGT") == "GIMPKGT",
+        _ => false,
+    }
 }
 pub fn cached(root: &Path, id: &str) -> Result<Option<serde_json::Value>, NativeError> {
     Ok(checked_cache(root, id)?.map(|(value, _)| value))
@@ -370,7 +396,8 @@ fn checked_cache(
     id: &str,
 ) -> Result<Option<(serde_json::Value, String)>, NativeError> {
     validate_source(root, id)?;
-    if read_meta(root, id)?.parser_version != PARSER {
+    let meta = read_meta(root, id)?;
+    if !line_project(&meta) || meta.parser_version != PARSER {
         return Ok(None);
     }
     let db = database(root, id)?;
@@ -426,11 +453,15 @@ fn checked_cache(
     }
 }
 pub fn touch(root: &Path, id: &str) -> Result<(), NativeError> {
+    let lock = source_store::owner(root, id)?;
+    let _guard = lock.lock().map_err(internal)?;
     let mut m = read_meta(root, id)?;
     m.last_opened_at = now();
     write_meta(&dir(root, id)?, &m)
 }
 pub fn delete(root: &Path, id: &str) -> Result<(), NativeError> {
+    let lock = source_store::owner(root, id)?;
+    let _guard = lock.lock().map_err(internal)?;
     let d = dir(root, id)?;
     if let Some(proofs) = SOURCE_STAMPS.get() {
         if let Ok(mut verified) = proofs.lock() {
@@ -504,11 +535,10 @@ pub fn clean_imports(root: &Path) -> Result<(), NativeError> {
         Err(error) => return Err(error.into()),
     }
     fs::create_dir(&staging)?;
-    for meta in list(root)
-        .into_iter()
-        .filter(|m| m.parser_version.is_empty())
-    {
-        delete(root, &meta.id)?;
+    for meta in list(root).into_iter().filter(|m| !source_committed(m)) {
+        if !dir(root, &meta.id)?.join("source/original.gim").is_file() {
+            delete(root, &meta.id)?;
+        }
     }
     Ok(())
 }
@@ -550,7 +580,7 @@ fn verify_staged_source(
     input: &ImportFile,
     cancelled: &AtomicBool,
     progress: &mut impl FnMut(&str, u64, Option<u64>),
-) -> Result<(u64, String), NativeError> {
+) -> Result<(u64, String, &'static str), NativeError> {
     let mut file = fs::File::open(path).map_err(NativeError::from)?;
     let size = file.metadata()?.len();
     check_staged_size(size, input.size)?;
@@ -562,12 +592,12 @@ fn verify_staged_source(
     }
     let mut header = [0u8; 7];
     file.read_exact(&mut header)?;
-    if &header != b"GIMPKGT" {
-        return Err(NativeError::new(
+    let magic = source_magic(&header).ok_or_else(|| {
+        NativeError::new(
             NativeErrorCode::UnsupportedFormat,
-            "当前移动端只支持 GIMPKGT 输电线路工程",
-        ));
-    }
+            "无法识别的 GIM 容器格式",
+        )
+    })?;
     let mut digest = Sha256::new();
     digest.update(header);
     let mut buffer = [0u8; 256 * 1024];
@@ -594,7 +624,7 @@ fn verify_staged_source(
         ));
     }
     drop(file);
-    Ok((size, sha))
+    Ok((size, sha, magic))
 }
 
 fn reopen_duplicate(root: &Path, sha: &str, size: u64) -> Result<Prepared, NativeError> {
@@ -614,6 +644,50 @@ fn reopen_duplicate(root: &Path, sha: &str, size: u64) -> Result<Prepared, Nativ
     })
 }
 
+// Preserve the established line text-cache fast path; its raw pack is materialized on demand.
+fn build_source_tables(
+    staging: &Path,
+    input_path: &Path,
+    sha: &str,
+    magic: &str,
+    cancelled: &AtomicBool,
+    progress: &mut impl FnMut(&str, u64, Option<u64>),
+) -> Result<gim_native_core::ExtractionMetadata, NativeError> {
+    let mut db = Connection::open(staging.join("cache/project.sqlite")).map_err(sqlite_error)?;
+    initialize_cache_schema(&db)?;
+    let tx = db.transaction().map_err(sqlite_error)?;
+    let mut count = 0u64;
+    progress("解压归档", 0, None);
+    let quota = gim_native_core::extraction_limits().mobile.clone();
+    let mut pack = if magic == "GIMPKGT" {
+        None
+    } else {
+        Some(source_pack::Writer::create(&source_store::pack_path(
+            staging,
+        ))?)
+    };
+    let metadata = extract_from_path_cancellable(input_path, &quota, cancelled, |path, bytes| {
+        source_store::check_cancelled(cancelled)?;
+        count += 1;
+        if let Some(out) = pack.as_mut() {
+            out.append(&path, &bytes)?;
+        }
+        if magic == "GIMPKGT" {
+            insert_line_text(&tx, &path, &bytes)?;
+        }
+        if count % 200 == 0 {
+            progress("解压归档", count, None);
+        }
+        Ok(())
+    })?;
+    tx.commit().map_err(sqlite_error)?;
+    drop(db);
+    if let Some(out) = pack {
+        out.finish(sha)?;
+    }
+    Ok(metadata)
+}
+
 pub fn prepare(
     root: &Path,
     input: ImportFile,
@@ -628,7 +702,8 @@ pub fn prepare(
     // winner owns the directory, so discard cannot delete a live preparation.
     fs::rename(&staged, &input_path)?;
     let result = (|| {
-        let (size, sha) = verify_staged_source(&input_path, &input, cancelled, &mut progress)?;
+        let (size, sha, magic) =
+            verify_staged_source(&input_path, &input, cancelled, &mut progress)?;
         let project = dir(root, &sha)?;
         if project.exists() {
             return reopen_duplicate(root, &sha, size);
@@ -636,53 +711,12 @@ pub fn prepare(
         fs::create_dir_all(staging.join("source")).map_err(NativeError::from)?;
         fs::create_dir_all(staging.join("cache/semantic")).map_err(NativeError::from)?;
         fs::create_dir_all(staging.join("cache/previews")).map_err(NativeError::from)?;
-        let mut db =
-            Connection::open(staging.join("cache/project.sqlite")).map_err(sqlite_error)?;
-        initialize_cache_schema(&db)?;
-        let tx = db.transaction().map_err(sqlite_error)?;
-        let mut count = 0u64;
-        progress("解压归档", 0, None);
-        let quota = gim_native_core::extraction_limits().mobile.clone();
-        let metadata = extract_from_path_with_quota(&input_path, &quota, |path, bytes| {
-            if cancelled.load(Ordering::Relaxed) {
-                return Err(NativeError::new(NativeErrorCode::Cancelled, "导入已取消"));
-            }
-            count += 1;
-            if ["cbm", "fam", "dev", "phm", "mod"].contains(
-                &path
-                    .rsplit('.')
-                    .next()
-                    .unwrap_or("")
-                    .to_lowercase()
-                    .as_str(),
-            ) {
-                let text = String::from_utf8(bytes).map_err(|_| {
-                    NativeError::new(
-                        NativeErrorCode::InputCorrupt,
-                        format!("文本编码无效: {}", path),
-                    )
-                })?;
-                tx.execute(
-                    "INSERT INTO entries(key,path,text) VALUES (?1,?2,?3)",
-                    params![
-                        normalize_entry_key(&path),
-                        path,
-                        text.trim_start_matches('\u{feff}')
-                    ],
-                )
-                .map_err(sqlite_error)?;
-            }
-            if count % 200 == 0 {
-                progress("解压归档", count, None);
-            }
-            Ok(())
-        })?;
-        tx.commit().map_err(sqlite_error)?;
-        drop(db);
-        if metadata.magic != "GIMPKGT" {
+        let metadata =
+            build_source_tables(&staging, &input_path, &sha, magic, cancelled, &mut progress)?;
+        if metadata.magic != magic {
             return Err(NativeError::new(
-                NativeErrorCode::UnsupportedFormat,
-                "只支持线路工程",
+                NativeErrorCode::SourceChanged,
+                "解压前后源包类型不一致",
             ));
         }
         if cancelled.load(Ordering::Relaxed) {
@@ -695,6 +729,17 @@ pub fn prepare(
             .unwrap_or(input.name.trim_end_matches(".gim").to_string());
         let meta = ProjectMeta {
             id: sha.clone(),
+            source_magic: Some(magic.into()),
+            source_committed: Some(true),
+            project_type: Some(
+                if magic == "GIMPKGT" {
+                    "transmission_line"
+                } else {
+                    "unknown"
+                }
+                .into(),
+            ),
+            root_entry: None,
             name,
             sha256: sha,
             size,
@@ -704,7 +749,9 @@ pub fn prepare(
             counts: serde_json::json!({}),
         };
         write_meta(&staging, &meta)?;
-        fs::rename(&staging, &project).map_err(NativeError::from)?;
+        let lock = source_store::owner(root, &meta.id)?;
+        let _guard = lock.lock().map_err(internal)?;
+        source_store::publish(&staging, &project, cancelled)?;
         Ok(Prepared {
             meta,
             duplicate: false,
@@ -721,6 +768,8 @@ pub fn commit(root: &Path, id: &str, payload: serde_json::Value) -> Result<(), N
     commit_json(root, id, serde_json::to_string(&payload).map_err(internal)?)
 }
 pub fn commit_json(root: &Path, id: &str, json: String) -> Result<(), NativeError> {
+    let lock = source_store::owner(root, id)?;
+    let _guard = lock.lock().map_err(internal)?;
     validate_source(root, id)?;
     if json.len() > 64 * 1024 * 1024 {
         return Err(NativeError::new(
@@ -731,6 +780,12 @@ pub fn commit_json(root: &Path, id: &str, json: String) -> Result<(), NativeErro
     let payload: serde_json::Value = serde_json::from_str(&json)
         .map_err(|error| NativeError::new(NativeErrorCode::InvalidInput, error.to_string()))?;
     let mut meta = read_meta(root, id)?;
+    if !line_project(&meta) {
+        return Err(NativeError::new(
+            NativeErrorCode::InvalidInput,
+            "线路缓存只接收线路工程",
+        ));
+    }
     if payload["id"] != id
         || payload["sourceSha256"] != meta.sha256
         || payload["sourceSize"] != meta.size
@@ -814,6 +869,10 @@ mod tests {
         write_meta(
             &project,
             &ProjectMeta {
+                source_magic: None,
+                source_committed: None,
+                project_type: None,
+                root_entry: None,
                 id: id.clone(),
                 name: "fixture".into(),
                 sha256: id.clone(),
@@ -935,6 +994,10 @@ mod tests {
             write_meta(
                 &project,
                 &ProjectMeta {
+                    source_magic: None,
+                    source_committed: None,
+                    project_type: None,
+                    root_entry: None,
                     id: id.clone(),
                     name: "fixture".into(),
                     sha256: id.clone(),
@@ -1084,6 +1147,10 @@ mod tests {
         fs::create_dir_all(p.join("source")).unwrap();
         fs::write(p.join("source/original.gim"), bytes).unwrap();
         let m = ProjectMeta {
+            source_magic: None,
+            source_committed: None,
+            project_type: None,
+            root_entry: None,
             id: id.clone(),
             name: "test".into(),
             sha256: id.clone(),
@@ -1164,6 +1231,10 @@ mod tests {
         fs::create_dir_all(p.join("source")).unwrap();
         fs::write(p.join("source/original.gim"), &bytes).unwrap();
         let m = ProjectMeta {
+            source_magic: None,
+            source_committed: None,
+            project_type: None,
+            root_entry: None,
             id: id.clone(),
             name: "anonymous".into(),
             sha256: id.clone(),

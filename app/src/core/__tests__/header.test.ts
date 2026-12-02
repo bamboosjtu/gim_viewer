@@ -7,6 +7,15 @@ function fixture() {
   return bytes;
 }
 describe('source header evidence', () => {
+  it('represents a bare archive without assigning header fields', () => {
+    expect(parseProjectHeader([])).toEqual({ magic: '', layout: '裸归档，无自定义 GIM 头部', fields: [] });
+  });
+  it('reads the actual station-family magic and its header values', () => {
+    const bytes = fixture(); bytes[6] = 'S'.charCodeAt(0);
+    const header = parseProjectHeader(bytes);
+    expect(header.magic).toBe('GIMPKGS');
+    expect(header.fields[0].value).toBe('示例工程.gim');
+  });
   it('decodes UTF-8 and separates design, original unit and export software', () => {
     const header = parseProjectHeader(fixture()); expect(header.layout).toBe('在册分段头部布局');
     expect(header.fields.find(f => f.label === '设计单位')).toMatchObject({value:'示例设计单位', offset:272, encoding:'UTF-8'});
@@ -27,7 +36,7 @@ describe('source header evidence', () => {
   it('preserves absent fields and rejects wrong magic or oversized input', () => {
     const bytes = fixture(); bytes.fill(0,272,592);
     expect(parseProjectHeader(bytes).fields.some(f => f.offset === 272 || f.offset === 336)).toBe(false);
-    expect(() => parseProjectHeader(new Uint8Array(9))).toThrow('不是线路');
+    expect(() => parseProjectHeader(new Uint8Array(9))).toThrow('未识别');
     expect(() => parseProjectHeader(new Uint8Array(1024*1024+8))).toThrow('限额');
   });
 });

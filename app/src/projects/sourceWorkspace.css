@@ -1,0 +1,108 @@
+.mobile-source-workspace {
+  height: 100%;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  overflow: hidden;
+  background: #fff;
+  color: #19334c;
+}
+.mobile-source-workspace > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: calc(8px + var(--safe-top, 0px)) 14px 8px;
+  background: #1b5fb9;
+  color: white;
+}
+.mobile-source-workspace header div {
+  min-width: 0;
+}
+.mobile-source-workspace h1 {
+  font-size: 17px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.mobile-source-workspace header button,
+.source-pager button {
+  min-height: 44px;
+  flex-shrink: 0;
+  padding: 0 10px;
+}
+.mobile-source-workspace > p {
+  margin: 0;
+  padding: 9px 14px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  background: #eef4fa;
+}
+.source-columns {
+  display: grid;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr) minmax(100px, 32%);
+  padding-bottom: var(--safe-bottom, 0px);
+}
+.source-directory {
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: 8px 12px 0;
+}
+.source-directory ul {
+  list-style: none;
+  overflow: auto;
+  margin: 4px 0 0;
+  padding: 0;
+}
+.source-directory li button {
+  display: block;
+  min-height: 44px;
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  padding: 6px 8px;
+  border-bottom: 1px solid #e3ebf3;
+}
+.source-directory li button[aria-pressed="true"] {
+  background: #e5f1ff;
+  color: #1768c8;
+}
+.source-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+}
+.source-pager button:disabled {
+  opacity: 0.45;
+}
+.source-detail {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 14px;
+  border-top: 1px solid #dce5ef;
+}
+.source-detail h2 {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.source-detail pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: none;
+}
+@media (min-width: 600px) {
+  .source-columns {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(200px, 38%) minmax(0, 1fr);
+  }
+  .source-detail {
+    border-top: 0;
+    border-left: 1px solid #dce5ef;
+  }
+}

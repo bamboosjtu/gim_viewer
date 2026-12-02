@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <title>Android 几何验证</title>
+    <style>
+      * { box-sizing: border-box }
+      body { margin: 0; color: #19334c; background: #f3f6fa; font: 14px system-ui,sans-serif }
+      main { display: flex; flex-direction: column; height: 100vh; padding: 12px; gap: 8px }
+      header { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+      label,button { background: #195eb9; color: white; border: 0; border-radius: 6px; padding: 12px; cursor: pointer }
+      #source { max-width: 200px }
+      #viewport { width: 100%; min-height: 160px; flex: 1; touch-action: none; border-radius: 8px }
+      #evidence { display: block; white-space: pre-wrap; word-break: break-word; overflow-y: auto; max-height: 22vh; font: 12px monospace }
+    </style>
+  </head>
+  <body><main>
+    <header><label>载入来源 <input id="source" type="file" accept=".devprobe,.ifc"></label><button id="release">释放</button></header>
+    <div>IFC 模式 <select id="ifc-mode"><option value="fragments">Fragments 整源</option><option value="object">web-ifc 单对象</option></select></div>
+    <canvas id="viewport"></canvas>
+    <output id="evidence" aria-live="polite"></output>
+  </main><script type="module" src="/src/spike/probe.ts"></script></body>
+</html>

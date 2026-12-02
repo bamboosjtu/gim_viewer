@@ -1,5 +1,6 @@
 import type { PowerlineProject } from "@gim/powerline-core";
-import { commit, deleteProject, prepareNative, type Prepared } from "./bridge";
+import type { MobileSourceSession } from "@gim/contracts-native";
+import { commit, prepareNative, type Prepared } from "./bridge";
 
 /** Owns the native writes started by one import until they settle. */
 export class NativeImportSession {
@@ -12,8 +13,11 @@ export class NativeImportSession {
     return this.preparation;
   }
 
-  commit(project: PowerlineProject): Promise<void> {
-    this.cacheWrite = commit(project);
+  commit(
+    project: PowerlineProject,
+    session?: MobileSourceSession,
+  ): Promise<void> {
+    this.cacheWrite = commit(project, session);
     return this.cacheWrite;
   }
 
@@ -22,10 +26,7 @@ export class NativeImportSession {
   }
 
   private async rollbackWrites(): Promise<void> {
-    const prepared = await this.preparation?.catch(() => undefined);
+    await this.preparation?.catch(() => undefined);
     await this.cacheWrite?.catch(() => undefined);
-    if (prepared && !prepared.duplicate) {
-      await deleteProject(prepared.meta.id).catch(() => {});
-    }
   }
 }

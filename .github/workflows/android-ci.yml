@@ -91,6 +91,7 @@ jobs:
           cache: npm
           cache-dependency-path: |
             app/package-lock.json
+            packages/gim-sdk/package-lock.json
             packages/powerline-core/package-lock.json
 
       - name: Install frontend dependencies
@@ -100,6 +101,10 @@ jobs:
         working-directory: packages/powerline-core
         run: npm ci
 
+      - name: Build shared GIM SDK
+        working-directory: packages/gim-sdk
+        run: npm ci && npm run build
+
       - name: Check Android and package boundaries
         run: node ../scripts/check-workspace-boundaries.mjs app
 
@@ -108,6 +113,9 @@ jobs:
 
       - name: Build frontend
         run: npm run build
+
+      - name: Check the offline geometry probe bundle
+        run: npm run build:probe
 
       - name: Set up Java
         if: github.event_name != 'push'

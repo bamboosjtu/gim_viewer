@@ -145,6 +145,15 @@ export class MapWorkspace {
     this.updateOverlay();
     this.draw();
   }
+  clearProject() {
+    this.project = undefined;
+    this.selected = undefined;
+    this.gps = undefined;
+    this.hit = [];
+    this.selectionLabel.hidden = true;
+    this.updateOverlay();
+    this.draw();
+  }
   refreshLayout() {
     this.host.parentElement?.classList.toggle(
       "short-map",

@@ -1,0 +1,76 @@
+import type { MobileEntryRange } from "@gim/contracts-native";
+import { SemanticSourceReader } from "../semantic/sourceReader";
+import { createSemanticCache } from "../semantic/cache";
+import { DevTemplateCompiler, type DevTemplate } from "./devTemplate";
+import type { DevInput, DevOutput } from "./devWorkerProtocol";
+
+let compiler: DevTemplateCompiler,
+  cache: ReturnType<typeof createSemanticCache>;
+let nextRead = 0,
+  managedCacheBytes = 0;
+let work = Promise.resolve();
+const reads = new Map<
+  number,
+  { read: (data: ArrayBuffer) => void; error: (error: Error) => void }
+>();
+const send = (message: DevOutput) => self.postMessage(message);
+function transfer(ranges: MobileEntryRange[]): Promise<ArrayBuffer> {
+  const id = ++nextRead;
+  return new Promise((read, error) => {
+    reads.set(id, { read, error });
+    send({ type: "read", id, ranges });
+  });
+}
+async function build(input: Extract<DevInput, { type: "build" }>) {
+  const { id, path, lod } = input,
+    domain = JSON.stringify(["dev", path, lod]);
+  const policy = "mobile-dev-template-v1-lod";
+  try {
+    const saved = (await cache.load(domain, policy)) as DevTemplate | undefined;
+    if (
+      saved?.path === path &&
+      saved.lod === lod &&
+      saved.meshes instanceof Map &&
+      Array.isArray(saved.parts)
+    ) {
+      managedCacheBytes += saved.bytes;
+      send({ type: "template", id, cached: true, template: saved });
+      return;
+    }
+    const template = await compiler.build(path, lod);
+    // Reply first. The cached geometry remains owned by the Worker.
+    send({ type: "template", id, cached: false, template });
+    if (
+      !template.retryable &&
+      managedCacheBytes + template.bytes <= 160 * 1024 * 1024
+    ) {
+      managedCacheBytes += template.bytes;
+      await cache.save(domain, policy, template);
+      await cache.flush();
+    }
+  } catch (error) {
+    send({ type: "error", id, message: String(error) });
+  }
+}
+self.onmessage = ({ data }: MessageEvent<DevInput>) => {
+  if (data.type === "open") {
+    const reader = new SemanticSourceReader(data.entries, transfer);
+    compiler = new DevTemplateCompiler(
+      data.entries,
+      {
+        read: reader.read,
+        prefetch: reader.prefetch,
+        readBinary: (path) => reader.readBinary(path),
+      },
+      data.sha,
+    );
+    cache = createSemanticCache(data.sha);
+  } else if (data.type === "bytes") {
+    const reply = reads.get(data.id);
+    reads.delete(data.id);
+    if (data.data) reply?.read(data.data);
+    else reply?.error(Error(data.error));
+  } else {
+    work = work.then(() => build(data));
+  }
+};

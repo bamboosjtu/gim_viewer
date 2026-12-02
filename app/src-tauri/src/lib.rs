@@ -1,7 +1,10 @@
 use gim_native_core::{NativeError, NativeErrorCode};
 mod settings;
+mod source_sessions;
 mod storage;
+use gim_native_core::{MobileSourceEntry, MobileSourceSession};
 use settings::Settings;
+use source_sessions::SourceSessions;
 use std::{
     path::PathBuf,
     sync::{
@@ -15,6 +18,7 @@ struct Store {
     root: PathBuf,
     cancelled: Arc<AtomicBool>,
     busy: Arc<AtomicBool>,
+    sessions: Arc<SourceSessions>,
 }
 struct ImportLease(Arc<AtomicBool>);
 impl Drop for ImportLease {
@@ -46,7 +50,7 @@ async fn list_projects(
     tauri::async_runtime::spawn_blocking(move || {
         Ok(storage::list(&root)
             .into_iter()
-            .filter(|m| !m.parser_version.is_empty())
+            .filter(storage::source_committed)
             .collect())
     })
     .await
@@ -92,8 +96,11 @@ async fn discard_import(store: tauri::State<'_, Store>, path: String) -> Result<
         .map_err(|error| NativeError::new(NativeErrorCode::Internal, error.to_string()))?
 }
 #[tauri::command]
-fn cancel_import(store: tauri::State<Store>) {
-    store.cancelled.store(true, Ordering::Relaxed);
+async fn cancel_import(store: tauri::State<'_, Store>) -> Result<(), NativeError> {
+    let flag = store.cancelled.clone();
+    tauri::async_runtime::spawn_blocking(move || storage::cancel_task(&flag))
+        .await
+        .map_err(|e| NativeError::new(NativeErrorCode::Internal, e.to_string()))
 }
 #[tauri::command]
 async fn get_project_cache(
@@ -115,22 +122,42 @@ async fn get_project_cache(
 async fn read_text_entries(
     store: tauri::State<'_, Store>,
     id: String,
+    session: Option<MobileSourceSession>,
 ) -> Result<Vec<storage::TextEntry>, NativeError> {
-    let root = store.root.clone();
-    tauri::async_runtime::spawn_blocking(move || storage::text_entries(&root, &id))
-        .await
-        .map_err(|e| NativeError::new(NativeErrorCode::Internal, e.to_string()))?
+    let s = store.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || match session {
+        Some(session) if session.id == id => s.sessions.read(&session, |flag| {
+            storage::text_entries_cancellable(&s.root, &id, flag)
+        }),
+        Some(_) => Err(NativeError::new(
+            NativeErrorCode::SessionSuperseded,
+            "工程会话不匹配",
+        )),
+        None => storage::text_entries(&s.root, &id),
+    })
+    .await
+    .map_err(|e| NativeError::new(NativeErrorCode::Internal, e.to_string()))?
 }
 #[tauri::command]
 async fn commit_project(
     store: tauri::State<'_, Store>,
     id: String,
     payload_json: String,
+    session: Option<MobileSourceSession>,
 ) -> Result<(), NativeError> {
-    let root = store.root.clone();
-    tauri::async_runtime::spawn_blocking(move || storage::commit_json(&root, &id, payload_json))
-        .await
-        .map_err(|e| NativeError::new(NativeErrorCode::Internal, e.to_string()))?
+    let s = store.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || match session {
+        Some(session) if session.id == id => s.sessions.with_current(&session, |_| {
+            storage::commit_json(&s.root, &id, payload_json)
+        }),
+        Some(_) => Err(NativeError::new(
+            NativeErrorCode::SessionSuperseded,
+            "工程会话不匹配",
+        )),
+        None => storage::commit_json(&s.root, &id, payload_json),
+    })
+    .await
+    .map_err(|e| NativeError::new(NativeErrorCode::Internal, e.to_string()))?
 }
 #[tauri::command]
 async fn read_source(
@@ -189,6 +216,118 @@ async fn save_settings(
         .await
         .map_err(|error| NativeError::new(NativeErrorCode::Internal, error.to_string()))?
 }
+#[tauri::command]
+async fn begin_source_session(
+    store: tauri::State<'_, Store>,
+    id: String,
+) -> Result<MobileSourceSession, NativeError> {
+    let s = store.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        storage::validate_source(&s.root, &id)?;
+        Ok(s.sessions.begin(id))
+    })
+    .await
+    .map_err(|e| NativeError::new(NativeErrorCode::Internal, e.to_string()))?
+}
+#[tauri::command]
+async fn close_source_session(
+    store: tauri::State<'_, Store>,
+    session: MobileSourceSession,
+) -> Result<(), NativeError> {
+    let sessions = store.sessions.clone();
+    tauri::async_runtime::spawn_blocking(move || sessions.close(&session))
+        .await
+        .map_err(|e| NativeError::new(NativeErrorCode::Internal, e.to_string()))
+}
+#[tauri::command]
+async fn prepare_source_catalog(
+    store: tauri::State<'_, Store>,
+    session: MobileSourceSession,
+) -> Result<(), NativeError> {
+    let s = store.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        s.sessions.read(&session, |flag| {
+            storage::ensure_project_sources(&s.root, &session.id, flag)
+        })
+    })
+    .await
+    .map_err(|e| NativeError::new(NativeErrorCode::Internal, e.to_string()))?
+}
+#[tauri::command]
+async fn project_source_page(
+    store: tauri::State<'_, Store>,
+    session: MobileSourceSession,
+    after: u64,
+    limit: u32,
+) -> Result<Vec<MobileSourceEntry>, NativeError> {
+    let s = store.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        s.sessions.read(&session, |_| {
+            storage::project_source_page(&s.root, &session.id, after, limit)
+        })
+    })
+    .await
+    .map_err(|e| NativeError::new(NativeErrorCode::Internal, e.to_string()))?
+}
+#[tauri::command]
+async fn project_source_bytes(
+    store: tauri::State<'_, Store>,
+    session: MobileSourceSession,
+    entry_id: u64,
+    offset: u64,
+    length: u32,
+) -> Result<tauri::ipc::Response, NativeError> {
+    let s = store.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        s.sessions.read(&session, |_| {
+            Ok(tauri::ipc::Response::new(storage::project_source_bytes(
+                &s.root,
+                &session.id,
+                entry_id,
+                offset,
+                length,
+            )?))
+        })
+    })
+    .await
+    .map_err(|e| NativeError::new(NativeErrorCode::Internal, e.to_string()))?
+}
+#[tauri::command]
+async fn project_source_batch(
+    store: tauri::State<'_, Store>,
+    session: MobileSourceSession,
+    ranges: Vec<gim_native_core::MobileEntryRange>,
+) -> Result<tauri::ipc::Response, NativeError> {
+    let s = store.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        s.sessions.read(&session, |_| {
+            Ok(tauri::ipc::Response::new(storage::project_source_batch(
+                &s.root,
+                &session.id,
+                &ranges,
+            )?))
+        })
+    })
+    .await
+    .map_err(|e| NativeError::new(NativeErrorCode::Internal, e.to_string()))?
+}
+#[tauri::command]
+async fn publish_project_route(
+    store: tauri::State<'_, Store>,
+    session: MobileSourceSession,
+    project_type: String,
+    root_entry: Option<String>,
+) -> Result<(), NativeError> {
+    let s = store.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        s.sessions.with_current(&session, |_| {
+            storage::set_project_route(&s.root, &session.id, &project_type, root_entry.as_deref())
+        })
+    })
+    .await
+    .map_err(|e| NativeError::new(NativeErrorCode::Internal, e.to_string()))?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -203,10 +342,18 @@ pub fn run() {
                 root,
                 cancelled: Arc::new(AtomicBool::new(false)),
                 busy: Arc::new(AtomicBool::new(false)),
+                sessions: Arc::new(SourceSessions::default()),
             });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            begin_source_session,
+            close_source_session,
+            prepare_source_catalog,
+            project_source_page,
+            project_source_bytes,
+            project_source_batch,
+            publish_project_route,
             list_projects,
             prepare_project,
             cancel_import,
@@ -222,7 +369,7 @@ pub fn run() {
             save_settings
         ])
         .run(tauri::generate_context!())
-        .expect("无法启动线路 GIM 应用");
+        .expect("无法启动GIM浏览器 应用");
 }
 
 #[cfg(test)]

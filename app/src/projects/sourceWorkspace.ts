@@ -1,0 +1,282 @@
+import type { ProjectMeta } from "@gim/contracts-native";
+import {
+  sourceBytes,
+  sourcePage,
+  type MobileSourceSession,
+  type SourceEntry,
+} from "../native/projectSource";
+import {
+  classifyProject,
+  type ProjectClassification,
+  type ProjectKind,
+} from "./projectClassification";
+import "./sourceWorkspace.css";
+
+export interface SourceInspection extends ProjectClassification {
+  entries: SourceEntry[];
+}
+
+const labels: Record<ProjectKind, string> = {
+  substation: "变电工程",
+  equipment: "独立设备",
+  transmission_line: "线路工程",
+  hybrid: "混合工程",
+  unknown: "来源浏览",
+};
+const pageSize = 48;
+
+function checkActive(signal: AbortSignal) {
+  if (signal.aborted) throw new DOMException("工程已关闭", "AbortError");
+}
+
+/** Key/value exports can be legacy GBK. A bounded preview may end within a multibyte character. */
+export function decodeEntryText(data: ArrayBuffer, partial = false) {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(data, {
+      stream: partial,
+    });
+  } catch {
+    return new TextDecoder("gb18030", { fatal: true }).decode(data, {
+      stream: partial,
+    });
+  }
+}
+
+export async function inspectSourceProject(
+  meta: ProjectMeta,
+  session: MobileSourceSession,
+  signal: AbortSignal,
+): Promise<SourceInspection> {
+  let after = 0;
+  const entries: SourceEntry[] = [];
+  for (;;) {
+    checkActive(signal);
+    const page = await sourcePage(session, after, 256);
+    checkActive(signal);
+    if (!page.length) break;
+    const next = page[page.length - 1].id;
+    if (next <= after) throw Error("来源清单游标没有前进");
+    entries.push(...page);
+    after = next;
+  }
+  let unreadable = false;
+  const classification = await classifyProject(
+    meta.sourceMagic,
+    entries,
+    async (entry) => {
+      if (entry.bytes > 262144) return;
+      checkActive(signal);
+      try {
+        const data = await sourceBytes(session, entry.id, 0, entry.bytes);
+        checkActive(signal);
+        return decodeEntryText(data);
+      } catch {
+        checkActive(signal);
+        unreadable = true;
+        return;
+      }
+    },
+  );
+  checkActive(signal);
+  if (unreadable)
+    classification.diagnostic = [
+      classification.diagnostic,
+      "部分入口文本读取失败",
+    ]
+      .filter(Boolean)
+      .join("。");
+  return { ...classification, entries };
+}
+
+function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function button(text: string, click: () => void) {
+  const node = element("button", text);
+  node.type = "button";
+  node.onclick = click;
+  return node;
+}
+
+function sourceDirectory(
+  host: HTMLElement,
+  entries: SourceEntry[],
+  show: (entry: SourceEntry) => void,
+) {
+  const search = element("input");
+  search.type = "search";
+  search.placeholder = "搜索来源路径";
+  search.setAttribute("aria-label", search.placeholder);
+  const list = element("ul"),
+    pager = element("div");
+  let offset = 0,
+    matches = entries,
+    selected: number | undefined;
+  function render() {
+    list.textContent = "";
+    for (const entry of matches.slice(offset, offset + pageSize)) {
+      const row = element("li"),
+        open = button(entry.path, () => {
+          selected = entry.id;
+          render();
+          show(entry);
+        });
+      open.setAttribute("aria-pressed", String(selected === entry.id));
+      row.append(open);
+      list.append(row);
+    }
+    const prev = button("上一页", () => {
+      offset -= pageSize;
+      render();
+    });
+    const next = button("下一页", () => {
+      offset += pageSize;
+      render();
+    });
+    prev.disabled = offset === 0;
+    next.disabled = offset + pageSize >= matches.length;
+    const position = matches.length
+      ? `${offset + 1}–${Math.min(offset + pageSize, matches.length)} / ${matches.length}`
+      : "没有匹配的条目";
+    pager.textContent = "";
+    pager.append(prev, element("span", position), next);
+    list.scrollTop = 0;
+  }
+  search.oninput = () => {
+    const query = search.value.trim().toLowerCase();
+    matches = query
+      ? entries.filter((entry) => entry.path.toLowerCase().includes(query))
+      : entries;
+    offset = 0;
+    render();
+  };
+  pager.className = "source-pager";
+  host.append(search, list, pager);
+  render();
+}
+
+export async function previewSourceEntry(
+  entry: SourceEntry,
+  session: MobileSourceSession,
+) {
+  const isText =
+    /\.(cbm|dev|fam|phm|mod|ifc|sch|std|sld|xml|txt|json|gl)$/i.test(
+      entry.path,
+    );
+  const length = Math.min(entry.bytes, isText ? 65536 : 32);
+  if (!length) return "文件为空";
+  const data = await sourceBytes(session, entry.id, 0, length);
+  if (isText)
+    return (
+      decodeEntryText(data, length < entry.bytes) +
+      (length < entry.bytes ? "\n…（仅显示前 64 KiB）" : "")
+    );
+  const prefix = Array.from(new Uint8Array(data), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join(" ");
+  return `二进制来源 · ${entry.bytes.toLocaleString()} 字节\n前 ${length} 字节\n${prefix}`;
+}
+
+export async function mountSourceWorkspace(
+  container: HTMLElement,
+  meta: ProjectMeta,
+  session: MobileSourceSession,
+  signal: AbortSignal,
+  onProjects: () => void,
+  inspection?: SourceInspection,
+) {
+  checkActive(signal);
+  const model =
+    inspection ?? (await inspectSourceProject(meta, session, signal));
+  checkActive(signal);
+  if (model.kind === "substation" || model.kind === "equipment") {
+    const { mountSemanticWorkspace } = await import("./semanticWorkspace");
+    checkActive(signal);
+    return mountSemanticWorkspace(
+      container,
+      meta,
+      session,
+      model,
+      signal,
+      onProjects,
+    );
+  }
+  return mountSourceDirectory(
+    container,
+    meta,
+    session,
+    model,
+    signal,
+    onProjects,
+  );
+}
+
+export function mountSourceDirectory(
+  container: HTMLElement,
+  meta: ProjectMeta,
+  session: MobileSourceSession,
+  model: SourceInspection,
+  signal: AbortSignal,
+  onExit: () => void,
+  exitLabel = "我的工程",
+) {
+  checkActive(signal);
+  const root = element("section");
+  root.className = "mobile-source-workspace";
+  const header = element("header"),
+    name = element("h1", meta.name);
+  name.title = meta.name;
+  const title = element("div");
+  title.append(name, element("small", labels[model.kind]));
+  header.append(title, button(exitLabel, onExit));
+  const summary = element(
+    "p",
+    [
+      `${model.entries.length.toLocaleString()} 个来源条目`,
+      model.rootEntry && `入口 ${model.rootEntry}`,
+      model.diagnostic,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  );
+  const main = element("div"),
+    sources = element("section"),
+    detail = element("section");
+  main.className = "source-columns";
+  sources.className = "source-directory";
+  detail.className = "source-detail";
+  sources.setAttribute("aria-label", "来源目录");
+  const caption = element("h2", "条目内容"),
+    content = element("pre", "选择来源条目以查看内容");
+  detail.append(caption, content);
+  let sequence = 0,
+    closed = false;
+  const dispose = () => {
+    closed = true;
+    sequence++;
+    signal.removeEventListener("abort", dispose);
+    root.remove();
+  };
+  sourceDirectory(sources, model.entries, (entry) => {
+    const request = ++sequence;
+    caption.textContent = entry.path;
+    content.textContent = "正在读取…";
+    void previewSourceEntry(entry, session).then(
+      (value) => {
+        if (!closed && request === sequence) content.textContent = value;
+      },
+      (error) => {
+        if (!closed && request === sequence)
+          content.textContent = `来源读取失败：${error instanceof Error ? error.message : String(error)}`;
+      },
+    );
+  });
+  main.append(sources, detail);
+  root.append(header, summary, main);
+  container.append(root);
+  signal.addEventListener("abort", dispose, { once: true });
+  return { kind: model.kind, rootEntry: model.rootEntry, dispose };
+}
