@@ -10,7 +10,7 @@
 
 同步例外只有桌面 `cancel_substation_extraction` 和 Android `cancel_import`。它们只撤销内存权限或写原子标志，不进入阻塞池排队；桌面取消不获取文件读/提交持有的 job mutex。早期解压在首次 await 前预留启动票据和关闭租约，验证成功后以注册表短锁认领单调票据并撤销旧任务；延迟的旧预检不能取消或覆盖新任务。关闭继续等待预检和解压实际结束，Android 导入的 busy 租约在成功、失败或 panic 后释放，取消标志不由迟到任务重置。
 
-借用的 Raw IPC Request 在进入池前只完成原有 metadata 解码与一次拥有字节的交接；磁盘写入、路径和源 SHA 检查留在工作闭包。本轮移入池的批读保留命令入口处既有 total 起点，新增线程池等待包含在 total 和外层 invoke wall 中；原本已在线程池内的内部阶段计时保持原口径。线路 begin 在首个 await 前取得内存票据，worker 在数据库锁内完成来源校验后认领，拒绝晚到的旧 begin 清表；chunk/finish 继续在事务内核对持久 session_id。缓存协议、配额与 staging 发布契约不变。
+借用的 Raw IPC Request 在进入池前只完成原有 metadata 解码与一次拥有字节的交接；磁盘写入、路径和源 SHA 检查留在工作闭包。批读从命令入口计时，线程池等待计入 total 和外层 invoke wall。线路 begin 在首个 await 前取得内存票据，worker 在数据库锁内完成来源校验后认领，拒绝晚到的旧 begin 清表；chunk/finish 继续在事务内核对持久 session_id。缓存协议、配额与 staging 发布契约不变。
 
 注册表静态门禁位于 [command_registry_tests.rs](../../desktop/src-tauri/src/command_registry_tests.rs)，使用 Rust AST 对照 `generate_handler!` 与命令声明，检查异步入口、阻塞边界和内存控制例外；未知调用、数据库锁、宏或未执行的 async closure 不能绕过检查。新注册命令必须进入检查面。该门禁随桌面 Rust 单测执行，Windows CI 也运行 Android 主机侧原生单测；两者都不启动 WebView 或工程样本。
 
@@ -55,7 +55,7 @@
 
 完整配置代码在[features.ts](../../desktop/src/config/features.ts)；设置面板/底图选择另有持久化规则。
 
-桌面 Three 场景使用 `SimpleRenderer` 的公开 MANUAL 模式：静止场景不重复提交，树节点增删和 IFC 分块更新使画面失效；原地修改材质、显隐或矩阵通过 `viewer/demandRendering.ts` 请求刷新。Fragments 完成事件只检查该模型公开 tile 的几何、属性版本、组、材质（含颜色、透明度、面/深度状态）和矩阵变化，忽略没有视觉变化的周期性完成通知，不扫描场景或顶点数组。连续加载时合并场景刷新，冷却间隔为上次提交耗时的三倍，最小 80 ms、最大 750 ms；相机更新、选择和窗口变化立即请求下一帧。相机与 Fragments 的更新循环继续运行，线路 MapLibre 保持自身刷新机制。DEV 实例化仍默认关闭。
+桌面 Three 场景使用 `SimpleRenderer` 的公开 MANUAL 模式：静止场景不重复提交，树节点增删和 IFC 分块更新使画面失效；原地修改材质、显隐或矩阵通过 `viewer/demandRendering.ts` 请求刷新。Fragments 完成事件只检查该模型公开 tile 的几何、属性版本、组、材质（含颜色、透明度、面/深度状态）和矩阵变化，忽略没有视觉变化的周期性完成通知，不扫描场景或顶点数组。连续加载时合并场景刷新，冷却间隔为上次提交耗时的三倍，最小 80 ms、最大 1500 ms；相机更新、选择和窗口变化立即请求下一帧。相机与 Fragments 的更新循环继续运行，线路 MapLibre 保持自身刷新机制。DEV 实例化仍默认关闭。
 
 ## 诊断
 

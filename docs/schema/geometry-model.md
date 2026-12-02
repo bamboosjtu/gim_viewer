@@ -127,14 +127,6 @@ PHM 可引用 MOD、STL 或混合。没有证据表明它们固定构成某种 L
 [devParser](../../desktop/src/gim/geometry/devParser.ts)、[phmParser](../../desktop/src/gim/geometry/phmParser.ts)、[sourceGraph](../../desktop/src/gim/geometry/substationSourceGraph.ts)负责原始结构与来源关系；XML 图元字段见 [XML primitive](xml-primitives.md)，运行时和缓存消费见 [DEV 几何](../architecture/dev-geometry.md)。
 矩阵、alias 和嵌套数量只在 [台账](sample-corpus.md) 维护。
 
-## 相关文档
-
-- [语义模型](semantic-model.md)
-- [样本台账](sample-corpus.md)
-- [变电 XML MOD](substation-mod.md)
-- [DEV 几何运行时](../architecture/dev-geometry.md)
-- [缓存域](../architecture/caches.md)
-
 PHM 的 SOLIDS 与 SOLIDMODELS 使用各自的引用、颜色和矩阵槽。相同下标不跨组配对；冲突引用不选择任一候选。缺少矩阵仍表示默认单位变换；明确给出的空、冲突或无效矩阵记录来源行诊断，不把该降级结果标为完整来源。校验限于现有来源矩阵，不增加逐顶点审计。
 
 ### MOD Boolean 轮廓
@@ -142,3 +134,11 @@ PHM 的 SOLIDS 与 SOLIDMODELS 使用各自的引用、颜色和矩阵槽。相�
 `BooleanGraph` 按源 ID 解析有序操作数，隐藏声明仍可被可见根引用。低档 Union 合并两个操作数的轮廓，Difference、Intersection 采用第一个操作数。父子矩阵按引用边组合，跳过的切削体仍参与来源缺失和环的诊断。Desktop 依据放置后的毫米尺寸省略小件，并保留整组最大件兜底。
 
 详细求值通过 `DetailedBooleanEvaluation` 组合叶网格与局部放置。后端收到同一局部空间下的一对有序操作数；Desktop 使用 `three-bvh-csg`，Node 可显式注入同一后端。图的成功结果与已证实的空可在该源及后端会话内复用。后端异常或引用缺失带来源诊断，可再次求值；显示端可继续展示有效轮廓。
+
+## 相关文档
+
+- [语义模型](semantic-model.md)
+- [样本台账](sample-corpus.md)
+- [变电 XML MOD](substation-mod.md)
+- [DEV 几何运行时](../architecture/dev-geometry.md)
+- [缓存域](../architecture/caches.md)

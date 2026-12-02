@@ -209,7 +209,7 @@ function assess(state, rule, target, context) {
   }
 }
 
-export function evaluateProject(project, options = {}) {
+function prepareEvaluation(project, options) {
   const bundle = options.catalog ?? catalog;
   const { dispatchRules: rules, profileIndex } = validateCatalog(bundle);
   const profile =
@@ -253,17 +253,22 @@ export function evaluateProject(project, options = {}) {
     environment,
     partial: project.scopeCoverage.some((s) => s.collectionRequired),
   };
-  if (options.entityVerdicts) {
-    state.entityAssessment = new EntityAssessment(
-      project,
-      profile,
-      { entityTypes: [...allowedTypes], dimensions: dims },
-      !!options.catalog,
-    );
-    state.entityAssessment.refs = state.index.refs;
-    for (const entity of project.unidentifiedEntities ?? [])
-      state.entityAssessment.admit(entity);
-  }
+  const metadata = {
+    catalogFingerprint,
+    ruleFingerprint,
+    profileFingerprint,
+    profile,
+    filters: { entityTypes: [...allowedTypes], dimensions: dims },
+  };
+  return { state, metadata, allowedTypes, dims, byTarget };
+}
+
+/** Per-rule observations, including PASS and inapplicable rules, for evidence analysis. */
+export function evaluateProject(project, options = {}) {
+  const { state, metadata, allowedTypes, dims, byTarget } = prepareEvaluation(
+    project,
+    options,
+  );
   const { missing, checked } = runRules(
     project,
     byTarget,
@@ -271,25 +276,33 @@ export function evaluateProject(project, options = {}) {
     dims,
     state,
   );
-  if (state.entityAssessment)
-    return entityEvaluation(state, {
-      catalogFingerprint,
-      ruleFingerprint,
-      profileFingerprint,
-      profile,
-      filters: { entityTypes: [...allowedTypes], dimensions: dims },
-    });
-  return legacyEvaluation(project, state, {
+  return ruleEvaluation(project, state, {
+    ...metadata,
     missing,
     checked,
     dims,
     allowedTypes,
-    catalogFingerprint,
-    ruleFingerprint,
-    profileFingerprint,
-    profile,
     customCatalog: !!options.catalog,
   });
+}
+
+/** Roll up deep rule findings to entity owners for the local-issues report. */
+export function evaluateEntityIssues(project, options = {}) {
+  const { state, metadata, allowedTypes, dims, byTarget } = prepareEvaluation(
+    project,
+    options,
+  );
+  state.entityAssessment = new EntityAssessment(
+    project,
+    metadata.profile,
+    metadata.filters,
+    !!options.catalog,
+  );
+  state.entityAssessment.refs = state.index.refs;
+  for (const entity of project.unidentifiedEntities ?? [])
+    state.entityAssessment.admit(entity);
+  runRules(project, byTarget, allowedTypes, dims, state);
+  return entityEvaluation(state, metadata);
 }
 
 function entityEvaluation(state, metadata) {
@@ -300,7 +313,7 @@ function entityEvaluation(state, metadata) {
     diagnostics: [...state.diagnostics.values(), ...unbound],
   };
 }
-function legacyEvaluation(
+function ruleEvaluation(
   project,
   state,
   {

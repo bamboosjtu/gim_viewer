@@ -16,7 +16,7 @@ import {mkdirSync,mkdtempSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {resolve,join,dirname} from 'node:path';
 import {benchmarkRun} from './test-fixtures.mjs';
-import {MEASUREMENT_VERSION} from '../../../packages/measurement-core/src/version.mjs';
+import {MEASUREMENT_VERSION} from '@gim/measurement-core/version';
 import {createSettleWindow,collectFinalEvidence,progressChanges} from './completion.mjs';
 test('quiet window resets when progress counters change despite settled flags',()=>{
   let now=0;const stable=createSettleWindow({now:()=>now});
@@ -122,6 +122,15 @@ test('semantic stall distinguishes an active engineering task from an idle missi
   assert.equal(semanticStallReason({...active,measurement:{activeTasks:[]}},120_000),'engineering-progress-stalled');
   assert.equal(semanticStallReason({...active,progress:{semantic:true,engineeringBuildPending:true},
     measurement:{activeTasks:[]}},120_000),'engineering-progress-stalled');
+});
+test('a different workload, route or viewport invalidates a comparison',()=>{
+ for(const field of ['workloadDigest','routeDigest','viewportDigest']){
+   const base=runs('base',100),candidate=runs('candidate',90);
+   for(const run of candidate)run.conditions[field]='different';
+   const result=compareRuns(base,candidate);
+   assert.equal(result.outcome,'INCONCLUSIVE');
+   assert.ok(result.reasons.includes('incomparable:'+field));
+ }
 });
 test('missing evidence is inconclusive, explicit correctness failure is fail',()=>{
   const b=runs('base',100),c=runs('candidate',100);c[0].measurementComplete=false;assert.equal(compareRuns(b,c).outcome,'INCONCLUSIVE');c[0].correctness='failed';assert.equal(compareRuns(b,c).outcome,'FAIL');

@@ -1,4 +1,4 @@
-import { dependencySpecifier, erasedImport } from './import-edge.mjs';
+import { dependencySpecifier, erasedImport, valueSymbols, workerEntry } from './import-edge.mjs';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,8 +40,20 @@ const bridgeHostPorts = new Map([
   ['substationParseCopy.ts', new Set(['infrastructure/native/invokeTimed.ts'])],
 ]);
 const hostSharedValues = new Map([
-  ['shared/displayName.ts', new Set(['gim/modelIdentity.js', 'gim/gimValueSemantics.js'])],
-  ['shared/gimParsing.ts', new Set(['gim/fileLookup.js', 'gim/gimValueSemantics.js'])],
+  [
+    'shared/displayName.ts',
+    new Map([
+      ['gim/modelIdentity.js', new Set(['resolveIfcModelId'])],
+      ['gim/gimValueSemantics.js', new Set(['resolveBaseFamilyReferences'])],
+    ]),
+  ],
+  [
+    'shared/gimParsing.ts',
+    new Map([
+      ['gim/fileLookup.js', new Set(['getFileByPath'])],
+      ['gim/gimValueSemantics.js', new Set(['getFirstNonEmptyKv', 'isGimEmptyValue'])],
+    ]),
+  ],
 ]);
 const benchmarkHostPorts = new Map([
   [
@@ -186,6 +198,7 @@ const uiPresentationValues = new Map([
     'gim/geometry/geometryDiagnostics.ts',
     new Set(['getGeometryDiagnostic', 'geometryReasonLabel', 'geometryStatusLabel']),
   ],
+  ['shared/displayName.ts', new Set(['getNodeDisplayName'])],
   ['shared/gimParsing.ts', new Set(['getFirstNonEmptyKv', 'isGimEmptyValue'])],
 ]);
 const viewerSourceValues = new Map([
@@ -271,7 +284,7 @@ const desktopDirections = {
   viewer: ['config geometry-compiler gim measurement runtime shared utils', 'engineering'],
   infrastructure: ['engineering gim measurement runtime services shared utils', ''],
   services: [
-    'config engineering features geometry-compiler gim infrastructure measurement runtime shared utils viewer',
+    'config engineering geometry-compiler gim infrastructure measurement runtime shared utils viewer',
     'app',
   ],
   features: ['config gim infrastructure measurement runtime services shared utils viewer', 'app'],
@@ -442,7 +455,10 @@ for (const [layer, sourceRoot] of [
           if (
             layer === 'shared' &&
             /^(?:app|features|gim|viewer|services|ui|infrastructure|measurement)$/.test(target) &&
-            !hostSharedValues.get(localPath)?.has(targetPath)
+            (!valueSymbols(node)?.length ||
+              valueSymbols(node).some(
+                (symbol) => !hostSharedValues.get(localPath)?.get(targetPath)?.has(symbol),
+              ))
           )
             failures.push(
               `${localPath}: shared values cannot import application runtimes (${name})`,
@@ -548,11 +564,13 @@ for (const [layer, sourceRoot] of [
           const clause = ts.isImportDeclaration(node) ? node.importClause : undefined;
           const bindings = clause?.namedBindings;
           const selector =
-            targetPath === 'features/powerline/presentation/lineNavigationTargets.js'
-              ? 'resolveLineNavigationTarget'
-              : targetPath === 'features/powerline/presentation/lineModSourcePort.js'
-                ? 'loadLineModSourcesForNode'
-                : undefined;
+            targetPath === 'features/powerline/presentation/lineGeometryPreview.js'
+              ? 'linePreviewBatch'
+              : targetPath === 'features/powerline/presentation/lineNavigationTargets.js'
+                ? 'resolveLineNavigationTarget'
+                : targetPath === 'features/powerline/presentation/lineModSourcePort.js'
+                  ? 'loadLineModSourcesForNode'
+                  : undefined;
           const selectors =
             selector &&
             !clause?.name &&
@@ -638,20 +656,16 @@ for (const [layer, sourceRoot] of [
         ) {
           failures.push(`${localPath}: pure line projection imports runtime dependency ${name}`);
         }
-        if (layer === 'ui' && name.startsWith('.')) {
+        if ((layer === 'ui' || layer === 'shared') && name.startsWith('.')) {
           const module = relative(
             sourceRoot,
             resolve(dirname(path), name.replace(/\.js$/, '.ts')),
           ).replaceAll('\\', '/');
-          if (/^(?:engineering|gim|viewer)\//.test(module) || module === 'shared/gimParsing.ts') {
-            const clause = ts.isImportDeclaration(node) ? node.importClause : undefined;
-            const bindings = clause?.namedBindings;
-            const names =
-              bindings && ts.isNamedImports(bindings)
-                ? bindings.elements
-                    .filter((item) => !item.isTypeOnly)
-                    .map((item) => (item.propertyName ?? item.name).text)
-                : null;
+          if (
+            (layer === 'ui' && /^(?:engineering|gim|viewer)\//.test(module)) ||
+            hostSharedValues.has(module)
+          ) {
+            const names = valueSymbols(node);
             if (
               !erasedImport(node) &&
               (!names || names.some((value) => !uiPresentationValues.get(module)?.has(value)))
@@ -823,14 +837,7 @@ for (const paths of runtimeFamilies) {
   for (const path of paths) {
     const ast = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true);
     function visit(node) {
-      const specifier =
-        ts.isImportDeclaration(node) || ts.isExportDeclaration(node)
-          ? node.moduleSpecifier
-          : ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword
-            ? node.arguments[0]
-            : ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)
-              ? node.argument.literal
-              : undefined;
+      const specifier = dependencySpecifier(node);
       if (specifier && ts.isStringLiteral(specifier) && specifier.text.startsWith('.')) {
         const target = resolve(dirname(path), specifier.text.split('?')[0].replace(/\.js$/, '.ts'));
         if (graph.has(target)) graph.get(path).add(target);
@@ -858,7 +865,8 @@ const all = [...files(root), ...files(resolve(root, '../bridge')), ...files(sdkR
 const lazyGraph = new Map(all.map((path) => [path, new Set()]));
 const fullGraph = new Map(all.map((path) => [path, new Set()]));
 const eagerRenderImports = new Map();
-let typeEdges = 0,
+let workerEdges = 0,
+  typeEdges = 0,
   dynamicEdges = 0;
 for (const path of all) {
   const ast = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true);
@@ -876,12 +884,7 @@ for (const path of all) {
   const scan = (node) => {
     const dynamic =
       ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword;
-    const declaration = ts.isImportDeclaration(node) || ts.isExportDeclaration(node);
-    const specifier = declaration ? node.moduleSpecifier : dynamic ? node.arguments[0] : undefined;
-    const internal =
-      ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)
-        ? node.argument.literal
-        : specifier;
+    const internal = dependencySpecifier(node);
     if (internal && ts.isStringLiteral(internal) && !path.startsWith(sdkRoot + sep)) {
       const name = internal.text;
       const localPath = relative(root, path).replaceAll('\\', '/');
@@ -900,13 +903,17 @@ for (const path of all) {
       const typeOnly = erasedImport(node);
       if (name.startsWith('.')) {
         // Vite ?url / ?worker&url imports yield an asset URL in the host realm.
-        const target = resolve(dirname(path), name.replace(/\.js$/, '.ts'));
+        const worker = !!workerEntry(node) || /[?&]worker(?:&|$)/.test(name);
+        const target = resolve(dirname(path), name.split('?')[0].replace(/\.js$/, '.ts'));
+        if (worker && !graph.has(target))
+          failures.push(relative(root, path) + ': missing worker entry ' + name);
+        if (worker) workerEdges++;
         if (typeOnly) typeEdges++;
         else if (dynamic) dynamicEdges++;
         if (graph.has(target)) {
           fullGraph.get(path).add(target);
           if (!typeOnly) lazyGraph.get(path).add(target);
-          if (!typeOnly && !dynamic) graph.get(path).add(target);
+          if (!typeOnly && !dynamic && !worker) graph.get(path).add(target);
         }
       } else if (
         !dynamic &&
@@ -945,10 +952,9 @@ for (const entry of [
     pending.push(...(graph.get(path) ?? []));
   }
 }
-for (const cycle of dependencyCycles(graph)) {
-  failures.push(`Static value cycle: ${cycle.map((path) => relative(root, path)).join(' -> ')}`);
-}
 const runtimeCycles = dependencyCycles(lazyGraph);
+for (const cycle of runtimeCycles)
+  failures.push('Runtime value cycle: ' + cycle.map((path) => relative(root, path)).join(' -> '));
 const allCycles = dependencyCycles(fullGraph);
 console.log(
   'Cycle witnesses including lazy imports: %d; including type imports: %d',
@@ -963,7 +969,7 @@ if (process.argv.includes('--list-dependency-cycles'))
     for (const cycle of cycles)
       console.log(kind, cycle.map((path) => relative(root, path)).join(' -> '));
 console.log(
-  `Dependency graph: ${all.length} modules, ${typeEdges} type edges, ${dynamicEdges} dynamic edges`,
+  `Dependency graph: ${all.length} modules, ${typeEdges} type edges, ${dynamicEdges} dynamic edges, ${workerEdges} worker entries`,
 );
 if (failures.length) {
   console.error(failures.join('\n'));

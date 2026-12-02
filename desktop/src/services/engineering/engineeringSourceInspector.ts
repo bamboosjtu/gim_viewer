@@ -1,10 +1,19 @@
+import type { SourceRecord } from '../../gim/engineering/sourceEvidence.js';
+import type {
+  EngineeringDetailsCursor,
+  EngineeringDetailsPage,
+} from './engineeringInspectorModel.js';
 import { reportBackgroundError } from '../../utils/backgroundErrors.js';
 import { selectionPresentation } from '../presentation/selectionPresentationPort.js';
 import type { AppState, SelectionRequest } from '../../app/state.js';
 import { engineeringSourceRecord } from './engineeringViewService.js';
 import { selectEngineeringTarget } from './engineeringSelection.js';
 import { sourceInspectorPresentation } from '../presentation/sourceInspectorPresentationPort.js';
-import { getEngineeringEvidenceSnapshot } from './engineeringService.js';
+import {
+  getEngineeringEvidenceSnapshot,
+  ensureEngineeringEvidence,
+  queryEngineeringEvidence,
+} from './engineeringService.js';
 
 /** Reads a source document on explicit request; never opens an IFC STEP
  * definition tree or promotes a document to an engineering entity.
@@ -247,4 +256,60 @@ export async function inspectEngineeringContext(
       if (guard.isCurrent()) await commitSelectionHighlight(ctx, state, guard);
     }
   }
+}
+
+/** Load one page for the selected DEV occurrence and retain its evidence revision. */
+export async function readDevDetails(
+  state: AppState,
+  single: SourceRecord,
+  cursor: EngineeringDetailsCursor | undefined,
+  current: () => boolean,
+): Promise<EngineeringDetailsPage> {
+  if (!current()) throw new DOMException('选择已变化', 'AbortError');
+  const entryIds = [
+    ...new Set(
+      single.properties.map((p) => p.path).filter((p): p is string => !!p && /\.fam$/i.test(p)),
+    ),
+  ];
+  const range = { entryIds, kinds: ['attributes', 'assignments'] as const };
+  const revision = cursor?.revision ?? (await ensureEngineeringEvidence(state, range)).revision;
+  if (!current()) throw new DOMException('选择已变化', 'AbortError');
+  const page = await queryEngineeringEvidence(state, {
+    range,
+    revision,
+    offset: cursor?.offset,
+    limit: 200,
+  });
+  if (!current()) throw new DOMException('选择已变化', 'AbortError');
+  const labels = new Map(page.attributes.map((attribute) => [attribute.id, attribute.rawKey]));
+  const sourceName = (id: string) => engineeringSourceRecord(state, id)?.name || '未命名对象';
+  const assignments = page.assignments.map(
+    (assignment) =>
+      [
+        labels.get(assignment.attributeId) ?? '来源属性',
+        assignment.status === 'confirmed'
+          ? `已关联：${assignment.sourceId ? sourceName(assignment.sourceId) : '来源实例'}`
+          : assignment.status === 'ambiguous'
+            ? `适用对象待确认：${assignment.candidateSourceIds.map(sourceName).join('、')}`
+            : '尚未确定适用对象',
+      ] as [string, string],
+  );
+  return {
+    incomplete: page.coverage.some(
+      (row) => row.materialization !== 'materialized' || row.status !== 'complete',
+    ),
+    next:
+      page.nextOffset === undefined
+        ? undefined
+        : { revision: page.revision, offset: page.nextOffset },
+    sections: [
+      {
+        title: '详细属性',
+        rows: page.attributes.map(
+          (attribute) => [attribute.rawKey, attribute.rawValue] as [string, string],
+        ),
+      },
+      { title: '属性适用对象', rows: assignments },
+    ],
+  };
 }

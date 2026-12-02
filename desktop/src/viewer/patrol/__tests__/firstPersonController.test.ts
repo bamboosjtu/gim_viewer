@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { Matrix4, PerspectiveCamera, Vector3 } from 'three';
+import {cameraPoseHub} from '../../cameraPoseHub.js';
 import { FirstPersonController } from '../firstPersonController.js';
 import { ViewerNavigationCommands } from '../../../shared/viewerNavigationCommands.js';
 import type { ViewerContext } from '../../viewerEngine.js';
@@ -31,6 +32,9 @@ it('falls back to dragging, caps long-frame motion, and stops all walking input 
     prepare: async () => {},
     step: vi.fn((_from: Vector3, to: Vector3) => ({ feet: to, sourceId: 'test-floor' })),
   };
+  let session=1;
+  const hub=cameraPoseHub(ctx);
+  hub.bindSession(()=>session);
   const controller = new FirstPersonController(
     ctx,
     canvas,
@@ -72,8 +76,12 @@ it('falls back to dragging, caps long-frame motion, and stops all walking input 
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
     expect(frame).toBeUndefined();
     expect(camera.position.z - controller.feet.z).toBeCloseTo(1.68);
+    session++;
+    expect(hub.current.source).toBe('orbit');
+    expect(camera.near).toBe(1);
+    camera.near=2; // A later camera framing has its own projection.
   } finally {
     controller.dispose();
   }
-  expect(camera.near).toBe(1);
+  expect(camera.near).toBe(2);
 });

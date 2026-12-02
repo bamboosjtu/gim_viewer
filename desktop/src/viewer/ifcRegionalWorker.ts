@@ -1,7 +1,12 @@
+import type { RegionalRequest } from './ifcRegionalProtocol.js';
 import { logger } from '../utils/logger.js';
 import { navigationCatalog } from './patrol/ifcNavigationSource.js';
 import { IfcAPI } from 'web-ifc';
-import { createWorkerProbe, sampleWasmCapacity } from '../measurement/workerProbe.js';
+import {
+  createWorkerProbe,
+  sampleWasmCapacity,
+  type WorkerTaskProbe,
+} from '../measurement/workerProbe.js';
 import { IfcOpeningRelationEditor } from './ifcOpeningPolicy.js';
 import { RegionalSubsetBuilder } from './ifcRegionalSubset.js';
 import { extractIfcObjectFine, fineTransferList } from './ifcObjectFineData.js';
@@ -19,6 +24,11 @@ const small = new Set<number>();
 let appliedSmallCount = 0;
 const templates = new Map<number, { vertices: Float32Array; indices: Uint32Array }>();
 let objectTypes = new Map<number, string>();
+function openFullModel() {
+  const id = api.OpenModel(bytes, { COORDINATE_TO_ORIGIN: false });
+  if (id < 0) throw Error('IFC source could not be opened');
+  return id;
+}
 function useFullSource(): void {
   if (model === null) throw Error('Regional source unavailable');
   if (subsetModel !== null) {
@@ -34,23 +44,48 @@ function useFullSource(): void {
     subsetBuilder = null;
     self.postMessage({ stage: 'source-reopen' });
     const started = performance.now();
-    model = api.OpenModel(bytes, { COORDINATE_TO_ORIGIN: false });
+    model = openFullModel();
     self.postMessage({ stage: 'source-open-complete', elapsedMs: performance.now() - started });
   }
 }
-type RegionalRequest = { id: number } & (
-  | {
-      type: 'open';
-      bytes: Uint8Array<ArrayBuffer>;
-      index: RegionalIndex;
-      wasm: { path: string; absolute: boolean };
+function extractRegionalObject(
+  object: { expressId: number; globalId: string },
+  trace: WorkerTaskProbe,
+) {
+  const extract = () => {
+    const active = subsetModel ?? model;
+    if (active === null) throw Error('Regional evaluation model unavailable');
+    return extractIfcObjectFine(
+      api,
+      active,
+      object.expressId,
+      object.globalId,
+      /^(IFCMECHANICALFASTENER|IFCFASTENER)$/i.test(objectTypes.get(object.expressId) ?? '')
+        ? templates
+        : undefined,
+    );
+  };
+  try {
+    let result;
+    try {
+      result = trace.sync('ifc.mesh-extraction', extract);
+    } catch (error) {
+      if (subsetModel === null) throw error;
+      self.postMessage({
+        stage: 'subset-fallback',
+        reason: `Object #${object.expressId}: ${String(error)}`,
+      });
+      subsetUnavailable = true;
+      subsetBuilder = null;
+      useFullSource();
+      result = trace.sync('ifc.mesh-extraction-fallback', extract);
     }
-  | { type: 'patrol-catalog' }
-  | { type: 'patrol-mesh'; expressId: number; globalId: string }
-  | { type: 'prepare-region'; objects: number[] }
-  | { type: 'region'; objects: { expressId: number; globalId: string }[] }
-  | { type: 'properties'; expressId: number }
-);
+    return result;
+  } catch (error) {
+    if (model === null) throw error;
+    logger.warn('[IFC regional] object unavailable', object.expressId, error);
+  }
+}
 self.onmessage = createWorkerProbe().wrap<RegionalRequest>(async ({ data }, trace) => {
   try {
     if (data.type === 'open') {
@@ -68,9 +103,7 @@ self.onmessage = createWorkerProbe().wrap<RegionalRequest>(async ({ data }, trac
       await trace.measure('ifc.wasm-init', () => api.Init(undefined, true));
       self.postMessage({ stage: 'source-open' });
       const openStarted = performance.now();
-      model = trace.sync('ifc.open-model', () =>
-        api.OpenModel(bytes, { COORDINATE_TO_ORIGIN: false }),
-      );
+      model = trace.sync('ifc.open-model', () => openFullModel());
       self.postMessage({
         stage: 'source-open-complete',
         elapsedMs: performance.now() - openStarted,
@@ -86,7 +119,8 @@ self.onmessage = createWorkerProbe().wrap<RegionalRequest>(async ({ data }, trac
           subsetModel = null;
         }
         api.CloseModel(model);
-        model = api.OpenModel(bytes, { COORDINATE_TO_ORIGIN: false });
+        model = null;
+        model = openFullModel();
         subsetBuilder = null;
         appliedSmallCount = 0;
         templates.clear();
@@ -155,38 +189,8 @@ self.onmessage = createWorkerProbe().wrap<RegionalRequest>(async ({ data }, trac
       if (model === null) throw Error('Regional source unavailable');
       const results = [];
       for (const object of data.objects) {
-        const extract = () => {
-          const active = subsetModel ?? model;
-          if (active === null) throw Error('Regional evaluation model unavailable');
-          return extractIfcObjectFine(
-            api,
-            active,
-            object.expressId,
-            object.globalId,
-            /^(IFCMECHANICALFASTENER|IFCFASTENER)$/i.test(objectTypes.get(object.expressId) ?? '')
-              ? templates
-              : undefined,
-          );
-        };
-        try {
-          let result;
-          try {
-            result = trace.sync('ifc.mesh-extraction', extract);
-          } catch (error) {
-            if (subsetModel === null) throw error;
-            self.postMessage({
-              stage: 'subset-fallback',
-              reason: `Object #${object.expressId}: ${String(error)}`,
-            });
-            subsetUnavailable = true;
-            subsetBuilder = null;
-            useFullSource();
-            result = trace.sync('ifc.mesh-extraction-fallback', extract);
-          }
-          results.push(result);
-        } catch (error) {
-          logger.warn('[IFC regional] object unavailable', object.expressId, error);
-        }
+        const result = extractRegionalObject(object, trace);
+        if (result) results.push(result);
       }
       // Retain worker templates across batches, but transfer each reply copy
       // only once even when hundreds of placements share its buffers.
@@ -254,6 +258,6 @@ self.onmessage = createWorkerProbe().wrap<RegionalRequest>(async ({ data }, trac
     }
   } catch (error) {
     trace.fail(error);
-    trace.reply({ id: data.id, error: String(error) });
+    trace.reply({ id: data.id, error: String(error), sourceUnavailable: model === null });
   }
 });

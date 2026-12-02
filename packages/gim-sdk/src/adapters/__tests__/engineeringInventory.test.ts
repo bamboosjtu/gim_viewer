@@ -11,16 +11,19 @@ async function project(missingFamily: boolean) {
     'main.fam': '[设备]\n工程中名称=PROJECTNAME=1号主变',
   };
   if (missingFamily) delete entries['main.fam'];
+  const reads:string[]=[];
   const graph = await extractEngineeringSourceGraph({
-    paths: Object.keys(entries), readText: async (path) => entries[path],
+    paths: Object.keys(entries), readText: async (path) => {reads.push(path);return entries[path]},
   });
   const sources = collectEngineeringSources(graph, [], []);
-  return { sources, snapshot: normalizeEngineeringSources('p', sources) };
+  return { reads, sources, snapshot: normalizeEngineeringSources('p', sources) };
 }
 
 it('exports exactly the published entities, part identities, parents and source assignments', async () => {
-  const { sources, snapshot } = await project(false);
+  const { sources, snapshot, reads } = await project(false);
+  const before=reads.slice();
   const list = engineeringInventory(snapshot, sources);
+  expect(reads).toEqual(before);
   const parts = snapshot.memberships.filter(m => m.interpretation.meaning === 'part');
   expect(parts.length).toBeGreaterThan(0);
   expect(list.entities.map(e => e.id)).toEqual([...snapshot.entities.map(e => e.id), ...parts.map(p => p.sourceId)]);

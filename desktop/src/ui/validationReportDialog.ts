@@ -55,7 +55,6 @@ export function createValidationDialog(actions: DialogActions) {
     heading = el('div'),
     project = el('p'),
     badge = el('span'),
-    info = el('details'),
     notice = el('p'),
     filters = el('div'),
     tabs = el('nav'),
@@ -83,13 +82,12 @@ export function createValidationDialog(actions: DialogActions) {
   notice.className = 'validation-notice';
   notice.setAttribute('role', 'status');
   metrics.className = 'validation-metrics';
-  info.className = 'validation-info';
   filters.className = 'validation-filters';
   list.className = 'validation-results';
   tabs.setAttribute('aria-label', '报告内容');
   const empty = emptyReport();
   list.append(empty);
-  panel.append(head, notice, metrics, info, tabs, filters, list, pager);
+  panel.append(head, notice, metrics, tabs, filters, list, pager);
   document.body.append(panel);
   openDialog(panel, title, actions.close);
   let canRun = false,
@@ -115,7 +113,6 @@ export function createValidationDialog(actions: DialogActions) {
   return {
     panel,
     badge,
-    info,
     metrics,
     notice,
     filters,

@@ -5,7 +5,7 @@ import { dirname, join, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { workspaceTemp } from '../../scripts/with-workspace-temp.mjs';
-import { changedProductionSources, formattedArchitectureModules, unadoptedProductionSources } from './format-architecture.mjs';
+import { architectureModules,changedProductionSources, formattedArchitectureModules, unadoptedProductionSources } from './format-architecture.mjs';
 import { trackedRustSources } from './check-rust.mjs';
 
 test('changed frontend and project scripts must join the shared list', () => {
@@ -32,6 +32,11 @@ test('changed frontend and project scripts must join the shared list', () => {
     'desktop/bridge/nativeExtension.ts', 'desktop/scripts/new-check.mjs', 'desktop/src/app/startupProbe.ts',
     'desktop/src/services/newPresentationPort.ts', 'packages/gim-sdk/src/new.ts',
     'packages/measurement-core/src/new.mjs', 'packages/powerline-core/src/new.mts']);
+});
+
+test('formatting a tracked TypeScript source alone does not adopt typed lint',()=>{
+ const historical=formattedArchitectureModules.find(p=>p.startsWith('src/') && p.endsWith('.ts') && !architectureModules.includes(p));
+ if(historical) assert.deepEqual(unadoptedProductionSources(['desktop/'+historical]),['desktop/'+historical]);
 });
 
 function gitFixture(autocrlf = 'true') {

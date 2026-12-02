@@ -3,6 +3,12 @@ import hashlib
 import json
 from pathlib import Path
 
+def snapshot_fingerprint(files):
+    ordered = sorted(files, key=lambda row: row['path'])
+    payload = json.dumps(ordered, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+    return hashlib.sha256(payload.encode('utf-8')).hexdigest()
+
+
 def verify_snapshot(root: Path) -> int:
     root = root.resolve()
     manifest = json.loads((root / 'snapshot.json').read_text(encoding='utf-8'))
@@ -14,7 +20,13 @@ def verify_snapshot(root: Path) -> int:
         lf_bytes = file.read_bytes().replace(b'\r\n', b'\n')
         if hashlib.sha256(lf_bytes).hexdigest() != row['sha256']:
             raise ValueError(f"Snapshot hash mismatch: {row['path']}")
-    return len(manifest['files'])
+    paths = [row['path'] for row in manifest['files']]
+    actual = {p.relative_to(root).as_posix() for p in (root / 'engine/snapshot').rglob('*') if p.is_file()}
+    if len(set(paths)) != len(paths) or set(paths) != actual:
+        raise ValueError('Snapshot files differ from manifest')
+    if snapshot_fingerprint(manifest['files']) != manifest['snapshotSha256']:
+        raise ValueError('Snapshot fingerprint mismatch')
+    return len(paths)
 
 
 if __name__ == '__main__':

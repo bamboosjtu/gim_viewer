@@ -42,4 +42,4 @@ node dist/command.js line.gim --stage preliminary --entity-type line:TOWER --dim
 
 初步设计使用工作簿「通用」列，施工图设计使用「产品」列。仅检查已启用且该阶段为「√」的属性。未取得非空值的必填属性列入所属实体的缺项。几何、类型、单位和值域均保留作人工参考。
 
-V2 JSON 的 `assessment` 为 `attribute-presence`。`failedEntities[].missingAttributes` 按清册实体列出缺失属性，部件缺项随所属实体展示。同一实体只计一次。所选阶段没有启用要求的实体计为通过。JSON 保留来源信息供离线追溯。
+实体问题报告使用 v1 JSON。常规校验的 `assessment` 为 `attribute-presence`。`failedEntities[].missingAttributes` 按清册实体列出缺失属性，部件缺项随所属实体展示。同一实体只计一次。所选阶段没有启用要求的实体计为通过。JSON 保留来源信息供离线追溯。

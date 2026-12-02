@@ -13,6 +13,10 @@ describe('device occurrence selection', () => {
       group.userData.instanceKey = `dev:DEV/shared.dev#${path}`;
       state.loadedXmlModGroups.set(group.userData.instanceKey, group);
     }
-    expect(collectDeviceGroups(state, 'shared.dev', { rootOccurrence: 'CBM/A.cbm' })).toHaveLength(1);
+    for (const path of ['CBM/A.cbm', 'CBM/B.cbm']) {
+      expect(collectDeviceGroups(state, 'shared.dev', { rootOccurrence: path })).toEqual([
+        state.loadedXmlModGroups.get('dev:DEV/shared.dev#' + path),
+      ]);
+    }
   });
 });

@@ -6,9 +6,13 @@ let installed = false;
 export function installWebIfcStreamCompatibility(): void {
   if (installed) return;
   installed = true;
-  const original = IfcAPI.prototype.StreamMeshes;
+  // Call the saved method with the current IFC API as the receiver.
+  const original = Object.getOwnPropertyDescriptor(IfcAPI.prototype, 'StreamMeshes')!
+    .value as IfcAPI['StreamMeshes'];
   IfcAPI.prototype.StreamMeshes = function (model, ids, callback, applyLinearScalingFactor = true) {
-    const wasm = (this as any).wasmModule;
+    const wasm = this.wasmModule as {
+      StreamMeshes: IfcAPI['StreamMeshes'] & { argCount?: number };
+    };
     if (wasm.StreamMeshes.argCount === 3) {
       if (!applyLinearScalingFactor)
         throw Error('Installed browser WASM cannot disable StreamMeshes scaling');

@@ -1,3 +1,4 @@
+import { releaseIfcVector, releaseIfcFlatMesh } from './ifcWasmHandles.js';
 /** Shared limits for the incremental IFC connection preview protocol. */
 export const IFC_CONNECTION_BATCH_MAX_OBJECTS = 128;
 export const IFC_CONNECTION_BATCH_MAX_BYTES = 4 * 1024 * 1024;
@@ -71,7 +72,7 @@ export async function streamConnectionGeometry(
     try {
       for (let i = 0; i < rows.size(); i++) ids.add(rows.get(i));
     } finally {
-      (rows as unknown as { delete?: () => void }).delete?.();
+      releaseIfcVector(rows);
     }
   }
   let sequence = options.startSequence ?? 0,
@@ -221,8 +222,7 @@ export async function streamConnectionGeometry(
           objectCount++;
         }
       } finally {
-        if (typeof flat.delete === 'function') flat.delete();
-        else (flat.geometries as unknown as { delete?: () => void }).delete?.();
+        releaseIfcFlatMesh(flat);
       }
     } catch (error) {
       failedObjects.push(id);

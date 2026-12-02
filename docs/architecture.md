@@ -2,7 +2,7 @@
 
 本文件是架构入口：只保留系统边界、目录归属、运行时主干和跨主题不变量。生命周期、缓存、几何、实体、交互和发布等机制拆分到 `docs/architecture/`，由各专题文档维护；文档地图见[文档首页](README.md)。
 
-![GIM SDK 的格式、来源、语义、几何、工程与投影模块](<sdk架构图.png>)
+![GIM SDK 的解析、来源、语义、几何、工程、投影、适配与共享契约模块](<sdk架构图.png>)
 
 Browser 与 Validate 共享实体识别和相应的来源定位地址。Browser 独立解析用于展示的数据。Validate CLI 从原始文件读取属性和几何证据，Validate Core 按项目工作簿判定，桌面工具栏可按需启动独立 CLI，并导入本地 JSON 报告。[离线取证](../packages/validate-cli/README.md#识别与取证) · [项目粒度要求](validateCLI/README.md)
 

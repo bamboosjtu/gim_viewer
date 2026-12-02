@@ -126,13 +126,19 @@
 
 会话失效先递增工程代次和几何 token，再逐项释放资源；单项释放异常不会中断其余清理。DEV runtime 槽替换时释放旧实例；工程和几何批次分别校验，几何换代不取消同工程语义任务。解压返回 `ok | cancelled`，空归档报错。发布状态、定时器和 Worker pending 请求均由会话清理终止，过期提交队列必须 reject 等待者。
 
-工程身份检查统一使用 `shared/projectSession.isCurrentProject`；携带完整批次身份的几何上下文使用 `isCurrentGeometry`，额外核对 token。几何换代不失效同工程的语义任务。
+会话作用域核对当前工程身份。几何任务还比较捕获的批次 token 与当前 `geometryLoadToken`。几何换代不失效同工程的语义任务。
 
 独立设备及变电冷开/暖恢复使用 `SessionScope`：`read` 拒绝失效会话的异步准备结果，`withSession` 在同步提交时再次核对所有权，不能把 `read` 成功当作后续写入授权（两者之间可能运行其他微任务）。作用域持有 AbortSignal 和幂等释放器；工程失效先拒绝写入，再释放导航、搜索和监听，迟到登记立即释放。变电后台发布状态由作用域持有；DEV runtime 仍由既有 runtime slot 释放，不登记第二份所有权。几何 token 不混入语义守卫。
 
 `AppState.engineering` 持有工程来源、快照、导航、构建/缓存状态及 Worker 释放器；`viewState` 持有导航模式、展开集合、相机历史、fit/用户交互状态和窗口单调递增的相机意图序号，独立于工程事实。工程重置清空历史内容和视图偏好，保留 Viewer 历史绑定实例与意图序号。选择请求、相机和几何批次保留各自身份，不能用语义缓存命中恢复旧交互请求。打开按钮使用独立请求 token 完成 finally；清理递增工程代次不会让当前打开请求丢失按钮归属，旧请求也不能启用新请求的按钮。
 
 Viewer 与 UI 装配区分 idle/creating/ready/failed；并发调用共享一次创建，成功后复用，失败清空 Promise。引擎创建失败先完成局部 Components 释放再允许重试；UI 装配失败按逆序撤销属性上下文、选择监听、相机历史和可见性状态。选择绑定的 disposer 幂等取消监听、hover timer 和在途 pick；旧绑定不能清空新绑定的 hover 所有权。
+
+物理来源目录的状态由 `AppState.sourceGeometry` 持有，语义结果仍在 `engineering`；缓存写入状态不决定物理目录可读性。`SourceGeometryState.read` 在读取前及就绪后检查同一捕获会话，旧会话返回空结果；当前会话缺目录保留原诊断。`ifcLoading` 的 pending 与跳过清单随工程重置。属性 Map 通过 `properties.reset()` 清空，保留 Map 实例，冷/暖恢复和只读消费者访问同一所有者。
+
+选择请求由 `AppState.selection` 持有：AbortController、请求序号、相机意图快照、隔离范围、反馈和装饰释放器属于同一所有者。`ProjectSelectionState` 通过窄端口访问会话、相机版本和渲染运行时，不依赖 AppState 或服务实现；工程批次 token 不随选择变化。工程释放先使会话失效，再按原顺序释放选择装饰与导航监听，最后取消选择并清理表示。
+
+`AppState.ifc` 持有逻辑/运行时 ID、会话归属、已加载模型与区域运行时注册表。旧会话可计算其运行时 ID，但不能登记或覆盖当前映射；迟到删除只清除对应 runtime ID，不能删除同逻辑 ID 的新模型。释放单个运行时失败继续释放其余项并记录原始 Error；reset 清空 Map 内容，保留注册表实例。源 IFC 清单与业务索引仍由工程打开流程管理，不并入渲染实例注册表。
 
 ## 相关文档
 
@@ -142,9 +148,3 @@ Viewer 与 UI 装配区分 idle/creating/ready/failed；并发调用共享一次
 - [表示与绑定](representations.md)
 - [IFC 运行时](ifc-runtime.md)
 - [验证](../validation.md)
-
-物理来源目录的状态由 `AppState.sourceGeometry` 持有，语义结果仍在 `engineering`；缓存写入状态不决定物理目录可读性。`SourceGeometryState.read` 在读取前及就绪后检查同一捕获会话，旧会话返回空结果；当前会话缺目录保留原诊断。`ifcLoading` 的 pending 与跳过清单随工程重置；无消费者的等待队列接口已删除。属性 Map 通过 `properties.reset()` 清空，保留 Map 实例，冷/暖恢复和只读消费者访问同一所有者。
-
-选择请求由 `AppState.selection` 持有：AbortController、请求序号、相机意图快照、隔离范围、反馈和装饰释放器属于同一所有者。`ProjectSelectionState` 通过窄端口访问会话、相机版本和渲染运行时，不依赖 AppState 或服务实现；工程批次 token 不随选择变化。工程释放先使会话失效，再按原顺序释放选择装饰与导航监听，最后取消选择并清理表示。
-
-`AppState.ifc` 持有逻辑/运行时 ID、会话归属、已加载模型与区域运行时注册表。旧会话可计算其运行时 ID，但不能登记或覆盖当前映射；迟到删除只清除对应 runtime ID，不能删除同逻辑 ID 的新模型。释放单个运行时失败继续释放其余项并记录原始 Error；reset 清空 Map 内容，保留注册表实例。源 IFC 清单与业务索引仍由工程打开流程管理，不并入渲染实例注册表。

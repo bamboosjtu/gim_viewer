@@ -4,4 +4,6 @@
 
 每类型一份 [实体映射](catalog/v1/entities)，由工作簿检查器核对条目并生成 `entity-coverage.json`。数据包保留深度断言供专项开发验证。桌面与离线命令使用属性存在性口径。[工作簿](../../docs/validateCLI/README.md) · [CLI](../validate-cli/README.md)
 
+专项深度取证复用同一套规则分派、上下文和证据查询。`evaluateProject` 提供逐规则观测结果，供专项分析。`evaluateEntityIssues` 将深度判定按工程实体归集，供 CLI 库生成同一 v1 报告。
+
 在本目录运行 `npm ci` 和 `npm test` 检查工作簿、映射、证据与判定。

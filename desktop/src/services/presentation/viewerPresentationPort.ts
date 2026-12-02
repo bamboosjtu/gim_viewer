@@ -24,11 +24,18 @@ export interface ViewerPresentation {
   addModel(ctx: ViewerContext, state: AppState, modelId: string, runtimeModelId: string): void;
   removeModel(modelId: string): void;
 }
-let prepare: () => Promise<ViewerPresentation>;
-export function bindViewerPresentation(factory: () => Promise<ViewerPresentation>): void {
+interface ViewerBindings extends ViewerPresentation {
+  loadTools: () => Promise<typeof import('./viewerToolBinding.js')>;
+  loadEngineeringPick: () => Promise<
+    typeof import('../engineering/engineeringViewportSelection.js')
+  >;
+  loadDevPick: () => Promise<typeof import('../selection/devViewportSelection.js')>;
+}
+let prepare: () => Promise<ViewerBindings>;
+export function bindViewerPresentation(factory: () => Promise<ViewerBindings>): void {
   prepare = factory;
 }
-export function prepareViewerPresentation(): Promise<ViewerPresentation> {
+export function prepareViewerPresentation(): Promise<ViewerBindings> {
   if (!prepare) throw Error('Viewer presentation missing');
   return prepare();
 }

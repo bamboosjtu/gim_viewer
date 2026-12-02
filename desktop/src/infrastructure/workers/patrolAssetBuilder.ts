@@ -10,10 +10,7 @@ export class PatrolAssetBuilder {
   >();
   build(parts: PatrolPart[]): Promise<PatrolAsset> {
     if (!this.worker) {
-      this.worker = new Worker(
-        new URL('../../viewer/patrol/collision/patrolWorker.ts', import.meta.url),
-        { type: 'module' },
-      );
+      this.worker = new Worker(new URL('./patrolWorker.ts', import.meta.url), { type: 'module' });
       this.worker.onmessage = ({
         data,
       }: MessageEvent<{ id: number; asset: PatrolAsset } | { id: number; error: string }>) => {

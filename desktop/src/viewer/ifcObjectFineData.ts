@@ -1,3 +1,4 @@
+import { releaseIfcFlatMesh } from './ifcWasmHandles.js';
 import type { PatrolMeshPart as ObjectFinePart } from '@gim/patrol-core/doors';
 import type { IfcCoordinateFrame, IfcObjectInput } from '@gim/gim-sdk/geometry';
 import type { IfcAPI } from 'web-ifc';
@@ -67,10 +68,7 @@ export function extractIfcObjectFine(
       });
     }
   } finally {
-    // 0.0.77's declaration includes delete(), but its WASM FlatMesh is a
-    // plain value object. Only delete actual embind owners, not the value.
-    if (typeof flat.delete === 'function') flat.delete();
-    else (flat.geometries as unknown as { delete?: () => void }).delete?.();
+    releaseIfcFlatMesh(flat);
   }
   const coordinationMatrix = api.GetCoordinationMatrix(model);
   const frame: IfcCoordinateFrame =

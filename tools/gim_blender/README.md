@@ -2,7 +2,7 @@
 
 独立的 Windows x64 变电站漫游工具。GUI 只提供三个操作：导入 GIM、删除已导入项目、启动 HTML Demo。
 
-转换器使用 [snapshot.json](snapshot.json) 标记的工具专属冻结快照。该快照采用自己的转换契约和数据版本，不随 Viewer 或 SDK 自动同步。清单记录这份快照首次随仓库提交的版本和时间。更新快照时须更新源文件摘要和可核对的来源记录，并验证工具自己的转换结果。CI 构建独立 Node 转换器。
+转换器使用 [snapshot.json](snapshot.json) 标记的工具专属冻结快照。该快照采用自己的转换契约和数据版本，不随 Viewer 或 SDK 自动同步。清单记录这份快照首次随仓库提交的版本和时间。更新快照时须更新源文件摘要和可核对的来源记录，并验证工具自己的转换结果。每次转换的 manifest 记录编译数据版本与冻结文件清单的内容指纹。专属 CI 核对清单完整性后构建独立 Node 转换器。
 
 清单对 CRLF 归一为 LF 后的源码字节计算 SHA-256。Windows 工作区使用 CRLF，`python tools/gim_blender/verify_snapshot.py` 按同一口径校验。更新快照后，用归一化的源码字节计算清单摘要并运行校验。
 

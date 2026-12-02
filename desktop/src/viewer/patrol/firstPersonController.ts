@@ -34,6 +34,7 @@ export class FirstPersonController {
   readonly feet: Vector3;
   private sourceId: string;
   private browseNear?: number;
+  private walkingNear?: number;
   constructor(
     ctx: ViewerContext,
     private canvas: HTMLCanvasElement,
@@ -160,7 +161,7 @@ export class FirstPersonController {
     this.wake();
   }
   takeCamera() {
-    this.owner = this.hub.claim('patrol', this.generation);
+    this.owner = this.hub.claim('patrol', this.generation, this.restoreNear);
     const camera = this.camera.threePersp;
     this.browseNear ??= camera.near;
     // Keep even the corners of the near plane inside the walker's wall clearance.
@@ -168,6 +169,7 @@ export class FirstPersonController {
     const diagonal = Math.hypot(1, tangent, tangent * camera.aspect);
     camera.near =
       Math.min(0.04, profile.radius / (2 * diagonal)) * this.sourceFrame.getMaxScaleOnAxis();
+    this.walkingNear = camera.near;
     camera.updateProjectionMatrix();
     this.camera.controls.enabled = false;
     this.apply();
@@ -300,9 +302,14 @@ export class FirstPersonController {
   dispose() {
     this.events.abort();
     this.stop();
-    if (this.browseNear !== undefined && this.hub.current === this.owner) {
+    this.restoreNear();
+  }
+  private restoreNear = () => {
+    if (this.browseNear === undefined) return;
+    if (this.camera.threePersp.near === this.walkingNear) {
       this.camera.threePersp.near = this.browseNear;
       this.camera.threePersp.updateProjectionMatrix();
     }
-  }
+    this.browseNear = undefined;
+  };
 }

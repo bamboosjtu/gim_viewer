@@ -93,3 +93,15 @@ it('allows hovering after a toolbar drag ends on the canvas without interpreting
   bar.dispatchEvent(new MouseEvent('pointerdown',{bubbles:true,clientX:10,clientY:10}));canvas.dispatchEvent(new MouseEvent('pointerup',{bubbles:true,clientX:50,clientY:50}));f.click();
   await vi.waitFor(()=>expect(mesh.children).toHaveLength(1));expect(f.state.selection.selectionRequest).toBe(previous);expect(f.dev).not.toHaveBeenCalled();f.state.selection.hoverCleanup?.();f.container.remove();
 });
+
+it.each([[4,true],[5,true],[6,false]] as const)('uses the five-pixel click boundary at %i px',async(distance,selects)=>{
+  const f=fixture(),canvas=f.container.querySelector('canvas')!;
+  f.pick.mockReturnValue({rootOccurrence:'A',instanceKey:'instanceA',distance:1});
+  f.fragments.raycast.mockResolvedValue(null);
+  canvas.dispatchEvent(new MouseEvent('pointerdown',{bubbles:true,clientX:50-distance,clientY:50}));
+  window.dispatchEvent(new MouseEvent('pointerup',{clientX:50,clientY:50}));
+  f.click();
+  if(selects)await vi.waitFor(()=>expect(f.dev).toHaveBeenCalledOnce());
+  else expect(f.fragments.raycast).not.toHaveBeenCalled();
+  f.state.selection.hoverCleanup?.(); f.container.remove();
+});

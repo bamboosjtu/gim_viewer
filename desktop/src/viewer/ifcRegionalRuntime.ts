@@ -4,17 +4,7 @@ import { WorkerRequests } from '../runtime/workerRequests.js';
 import { ifcProductAddress } from '../gim/geometry/ifcObject.js';
 import { logger } from '../utils/logger.js';
 import type { IfcVisibilityModel } from './ifcModelVisibility.js';
-interface WorkerReplies {
-  open: unknown;
-  'patrol-catalog': import('./patrol/ifcNavigationSource.js').IfcNavigationCatalog;
-  'patrol-mesh': ObjectFineResult;
-  'prepare-region': { small: number[]; retained: number; unknown: number };
-  region: ObjectFineResult[];
-  properties: RegionalProperties;
-}
-type RegionalMessage =
-  | { stage: string; elapsedMs?: number; records?: number; reason?: string }
-  | { id: number; error?: string; data?: unknown };
+import type { RegionalCommand, WorkerReplies, RegionalMessage } from './ifcRegionalProtocol.js';
 import { setRenderVisibility, requestObjectRender } from './demandRendering.js';
 import measuredWorkerAsset from './ifcRegionalWorker.ts?worker&url';
 import { createMeasuredWorker, measurementWorkerUrl } from '../measurement/hostWorker.js';
@@ -105,8 +95,7 @@ export class IfcRegionalRuntime {
   }
   private sequence = 0;
   private pending = new WorkerRequests<unknown>(120_000, (error) => {
-    this.diagnostics.error = error.message;
-    this.closeSource();
+    this.failSource(error);
   });
   private groups = new Map<number, THREE.Group>();
   /** Explicit L2 objects remain visible until the user returns to browsing. */
@@ -192,21 +181,44 @@ export class IfcRegionalRuntime {
     this.schedule();
   }
   private current = () => !this.released && this.options.isCurrent();
-  private send<K extends keyof WorkerReplies>(
-    message: { type: K } & Record<string, unknown>,
+  private send<T extends RegionalCommand>(
+    message: T,
     transfer: Transferable[] = [],
-  ): Promise<WorkerReplies[K]> {
+  ): Promise<WorkerReplies[T['type']]> {
     const worker = this.worker;
     if (!worker) return Promise.reject(Error('Regional worker unavailable'));
     const id = ++this.sequence;
     return this.pending.request(id, () =>
       worker.postMessage({ ...message, id }, transfer),
-    ) as Promise<WorkerReplies[K]>;
+    ) as Promise<WorkerReplies[T['type']]>;
   }
+  private recordStage(data: Extract<RegionalMessage, { stage: string }>) {
+    this.diagnostics.stage = data.stage;
+    if (data.stage === 'source-check') this.diagnostics.sourceChecks++;
+    if (data.stage === 'source-open' || data.stage === 'source-reopen')
+      this.diagnostics.sourceOpenCount++;
+    if (data.stage === 'source-open-complete')
+      this.diagnostics.sourceOpenWallMs += Number(data.elapsedMs) || 0;
+    if (data.stage === 'subset-index')
+      this.diagnostics.subsetIndexWallMs += Number(data.elapsedMs) || 0;
+    if (data.stage === 'subset-built') {
+      this.diagnostics.subsetBuilds++;
+      this.diagnostics.subsetBuildWallMs += Number(data.elapsedMs) || 0;
+      this.diagnostics.subsetRecords = Number(data.records) || 0;
+    }
+    if (data.stage === 'subset-fallback') {
+      this.diagnostics.subsetFallbacks++;
+      this.diagnostics.subsetFallbackReason = String(data.reason);
+    }
+  }
+  private retrySourceAt = 0;
+  private readonly retryObjectAt = new Map<number, number>();
   private async open() {
+    if (this.idleTimer) clearTimeout(this.idleTimer);
     if (this.opening) return this.opening;
+    IfcRegionalRuntime.useSource(this);
+    const generation = this.sourceGeneration;
     this.opening = (async () => {
-      const generation = this.sourceGeneration;
       const bytes = await this.options.readBytes();
       if (!this.current() || generation !== this.sourceGeneration || !bytes?.byteLength)
         throw Error('Regional source unavailable');
@@ -225,41 +237,26 @@ export class IfcRegionalRuntime {
       this.worker.onmessage = ({ data }: MessageEvent<RegionalMessage>) => {
         if (this.worker !== opened) return;
         if ('stage' in data) {
-          this.diagnostics.stage = data.stage;
-          if (data.stage === 'source-check') this.diagnostics.sourceChecks++;
-          if (data.stage === 'source-open' || data.stage === 'source-reopen')
-            this.diagnostics.sourceOpenCount++;
-          if (data.stage === 'source-open-complete')
-            this.diagnostics.sourceOpenWallMs += Number(data.elapsedMs) || 0;
-          if (data.stage === 'subset-index')
-            this.diagnostics.subsetIndexWallMs += Number(data.elapsedMs) || 0;
-          if (data.stage === 'subset-built') {
-            this.diagnostics.subsetBuilds++;
-            this.diagnostics.subsetBuildWallMs += Number(data.elapsedMs) || 0;
-            this.diagnostics.subsetRecords = Number(data.records) || 0;
-          }
-          if (data.stage === 'subset-fallback') {
-            this.diagnostics.subsetFallbacks++;
-            this.diagnostics.subsetFallbackReason = String(data.reason);
-          }
+          this.recordStage(data);
           return;
         }
-        this.pending.settle(data.id, data.data, data.error ? Error(data.error) : undefined);
+        const error = data.error ? Error(data.error) : undefined;
+        this.pending.settle(data.id, data.data, error);
+        if (data.sourceUnavailable && error) this.failSource(error);
       };
       this.worker.onerror = (e) => {
         if (this.worker !== opened) return;
         const error = Error(e.message || `Regional worker failed at ${e.filename}:${e.lineno}`);
-        this.diagnostics.error = error.message;
-        this.pending.rejectAll(error);
-        this.worker?.terminate();
-        this.worker = null;
-        this.opening = null;
+        this.failSource(error);
+      };
+      this.worker.onmessageerror = () => {
+        if (this.worker === opened) this.failSource(Error('Could not decode IFC worker reply'));
       };
       const owned =
         bytes.buffer instanceof ArrayBuffer &&
         bytes.byteOffset === 0 &&
         bytes.byteLength === bytes.buffer.byteLength
-          ? bytes
+          ? new Uint8Array(bytes.buffer)
           : new Uint8Array(bytes);
       await this.send(
         {
@@ -270,8 +267,10 @@ export class IfcRegionalRuntime {
         },
         [owned.buffer],
       );
-    })().catch((error) => {
-      this.opening = null;
+      this.retrySourceAt = 0;
+    })().catch((error: unknown) => {
+      if (this.sourceGeneration === generation)
+        this.failSource(error instanceof Error ? error : Error(String(error)));
       throw error;
     });
     return this.opening;
@@ -298,11 +297,20 @@ export class IfcRegionalRuntime {
       ? this.options.visibility.setDetailVisible(ids, visible)
       : this.options.model.setVisible(ids, visible);
   }
-  async patrolSource<K extends 'patrol-catalog' | 'patrol-mesh'>(
-    type: K,
+  patrolSource(
+    type: 'patrol-catalog',
+    signal: AbortSignal,
+  ): Promise<WorkerReplies['patrol-catalog']>;
+  patrolSource(
+    type: 'patrol-mesh',
+    signal: AbortSignal,
+    object: { expressId: number; globalId: string },
+  ): Promise<ObjectFineResult>;
+  async patrolSource(
+    type: 'patrol-catalog' | 'patrol-mesh',
     signal: AbortSignal,
     object?: { expressId: number; globalId: string },
-  ): Promise<WorkerReplies[K]> {
+  ) {
     const unlock = await acquireRegionalSource();
     try {
       signal.throwIfAborted();
@@ -311,17 +319,15 @@ export class IfcRegionalRuntime {
       try {
         signal.throwIfAborted();
         if (!this.current()) throw Error('旧 IFC 工程');
-        IfcRegionalRuntime.useSource(this);
         if (this.idleTimer) clearTimeout(this.idleTimer);
         await this.open();
         signal.throwIfAborted();
-        const request = object
-          ? { type, expressId: object.expressId, globalId: object.globalId }
-          : { type };
         const cancel = () => this.closeSource();
         signal.addEventListener('abort', cancel, { once: true });
         try {
-          return await this.send<K>(request);
+          if (type === 'patrol-catalog') return await this.send({ type });
+          if (!object) throw Error('Patrol mesh requires an object identity');
+          return await this.send({ type, expressId: object.expressId, globalId: object.globalId });
         } finally {
           signal.removeEventListener('abort', cancel);
         }
@@ -381,15 +387,63 @@ export class IfcRegionalRuntime {
         if (group?.userData.lod === 1) this.instances.highlight(object.expressId, group, true);
       });
   }
-  private closeSource() {
+  private failSource(error: Error) {
+    this.diagnostics.error = error.message;
+    this.retrySourceAt = performance.now() + 5000;
+    this.closeSource(error);
+  }
+  private closeSource(error = Error('Regional source released')) {
     this.sourceGeneration++;
     if (this.idleTimer) clearTimeout(this.idleTimer);
     this.idleTimer = null;
     if (residentSource === this) residentSource = null;
-    this.pending.rejectAll(Error('Regional source released'));
-    this.worker?.terminate();
+    this.pending.rejectAll(error);
+    if (this.worker) {
+      this.worker.onmessage = this.worker.onerror = this.worker.onmessageerror = null;
+      this.worker.terminate();
+    }
     this.worker = null;
     this.opening = null;
+  }
+  private async prepareRegion(objects: RegionalObject[]) {
+    const policy = await this.send({
+      type: 'prepare-region',
+      objects: objects.map((o) => o.expressId),
+    });
+    this.diagnostics.skippedSmallOpenings += policy.small.length;
+    this.diagnostics.retainedOpenings += policy.retained;
+    this.diagnostics.unknownOpenings += policy.unknown;
+  }
+  private async computeRegionBatch(
+    missing: RegionalObject[],
+    policy: { objects: RegionalObject[]; prepared: boolean; perBatch: boolean },
+    epoch: number,
+  ) {
+    await this.open();
+    if (!this.current() || epoch !== this.epoch) return [];
+    try {
+      if (!policy.prepared && !policy.perBatch) {
+        try {
+          await this.prepareRegion(policy.objects);
+          policy.prepared = true;
+        } catch (error) {
+          policy.perBatch = true;
+          if (!this.worker || policy.objects.length === missing.length) throw error;
+        }
+      }
+      if (policy.perBatch) await this.prepareRegion(missing);
+      if (!this.current() || epoch !== this.epoch) return [];
+      return await this.send({
+        type: 'region',
+        objects: missing.map(({ expressId, globalId }) => ({ expressId, globalId })),
+      });
+    } catch (error) {
+      if (!this.current() || epoch !== this.epoch) return [];
+      if (!this.worker) throw error;
+      this.diagnostics.error = String(error);
+      logger.warn('[IFC regional] batch unavailable', error);
+      return [];
+    }
   }
   private async update() {
     if (this.busy || !this.current() || cameraPoseHub(this.options.ctx).current.source === 'patrol')
@@ -400,8 +454,7 @@ export class IfcRegionalRuntime {
       before = this.groups.size;
     const unlock = await acquireRegionalSource();
     const releaseGeometry = await beginIfcGeometryWork();
-    if (this.idleTimer) clearTimeout(this.idleTimer);
-    IfcRegionalRuntime.useSource(this);
+    let usedSource = false;
     try {
       if (
         !this.current() ||
@@ -454,10 +507,16 @@ export class IfcRegionalRuntime {
       const ids = await this.farIds();
       if (objects.some((o) => !this.groups.has(o.expressId)))
         cameraPoseHub(this.options.ctx).admitted('ifc');
-      let prepared = false;
+      const policy = { objects, prepared: false, perBatch: false };
+      const now = performance.now();
       for (let start = 0; start < objects.length; start += 32) {
         if (!this.current() || epoch !== this.epoch) return;
-        const batch = objects.slice(start, start + 32).filter((o) => !this.groups.has(o.expressId));
+        const batch = objects
+          .slice(start, start + 32)
+          .filter(
+            (o) =>
+              !this.groups.has(o.expressId) && (this.retryObjectAt.get(o.expressId) ?? 0) <= now,
+          );
         if (!batch.length) continue;
         this.diagnostics.pending = objects.length - start;
         const results = new Map<number, ObjectFineResult>(),
@@ -476,32 +535,15 @@ export class IfcRegionalRuntime {
             this.diagnostics.cacheHits++;
           } else missing.push(object);
         }
-        if (missing.length) {
-          await this.open();
+        if (missing.length && now >= this.retrySourceAt) {
+          usedSource = true;
+          const computed = await this.computeRegionBatch(missing, policy, epoch);
           if (!this.current() || epoch !== this.epoch) return;
-          if (!prepared) {
-            const policy = await this.send({
-              type: 'prepare-region',
-              objects: objects.map((o) => o.expressId),
-            });
-            prepared = true;
-            this.diagnostics.skippedSmallOpenings += policy.small.length;
-            this.diagnostics.retainedOpenings += policy.retained;
-            this.diagnostics.unknownOpenings += policy.unknown;
-          }
-          if (!this.current() || epoch !== this.epoch) return;
-          const computed: ObjectFineResult[] = await this.send({
-            type: 'region',
-            objects: missing.map((o) => ({
-              expressId: o.expressId,
-              globalId: o.globalId,
-            })),
-          });
           for (const result of computed) {
             results.set(result.expressId, result);
             this.diagnostics.computed++;
           }
-          if (this.current())
+          if (computed.length)
             void Promise.resolve(
               writeIfcLodArtifacts(
                 computed.map((result) => ({
@@ -517,9 +559,12 @@ export class IfcRegionalRuntime {
           if (this.groups.has(object.expressId)) continue;
           const result = results.get(object.expressId);
           if (!result?.parts.length) {
+            if (now < this.retrySourceAt) continue;
+            this.retryObjectAt.set(object.expressId, performance.now() + 5000);
             this.diagnostics.failed++;
             continue;
           }
+          this.retryObjectAt.delete(object.expressId);
           const candidates = ids.get(object.globalId) ?? [];
           if (candidates.length > 1) {
             this.diagnostics.failed++;
@@ -583,10 +628,9 @@ export class IfcRegionalRuntime {
         this.diagnostics.error = String(error);
         this.diagnostics.pending = 0;
       }
-      this.closeSource();
       throw error;
     } finally {
-      this.retainSource();
+      if (usedSource) this.retainSource();
       unlock();
       releaseGeometry();
       this.busy = false;
@@ -1088,7 +1132,6 @@ export class IfcRegionalRuntime {
     const unlock = await acquireRegionalSource();
     const releaseGeometry = await beginIfcGeometryWork();
     if (this.idleTimer) clearTimeout(this.idleTimer);
-    IfcRegionalRuntime.useSource(this);
     try {
       if (!this.current()) throw Error('Regional model released');
       await this.open();
@@ -1114,6 +1157,7 @@ export class IfcRegionalRuntime {
     this.closeSource();
     this.fineRuntime?.release();
     this.fineRuntime = null;
+    this.retryObjectAt.clear();
     this.fineOwners.clear();
     for (const request of this.patrolMeshRequests.values()) request.abort();
     this.patrolMeshRequests.clear();

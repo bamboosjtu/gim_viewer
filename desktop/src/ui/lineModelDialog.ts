@@ -1,4 +1,5 @@
-import { lineModelPreview, linePreviewBatch } from '../services/presentation/lineModelPreview.js';
+import { linePreviewBatch } from '../features/powerline/presentation/lineGeometryPreview.js';
+import { lineModelPreview } from '../services/presentation/lineModelPreview.js';
 import type { LineModRuntimeEntry } from '../features/powerline/presentation/lineModSourcePort.js';
 import type { GimGraphNode } from '@gim/powerline-core/gimGraphTypes.js';
 export function showLineModel(

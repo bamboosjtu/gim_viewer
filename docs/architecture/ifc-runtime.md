@@ -107,15 +107,6 @@
 
 桌面 `ifcSpatialParser.ts` 管理 Builder 和跨模型索引，CBM 放置分桶和来源引用索引归 `spatialAssetIndex.ts`。两端通过 SDK Source 的 `parseIfcModel` 从单个 IFC 文本取得产品、空间、关系及按识别字段选择的属性。单值读取、放置闭包与空间归属共用同一实现。每个宿主负责取得条目字节、Worker 调度以及模型级失败记录。[共享单模型扫描](../../packages/gim-sdk/src/source/ifc/ifcModelScan.ts)
 
-## 相关文档
-
-- [语义模型](../schema/semantic-model.md)
-- [选择与交互](selection.md)
-- [缓存域](caches.md)
-- [DEV 几何运行时](dev-geometry.md)
-- [表示与绑定](representations.md)
-- [验证](../validation.md)
-
 ### 单对象中立几何
 
 对象 Worker 在源坐标模式按 Express ID 取得 web-ifc 部件，复制并释放 WASM 资源。相同几何 ID 在一次提取中复用局部缓冲。SDK 的 `compileIfcObject` 接收显式坐标阶段，把 Y-up 米制局部几何及放置转换为右手 Z-up 毫米。已做归一化的后端放置只恢复一次 coordination matrix 的逆；源坐标部件可直接换基。项目长度单位用于解释源参数。
@@ -125,3 +116,12 @@
 区域目录沿用源坐标 Y-up 米制盒。索引收集器在已有几何流上按几何 ID 读取一次局部盒，通过 SDK 的仿射盒合并得到对象盒。区域查询与精确框选可以从此索引换算中立范围，命中时无需模型句柄。区域实例拾取保留源对象、部件序号与几何 ID，连接预览的分块沿用同一部件地址。Fragments 缓存负责远景显示，远景与连接预览记录实际 L0 质量。
 
 web-ifc 未返回三角面时保留求值状态。已确认源对象没有表示可记作空；有表示或缺少来源依据时记录为未知并保留浏览回退。
+
+## 相关文档
+
+- [语义模型](../schema/semantic-model.md)
+- [选择与交互](selection.md)
+- [缓存域](caches.md)
+- [DEV 几何运行时](dev-geometry.md)
+- [表示与绑定](representations.md)
+- [验证](../validation.md)

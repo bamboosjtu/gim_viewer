@@ -437,15 +437,6 @@ system 配置仍校验 durationMs 与 bufferMiB，但当前录制入口关闭，
 
 诊断运行不能参与普通性能基线。原始 .cpuprofile、.heapprofile、.heapsnapshot、.etl、analysis.private.json 和 trace.private.json 留 tmp；可分享报告由白名单生成，缺口不补零。P95 是给定重复轮次的经验最近秩，结合 Count/Missing 和覆盖状态判读，不宣称少量重复证明尾部性能。
 
-## 相关文档
-
-- [性能测试指南](guide.md)：性能口径、冷/暖步骤与手工测试路线。
-- [测量与 Benchmark](../architecture/measurement.md)：采集面、完整性口径、Trace/Profile 与 SDK 前置门禁。
-- [性能样本登记](../../benchmarks/README.md)：L0/L1/L2 目录、SHA 与运行示例。
-- [本地功能测试](../../desktop/local-tests/README.md)：`test:local` 基础功能样本。
-- [开发指南](../development.md)：环境、命令、工作区与临时目录。
-- [验证](../validation.md)：证据分层、自动门禁与真实复核。
-
 项目自有开发契约固定 v1。当前比较器不把缺失的可见几何时点换算为旧的模型提交时点；旧开发报告、策略格式和派生缓存不作兼容迁移。历史原始日志保留供人工核对，当前基线需重新构建并显式批准。
 
 来源物理目录提取阶段单独记录为 `engineering.physical-index`，包含首次所需的共享路径索引与 CBM/DEV 物理引用处理；完整语义图仍记录 `engineering.extract`。两者分别归因，不将分类归一化计作物理目录的必要工作。普通加载不生成或复核 STL 源字节证明；性能比较仍以开发者本地同口径实测为准。
@@ -472,3 +463,12 @@ benchmark / diagnostic 模式启用，里程碑共享本次工程打开的时间
 `ifcFirstUsableSource` 区分 `lod-cache` 和源文件 `ifc`；`ifcFirstConversionPath` 区分无命中、
 缓存恢复失败后的回退和显式原始读取策略。绘制字段只计真正提交至有效视口的权威模型，
 不含预览、网格、空或隐藏几何，也不代表 GPU 完成、屏幕显示完成或输入延迟验证。
+
+## 相关文档
+
+- [性能测试指南](guide.md)：性能口径、冷/暖步骤与手工测试路线。
+- [测量与 Benchmark](../architecture/measurement.md)：采集面、完整性口径、Trace/Profile 与 SDK 前置门禁。
+- [性能样本登记](../../benchmarks/README.md)：L0/L1/L2 目录、SHA 与运行示例。
+- [本地功能测试](../../desktop/local-tests/README.md)：`test:local` 基础功能样本。
+- [开发指南](../development.md)：环境、命令、工作区与临时目录。
+- [验证](../validation.md)：证据分层、自动门禁与真实复核。

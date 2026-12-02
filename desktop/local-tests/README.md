@@ -13,7 +13,7 @@ npm run bench -- build
 npm run test:local -- --build ../tmp/gim-bench/builds/<本次构建>/acceptance-build.json
 ```
 
-`mini-samples.example.json` 随仓库跟踪；`path` 相对该 JSON，必须解析到工作区内，链接与系统目录被拒绝。`local-tests:check` 在不启动应用的情况下核对路径与 SHA：缺失或尚未配置的来源标为 SKIPPED，已存在但 SHA 不符则失败。`test:local` 使用显式原生构建，在新进程中依次打开可用来源，并校验实际产品分支为 `substation`、`transmission_line`、`equipment`；还执行 Benchmark 的来源、几何、缓存及测量完整性检查。缺样本不会阻断其余来源，报告显示 INCONCLUSIVE 与 SKIPPED，跳过项不计通过；已执行来源失败则退出非零。报告写入 `output/local-tests/`，私有授权与运行日志留在 `tmp/gim-bench/`。
+`mini-samples.example.json` 随仓库跟踪；`path` 相对该 JSON，必须解析到工作区内，链接与系统目录被拒绝。`local-tests:check` 在不启动应用的情况下核对路径与 SHA：缺失或尚未配置的来源标为 SKIPPED，已存在但 SHA 不符则失败。`test:local` 使用显式原生构建，在新进程中依次打开可用来源，并校验实际产品分支为 `substation`、`transmission_line`、`equipment`；还执行 Benchmark 的来源、几何、缓存及测量完整性检查。缺样本不会阻断其余来源，报告显示 INCONCLUSIVE 与 SKIPPED，有未完成来源时退出码为 2，有失败时为 1。全部缺失时写入 no-samples.json，结果为 NO_SAMPLES。报告写入 `output/local-tests/`，私有授权与运行日志留在 `tmp/gim-bench/`。
 
 项目的普通 CI 只验证注册表协议、纯逻辑、SQLite 与构建，不运行本地 GIM。旧九工程的固定路径、payload offset 与缺失黄金文件入口已退役。复杂工程的额外回归由开发者在私有注册表追加来源，并显式保存人工审阅后的期望结果，不从当前软件输出自动生成真值。
 

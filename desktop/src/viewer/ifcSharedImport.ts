@@ -1,5 +1,17 @@
-import { IfcAPI, type LoaderSettings, type FlatMesh } from 'web-ifc';
+import { IfcAPI, type LoaderSettings, type FlatMesh, type IfcLineObject } from 'web-ifc';
 
+// Private bindings of the pinned web-ifc ABI used by Fragments' borrowed readers.
+const sharedFields = [
+  'wasmModule',
+  'modelSchemaList',
+  'modelSchemaNameList',
+  'ifcGuidMap',
+  'deletedLines',
+] as const;
+interface SharedBindings extends Record<(typeof sharedFields)[number], unknown> {
+  CreateSettings(settings?: LoaderSettings): unknown;
+}
+const sharedBindings = (api: IfcAPI) => api as unknown as SharedBindings;
 /** Scoped to a single conversion Worker. Installed Fragments creates separate
  * geometry/property APIs and offers no public parsed-model input. Borrow only
  * the exact same source/settings; restore prototypes before disposing owner. */
@@ -13,36 +25,33 @@ export async function withSharedIfcImport<T>(
 ): Promise<T> {
   if (model !== 0) throw Error('Installed Fragments requires IFC model 0');
   const proto = IfcAPI.prototype;
-  const original = {
-    Init: proto.Init,
-    OpenModel: proto.OpenModel,
-    Dispose: proto.Dispose,
-    CloseModel: proto.CloseModel,
-    GetLine: proto.GetLine,
-    StreamMeshes: proto.StreamMeshes,
-  };
+  const patched = [
+    'Init',
+    'OpenModel',
+    'Dispose',
+    'CloseModel',
+    'GetLine',
+    'StreamMeshes',
+  ] as const;
+  const original = Object.getOwnPropertyDescriptors(proto);
+  const read = original.GetLine.value!,
+    stream = original.StreamMeshes.value!;
   const borrowed = new WeakSet<IfcAPI>(),
-    rows = new Map<number, any>();
-  const signature = JSON.stringify((owner as any).CreateSettings(settings));
+    rows = new Map<number, IfcLineObject>();
+  const ownerBindings = sharedBindings(owner);
+  const signature = JSON.stringify(ownerBindings.CreateSettings(settings));
   proto.Init = async function () {
     if (this === owner) throw Error('Shared IFC owner is already initialized');
-    const a = this as any,
-      b = owner as any;
-    for (const key of [
-      'wasmModule',
-      'modelSchemaList',
-      'modelSchemaNameList',
-      'ifcGuidMap',
-      'deletedLines',
-    ])
-      a[key] = b[key];
+    const borrower = sharedBindings(this);
+    for (const key of sharedFields) borrower[key] = ownerBindings[key];
     borrowed.add(this);
+    return Promise.resolve();
   };
   proto.OpenModel = function (input, requested) {
     if (
       !borrowed.has(this) ||
       input !== bytes ||
-      JSON.stringify((owner as any).CreateSettings(requested)) !== signature
+      JSON.stringify(ownerBindings.CreateSettings(requested)) !== signature
     )
       throw Error('Shared IFC import source/settings mismatch');
     return model;
@@ -56,17 +65,17 @@ export async function withSharedIfcImport<T>(
   proto.GetLine = function (id, expressId, ...args) {
     if (id === model && !args.some(Boolean) && rows.has(expressId))
       return { ...rows.get(expressId) };
-    return original.GetLine.call(this, id, expressId, ...args);
+    return read.call(this, id, expressId, ...args) as IfcLineObject;
   };
   proto.StreamMeshes = function (id, ids, callback, scale = true) {
     if (id !== model || !borrowed.has(this)) throw Error('Unexpected shared IFC stream');
-    original.StreamMeshes.call(
+    stream.call(
       this,
       id,
       ids,
       (mesh, index, total) => {
         if (!rows.has(mesh.expressID))
-          rows.set(mesh.expressID, original.GetLine.call(owner, model, mesh.expressID, false));
+          rows.set(mesh.expressID, read.call(owner, model, mesh.expressID, false) as IfcLineObject);
         if (rows.size > 2048) rows.delete(rows.keys().next().value!);
         observe(mesh);
         callback(mesh, index, total);
@@ -77,7 +86,7 @@ export async function withSharedIfcImport<T>(
   try {
     return await run();
   } finally {
-    Object.assign(proto, original);
+    for (const name of patched) Object.defineProperty(proto, name, original[name]);
     rows.clear();
   }
 }

@@ -1,5 +1,5 @@
 // Protocol fixtures only: no GIM input and no claim of native performance acceptance.
-import { MEASUREMENT_VERSION } from '../../../packages/measurement-core/src/version.mjs';
+import { MEASUREMENT_VERSION } from '@gim/measurement-core/version';
 export function benchmarkRun(id, overrides = {}) {
   const conditions = {
     machineId: 'test-machine',

@@ -83,7 +83,7 @@ for (const unavailable of [false, true]) {
       },
     ),
     r = makeReport(p, { scope: "substation-basic" });
-  assert.equal(r.schemaVersion, 2);
+  assert.equal(r.schemaVersion, 1);
   assert.ok(r.summary.checkedRuleCount > 0);
   assert.ok(
     r.failedEntities.some((entity) =>

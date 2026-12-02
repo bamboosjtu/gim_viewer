@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,6 +47,18 @@ for (const entry of Object.values(systemPurposes.systems)) {
       throw Error('Unknown or repeated system catalog ID: ' + id);
     systemClasses.add(id);
   }
+}
+// Independently frozen data may diverge; an identical catalog identity must describe identical data.
+for (const file of [
+  'engineering/catalog.json',
+  'engineering/standardCatalog.json',
+  'gim/engineering/sourceVocabulary.json',
+  'gim/engineering/proxyCategories.json',
+]) {
+  const frozen = load('tools/gim_blender/engine/snapshot/core/src/' + file);
+  const current = load('packages/gim-sdk/src/semantic/catalog/' + file.split('/').at(-1));
+  if (frozen.version === current.version && !isDeepStrictEqual(frozen, current))
+    throw Error('Conflicting catalog identity: ' + file);
 }
 for (const file of [
   'catalog.json',

@@ -1,5 +1,5 @@
 import { candidateDigest, digest, sha } from './evidence.mjs';
-import { MEASUREMENT_VERSION } from '../../../packages/measurement-core/src/version.mjs';
+import { MEASUREMENT_VERSION } from '@gim/measurement-core/version';
 import {
   performanceComparison,
   lifecycleRetention,
@@ -337,7 +337,8 @@ export function bindMeasurementAcceptance(candidate, { doctor, overhead, lifecyc
     performanceAssessment,
     evidence,
   };
-  const { approval, measurementAcceptance, ...body } = candidate;
+  const body = { ...candidate };
+  delete body.approval;
   return { ...body, measurementAcceptance: { ...acceptance, evidenceDigest: digest(acceptance) } };
 }
 export function measurementAcceptanceIssue(candidate) {

@@ -1,6 +1,6 @@
 import { geometryTrackTimingKeys, geometryTrackSources } from './geometry-track-metrics.mjs';
 import { cpuHotspots } from './profile-summary.mjs';
-import { MEASUREMENT_VERSION } from '../../../packages/measurement-core/src/version.mjs';
+import { MEASUREMENT_VERSION } from '@gim/measurement-core/version';
 import { WORKER_HEAP_POLICY } from './cdp.mjs';
 import { readFileSync, writeFileSync, existsSync, mkdirSync, createReadStream } from 'node:fs';
 import { createInterface } from 'node:readline';

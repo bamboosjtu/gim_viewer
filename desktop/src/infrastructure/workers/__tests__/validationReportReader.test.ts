@@ -3,7 +3,7 @@ import fixture from '../../../../../contracts/validation-report-v1.example.json'
 import { decodeValidationReport, reportLimits } from '../validationReportReader.js';
 import { canLocateReport } from '../../../shared/validationReport.js';
 const bytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v));
-it('reads the same local-full fixture as the CLI and qualifies geometry navigation independently', () => {
+it('reads the same local-issues fixture as the CLI and qualifies geometry navigation independently', () => {
   const r = decodeValidationReport(bytes(fixture));
   const source = { generation: 2, projectId: 7, sha256: r.input.sha256, magic: r.input.magic };
   expect(canLocateReport(r, source)).toBe(true);
@@ -14,14 +14,16 @@ it('reads the same local-full fixture as the CLI and qualifies geometry navigati
 });
 it('rejects unsupported schema, broken links and corrupted summary', () => {
   const bad = structuredClone(fixture);
-  bad.schemaVersion = 3;
+  bad.schemaVersion = 2;
   expect(() => decodeValidationReport(bytes(bad))).toThrow(/版本/);
+  expect(() => decodeValidationReport(bytes({...fixture, reportProfile:'local-full'}))).toThrow(/结构/);
+  expect(() => decodeValidationReport(bytes({...fixture, summary:{...fixture.summary, uncheckedEntityCount:0}}))).toThrow(/结构/);
   bad.schemaVersion = 1;
   bad.references[0].toLocationIds.push('missing');
-  expect(() => decodeValidationReport(bytes(bad))).toThrow(/引用/);
+  expect(() => decodeValidationReport(bytes(bad))).toThrow(/关联/);
   bad.references[0].toLocationIds.pop();
-  bad.summary.byStatus.PASS++;
-  expect(() => decodeValidationReport(bytes(bad))).toThrow(/计数/);
+  bad.summary.issueCount++;
+  expect(() => decodeValidationReport(bytes(bad))).toThrow(/汇总/);
 });
 it('enforces byte, depth, array count and element budgets before publishing', () => {
   const text = bytes(fixture);

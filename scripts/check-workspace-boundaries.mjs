@@ -33,6 +33,28 @@ function exported(exports, suffix) {
       (key.endsWith("*") && suffix.startsWith(key.slice(0, -1))),
   );
 }
+// Test hosts exercise these shared fixtures and SDK consumer directly. Each exception names both ends of the edge.
+const testImports = new Map([
+  [
+    "packages/gim-sdk/src/semantic/__tests__/recognitionParity.test.ts",
+    ["tools/gim_element/tests/contracts/recognition_cases.json"],
+  ],
+  [
+    "desktop/src/services/engineering/__tests__/compositionSpatial.test.ts",
+    ["packages/gim-sdk/tests/support/evidenceFixtures.js"],
+  ],
+  [
+    "desktop/src/services/engineering/__tests__/engineeringAssembly.test.ts",
+    ["packages/gim-sdk/tests/support/projectionFailures.js"],
+  ],
+  [
+    "desktop/src/viewer/__tests__/sdkModIntegration.test.ts",
+    [
+      "packages/gim-sdk/node-xml-mod-consumer.mjs",
+      "packages/gim-sdk/tests/profileAssemblyFixtures.mjs",
+    ],
+  ],
+]);
 const errors = [];
 function checkSource(file, owner, android) {
   const dir = owner.path,
@@ -61,18 +83,9 @@ function checkSource(file, owner, android) {
         const target = resolve(dirname(file), value);
         if (
           !target.startsWith(dir + sep) &&
-          !(
-            file ===
-              resolve(
-                root,
-                "packages/gim-sdk/src/semantic/__tests__/recognitionParity.test.ts",
-              ) &&
-            target ===
-              resolve(
-                root,
-                "tools/gim_element/tests/contracts/recognition_cases.json",
-              )
-          ) &&
+          !testImports
+            .get(relative(root, file).replaceAll("\\", "/"))
+            ?.includes(relative(root, target).replaceAll("\\", "/")) &&
           !target.startsWith(resolve(root, "contracts") + sep)
         )
           fail("relative import outside owning package " + value);
@@ -83,7 +96,9 @@ function checkSource(file, owner, android) {
           !Object.hasOwn(deps, name) ||
           !pkg ||
           !exported(pkg.manifest.exports, "." + value.slice(name.length)) ||
-          value.includes("/../")
+          value
+            .split("/")
+            .some((part) => ["..", "src", "__tests__"].includes(part))
         )
           fail("undeclared or private package export " + value);
       } else if (
@@ -101,13 +116,16 @@ function checkSource(file, owner, android) {
   }
   visit(ast);
 }
-const app = resolve(root, "app");
-for (const file of sources(resolve(app, "src")))
-  checkSource(
-    file,
-    { path: app, manifest: load(resolve(app, "package.json")) },
-    true,
-  );
+function checkHost(name) {
+  const path = resolve(root, name);
+  const owner = { path, manifest: load(resolve(path, "package.json")) };
+  for (const folder of name === "desktop" ? ["src", "bridge"] : ["src"]) {
+    for (const file of sources(resolve(path, folder)))
+      checkSource(file, owner, name === "app");
+  }
+}
+checkHost("app");
+if (host === "desktop") checkHost("desktop");
 for (const owner of packages.values()) {
   const src = resolve(owner.path, "src");
   for (const file of existsSync(src)

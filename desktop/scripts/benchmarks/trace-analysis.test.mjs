@@ -10,7 +10,7 @@ import {mkdirSync,mkdtempSync,writeFileSync,readFileSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {JSDOM} from 'jsdom';
 import {cpuHotspots} from './profile-summary.mjs';
-import {MEASUREMENT_VERSION} from '../../../packages/measurement-core/src/version.mjs';
+import {MEASUREMENT_VERSION} from '@gim/measurement-core/version';
 import {writeArtifactInventory} from './artifacts.mjs';
 import {fileURLToPath} from 'node:url';
 const workspace=fileURLToPath(new URL('../../../',import.meta.url));

@@ -26,7 +26,7 @@ test('check mode rejects drift without rewriting files',()=>{
 });
 test('bridge and parser consumers do not redeclare the generated DTOs',()=>{
   const require=createRequire(resolve(root,'desktop/package.json')),ts=require('typescript');
-  const names=new Set(Object.keys(fixtures.types));
+  const names=new Set(Object.keys(schema.types));
   for(const file of ['desktop/bridge/database.ts','packages/powerline-core/src/attributeRecords.ts']){
     const source=ts.createSourceFile(file,readFileSync(resolve(root,file),'utf8'),ts.ScriptTarget.Latest,true);
     for(const statement of source.statements){

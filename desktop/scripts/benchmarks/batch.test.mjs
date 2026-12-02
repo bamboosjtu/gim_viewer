@@ -11,7 +11,7 @@ import {compareSuites,approveBaseline} from './compare.mjs';
 import {spawnSync} from 'node:child_process';
 import {isStartupInfrastructureFailure} from './startup-retry.mjs';
 import {benchmarkRun} from './test-fixtures.mjs';
-import {MEASUREMENT_VERSION} from '../../../packages/measurement-core/src/version.mjs';
+import {MEASUREMENT_VERSION} from '@gim/measurement-core/version';
 
 const root=resolve('..');
 function setup(){const parent=artifactDirectory(root,join(root,'tmp','batch-protocol-tests')),out=mkdtempSync(join(parent,'run-'));

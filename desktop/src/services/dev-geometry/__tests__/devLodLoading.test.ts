@@ -84,3 +84,15 @@ it('an unavailable worker pool or failed catalog task cannot strand warm geometr
     expect(status.mock.lastCall![0]).not.toContain('准备中');
   }finally{runtime.release();mock.workerCount=2;}
 });
+
+it('settles a selection waiting on a catalog when ownership changes during startup',async()=>{
+  const state=new AppState(),session=state.activateProject(1,'a');state.currentFiles=new Map();
+  const ctx={world:{scene:{three:new THREE.Scene()},camera:{three:new THREE.PerspectiveCamera(),controls:new THREE.EventDispatcher()}}} as unknown as ConstructorParameters<typeof DevLodRuntime>[1];
+  const rt=new DevLodRuntime(state,ctx,session,()=>{});
+  try{
+    const selection=rt.ensureBase('not-yet-admitted'),startup=rt.start();
+    state.activateProject(2,'b');
+    await startup;
+    await expect(selection).resolves.toEqual([]);
+  }finally{rt.release();}
+});

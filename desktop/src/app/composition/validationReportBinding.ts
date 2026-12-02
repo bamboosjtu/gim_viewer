@@ -7,10 +7,10 @@ import { readValidationReport } from '../../infrastructure/workers/readValidatio
 import {
   canLocateReport,
   reportMaxBytes,
-  type ReadableReport,
+  type ValidationReport,
   type ReportSource,
   type ReportLocation,
-  type ValidationResult,
+  type ValidationTarget,
   type ValidationOptions,
 } from '../../shared/validationReport.js';
 import { mountValidationPanel } from '../../ui/validationReportPanel.js';
@@ -83,7 +83,7 @@ export function openValidationPanel(state: AppState, chooseStage = false) {
   }
   let job: AbortController | undefined;
   let candidate: ReportFile | null = null,
-    report: ReadableReport | undefined,
+    report: ValidationReport | undefined,
     selected = false,
     closed = false;
   let revision = 0,
@@ -160,12 +160,12 @@ export function openValidationPanel(state: AppState, chooseStage = false) {
   function valid(token: number) {
     return !closed && token === revision;
   }
-  async function publish(bytes: ArrayBuffer, file: string, id: number) {
+  async function publish(bytes: ArrayBuffer, id: number) {
     if (!valid(id)) return;
     const value = await readValidationReport(bytes, reading.signal);
     if (!valid(id)) return;
     report = value;
-    panel.show(value, file, source(state));
+    panel.show(value, source(state));
   }
   async function reload() {
     if (!candidate || closed) return;
@@ -174,7 +174,7 @@ export function openValidationPanel(state: AppState, chooseStage = false) {
       host = await import('@desktop/validationReport.js');
     try {
       const bytes = await host.loadReportBytes(file.ticket);
-      await publish(bytes, file.path, id);
+      await publish(bytes, id);
       if (
         valid(id) &&
         selected &&
@@ -205,7 +205,7 @@ export function openValidationPanel(state: AppState, chooseStage = false) {
         }
         void f
           .arrayBuffer()
-          .then((b) => publish(b, f.name, id))
+          .then((b) => publish(b, id))
           .catch((e) => {
             if (valid(id)) fail(e);
           });
@@ -307,8 +307,8 @@ async function listenReportChanges(changed: (ticket: number) => void) {
 async function locateValidationTarget(
   state: AppState,
   panel: ReturnType<typeof mountValidationPanel>,
-  report: ReadableReport | undefined,
-  target: ValidationResult['target'] | undefined,
+  report: ValidationReport | undefined,
+  target: ValidationTarget | undefined,
   location: ReportLocation | undefined,
   active: () => boolean,
 ) {

@@ -7,7 +7,7 @@
   "files": [
     {
       "path": "engine/snapshot/core/src/engineering/catalog.json",
-      "sha256": "b05e29b813962a314ce62b46e483d878215309b1188a1e3de6d623fe32a9b54e"
+      "sha256": "93cc72192c9cc7a1789b8d6a83db32bfbfd7bfdbe1845fbf2a27c394e1dfee5c"
     },
     {
       "path": "engine/snapshot/core/src/engineering/catalogLabels.ts",
@@ -27,7 +27,7 @@
     },
     {
       "path": "engine/snapshot/core/src/engineering/standardCatalog.json",
-      "sha256": "9931da2065c686a0548c24971b84e23ab25ccf51be9bf29c5b64593878ee9c73"
+      "sha256": "45ffa72b95915089d7d018747a3f6f52ff8c728096cd4e47444f94dfd7f2f3b7"
     },
     {
       "path": "engine/snapshot/core/src/engineering/standardCatalog.ts",
@@ -67,7 +67,7 @@
     },
     {
       "path": "engine/snapshot/core/src/gim/engineering/sourceVocabulary.json",
-      "sha256": "cd231c9b6903420b61ec257307dd522a9102c977891d14180881970dee6ffab2"
+      "sha256": "4852997af3460fb168d10d2d235417875f686f568524a9e5474505202835bb1a"
     },
     {
       "path": "engine/snapshot/core/src/gim/entryResolver.ts",
@@ -205,5 +205,6 @@
       "path": "engine/snapshot/packages/powerline-core/src/parserLimits.ts",
       "sha256": "ef91eb15c190029feae0fb1efdf2e67009877a3b137f66960d5a806b28af5105"
     }
-  ]
+  ],
+  "snapshotSha256": "151f878e8cd420ae6ffbf3a2a2376e9203cc74783c01b50728dbbcab882e18a3"
 }

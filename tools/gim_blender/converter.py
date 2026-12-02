@@ -190,8 +190,9 @@ def convert(home, source):
         rec.update(status='partial' if scene['geometry']['status']=='partial' else 'ready',
                    updatedAt=now(), counts=scene['counts'], geometry=scene['geometry'], error=None,
                    projectInfo=identity, runtime=scene['buildVersion'])
+        snapshot = read_json(resources().parent / 'snapshot.json')
         manifest = {'version': 1, 'sourceSha256': rec['id'], 'sourceName': rec['sourceName'],
-                    'compilerDataVersion': 'gim-blender-v1', 'navBounds': bounds, 'counts': rec['counts'],
+                    'compilerDataVersion': snapshot['dataVersion'], 'compilerSnapshotSha256': snapshot['snapshotSha256'], 'navBounds': bounds, 'counts': rec['counts'],
                     'ifcFiles': list(ifc['files']), 'geometry': rec['geometry'],
                     'outputs': {'blender': 'project.blend', 'html': 'web/index.html', 'glb': 'project.glb'}}
         if 'viewerParity' in gim:

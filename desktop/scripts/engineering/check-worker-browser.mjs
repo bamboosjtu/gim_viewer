@@ -65,10 +65,15 @@ try {
     socket.addEventListener('open', resolve, { once: true });
     socket.addEventListener('error', reject, { once: true });
   });
-  let serial = 0;
+  let serial = 0,
+    moduleError;
   socket.addEventListener('message', (event) => {
     const message = JSON.parse(event.data),
       request = pending.get(message.id);
+    if (message.method === 'Runtime.exceptionThrown')
+      moduleError =
+        message.params.exceptionDetails.exception?.description ??
+        message.params.exceptionDetails.text;
     if (!request) return;
     pending.delete(message.id);
     clearTimeout(request.timer);
@@ -86,9 +91,13 @@ try {
       pending.set(id, { resolve, reject, timer });
       socket.send(JSON.stringify({ id, method, params }));
     });
+  await send('Runtime.enable');
   await send('Page.navigate', { url: `${origin}/tests/engineering/${page}.html` });
   ready = false;
-  for (let i = 0; i < 150; i++) {
+  // Cold Vite dependency preparation can take longer than page navigation.
+  const moduleDeadline = Date.now() + 60000;
+  while (Date.now() < moduleDeadline) {
+    if (moduleError) throw Error(moduleError);
     const r = await send('Runtime.evaluate', {
       expression: `typeof globalThis[${JSON.stringify(check)}]`,
       returnByValue: true,
@@ -99,7 +108,7 @@ try {
     }
     await delay(100);
   }
-  if (!ready) throw Error('Engineering browser modules did not load');
+  if (!ready) throw Error('Engineering browser modules did not load: ' + page);
   const result = await send('Runtime.evaluate', {
     expression: `globalThis[${JSON.stringify(check)}]()`,
     awaitPromise: true,

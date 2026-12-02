@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { resolve, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { artifactDirectory } from '../benchmarks/batch-input.mjs';
+import { artifactDirectory, artifactFile } from '../benchmarks/batch-input.mjs';
 import { runBatch } from '../benchmarks/batch.mjs';
 import { writeBatchReports } from '../benchmarks/batch-report.mjs';
 import { readLocalRegistry, planLocalRegistry, applyProjectRoleChecks } from './registry.mjs';
@@ -30,7 +30,12 @@ try {
     );
     if (command === 'run') {
       if (plan.available.length === 0) {
-        console.log('[local-tests] No local GIM sources available; skipped');
+        const out = option('output') ?? join(root, 'output', 'local-tests', `run-${Date.now()}`);
+        const report = artifactFile(root, join(out, 'no-samples.json'));
+        const result = { outcome: 'NO_SAMPLES', available: [], skipped: plan.skipped };
+        writeFileSync(report, JSON.stringify(result, null, 2) + '\n');
+        console.log(JSON.stringify({ ...result, report }));
+        process.exitCode = 2;
       } else {
         const build = option('build');
         if (!build) throw Error('local-native-build-required');
@@ -88,7 +93,12 @@ try {
             report: join(result.out, 'report.html'),
           }),
         );
-        process.exitCode = allExecutedPassed ? 0 : result.result.outcome === 'FAIL' ? 1 : 2;
+        process.exitCode =
+          allExecutedPassed && result.result.outcome === 'PASS'
+            ? 0
+            : result.result.outcome === 'FAIL'
+              ? 1
+              : 2;
       }
     }
   } else throw Error('Use check | run --build <acceptance-build.json>');

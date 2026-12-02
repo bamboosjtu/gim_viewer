@@ -120,7 +120,7 @@ export async function getViewerRuntimeWithUI(
       rollback.push(() => disposeDrawer?.());
 
       // 装配 3D 点击拾取 → 显示 IFC 构件属性
-      const { bindViewerToolCommands } = await import('./viewerToolBinding.js');
+      const { bindViewerToolCommands } = await presentation.loadTools();
       const tools = bindViewerToolCommands(state, ctx, container);
       rollback.push(() => tools.dispose());
       state.viewState.viewHistory ??= new ViewerViewHistory(ctx, 20, {
@@ -133,8 +133,7 @@ export async function getViewerRuntimeWithUI(
         container,
         async (modelId, localId, request) => {
           if (state.currentProjectType === 'substation' || state.engineering.snapshot) {
-            const { selectEngineeringFragmentPick } =
-              await import('../engineering/engineeringViewportSelection.js');
+            const { selectEngineeringFragmentPick } = await presentation.loadEngineeringPick();
             const model = ctx.fragments.list.get(modelId);
             if (!state.selection.isCurrentSelection(request)) return true;
             if (
@@ -161,8 +160,7 @@ export async function getViewerRuntimeWithUI(
         },
         async (regional, object, request) => {
           if (state.currentProjectType === 'substation' || state.engineering.snapshot) {
-            const { selectEngineeringIfcPick } =
-              await import('../engineering/engineeringViewportSelection.js');
+            const { selectEngineeringIfcPick } = await presentation.loadEngineeringPick();
             if (!state.selection.isCurrentSelection(request)) return true;
             if (await selectEngineeringIfcPick(state, regional.modelId, object.expressId, request))
               return true;
@@ -176,7 +174,8 @@ export async function getViewerRuntimeWithUI(
           return false;
         },
         (rootOccurrence, instanceKey, request, hint) => {
-          return import('../selection/devViewportSelection.js')
+          return presentation
+            .loadDevPick()
             .then(({ selectViewportDev }) =>
               selectViewportDev(
                 ctx,

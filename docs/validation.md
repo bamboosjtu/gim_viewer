@@ -45,7 +45,7 @@ Viewer 对规范不符合采用 Best-Effort。未知 MOD 标签及原始字段�
 
 ## 必须成立的不变量
 
-当前的识别回归还需分别断言：Inventory 查询零新增 IO、单 FAM 请求不读无关 FAM、属性记录/赋值/原文范围守恒、PARTINDEX 唯一/多/无候选及双重用途、设备类型与用途/类别/边界独立、识别异常保留来源/几何、组成投影异常保留实体/来源视图。标准字段 verified 不扩大到同一行其他字段，requirementContext 不改变实际几何状态。自动测试不替代三类设备真实样本差异审查与本地性能复核。
+当前的识别回归还需分别断言：Inventory 查询零新增 IO、单 FAM 请求不读无关 FAM、属性记录/赋值/原文范围守恒、PARTINDEX 唯一/多/无候选及双重用途、设备类型与用途/类别/边界独立、识别异常保留来源/几何、组成投影异常保留实体/来源视图。标准字段 verified 不扩大到同一行其他字段。自动测试不替代三类设备真实样本差异审查与本地性能复核。
 
 下表按主题列出当前实现必须成立的检查要求。
 
@@ -119,8 +119,8 @@ Viewer 对规范不符合采用 Best-Effort。未知 MOD 标签及原始字段�
 | `npm test` | 快速单元测试；不启动 Cargo |
 | `npm run test:sqlite` | 真实 SQLite 集成；构建一次后直接运行 harness |
 | `npm run local-tests:check` | 检查跟踪的 `mini-samples.example.json`；缺样本明确跳过 |
-| `npm run test:local -- --build <原生构建清单>` | 运行可用样本；skip 不计通过 |
-| `npm run test:engineering:worker` | 真实 Worker/Blob/缓存/取消（headless Edge）；无工程样本功能夹具，不替代原生 IPC、真实渲染或性能验收 |
+| `npm run test:local -- --build <原生构建清单>` | 运行可用样本。全缺时写入 `no-samples.json` 并以 2 退出，部分缺失时保留未完成状态 |
+| `npm run test:engineering:worker` | 本地工程 Worker 的 Blob、缓存传输与取消。Windows CI 使用 `patrol` 参数，覆盖 Worker 缓冲区移交、IndexedDB 与巡视控件 |
 | `npm run test:measurement-tools` | 测量 CLI、Trace 分析/导出、诊断配置、WPA/系统诊断协议与正确性规则；只验证无样本协议 |
 | `npm run build` | TypeScript 检查与生产分包 |
 | `cargo check --manifest-path src-tauri/Cargo.toml` | Rust 编译检查 |
@@ -284,6 +284,7 @@ cargo test --manifest-path app/src-tauri/Cargo.toml six_native_imports -- --igno
 
 | 范围 | 行/语句 | 函数 | 分支 |
 |---|---|---|---|
+| `packages/gim-sdk/src/parser/` | 80% | 75% | 65% |
 | `packages/gim-sdk/src/semantic/` | 95% | 95% | 90% |
 | `packages/gim-sdk/src/{source,geometry,engineering,projection,adapters,shared}/` | 90% | 90% | 80% |
 | `gim/`（桌面按归属检查） | 90% | 90% | 80% |
@@ -295,7 +296,7 @@ cargo test --manifest-path app/src-tauri/Cargo.toml six_native_imports -- --igno
 | `ui/lineProjectView.ts` | 70% | 60% | 65% |
 | `ui/{lineMapView,lineMapPainter,lineMapPointer,lineMapRenderer}.ts`（合并计算） | 65% | 65% | 60% |
 
-`test:coverage` 先用 Vitest 的阈值匹配器检查变电应用层四个模块是否受同一门禁约束，并用低覆盖夹具验证门禁会失败。随后采集 SDK 自有用例和桌面消费者，合并同一源码的 Istanbul 覆盖数据后检查上表七个 SDK 目录。Geometry 与 Engineering 在合并覆盖率中采用与 SDK 独立运行一致的阈值。桌面热点门槛由 Vitest 读取[桌面覆盖率策略](../desktop/coverage-policy.json)执行，线路几何在合并报告中复用同一组数值。SDK 与桌面报告分别在 `output/coverage/sdk` 和 `output/coverage/desktop`，合并摘要在 `output/coverage/coverage-summary.json`。两个采集范围必须非空，SDK 用例在同一命令中只执行一次。
+`test:coverage` 先用 Vitest 的阈值匹配器检查变电应用层四个模块是否受同一门禁约束，并用低覆盖夹具验证门禁会失败。随后采集 SDK 自有用例和桌面消费者，合并同一源码的 Istanbul 覆盖数据后检查上表八个 SDK 目录。Geometry 与 Engineering 在合并覆盖率中采用与 SDK 独立运行一致的阈值。桌面热点门槛由 Vitest 读取[桌面覆盖率策略](../desktop/coverage-policy.json)执行，线路几何在合并报告中复用同一组数值。SDK 与桌面报告分别在 `output/coverage/sdk` 和 `output/coverage/desktop`，合并摘要在 `output/coverage/coverage-summary.json`。两个采集范围必须非空，SDK 用例在同一命令中只执行一次。
 
 `output/coverage/summary.json` 的 `largestModules` 按可执行行数列出前 20 个模块的行、函数与分支覆盖，供评审比较。现有覆盖率下限仍独立执行。
 

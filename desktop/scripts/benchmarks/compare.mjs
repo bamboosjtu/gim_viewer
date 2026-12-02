@@ -1,7 +1,7 @@
 import { digest, reviewerValid } from './evidence.mjs';
 import { measurementAcceptanceIssue } from './measurement-acceptance.mjs';
 import { geometryChangeAllowed } from './geometry-review.mjs';
-import { MEASUREMENT_VERSION } from '../../../packages/measurement-core/src/version.mjs';
+import { MEASUREMENT_VERSION } from '@gim/measurement-core/version';
 import { performanceComparison, PERFORMANCE_POLICY } from './performance-policy.mjs';
 export { digest } from './evidence.mjs';
 const identityKeys = [

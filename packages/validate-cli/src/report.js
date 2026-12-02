@@ -1,6 +1,6 @@
 import { usedHierarchy } from "./adapters/modelHierarchy.js";
 import {
-  evaluateProject,
+  evaluateEntityIssues,
   evaluatePresence,
   evaluatorVersion,
   profiles,
@@ -72,7 +72,7 @@ export function makeReport(project, options) {
           ? { ...options, scope: profiles.find((p) => p.id === options.scope) }
           : options,
       )
-    : evaluateProject(project, { ...options, entityVerdicts: true });
+    : evaluateEntityIssues(project, options);
   const deliveryProfile = q.profile
     ? {
         id: q.profile.id,
@@ -81,7 +81,7 @@ export function makeReport(project, options) {
       }
     : null;
   return {
-    schemaVersion: 2,
+    schemaVersion: 1,
     addressContract: { version: "gim-address-v1", sdkVersion: GIM_SDK_VERSION },
     reportProfile: "local-issues",
     runId: project.runId,
@@ -113,19 +113,7 @@ export function makeReport(project, options) {
   };
 }
 export function exitStatus(report) {
-  if (report.schemaVersion === 2) {
-    if (report.runStatus === "FAILED") return 2;
-    if (report.runStatus === "PARTIAL") return 3;
-    return report.summary.failedEntityCount ? 1 : 0;
-  }
-  if (report.summary.byStatus.FAIL) return 1;
-  if (report.runStatus === "PARTIAL" || report.summary.qualityStatus !== "PASS")
-    return 3;
-  const c = report.coverage;
-  return c.unidentifiedSourceIds.length ||
-    c.incompleteScopeIds.length ||
-    c.unsupportedTypeDimensions.length ||
-    c.deferredAttributeRequirements?.length
-    ? 3
-    : 0;
+  if (report.runStatus === "FAILED") return 2;
+  if (report.runStatus === "PARTIAL") return 3;
+  return report.summary.failedEntityCount ? 1 : 0;
 }

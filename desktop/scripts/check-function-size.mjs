@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
@@ -85,6 +85,39 @@ export function regressions(file, before, after) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const roots = ['desktop/src', 'app/src', 'packages'];
+  if (process.argv.includes('--list-debt')) {
+    const tracked = git(
+      'ls-files',
+      '--cached',
+      '--others',
+      '--exclude-standard',
+      '-z',
+      '--',
+      ...roots,
+    )
+      .split('\0')
+      .filter(
+        (file) => /\.[jt]s$/.test(file) && !file.includes('/__tests__/') && !file.endsWith('.d.ts'),
+      );
+    for (const file of tracked) {
+      if (!existsSync(resolve(root, file))) continue;
+      for (const fn of functions(file, readFileSync(resolve(root, file), 'utf8')))
+        if (fn.lines > 80 || fn.branches > 12)
+          console.log(
+            file +
+              ':' +
+              fn.line +
+              ' ' +
+              fn.key +
+              ' (' +
+              fn.lines +
+              ' lines, ' +
+              fn.branches +
+              ' branches)',
+          );
+    }
+    process.exit(0);
+  }
   const changed = new Set([
     ...git(
       'diff',

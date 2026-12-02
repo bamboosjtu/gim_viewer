@@ -174,6 +174,14 @@ describe('independent navigation cache', () => {
       encodeEngineeringNavigation(f.view, f.sources, f.snapshot, f.token, f.id),
     ).rejects.toThrow('engineering search text');
   });
+  it('rejects an array-like inventory index from a corrupt cache', async () => {
+    const f = await fixture(), id = f.snapshot.entities[0].id;
+    const index = f.view.inventory!.rowsByEntity;
+    const invalid = {0:index.get(id)![0], length:1};
+    index.set(id, invalid as unknown as string[]);
+    await expect(encodeEngineeringNavigation(f.view,f.sources,f.snapshot,f.token,f.id))
+      .rejects.toThrow('inventory entity rows');
+  });
   it('rejects stale independent template versions and missing inventory search', async () => {
     const f = await fixture();
     f.view.projectionVersions!.inventory = 'stale-inventory';

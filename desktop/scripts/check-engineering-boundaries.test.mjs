@@ -334,3 +334,27 @@ test('geometry compilers cannot grow rendering entry points and SDK facades cann
  assert.match(result.stderr,/engineering\/catalogLabels.ts: SDK facades only forward exports/);
  assert.match(result.stderr,/gim\/geometry\/affineMatrix.ts: SDK facades only forward exports/);
 });
+
+test('tracks both Worker entry syntaxes, rejects unregistered UI symbols and includes lazy value cycles',()=>{
+ const {files,run}=fixture();
+ files('desktop/src/runtime/example.ts',"export const create=()=>new Worker(new URL('../ui/view.ts',import.meta.url));");
+ files('desktop/src/ui/view.ts',"import {privateParser} from '../shared/displayName.js';");
+ files('desktop/src/services/project/helper.ts',"export {hidden} from '../../features/powerline/presentation/lineGeometryPreview.js';");
+ files('desktop/src/viewer/pairA.ts',"export const read=()=>import('./pairB.js');");
+ files('desktop/src/viewer/pairB.ts',"export const read=()=>import('./pairA.js');");
+ files('desktop/src/viewer/spawn.ts',"import url from './absent.ts?worker&url'; export {url};");
+ const r=run();assert.equal(r.status,1);
+ for(const reason of [/runtime cannot import ui/,/UI must consume service projections/,/services cannot import features/,/Runtime value cycle/,/missing worker entry/])assert.match(r.stderr,reason);
+});
+
+test('shared relays retain the selector restrictions while neutral shared helpers are reusable',()=>{
+ const {files,run}=fixture();
+ files('desktop/src/shared/neutral.ts','export const format=value=>String(value)');
+ files('desktop/src/shared/relay.ts',"export {getNodeDisplayName as name} from './displayName.js';");
+ files('desktop/src/ui/names.ts',"import {name} from '../shared/relay.js';import {format} from '../shared/neutral.js';");
+ const valid=run();assert.equal(valid.status,0,valid.stderr);
+ files('desktop/src/shared/relay.ts',"export {privateParser as name} from './displayName.js';");
+ const invalid=run();assert.equal(invalid.status,1);assert.match(invalid.stderr,/forbidden value import/);
+ files('desktop/src/shared/displayName.ts',"export {privateParser as getNodeDisplayName} from '../gim/modelIdentity.js';");
+ const origin=run();assert.equal(origin.status,1);assert.match(origin.stderr,/shared values cannot import application runtimes/);
+});

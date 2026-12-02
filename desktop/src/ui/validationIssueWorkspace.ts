@@ -3,7 +3,7 @@ import {
   canLocateReport,
   matchReport,
   type FailedEntity,
-  type IssueReport,
+  type ValidationReport,
   type ReportSource,
 } from '../shared/validationReport.js';
 import type { ReportPanelActions } from './validationReportPanel.js';
@@ -19,7 +19,7 @@ function metric(label: string, count: number, accent: string) {
   return box;
 }
 
-function exportReport(report: IssueReport) {
+function exportReport(report: ValidationReport) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(report)], { type: 'application/json' }));
   const a = el('a');
   a.href = url;
@@ -76,25 +76,19 @@ function problemTable(
   return table;
 }
 
-function showCounts(d: Dialog, report: IssueReport) {
-  const previousCounts = report.summary.uncheckedEntityCount !== undefined;
-  if (previousCounts) {
-    d.notice.textContent = '历史报告包含单独计数的部件。请选择设计阶段，重新校验当前清册。';
-  } else {
-    d.metrics.replaceChildren(
-      metric('通过实体', report.summary.passedEntityCount, 'pass'),
-      metric('问题实体', report.summary.failedEntityCount, 'fail'),
-    );
-  }
+function showCounts(d: Dialog, report: ValidationReport) {
+  d.metrics.replaceChildren(
+    metric('通过实体', report.summary.passedEntityCount, 'pass'),
+    metric('问题实体', report.summary.failedEntityCount, 'fail'),
+  );
 }
 
 export function mountIssueWorkspace(
   d: Dialog,
-  report: IssueReport,
+  report: ValidationReport,
   current: ReportSource | null,
   actions: ReportPanelActions,
 ) {
-  d.panel.dataset.version = '2';
   const presence = report.assessment === 'attribute-presence';
   showCounts(d, report);
   const search = el('input');

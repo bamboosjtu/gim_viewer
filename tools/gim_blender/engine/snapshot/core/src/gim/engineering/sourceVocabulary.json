@@ -1,5 +1,5 @@
 {
-  "version": "substation-vocabulary-1",
+  "version": "gim-blender-source-vocabulary-v1",
   "source": {
     "kind": "workbook",
     "path": "docs/engineering/catalogs/变电三维设计建模规范_实体索引表.xlsx",

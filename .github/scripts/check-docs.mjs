@@ -8,6 +8,10 @@ const files = execFileSync(
     "ls-files",
     "-z",
     "README.md",
+    "CHANGELOG.md",
+    "benchmarks/**/*.md",
+    "benchmarks/README.md",
+    "tools/*/README.md",
     "AGENTS.md",
     "docs/**/*.md",
     "docs/*.md",
@@ -66,9 +70,11 @@ for (const file of files) {
       continue;
     }
     if (fence) continue;
-    for (const match of line.matchAll(
+    const links = line.matchAll(
       /\[[^\]]*\]\((?:<([^>]+)>|([^\s)]+))(?:\s+"[^"]*")?\)/g,
-    )) {
+    );
+    const images = line.matchAll(/<img\b[^>]*?\ssrc=["']([^"']+)["']/gi);
+    for (const match of [...links, ...images]) {
       const [ref, anchor] = (match[1] ?? match[2]).split("#");
       if (/^(?:[a-z]+:|\/\/)/i.test(ref)) continue;
       const target = ref

@@ -1,3 +1,4 @@
+import { releaseIfcVector } from './ifcWasmHandles.js';
 import {
   ifcLocalMetreBox,
   includeIfcMetreBox,
@@ -52,7 +53,6 @@ interface IfcRow {
 const scalarValue = (v: Scalar | undefined) => (typeof v === 'object' ? v.value : v);
 const ref = (v: Scalar) => Number(scalarValue(v));
 const text = (v: Scalar | undefined) => String(scalarValue(v) ?? '');
-const disposeVector = (v: unknown) => (v as { delete?: () => void }).delete?.();
 export interface RegionalObject {
   expressId: number;
   globalId: string;
@@ -98,7 +98,7 @@ export function readRegionalSemantics(
       });
     }
   } finally {
-    disposeVector(ids);
+    releaseIfcVector(ids);
   }
   const unit = (u: IfcRow, depth = 0): number => {
     if (depth > 8) return NaN;
@@ -133,7 +133,7 @@ export function readRegionalSemantics(
       if (lengths.length === 1) unitScale = unit(lengths[0]);
     }
   } finally {
-    disposeVector(projects);
+    releaseIfcVector(projects);
   }
   return { openingRelations, unitScale };
 }
@@ -219,7 +219,7 @@ export class RegionalIndexCollector {
             if (!this.seen.has(id)) missing.push(id);
           }
         } finally {
-          disposeVector(ids);
+          releaseIfcVector(ids);
         }
       }
       for (let offset = 0; offset < missing.length; offset += 1024)

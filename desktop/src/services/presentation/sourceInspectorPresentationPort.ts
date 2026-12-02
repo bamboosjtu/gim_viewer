@@ -1,3 +1,4 @@
+import type { AppState } from '../../app/state.js';
 import type { SourceDocument } from '../../gim/sourceDocument.js';
 import type { SourceReference } from '../../gim/engineering/sourceGraph.js';
 import type { EngineeringSources } from '../../gim/engineering/buildSources.js';
@@ -28,11 +29,15 @@ export interface SourceInspectorPresentation {
     onDocument: () => void;
   }): void | Promise<void>;
 }
-let port: SourceInspectorPresentation;
-export function bindSourceInspectorPresentation(value: SourceInspectorPresentation): void {
+interface SourceInspectorActions extends SourceInspectorPresentation {
+  openDocument(state: AppState, path: string, current: () => boolean): Promise<void>;
+  readDevDetails: typeof import('../engineering/engineeringSourceInspector.js').readDevDetails;
+}
+let port: SourceInspectorActions;
+export function bindSourceInspectorPresentation(value: SourceInspectorActions): void {
   port = value;
 }
-export function sourceInspectorPresentation(): SourceInspectorPresentation {
+export function sourceInspectorPresentation(): SourceInspectorActions {
   if (!port) throw Error('Source inspector presentation missing');
   return port;
 }

@@ -9,6 +9,7 @@
  * 关联文档：docs/schema/semantic-model.md
  */
 
+import { logger } from '../utils/logger.js';
 import type { AppState } from '../app/state.js';
 import type { SldDocument } from '../gim/sldParser.js';
 import type { StdDocument, StdNode } from '../gim/stdParser.js';
@@ -87,7 +88,7 @@ function renderSldOverlay(): void {
     sldOverlayContent.replaceChildren();
     return;
   }
-  sldOverlayContent.replaceChildren(renderSvgDiagram(overlayState!, sld!));
+  sldOverlayContent.replaceChildren(renderSvgDiagram(overlayState!, sld));
 }
 
 function ensureSldOverlayInteractions(): void {
@@ -290,7 +291,7 @@ function renderSvgDiagram(_state: AppState, sld: SldDocument | null): HTMLElemen
     });
     wrap.appendChild(img);
   } catch (err) {
-    console.warn('[SLD View] SVG 渲染失败:', err);
+    logger.warn('[SLD View] SVG 渲染失败:', err);
     wrap.innerHTML = '<div class="sld-empty">SVG 渲染失败</div>';
   }
   return wrap;
@@ -425,15 +426,15 @@ function handleGridIdClick(_state: AppState, gridId: string): void {
     try {
       const result = gridIdClickHandler(gridId);
       // 处理 Promise 返回值，捕获异常避免 unhandledrejection
-      if (result && typeof (result as Promise<void>).then === 'function') {
-        (result as Promise<void>).catch((err) => {
-          console.warn('[SLD] gridId 联动回调失败:', err);
+      if (result && typeof result.then === 'function') {
+        result.catch((err) => {
+          logger.warn('[SLD] gridId 联动回调失败:', err);
         });
       }
     } catch (err) {
-      console.warn('[SLD] gridId 联动回调同步异常:', err);
+      logger.warn('[SLD] gridId 联动回调同步异常:', err);
     }
   } else {
-    console.log('[SLD] gridId 点击（未注册联动回调）:', gridId);
+    logger.log('[SLD] gridId 点击（未注册联动回调）:', gridId);
   }
 }

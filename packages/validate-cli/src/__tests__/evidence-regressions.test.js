@@ -1,3 +1,4 @@
+import { verifyIssueReport } from "../../../../contracts/validation-report-links.mjs";
 import { sdkAliases } from "../../workspace-sdk.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -235,6 +236,15 @@ test("wire group role and DEV/CBM family edges keep technical and engineering ch
       snapshot(identity, { stage: "construction", modelType: "generic" }),
     );
   const project = await run();
+  for (const scope of [undefined, "line-basic"]) {
+    const deep = makeReport(project, { scope, filters });
+    assert.equal(deep.schemaVersion, 1);
+    assert.equal(deep.reportProfile, "local-issues");
+    assert.ok(deep.summary.checkedRuleCount > 0);
+    assert.ok(deep.failedEntities.length > 0);
+    assert.ok(!("results" in deep));
+    verifyIssueReport(deep);
+  }
   const report = evaluateProject(project, { scope: "line-basic", filters });
   const monitors = project.entities.filter(
     (entity) => entity.entityTypeId === "line:IMAGE_MONITORING",

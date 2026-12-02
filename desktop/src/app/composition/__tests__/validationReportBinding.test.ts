@@ -66,7 +66,7 @@ it('starts the CLI on request, loads the generated report and reruns with explic
   expect(document.querySelector<HTMLButtonElement>('.validation-primary')!.disabled).toBe(true);
   await startStage('construction');
   await vi.waitFor(() =>
-    expect(document.querySelector('.validation-match')?.textContent, document.querySelector('.validation-notice')?.textContent ?? 'notice').toBe('历史报告 · 已匹配'),
+    expect(document.querySelector('.validation-match')?.textContent, document.querySelector('.validation-notice')?.textContent ?? 'notice').toBe('施工图设计 · 已匹配'),
   );
   expect(host.startValidation).toHaveBeenCalledTimes(1);
   expect(host.startValidation).toHaveBeenCalledWith(
@@ -76,7 +76,7 @@ it('starts the CLI on request, loads the generated report and reruns with explic
     'construction',
     expect.objectContaining({entities: s.engineering.snapshot!.entities.map(e=>expect.objectContaining({id:e.id,sourceIds:e.sourceIds}))}),
   );
-  expect(document.querySelector('dialog[open] .validation-results p')).toBeTruthy();
+  expect(document.querySelector('dialog[open] .validation-problems tbody tr')).toBeTruthy();
   await startStage('preliminary');
   await vi.waitFor(() => expect(host.startValidation).toHaveBeenCalledTimes(2));
   expect(host.startValidation.mock.lastCall?.slice(3)).toEqual([
@@ -103,7 +103,7 @@ it('opens a report without running and keeps its rows when a later CLI run fails
   host.selectReport.mockResolvedValue({ ticket: 1, path: 'old.json' });
   openValidationPanel(await project());
   await vi.waitFor(() =>
-    expect(document.querySelector('.validation-results p')).toBeTruthy(),
+    expect(document.querySelector('.validation-problems tbody tr')).toBeTruthy(),
   );
   expect(host.startValidation).not.toHaveBeenCalled();
   host.pollValidation.mockResolvedValue({ state: 'failed', message: '源文件已变化' });
@@ -111,7 +111,7 @@ it('opens a report without running and keeps its rows when a later CLI run fails
   await vi.waitFor(() =>
     expect(document.querySelector('.validation-notice')?.textContent).toContain('源文件已变化'),
   );
-  expect(document.querySelector('.validation-results p')).toBeTruthy();
+  expect(document.querySelector('.validation-problems tbody tr')).toBeTruthy();
 });
 
 it('uses the overhead-line delivery scope for a line archive', async () => {

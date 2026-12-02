@@ -740,22 +740,10 @@
 .validation-config select,.validation-filters select {height:32px;max-width:100%;min-width:0}
 .validation-config .validation-primary {margin-left:auto;min-width:94px;height:32px}
 .validation-notice {margin:8px 24px 0;color:var(--text-2);overflow-wrap:anywhere;max-height:64px;overflow:auto}
-.validation-notice:empty,.validation-metrics:empty,.validation-info:empty,#validation-report-panel nav:empty,.validation-filters:empty,#validation-report-panel footer:empty {display:none}
-.validation-metrics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 24px 0}
-#validation-report-panel .validation-metrics button {display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-left:3px solid var(--tone);text-align:left}
+.validation-notice:empty,.validation-metrics:empty,#validation-report-panel nav:empty,.validation-filters:empty,#validation-report-panel footer:empty {display:none}
+.validation-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 24px 0}
 .validation-metrics strong {font-size:22px;font-variant-numeric:tabular-nums}
-#validation-report-panel [data-status="FAIL"] {--tone:#ba3443;--wash:#fff0f1}
-#validation-report-panel [data-status="NEEDS_REVIEW"] {--tone:#9e5b10;--wash:#fff5e0}
-#validation-report-panel [data-status="PASS"] {--tone:#217251;--wash:#eaf7ef}
-#validation-report-panel [data-status="NOT_APPLICABLE"] {--tone:#606f80;--wash:#edf1f6}
-.validation-info {margin:8px 24px;font-size:12px;max-height:135px;overflow:auto}
-.validation-info summary {cursor:pointer;padding:4px 0}
-.validation-info dl {display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;margin:4px 0 8px}
-.validation-detail {display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 18px;margin:0 0 8px;padding:10px 14px;background:var(--surface-2);border-radius:6px}
-.validation-detail dt {color:var(--text-2)}.validation-detail dd{margin:0;overflow-wrap:anywhere}
 #validation-report-title:focus {outline:none}
-.validation-info dd {margin:0;color:var(--text-1);overflow-wrap:anywhere}
-#validation-report-panel .validation-metrics button[aria-pressed="true"] {background:var(--wash);outline:1px solid var(--tone)}
 #validation-report-panel[data-running="true"] .validation-notice {color:var(--primary)}
 .validation-match:not(:empty) {padding:3px 8px;border-radius:12px;background:var(--surface-3)}
 .validation-match[data-matched="true"]:not(:empty){background:#e9f6ee}
@@ -767,17 +755,6 @@
 #validation-report-panel nav button[aria-pressed="true"] {border-color:var(--primary);color:var(--primary);font-weight:600}
 .validation-filters label {flex:1;min-width:90px}.validation-filters label:nth-child(2){flex:2}
 .validation-results {flex:1;min-height:0;overflow:auto;padding:0 24px 12px}
-.validation-entity {margin:12px 0 22px}
-.validation-entity h3 {margin:0;color:var(--text);font-size:16px}
-.validation-entity > p {margin:2px 0 9px;color:var(--text-2);font-size:12px;overflow-wrap:anywhere}
-.validation-entity h4 {margin:10px 0 0;font-size:13px}
-.validation-results details {border-bottom:1px solid var(--border);overflow-wrap:anywhere}
-.validation-results summary {display:flex;align-items:center;gap:12px;padding:10px 0;cursor:pointer}
-.validation-results summary::after {content:'⌄';color:var(--text-2)}
-.validation-results details[open]>summary::after {transform:rotate(180deg)}
-.validation-results summary strong {flex:1;min-width:0}.validation-target {max-width:32%}.validation-target,.validation-dimension{color:var(--text-2)}
-.validation-status {flex:none;min-width:52px;padding:2px 7px;border-radius:4px;text-align:center;font-size:12px;color:var(--tone,var(--text-2));background:var(--wash,var(--surface-3))}
-.validation-results details p {margin:5px 0}.validation-results details button{margin:4px 6px 7px 0;text-align:left;max-width:100%;overflow-wrap:anywhere}
 .validation-empty {display:grid;align-content:center;justify-items:center;height:100%;color:var(--text-2)}
 .validation-empty strong {font-size:18px;color:var(--text-1)}.validation-empty p{margin:8px}
 #validation-report-panel footer {display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:10px 24px;border-top:1px solid var(--border);font-variant-numeric:tabular-nums}
@@ -903,15 +880,14 @@
 #validation-report-panel[data-docked="true"] {inset:auto 16px 36px auto;margin:0;width:min(470px,90vw);height:auto}
 #validation-report-panel[data-docked="true"] > :not(header) {display:none}
 #validation-report-panel[data-docked="true"] header p {display:none}
-#validation-report-panel[data-version="2"] nav button:last-child {margin-left:auto}
-#validation-report-panel[data-version="2"] .validation-filters input {height:32px;width:min(280px,100%);padding:0 10px;border:1px solid var(--border);border-radius:6px;background:var(--surface);font:inherit;color:var(--text)}
+#validation-report-panel nav button:last-child {margin-left:auto}
+#validation-report-panel .validation-filters input {height:32px;width:min(280px,100%);padding:0 10px;border:1px solid var(--border);border-radius:6px;background:var(--surface);font:inherit;color:var(--text)}
 #validation-report-panel header > .validation-config {padding:0;border:0;background:transparent;align-items:center;flex-shrink:0}
 #validation-report-panel header > .validation-config label {display:flex;align-items:center;gap:7px}
 #validation-report-panel[data-docked="true"] header > .validation-config {display:none}
 .issue-metric {border:1px solid var(--border);border-left:3px solid #3673db;border-radius:7px;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between}
 .issue-metric.pass {border-left-color:#20845e}.issue-metric.fail {border-left-color:#c54a42}
 .issue-metric strong {font-size:20px;font-variant-numeric:tabular-nums}
-#validation-report-panel[data-version="2"] .validation-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
 .validation-problems {width:100%;border-collapse:collapse;text-align:left}
 .validation-problems th,.validation-problems td {padding:10px 12px;border-bottom:1px solid var(--border);overflow-wrap:anywhere;vertical-align:middle}
 .validation-problems thead th {position:sticky;top:0;background:var(--surface-2)}

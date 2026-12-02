@@ -42,3 +42,13 @@ it('invalid subset output retries the same product in the full evaluator before 
   expect(reply.data).toEqual([{expressId:1,parts:[]}]);
   expect(reply.error).toBeUndefined();
 });
+
+it('reports source loss when subset extraction cannot reopen the full source',async()=>{
+  fixture.failSubset=true;
+  fixture.api.OpenModel.mockImplementationOnce(()=>{throw Error('full source reopen failed');});
+  await send({type:'region',id:4,objects:[{expressId:1,globalId:'g1'},{expressId:3,globalId:'g3'}]});
+  expect(fixture.extract.mock.calls.map(args=>args[1])).toEqual([77]);
+  const reply=fixture.post.mock.calls.find(args=>args[0]?.id===4)?.[0];
+  expect(reply).toMatchObject({sourceUnavailable:true,error:'Error: full source reopen failed'});
+  expect(reply.data).toBeUndefined();
+});

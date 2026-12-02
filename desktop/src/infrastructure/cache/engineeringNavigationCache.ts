@@ -343,16 +343,14 @@ function assertCachedInventory(
           Number.isSafeInteger(node.attachmentCount) && node.attachmentCount >= 0,
           'inventory attachment count',
         );
-    for (const [id, rows] of inventory.rowsByEntity)
-      valid(
-        entities.has(id) &&
-          strings(rows) &&
-          rows.length === 1 &&
-          rows.every((key) => inventory.nodes.get(key)?.targetId === id),
-        'inventory entity rows',
-      );
     for (const entity of snapshot.entities) {
-      const node = inventory.nodes.get(inventory.rowsByEntity.get(entity.id)![0])!;
+      const rows = inventory.rowsByEntity.get(entity.id);
+      const node =
+        Array.isArray(rows) && rows.length === 1 && typeof rows[0] === 'string'
+          ? inventory.nodes.get(rows[0])
+          : undefined;
+      if (!node || node.targetId !== entity.id)
+        throw Error('工程视图缓存无效：inventory entity rows');
       valid(
         [
           'category',

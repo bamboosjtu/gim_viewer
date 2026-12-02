@@ -1,19 +1,15 @@
 import type { PatrolAsset } from '@gim/patrol-core/spatial';
 // Scene manifests and mesh assets share project identity. Publish the manifest after its assets commit.
-const databaseName = 'gim-patrol-v1';
+const databaseName = 'gim-patrol-scene-v1';
 let opening: Promise<IDBDatabase> | undefined;
 async function database() {
   if (!opening) {
-    const req = indexedDB.open(databaseName, 2);
+    const req = indexedDB.open(databaseName, 1);
     opening = new Promise<IDBDatabase>((resolve, reject) => {
-      // While an old window holds v1 open, callers can use the in-memory scene.
-      // Keep this request until it upgrades, rather than queueing more opens behind it.
-      req.onblocked = () => reject(new Error('旧巡视窗口占用缓存'));
+      req.onblocked = () => reject(new Error('巡视缓存暂不可用'));
       req.onupgradeneeded = () => {
-        for (const domain of ['assets', 'coverage']) {
-          if (req.result.objectStoreNames.contains(domain)) req.result.deleteObjectStore(domain);
-          req.result.createObjectStore(domain);
-        }
+        req.result.createObjectStore('assets');
+        req.result.createObjectStore('coverage');
       };
       req.onerror = () => {
         opening = undefined;

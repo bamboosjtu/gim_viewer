@@ -7,7 +7,7 @@ import unittest
 
 TOOL = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(TOOL))
-from verify_snapshot import verify_snapshot
+from verify_snapshot import verify_snapshot, snapshot_fingerprint
 
 
 class SnapshotTests(unittest.TestCase):
@@ -25,6 +25,7 @@ class SnapshotTests(unittest.TestCase):
             'path': self.source.relative_to(self.root).as_posix(),
             'sha256': sha256(contents).hexdigest(),
         }]}
+        manifest['snapshotSha256'] = snapshot_fingerprint(manifest['files'])
         (self.root / 'snapshot.json').write_text(json.dumps(manifest), encoding='utf-8')
 
     def test_lf_digest_covers_windows_checkout_and_mixed_line_endings(self):
@@ -44,4 +45,11 @@ class SnapshotTests(unittest.TestCase):
 
         self.record(edited)
         with self.assertRaisesRegex(ValueError, 'Snapshot hash mismatch'):
+            verify_snapshot(self.root)
+
+    def test_unlisted_sources_fail(self):
+        self.source.write_bytes(b'example')
+        self.record(b'example')
+        self.source.with_name('extra.ts').write_text('extra', encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'files differ'):
             verify_snapshot(self.root)

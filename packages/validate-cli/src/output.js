@@ -1,19 +1,14 @@
-import { packEntityTargets } from "../../../contracts/validation-report-links.mjs";
 import { randomUUID } from "node:crypto";
 import { open, rename, rm, stat, mkdir } from "node:fs/promises";
 import { dirname, basename, join, resolve } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
-export const columns =
-  "schemaVersion,reportProfile,runId,addressContractVersion,sdkVersion,inputPath,inputSha256,inputMagic,ruleSetEdition,ruleSetVersion,ruleSetFingerprint,catalogFingerprint,evaluatorVersion,readerVersion,protocolVersion,runStatus,qualityStatus,deliveryProfileId,deliveryProfileFingerprint,resultId,ruleId,entityTypeId,targetLevel,targetId,dimension,item,status,severity,path,line,expected,actual,reason,sourceRef,evidence,references,diagnosticIds,target,scopeIds,effectiveContext".split(
-    ",",
-  );
 function csvCell(v) {
   const s = v == null ? "" : String(v);
   return /[",\r\n]/.test(s) ? '"' + s.replaceAll('"', '""') + '"' : s;
 }
-const issueColumns = [
+export const columns = [
   "displayName",
   "item",
   "entityId",
@@ -21,8 +16,9 @@ const issueColumns = [
   "displayTypeName",
   "discipline",
   "level",
-  "ownerId",
-  "directParentId",
+  "parentEntityKey",
+  "parentName",
+  "subject",
   "verdict",
   "issueId",
   "failureKind",
@@ -37,8 +33,8 @@ const issueColumns = [
   "locations",
   "references",
 ];
-function* issueCsv(r) {
-  yield issueColumns.join(",") + "\r\n";
+export function* csvLines(r) {
+  yield columns.join(",") + "\r\n";
   const locations = new Map(r.locations.map((l) => [l.locationId, l])),
     refs = new Map(r.references.map((x) => [x.referenceId, x]));
   for (const e of r.failedEntities)
@@ -46,8 +42,8 @@ function* issueCsv(r) {
       const row = {
         ...e,
         ...e.identity,
-        ownerId: e.relationships.ownerId,
-        directParentId: e.relationships.directParentId,
+        parentEntityKey: e.relationships.parentEntityKey,
+        parentName: e.relationships.parentName,
         ...issue,
         entityId: e.identity.id,
         locations: [
@@ -56,10 +52,19 @@ function* issueCsv(r) {
             ...issue.evidence.map((x) => x.locationId),
           ]),
         ].map((id) => locations.get(id)),
-        references: issue.referenceIds.map((id) => refs.get(id)),
+        references: issue.referenceIds.map((id) => {
+          const ref = refs.get(id);
+          return {
+            ...ref,
+            fromLocation: locations.get(ref.fromLocationId),
+            toLocations: ref.toLocationIds.map((address) =>
+              locations.get(address),
+            ),
+          };
+        }),
       };
       yield (
-        issueColumns
+        columns
           .map((k) =>
             csvCell(
               typeof row[k] === "object"
@@ -71,73 +76,10 @@ function* issueCsv(r) {
       );
     }
 }
-export function* csvLines(r) {
-  if (r.schemaVersion === 2) {
-    yield* issueCsv(r);
-    return;
-  }
-  yield columns.join(",") + "\r\n";
-  const locations = new Map(r.locations.map((x) => [x.locationId, x]));
-  const refs = new Map(r.references.map((x) => [x.referenceId, x]));
-  const head = {
-    ...r,
-    addressContractVersion: r.addressContract.version,
-    sdkVersion: r.addressContract.sdkVersion,
-    inputPath: r.input.path,
-    inputSha256: r.input.sha256,
-    inputMagic: r.input.magic,
-    ruleSetEdition: r.ruleSet.edition,
-    ruleSetVersion: r.ruleSet.version,
-    ruleSetFingerprint: r.ruleSet.fingerprint,
-    qualityStatus: r.summary.qualityStatus,
-    deliveryProfileId: r.context.deliveryProfile?.id,
-    deliveryProfileFingerprint: r.context.deliveryProfile?.fingerprint,
-  };
-  for (const result of r.results) {
-    const evidence = result.evidence.map((e) => ({
-      ...e,
-      location: locations.get(e.locationId),
-    }));
-    const references = result.referenceIds.map((id) => {
-      const ref = refs.get(id);
-      return {
-        ...ref,
-        fromLocation: locations.get(ref.fromLocationId),
-        toLocations: ref.toLocationIds.map((k) => locations.get(k)),
-      };
-    });
-    const first = evidence[0]?.location;
-    const row = {
-      ...head,
-      ...result,
-      targetLevel: result.target.level,
-      targetId: result.target.id,
-      path: first?.path,
-      line: first?.address.line,
-      evidence,
-      references,
-    };
-    for (const key of [
-      "expected",
-      "actual",
-      "target",
-      "effectiveContext",
-      "sourceRef",
-      "evidence",
-      "references",
-      "diagnosticIds",
-      "scopeIds",
-    ])
-      row[key] = JSON.stringify(row[key]);
-    yield columns.map((k) => csvCell(row[k])).join(",") + "\r\n";
-  }
-}
 export function* jsonChunks(r) {
   yield "{";
   let first = true;
-  for (const [key, value] of Object.entries(
-    r.schemaVersion === 2 ? r : packEntityTargets(r),
-  )) {
+  for (const [key, value] of Object.entries(r)) {
     if (value === undefined) continue;
     yield (first ? "" : ",") + JSON.stringify(key) + ":";
     first = false;

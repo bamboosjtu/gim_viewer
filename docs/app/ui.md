@@ -2,7 +2,7 @@
 
 本页维护 Android「GIM浏览器」的线路地图、变电与独立设备工作区、响应式面板和触控交互。导入、存储、网络与设备验收见[移动端规格](spec.md)，Windows 界面另见[桌面端 UI 规范](../desktop/ui.md)。
 
-<img src="screenshots/android-powerline.png" width="300" alt="线路 GIM 手机布局，显示无底图工程图、杆塔与底部导航">
+<img src="../screenshots/android-powerline.png" width="300" alt="线路 GIM 手机布局，显示无底图工程图、杆塔与底部导航">
 
 *上图为使用虚构数据的浏览器预览。*
 

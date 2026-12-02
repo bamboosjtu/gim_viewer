@@ -1,4 +1,4 @@
-import { MEASUREMENT_VERSION } from '../../../packages/measurement-core/src/version.mjs';
+import { MEASUREMENT_VERSION } from '@gim/measurement-core/version';
 
 export const refKey = (e) => [e.context?.runId ?? e.runId, e.producerId, e.sequence].join('\0');
 const identity = (e) =>

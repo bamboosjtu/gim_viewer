@@ -613,6 +613,13 @@ export class DevLodRuntime {
   }
 
   async start(): Promise<void> {
+    try {
+      await this.startCatalog();
+    } finally {
+      this.finishCatalog();
+    }
+  }
+  private async startCatalog(): Promise<void> {
     ensureGeometryLayers(this.state, this.ctx.world.scene.three as THREE.Scene);
     if (!this.sourceIdentity && this.state.currentFiles) {
       // Without a verified source SHA, templates are session-local and persistence is disabled.

@@ -3,6 +3,11 @@ import { fileURLToPath } from 'node:url';
 
 // The same bounded adoption scope drives Prettier and type-checked ESLint.
 export const architectureModules = [
+  '../packages/measurement-core/src/collector.ts',
+  'scripts/benchmarks/measurement-acceptance.mjs',
+  'scripts/benchmarks/test-fixtures.mjs',
+  'scripts/benchmarks/trace-analysis.mjs',
+  'scripts/local-tests/cli.mjs',
   '../packages/validate-cli/src/adapters/inventory.js',
   '../packages/validate-core/src/presence.js',
   '../packages/validate-core/src/entityRollup.js',
@@ -25,7 +30,6 @@ export const architectureModules = [
   '../packages/patrol-core/src/walking.ts',
   '../packages/patrol-core/workspace-entries.mjs',
   '../packages/patrol-core/src/doorPassage.ts',
-  '../contracts/validation-report-v2-links.mjs',
   'src/ui/validationIssueWorkspace.ts',
   '../packages/validate-core/src/entityAssessment.js',
   '../packages/gim-sdk/workspace-entries.mjs',
@@ -159,7 +163,7 @@ export const architectureModules = [
   '../packages/patrol-core/src/collision/patrolGeometry.ts',
   '../packages/patrol-core/src/collision/patrolStep.ts',
   '../packages/patrol-core/src/collision/treadContacts.ts',
-  'src/viewer/patrol/collision/patrolWorker.ts',
+  'src/infrastructure/workers/patrolWorker.ts',
   '../packages/patrol-core/src/doorMotion.ts',
   'src/geometry-compiler/xmlModGeometry.ts',
   'src/gim/geometry/steelSection.ts',
@@ -182,6 +186,16 @@ export const architectureModules = [
   'src/viewer/ifcRegionalData.ts',
   'src/viewer/ifcConnectionBatches.ts',
   'src/viewer/ifcRegionalInstances.ts',
+  'src/features/substation/runtime/substationIfcDeferred.ts',
+  'src/viewer/ifcRegionalProtocol.ts',
+  'src/viewer/ifcWasmHandles.ts',
+  'src/viewer/ifcConnectionEndpoints.ts',
+  'src/viewer/ifcRegionalSubset.ts',
+  'src/viewer/webIfcCompatibility.ts',
+  'src/viewer/selectionOutline.ts',
+  'src/viewer/ifcSharedImport.ts',
+  'src/ui/sldView.ts',
+  'src/ui/validationReportDialog.ts',
   'src/viewer/ifcObjectFineData.ts',
   'src/viewer/ifcObjectFineWorker.ts',
   'src/viewer/ifcObjectFineRuntime.ts',
@@ -745,9 +759,7 @@ const sourceRoots = [
   'contracts',
 ];
 const adoptedPaths = new Set(
-  formattedArchitectureModules.map((path) =>
-    path.startsWith('../') ? path.slice(3) : `desktop/${path}`,
-  ),
+  architectureModules.map((path) => (path.startsWith('../') ? path.slice(3) : 'desktop/' + path)),
 );
 
 export function unadoptedProductionSources(paths) {

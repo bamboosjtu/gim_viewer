@@ -38,8 +38,8 @@ function edge(mesh: THREE.Mesh, color: number, opacity: number): Outline {
       released = true;
       line.removeFromParent();
       material.dispose();
-      if (--cached!.count === 0) {
-        cached!.geometry.dispose();
+      if (--cached.count === 0) {
+        cached.geometry.dispose();
         edgeCache.delete(sourceGeometry);
       }
     },
@@ -142,7 +142,7 @@ export function outlineSelectionRange(ctx: ViewerContext, state: AppState, box: 
 /** Geometry comes from the already loaded Fragments representation, with its
  * original transform; no IFC parsing, precision upgrade or camera action. */
 async function fragmentGroup(
-  model: any,
+  model: Partial<Pick<import('@thatopen/fragments').FragmentsModel, 'getItemsGeometry'>>,
   ids: number[],
   color: number,
   opacity: number,

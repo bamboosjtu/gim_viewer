@@ -1,3 +1,4 @@
+import { releaseIfcVector } from './ifcWasmHandles.js';
 import type { IfcAPI } from 'web-ifc';
 import {
   normalizeConnectionPointGuid,
@@ -8,6 +9,40 @@ import {
   isRegionalConnectionObject,
 } from '../shared/ifcConnectionEvidence.js';
 
+type IfcReference = number | { value?: number };
+type IfcScalar = { value?: string | number | boolean | null };
+interface ConnectionLine {
+  Name?: IfcScalar;
+  GlobalId?: IfcScalar;
+  NominalValue?: IfcScalar;
+  RelatedObjects?: IfcReference[];
+  HasProperties?: IfcReference[];
+  RelatingPropertyDefinition?: IfcReference;
+  RelatingElement?: IfcReference;
+  RelatedElement?: IfcReference;
+  RelatingPort?: IfcReference;
+  RelatedPort?: IfcReference;
+}
+
+function visitLines(
+  api: IfcAPI,
+  model: number,
+  type: string,
+  visit: (id: number, row: ConnectionLine) => void,
+) {
+  const code = api.GetTypeCodeFromName(type);
+  if (!code) return;
+  const ids = api.GetLineIDsWithType(model, code);
+  try {
+    for (let i = 0; i < ids.size(); i++) {
+      const id = ids.get(i);
+      visit(id, api.GetLine(model, id, false) as ConnectionLine);
+    }
+  } finally {
+    releaseIfcVector(ids);
+  }
+}
+
 /** Supported standard IFC connectivity plus explicit connection-point GUID
  * property sets. Names describe fields/capabilities, never vendors or files. */
 export function readConnectionEndpointEvidence(
@@ -15,21 +50,12 @@ export function readConnectionEndpointEvidence(
   model: number,
 ): Map<number, ConnectionEndpointEvidence[]> {
   const result = new Map<number, ConnectionEndpointEvidence[]>();
-  const lines = (type: string, visit: (id: number, row: any) => void): void => {
-    const code = api.GetTypeCodeFromName(type);
-    if (!code) return;
-    const ids = api.GetLineIDsWithType(model, code);
-    try {
-      for (let i = 0; i < ids.size(); i++) {
-        const id = ids.get(i);
-        visit(id, api.GetLine(model, id, false));
-      }
-    } finally {
-      (ids as any).delete?.();
-    }
-  };
-  const ref = (value: any): number => Number(value?.value ?? value);
-  const text = (value: any): string => String(value?.value ?? '');
+  const line = (id: number) => api.GetLine(model, id, false) as ConnectionLine;
+  const lines = (type: string, visit: (id: number, row: ConnectionLine) => void) =>
+    visitLines(api, model, type, visit);
+  const ref = (value: IfcReference | undefined): number =>
+    Number(typeof value === 'object' ? (value?.value ?? value) : value);
+  const text = (value: IfcScalar | undefined): string => String(value?.value ?? '');
   for (const type of [...CONNECTION_IFC_TYPES, 'IFCBUILDINGELEMENTPROXY'])
     lines(type, (id, row) => {
       if (isRegionalConnectionObject({ ifcType: type, name: text(row.Name) })) result.set(id, []);
@@ -41,13 +67,13 @@ export function readConnectionEndpointEvidence(
     if (rows.length === 128) throw Error(`IFC endpoint evidence exceeds per-object budget: ${id}`);
     rows.push(evidence);
   };
-  const guid = (id: number): string => text(api.GetLine(model, id, false)?.GlobalId);
+  const guid = (id: number): string => text(line(id)?.GlobalId);
   lines('IFCRELDEFINESBYPROPERTIES', (id, row) => {
     const targets = (row.RelatedObjects ?? [])
       .map(ref)
       .filter((value: number) => result.has(value));
     if (!targets.length) return;
-    const set = api.GetLine(model, ref(row.RelatingPropertyDefinition), false),
+    const set = line(ref(row.RelatingPropertyDefinition)),
       setName = text(set.Name);
     if (
       !/(?:关联模型接线点GUID|connection\s*point.*guid|terminal.*guid|endpoint.*guid)/i.test(
@@ -56,7 +82,7 @@ export function readConnectionEndpointEvidence(
     )
       return;
     for (const property of set.HasProperties ?? []) {
-      const item = api.GetLine(model, ref(property), false),
+      const item = line(ref(property)),
         name = text(item.Name);
       if (!/^(?:接线点\d*|connection\s*point\s*\d*|terminal\s*\d*|endpoint\s*\d*)$/i.test(name))
         continue;

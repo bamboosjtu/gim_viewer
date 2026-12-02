@@ -36,10 +36,23 @@ export function configurePresentation(): void {
     return scope.read(() => loadLineModSourcesForNode(state, node));
   });
   bindLoadingPresentation(loadingView);
-  bindViewerPresentation(
-    async () => (await import('../../ui/viewerPresentation.js')).viewerPresentation,
-  );
+  bindViewerPresentation(async () => ({
+    ...(await import('../../ui/viewerPresentation.js')).viewerPresentation,
+    loadTools: () => import('../../services/presentation/viewerToolBinding.js'),
+    loadEngineeringPick: () => import('../../services/engineering/engineeringViewportSelection.js'),
+    loadDevPick: () => import('../../services/selection/devViewportSelection.js'),
+  }));
   bindSourceInspectorPresentation({
+    async openDocument(state, path, current) {
+      const { inspectEngineeringDocument } =
+        await import('../../services/engineering/engineeringSourceInspector.js');
+      if (current()) await inspectEngineeringDocument(state, path);
+    },
+    async readDevDetails(state, source, cursor, current) {
+      const { readDevDetails } =
+        await import('../../services/engineering/engineeringSourceInspector.js');
+      return readDevDetails(state, source, cursor, current);
+    },
     error: async (...args) =>
       (await import('../../ui/sourceInspectorPresentation.js')).sourceInspectorPresentation.error(
         ...args,

@@ -1,3 +1,7 @@
+import {
+  createDeferredIfcTasks,
+  type SubstationIfcDeferredOptions,
+} from './substationIfcDeferred.js';
 import * as statusPresentation from '../../../services/presentation/shell_statusBar.js';
 import { reportBackgroundError } from '../../../utils/backgroundErrors.js';
 
@@ -53,30 +57,9 @@ export async function loadAllIfcFiles(
   state: AppState,
   entries: IfcEntry[],
   showMessage: (text: string) => void,
-  options: {
+  options: SubstationIfcDeferredOptions & {
     session?: ProjectLoadSession;
     ifcSourceSizes?: ReadonlyMap<string, number>;
-    /** Start optional spatial semantic only after first interactive. */
-    startSpatialSemantic?: () => void | Promise<unknown>;
-    /** Start STD/SLD parsing or cache restore only after first interactive. */
-    startStdSld?: () => void | Promise<unknown>;
-    /** Start cold cache persistence only after first interactive. */
-    startCachePersistence?: () => void | Promise<unknown>;
-    /** Schedule optional spatial work through the substation coordinator. */
-    scheduleSpatialSemantic?: (
-      coordinator: SubstationBackgroundCoordinator,
-      readinessGate: SubstationBackgroundGate,
-    ) => void;
-    /** Schedule STD/SLD through the substation coordinator. */
-    scheduleStdSld?: (
-      coordinator: SubstationBackgroundCoordinator,
-      gate?: SubstationBackgroundGate,
-    ) => void;
-    /** Schedule cold persistence through the substation coordinator. */
-    scheduleCachePersistence?: (
-      coordinator: SubstationBackgroundCoordinator,
-      readinessGate: SubstationBackgroundGate,
-    ) => void;
   } = {},
 ): Promise<void> {
   const session = options.session ?? state.captureProjectSession();
@@ -222,41 +205,13 @@ export async function loadAllIfcFiles(
 
   showLoading('正在加载 IFC 模型...');
   let interactiveInitialized = false;
-  let deferredStarted = false;
   let onIfcPresented: (() => void) | undefined;
   const afterPaintOpportunity = (work: () => void) => {
     if (document.visibilityState !== 'hidden' && typeof requestAnimationFrame === 'function')
       requestAnimationFrame(() => setTimeout(work, 0));
     else setTimeout(work, 0);
   };
-  const startDeferredTasks = (presentationGate: SubstationBackgroundGate = 'allIfcReady') => {
-    if (deferredStarted || !isCurrent()) return;
-    deferredStarted = true;
-    const start = (
-      label: string,
-      starter?: () => void | Promise<unknown>,
-      scheduler?: (
-        coordinator: SubstationBackgroundCoordinator,
-        gate: SubstationBackgroundGate,
-      ) => void,
-      gate: SubstationBackgroundGate = 'allIfcReady',
-    ) => {
-      try {
-        if (scheduler) scheduler(background, gate);
-        else if (starter) void Promise.resolve(starter()).catch(reportBackgroundError);
-      } catch (error) {
-        logger.warn(`[GIM] 启动${label}失败，继续 IFC 后台加载:`, error);
-      }
-    };
-    start('IFC 空间语义', options.startSpatialSemantic, options.scheduleSpatialSemantic);
-    start('STD/SLD', options.startStdSld, options.scheduleStdSld, presentationGate);
-    start(
-      '缓存持久化',
-      options.startCachePersistence,
-      options.scheduleCachePersistence,
-      presentationGate,
-    );
-  };
+  const startDeferredTasks = createDeferredIfcTasks(options, background, isCurrent);
   setSubstationViewerInteractive(state, scope, false);
   let interactiveSignaled = false;
   let resolveInteractive!: () => void;

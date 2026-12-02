@@ -74,7 +74,8 @@
               "required": [
                 "partIndex"
               ]
-            }
+            },
+            "minItems": 1
           },
           "rgba": {
             "type": "array",
@@ -85,7 +86,8 @@
               "items": {
                 "type": "number"
               }
-            }
+            },
+            "minItems": 1
           },
           "motion": {
             "type": "object",
@@ -97,23 +99,16 @@
                 "type": "string"
               },
               "hingePosition": {
-                "type": "array",
-                "minItems": 3,
-                "maxItems": 3,
-                "items": {
-                  "type": "number"
-                }
+                "$ref": "#/definitions/point"
               },
               "hingeAxis": {
-                "type": "array",
-                "minItems": 3,
-                "maxItems": 3,
-                "items": {
-                  "type": "number"
-                }
+                "$ref": "#/definitions/point"
               },
               "openAngle": {
-                "type": "number"
+                "type": "number",
+                "not": {
+                  "const": 0
+                }
               },
               "closedAngle": {
                 "type": "number"
@@ -123,12 +118,7 @@
                 "exclusiveMinimum": 0
               },
               "closedTip": {
-                "type": "array",
-                "minItems": 3,
-                "maxItems": 3,
-                "items": {
-                  "type": "number"
-                }
+                "$ref": "#/definitions/point"
               },
               "evidence": {
                 "type": "array",
@@ -145,6 +135,12 @@
               "travel": {
                 "type": "number",
                 "exclusiveMinimum": 0
+              },
+              "openingCenter": {
+                "$ref": "#/definitions/point"
+              },
+              "assembly": {
+                "type": "string"
               }
             },
             "required": [
@@ -157,7 +153,22 @@
               "radius",
               "closedTip",
               "evidence"
-            ]
+            ],
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "rollup"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            "then": {
+              "required": [
+                "travel"
+              ]
+            }
           }
         },
         "required": [
@@ -179,5 +190,50 @@
     "reason",
     "staticParts",
     "leaves"
-  ]
+  ],
+  "definitions": {
+    "point": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "number"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "operable"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "leaves": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "rejected"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "leaves": {
+            "maxItems": 0
+          }
+        }
+      }
+    }
+  ],
+  "$comment": "The cache reader also checks that selectors and colours match the ordered parts of each leaf and that part ownership is disjoint across leaves and static parts."
 }

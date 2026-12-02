@@ -49,7 +49,7 @@ import {
 } from './worker-memory-completeness.mjs';
 import { confirmedEnvironmentSuspend } from './environment.mjs';
 import { calibrateBatch } from './batch-calibration.mjs';
-import { MEASUREMENT_VERSION } from '../../../packages/measurement-core/src/version.mjs';
+import { MEASUREMENT_VERSION } from '@gim/measurement-core/version';
 import { writeArtifactInventory } from './artifacts.mjs';
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

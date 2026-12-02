@@ -43,9 +43,7 @@ interface ParseResult<T> {
 
 `ParseResult`/`ParseStatus` 是新 Parser 的统一契约，`parseCbmResult()`、`parseDevResult()`、`parsePhmResult()` 为已有专用结果提供同形诊断包装；专用结果（CBM/DEV/PHM/MOD/STD/SLD）可以保留自己的 value 结构，但必须复用 `ParseDiagnostic`，用 `status`/诊断区分成功、部分成功、空输入、未知格式和不支持格式。IFC 流式扫描保留 `count + callback`，不强制物化全量结果。原始字段和行号只在 Parser 中读取并保留，不在这里解释业务含义。
 
-## 当前迁移范围
-
-已迁移：
+## 解析模块与职责
 
 - `parser/fam.ts`：FAM 物理分节、原始属性行和 malformed 诊断。
 - `parser/cbm.ts`：CBM 无损文档、原始属性、ENTITYNAME/OBJECTMODELPOINTER 记录；显示名和 Tree Builder 仍归 Source/Desktop。
@@ -62,7 +60,7 @@ interface ParseResult<T> {
 - `parser/diagnostics.ts`：把 `SourceDiagnostic` 映射为统一 `ParseDiagnostic`，并推导 `ok/partial/empty` 状态。
 - `source/famBusinessIdentity.ts`：`resolveSubstationBusinessIdentity()` 留在 Source 层，Parser 不导出。
 
-保留在各自所有者，后续按“纯函数先迁移”的顺序处理：
+宿主与共享包负责以下处理。
 
 - `desktop/src/gim/cbmParser.ts` 的 `buildCbmTree()` 仍是来源树构建器；CBM 词法/原始字段已由 `parser/cbm.ts` 提供。
 - 单模型空间扫描由 SDK Source 的 `parseIfcModel` 负责，使用 `parser/ifcStep.ts` 的 STEP 字符扫描与按需物化。

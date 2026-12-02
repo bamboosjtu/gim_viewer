@@ -1,31 +1,8 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "GIM local-full validation report v1",
+  "title": "GIM local-issues validation report v1",
   "type": "object",
   "properties": {
-    "schemaVersion": {
-      "const": 1
-    },
-    "addressContract": {
-      "type": "object",
-      "properties": {
-        "version": {
-          "type": "string",
-          "minLength": 1
-        },
-        "sdkVersion": {
-          "type": "string",
-          "minLength": 1
-        }
-      },
-      "required": [
-        "version",
-        "sdkVersion"
-      ]
-    },
-    "reportProfile": {
-      "const": "local-full"
-    },
     "runId": {
       "type": "string",
       "minLength": 1
@@ -52,43 +29,22 @@
         "magic"
       ]
     },
-    "ruleSet": {
+    "addressContract": {
       "type": "object",
       "properties": {
-        "edition": {
-          "type": "string",
-          "minLength": 1
-        },
         "version": {
           "type": "string",
           "minLength": 1
         },
-        "fingerprint": {
+        "sdkVersion": {
           "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
+          "minLength": 1
         }
       },
       "required": [
-        "edition",
         "version",
-        "fingerprint"
+        "sdkVersion"
       ]
-    },
-    "catalogFingerprint": {
-      "type": "string",
-      "pattern": "^[0-9a-f]{64}$"
-    },
-    "evaluatorVersion": {
-      "type": "string",
-      "minLength": 1
-    },
-    "readerVersion": {
-      "type": "string",
-      "minLength": 1
-    },
-    "protocolVersion": {
-      "type": "integer",
-      "minimum": 1
     },
     "context": {
       "type": "object",
@@ -157,282 +113,26 @@
         "filters"
       ]
     },
-    "runStatus": {
-      "enum": [
-        "COMPLETE",
-        "PARTIAL"
-      ]
-    },
-    "summary": {
+    "ruleSet": {
       "type": "object",
       "properties": {
-        "qualityStatus": {
-          "enum": [
-            "PASS",
-            "HAS_FAILURES",
-            "NEEDS_REVIEW",
-            "MIXED"
-          ]
+        "edition": {
+          "type": "string",
+          "minLength": 1
         },
-        "byStatus": {
-          "type": "object",
-          "properties": {
-            "PASS": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "FAIL": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "NOT_APPLICABLE": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "NEEDS_REVIEW": {
-              "type": "integer",
-              "minimum": 0
-            }
-          },
-          "required": [
-            "PASS",
-            "FAIL",
-            "NOT_APPLICABLE",
-            "NEEDS_REVIEW"
-          ]
+        "version": {
+          "type": "string",
+          "minLength": 1
         },
-        "byTypeDimension": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "entityTypeId": {
-                "type": "string",
-                "minLength": 1
-              },
-              "dimension": {
-                "enum": [
-                  "attribute",
-                  "geometry"
-                ]
-              },
-              "byStatus": {
-                "type": "object",
-                "properties": {
-                  "PASS": {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  "FAIL": {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  "NOT_APPLICABLE": {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  "NEEDS_REVIEW": {
-                    "type": "integer",
-                    "minimum": 0
-                  }
-                },
-                "required": [
-                  "PASS",
-                  "FAIL",
-                  "NOT_APPLICABLE",
-                  "NEEDS_REVIEW"
-                ]
-              }
-            },
-            "required": [
-              "entityTypeId",
-              "dimension",
-              "byStatus"
-            ]
-          }
-        },
-        "byEntity": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "entityId": {
-                "type": "string",
-                "minLength": 1
-              },
-              "entityTypeId": {
-                "type": "string",
-                "minLength": 1
-              },
-              "level": {
-                "enum": [
-                  "instance",
-                  "template",
-                  "component"
-                ]
-              },
-              "name": {
-                "type": "string"
-              },
-              "attribute": {
-                "$ref": "#/properties/summary/properties/byStatus"
-              },
-              "geometry": {
-                "$ref": "#/properties/summary/properties/byStatus"
-              }
-            },
-            "required": [
-              "entityId",
-              "entityTypeId",
-              "level",
-              "attribute",
-              "geometry"
-            ]
-          }
+        "fingerprint": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
         }
       },
       "required": [
-        "qualityStatus",
-        "byStatus",
-        "byTypeDimension"
-      ]
-    },
-    "coverage": {
-      "type": "object",
-      "properties": {
-        "checkedTargetIds": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "unidentifiedSourceIds": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "unsupportedTypeDimensions": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "entityTypeId": {
-                "type": "string",
-                "minLength": 1
-              },
-              "dimension": {
-                "enum": [
-                  "attribute",
-                  "geometry"
-                ]
-              }
-            },
-            "required": [
-              "entityTypeId",
-              "dimension"
-            ]
-          }
-        },
-        "incompleteScopeIds": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "scopeCounts": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "carrier": {
-                "type": "string",
-                "minLength": 1
-              },
-              "readStatus": {
-                "type": "string",
-                "minLength": 1
-              },
-              "parseStatus": {
-                "type": "string",
-                "minLength": 1
-              },
-              "count": {
-                "type": "integer",
-                "minimum": 0
-              }
-            },
-            "required": [
-              "carrier",
-              "readStatus",
-              "parseStatus",
-              "count"
-            ]
-          }
-        },
-        "deferredAttributeRequirements": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": [
-              "entityTypeId",
-              "count",
-              "example"
-            ],
-            "properties": {
-              "entityTypeId": {
-                "type": "string",
-                "minLength": 1
-              },
-              "count": {
-                "type": "integer",
-                "minimum": 1
-              },
-              "example": {
-                "type": "object",
-                "required": [
-                  "sheet",
-                  "row",
-                  "reason"
-                ],
-                "properties": {
-                  "sheet": {
-                    "type": "string"
-                  },
-                  "row": {
-                    "type": "integer",
-                    "minimum": 1
-                  },
-                  "reason": {
-                    "type": "string"
-                  },
-                  "field": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "sourceRef": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "requiredEvidence": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "required": [
-        "checkedTargetIds",
-        "unidentifiedSourceIds",
-        "unsupportedTypeDimensions",
-        "incompleteScopeIds",
-        "scopeCounts"
+        "edition",
+        "version",
+        "fingerprint"
       ]
     },
     "locations": {
@@ -459,136 +159,147 @@
         "$ref": "#/definitions/diagnostic"
       }
     },
-    "results": {
+    "catalogFingerprint": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "evaluatorVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "readerVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "protocolVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "reportProfile": {
+      "const": "local-issues"
+    },
+    "runStatus": {
+      "enum": [
+        "COMPLETE",
+        "PARTIAL",
+        "FAILED"
+      ]
+    },
+    "summary": {
+      "type": "object",
+      "properties": {
+        "candidateEntityCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "identifiedEntityCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "passedEntityCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failedEntityCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unidentifiedEntityCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "issueCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "checkedRuleCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failedRuleCount": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "candidateEntityCount",
+        "identifiedEntityCount",
+        "passedEntityCount",
+        "failedEntityCount",
+        "unidentifiedEntityCount",
+        "issueCount",
+        "checkedRuleCount",
+        "failedRuleCount"
+      ],
+      "additionalProperties": false
+    },
+    "failedEntities": {
       "type": "array",
       "items": {
-        "$ref": "#/definitions/result"
+        "$ref": "#/definitions/failedEntity"
       }
     },
-    "entities": {
+    "modelHierarchy": {
       "type": "array",
       "items": {
         "type": "object",
         "properties": {
-          "entityTypeId": {
+          "id": {
             "type": "string",
             "minLength": 1
           },
-          "target": {
-            "$ref": "#/definitions/target"
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "parentIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true
           }
         },
         "required": [
-          "entityTypeId",
-          "target"
+          "id",
+          "label",
+          "parentIds"
         ]
       }
+    },
+    "assessment": {
+      "const": "attribute-presence"
+    },
+    "recognitionVersion": {
+      "type": "string",
+      "minLength": 1
     }
   },
   "required": [
-    "schemaVersion",
-    "addressContract",
-    "reportProfile",
     "runId",
     "input",
-    "ruleSet",
-    "catalogFingerprint",
-    "evaluatorVersion",
-    "readerVersion",
-    "protocolVersion",
+    "addressContract",
     "context",
-    "runStatus",
-    "summary",
-    "coverage",
+    "ruleSet",
     "locations",
     "references",
     "scopeCoverage",
     "diagnostics",
-    "results"
+    "catalogFingerprint",
+    "evaluatorVersion",
+    "readerVersion",
+    "protocolVersion",
+    "schemaVersion",
+    "reportProfile",
+    "runStatus",
+    "summary",
+    "failedEntities"
   ],
   "definitions": {
-    "device": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "minLength": 1
-        },
-        "name": {
-          "type": "string"
-        },
-        "entityTypeId": {
-          "type": "string",
-          "minLength": 1
-        }
-      },
-      "required": [
-        "id",
-        "entityTypeId"
-      ]
-    },
-    "target": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "minLength": 1
-        },
-        "level": {
-          "enum": [
-            "instance",
-            "template",
-            "component"
-          ]
-        },
-        "name": {
-          "type": "string"
-        },
-        "sourceIds": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "devices": {
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/device"
-          }
-        }
-      },
-      "required": [
-        "id",
-        "level",
-        "sourceIds",
-        "devices"
-      ]
-    },
-    "field": {
-      "type": "object",
-      "properties": {
-        "value": {
-          "type": "string",
-          "minLength": 1
-        },
-        "origin": {
-          "type": "string",
-          "minLength": 1
-        },
-        "candidates": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
-        }
-      },
-      "required": [
-        "value",
-        "origin"
-      ]
-    },
     "location": {
       "type": "object",
       "properties": {
@@ -817,96 +528,56 @@
         "row"
       ]
     },
-    "context": {
+    "issue": {
       "type": "object",
       "properties": {
-        "discipline": {
-          "$ref": "#/definitions/field"
+        "issueId": {
+          "type": "string",
+          "minLength": 1
         },
-        "stage": {
-          "$ref": "#/definitions/field"
-        },
-        "modelType": {
-          "$ref": "#/definitions/field"
-        },
-        "conditions": {
-          "type": "object"
-        },
-        "deliveryProfileId": {
-          "anyOf": [
-            {
-              "type": "string",
-              "minLength": 1
-            },
-            {
-              "type": "null"
-            }
+        "failureKind": {
+          "enum": [
+            "IDENTITY_UNRESOLVED",
+            "RULE_VIOLATION",
+            "EVIDENCE_UNAVAILABLE",
+            "SOURCE_AMBIGUOUS",
+            "APPLICABILITY_UNRESOLVED",
+            "RULE_COVERAGE_GAP"
           ]
-        }
-      },
-      "required": [
-        "discipline",
-        "stage",
-        "modelType",
-        "conditions",
-        "deliveryProfileId"
-      ]
-    },
-    "result": {
-      "type": "object",
-      "properties": {
-        "resultId": {
-          "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
         },
-        "ruleId": {
+        "message": {
           "type": "string",
           "minLength": 1
-        },
-        "entityTypeId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "target": {
-          "$ref": "#/definitions/target"
         },
         "dimension": {
           "enum": [
             "attribute",
-            "geometry"
+            "geometry",
+            "identity"
           ]
         },
         "item": {
           "type": "string",
           "minLength": 1
         },
-        "status": {
-          "enum": [
-            "PASS",
-            "FAIL",
-            "NOT_APPLICABLE",
-            "NEEDS_REVIEW"
+        "ruleId": {
+          "type": [
+            "string",
+            "null"
           ]
         },
-        "severity": {
-          "enum": [
-            "info",
-            "warning",
-            "error"
+        "sourceRef": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/sourceRef"
+            },
+            {
+              "type": "null"
+            }
           ]
-        },
-        "effectiveContext": {
-          "$ref": "#/definitions/context"
         },
         "expected": {},
         "actual": {},
-        "reason": {
-          "type": "string",
-          "minLength": 1
-        },
-        "sourceRef": {
-          "$ref": "#/definitions/sourceRef"
-        },
         "evidence": {
           "type": "array",
           "items": {
@@ -942,216 +613,197 @@
             "type": "string",
             "minLength": 1
           }
-        },
-        "entityId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "targetRef": {
-          "type": "integer",
-          "minimum": 0
         }
       },
       "required": [
-        "resultId",
-        "ruleId",
-        "entityTypeId",
+        "issueId",
+        "failureKind",
+        "message",
         "dimension",
         "item",
-        "status",
-        "severity",
-        "effectiveContext",
+        "ruleId",
+        "sourceRef",
         "expected",
         "actual",
-        "reason",
-        "sourceRef",
         "evidence",
         "scopeIds",
         "referenceIds",
         "diagnosticIds"
-      ],
-      "oneOf": [
-        {
+      ]
+    },
+    "failedEntity": {
+      "type": "object",
+      "properties": {
+        "entityKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "verdict": {
+          "const": "FAIL"
+        },
+        "identity": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "displayName": {
+              "type": "string",
+              "minLength": 1
+            },
+            "displayTypeName": {
+              "type": "string",
+              "minLength": 1
+            },
+            "entityTypeId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "discipline": {
+              "enum": [
+                "substation",
+                "line"
+              ]
+            },
+            "level": {
+              "enum": [
+                "template",
+                "instance",
+                "component"
+              ]
+            },
+            "sourceIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "locationIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "modelGroupIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uniqueItems": true
+            }
+          },
           "required": [
-            "target"
+            "id",
+            "displayName",
+            "displayTypeName",
+            "entityTypeId",
+            "discipline",
+            "level",
+            "sourceIds",
+            "locationIds"
           ]
         },
-        {
+        "relationships": {
+          "type": "object",
+          "properties": {
+            "parentEntityKey": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "parentName": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "relatedInstances": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "id"
+                ]
+              }
+            }
+          },
           "required": [
-            "entityId",
-            "targetRef"
+            "parentEntityKey",
+            "parentName",
+            "relatedInstances"
           ]
+        },
+        "failureKinds": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "IDENTITY_UNRESOLVED",
+              "RULE_VIOLATION",
+              "EVIDENCE_UNAVAILABLE",
+              "SOURCE_AMBIGUOUS",
+              "APPLICABILITY_UNRESOLVED",
+              "RULE_COVERAGE_GAP"
+            ]
+          },
+          "minItems": 1
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/issue"
+          },
+          "minItems": 1
+        },
+        "missingAttributes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
         }
+      },
+      "required": [
+        "entityKey",
+        "verdict",
+        "identity",
+        "relationships",
+        "failureKinds",
+        "issues"
       ]
     }
   },
   "allOf": [
     {
       "if": {
-        "properties": {
-          "addressContract": {
-            "properties": {
-              "version": {
-                "const": "gim-address-v1"
-              }
-            }
-          }
-        }
+        "required": [
+          "assessment"
+        ]
       },
       "then": {
+        "required": [
+          "recognitionVersion"
+        ],
         "properties": {
-          "locations": {
+          "failedEntities": {
             "items": {
-              "properties": {
-                "address": {
-                  "oneOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "kind": {
-                          "const": "file"
-                        }
-                      },
-                      "required": [
-                        "kind"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "kind": {
-                          "const": "record"
-                        },
-                        "line": {
-                          "type": "integer",
-                          "minimum": 1
-                        }
-                      },
-                      "required": [
-                        "kind"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "kind": {
-                          "const": "ifc"
-                        },
-                        "modelId": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "expressId": {
-                          "type": "integer",
-                          "minimum": 1
-                        },
-                        "globalId": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "kind",
-                        "modelId",
-                        "expressId"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "kind": {
-                          "const": "dev"
-                        },
-                        "rootSourceId": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "cbmOccurrenceId": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "assemblyPath": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "kind",
-                        "rootSourceId",
-                        "cbmOccurrenceId",
-                        "assemblyPath"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "kind": {
-                          "const": "line"
-                        },
-                        "objectId": {
-                          "type": "string",
-                          "minLength": 1
-                        }
-                      },
-                      "required": [
-                        "kind",
-                        "objectId"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "kind": {
-                          "const": "mod"
-                        },
-                        "format": {
-                          "enum": [
-                            "xml-mod",
-                            "line-mod"
-                          ]
-                        },
-                        "ordinal": {
-                          "type": "integer",
-                          "minimum": 0
-                        },
-                        "entityId": {
-                          "type": "integer",
-                          "minimum": 0
-                        },
-                        "sectionIndex": {
-                          "type": "integer",
-                          "minimum": 0
-                        },
-                        "recordOrdinal": {
-                          "type": "integer",
-                          "minimum": 0
-                        }
-                      },
-                      "required": [
-                        "kind",
-                        "format"
-                      ],
-                      "anyOf": [
-                        {
-                          "required": [
-                            "ordinal"
-                          ]
-                        },
-                        {
-                          "required": [
-                            "entityId"
-                          ]
-                        },
-                        {
-                          "required": [
-                            "sectionIndex",
-                            "recordOrdinal",
-                            "recordType"
-                          ]
-                        }
-                      ]
-                    }
-                  ]
-                }
-              }
+              "required": [
+                "missingAttributes"
+              ]
             }
           }
         }

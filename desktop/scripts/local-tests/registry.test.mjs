@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {readFileSync,mkdirSync,mkdtempSync,writeFileSync} from 'node:fs';
 import {validateLocalRegistryShape,applyProjectRoleChecks,planLocalRegistry} from './registry.mjs';
 import {resolve,join} from 'node:path';
 import {randomUUID} from 'node:crypto';
@@ -30,4 +31,16 @@ test('absent local archives are reported as skipped without loading a model',asy
   const plan=await planLocalRegistry(root,{file,samples});
   assert.equal(plan.available.length,0);
   assert.deepEqual(plan.skipped.map(row=>row.reason),['source-missing','source-missing','source-missing']);
+});
+
+test('run with no usable samples writes a report and exits inconclusive; check stays informational',()=>{
+  const base=resolve('../tmp/local-tests'); mkdirSync(base,{recursive:true});
+  const dir=mkdtempSync(join(base,'no-samples-')), reg=join(dir,'registry.json');
+  writeFileSync(reg,JSON.stringify({version:'gim-local-tests-v1',samples:rows}));
+  const run=command=>spawnSync(process.execPath,[resolve('scripts/local-tests/cli.mjs'),command,'--registry',reg,'--output',dir],{encoding:'utf8'});
+  assert.equal(run('check').status,0);
+  const result=run('run');assert.equal(result.status,2,result.stderr);
+  const report=JSON.parse(readFileSync(join(dir,'no-samples.json'),'utf8'));
+  assert.equal(report.outcome,'NO_SAMPLES');
+  assert.deepEqual(report.skipped.map(r=>r.role),rows.map(r=>r.role));
 });

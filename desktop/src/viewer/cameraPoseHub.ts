@@ -67,7 +67,10 @@ export class CameraPoseHub {
     }
     return this.owner;
   }
-  claim(source: Owner['source'], session: number): Owner {
+  private relinquish?: () => void;
+  claim(source: Owner['source'], session: number, relinquish?: () => void): Owner {
+    this.relinquish?.();
+    this.relinquish = relinquish;
     this.owner = { source, session, generation: this.owner.generation + 1 };
     return this.owner;
   }

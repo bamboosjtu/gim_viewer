@@ -50,7 +50,7 @@
 | `desktop/src/infrastructure/workers/` | 工程 Worker 入口、协议、传输与请求释放；各客户端使用 runtime 请求表 | Worker 安全的编解码、工程计算处理器和测量端口 | Feature、应用组合或渲染 |
 | `desktop/src/infrastructure/cache/` | 工程来源、实体、导航与物理目录的 v1 编解码及会话持久化 | 领域投影契约、原生缓存端口 | Worker 客户端、Feature、应用组合或渲染 |
 | `desktop/src/infrastructure/native/` | 工程路径授权、源文件与缓存条目读写、原生解压载体、v1 错误映射及会话守卫 | 生成契约、Tauri invoke、宿主路径解析和测量 | UI、Viewer、Worker 客户端、业务 Feature |
-| `desktop/src/services/` | 按 `engineering/`、`dev-geometry/`、`selection/`、`presentation/`、`project/` 划分的宿主服务 | gim、viewer、bridge、注入的展示端口 | 在根目录平铺实现、复制领域识别规则 |
+| `desktop/src/services/` | 按 `engineering/`、`dev-geometry/`、`selection/`、`presentation/`、`project/` 划分的宿主服务 | gim、viewer、bridge、注入的展示端口 | Feature 运行模块、在根目录平铺实现、复制领域识别规则 |
 | `desktop/src/shared/` | 宿主共享类型、状态槽与格式化接口 | 类型、共享纯函数、已登记的 GIM 格式化选择器 | Viewer、Feature 或应用运行时值依赖 |
 | `desktop/src/utils/` | 日志、异步、调度与产品计时工具 | 宿主纯工具；产品计时的测量订阅适配 | 通过通用工具引入其他测量运行时 |
 | `desktop/src/config/` | 功能与调试开关 | 无 | 业务状态 |
@@ -67,8 +67,8 @@ desktop/src/
 ├── engineering/         # SDK 包出口转发（仅保留有消费者的入口）
 ├── features/
 │   ├── substation/      # application / runtime / presentation
-│   ├── powerline/       # application / runtime / presentation
-│   └── equipment/       # application / runtime
+│   ├── powerline/       # application / runtime / presentation / diagnostics
+│   └── equipment/       # application / runtime / presentation
 ├── geometry-compiler/   # 宿主网格编译与材质
 ├── gim/                 # 宿主文件发现、CBM 与 IFC 空间语义
 ├── infrastructure/      # workers / cache / native
@@ -179,11 +179,13 @@ SDK 的实现及模块测试归 `packages/gim-sdk/src/`。桌面与 Android 共�
 
 ## 边界检查
 
-桌面和 SDK 的每个顶层目录必须登记运行值与额外类型依赖。动态导入也受层方向检查；文件和符号白名单进一步收紧个别通道。静态值环阻止构建。运行 `node scripts/check-engineering-boundaries.mjs --list-dependency-cycles` 可在桌面目录查看含延迟或类型边的相对导入环路径。
+桌面和 SDK 的每个顶层目录必须登记运行值与额外类型依赖。动态导入也受层方向检查；文件和符号白名单进一步收紧个别通道。运行值依赖图包含延迟导入和模块 Worker 入口，出现环时门禁失败。Worker 入口在独立执行环境中运行，宿主首屏的静态依赖检查不沿该边加载渲染库。运行 `node scripts/check-engineering-boundaries.mjs --list-dependency-cycles` 可在桌面目录查看含延迟或类型边的相对导入环路径。
+
+历史大函数可在 `desktop/` 运行 `node scripts/check-function-size.mjs --list-debt` 按文件和函数查看。变更门禁按 Git 基线比较每个函数的行数和分支，新增超限或存量超限增长时失败。
 
 改动后至少确认：
 
-执行 `desktop/` 下的 `npm run check:engineering-boundaries` 自动检查纯领域、来源和 Viewer 边界；Windows CI 同步执行。
+执行 `desktop/` 下的 `npm run check:engineering-boundaries` 自动检查纯领域、来源和 Viewer 边界，以及桌面源码与 bridge 的共享包出口；Windows CI 同步执行。
 
 - `engineering/` 没有 import `gim/`、`viewer/`、`ui/`、`services/` 或 `@desktop/database`；
 - `gim/` 没有 import `services/`、`viewer/`、`ui/`；

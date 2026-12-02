@@ -1,12 +1,12 @@
 import type { AppState } from '../state.js';
-import type { ReportLocation, ValidationResult } from '../../shared/validationReport.js';
+import type { ReportLocation, ValidationTarget } from '../../shared/validationReport.js';
 import { selectEngineeringTarget } from '../../services/engineering/engineeringSelection.js';
 import { engineeringSourceRecord } from '../../services/engineering/engineeringViewService.js';
 import { getEngineeringRepresentations } from '../../services/engineering/engineeringRepresentationService.js';
 
 export async function navigateReportLocation(
   state: AppState,
-  target: ValidationResult['target'] | undefined,
+  target: ValidationTarget | undefined,
   loc: ReportLocation | undefined,
   current: () => boolean,
 ): Promise<boolean> {

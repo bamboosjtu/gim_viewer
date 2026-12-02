@@ -50,7 +50,7 @@ export interface TemplateLifecycle {
   workerDispatches: number | null;
   inputBudgetWaitMs: number;
   outputBytes: number;
-  cacheStatus: string;
+  cacheStatus: DevArtifactReadStatus | 'not-read' | 'in-progress';
   memoryPressure: string;
   status: string;
 }
@@ -146,7 +146,7 @@ export class DevLodTemplateStore {
       workerDispatches: null,
       inputBudgetWaitMs: 0,
       outputBytes: 0,
-      cacheStatus: 'in-progress',
+      cacheStatus: 'in-progress' as const,
       memoryPressure: this.options.memoryPressure?.() ?? 'unknown',
       status: 'running',
     }));
@@ -350,7 +350,7 @@ export class DevLodTemplateStore {
       workerDispatches: number | null = null,
       inputBudgetWaitMs = 0,
       outputBytes = 0,
-      observedCacheStatus = 'not-read',
+      observedCacheStatus: DevArtifactReadStatus | 'not-read' = 'not-read',
       memoryPressure = 'unknown',
       slotOccupancyMs = 0,
       slotCapacity = 0,

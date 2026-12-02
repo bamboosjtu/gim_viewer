@@ -5,9 +5,11 @@
   "license": "MIT",
   "type": "module",
   "exports": {
-    "./source": "./src/index.ts"
+    "./source": "./src/index.ts",
+    "./version": "./src/version.mjs"
   },
   "files": [
-    "src"
+    "src",
+    "!src/**/__tests__/**"
   ]
 }

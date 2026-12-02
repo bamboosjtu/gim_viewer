@@ -24,7 +24,7 @@ def script_references(source, path):
 
 for name in paths:
     path = Path(name)
-    if set(path.parts) & {"tests", "snapshot", "vendor", "third_party", "node_modules"} or ".min." in path.name:
+    if set(path.parts) & {"tests", "vendor", "third_party", "node_modules"} or ".min." in path.name:
         continue
     if path.suffix in script_extensions:
         violations.extend(script_references((root / path).read_text(encoding="utf-8-sig"),path))

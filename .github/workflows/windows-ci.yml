@@ -227,7 +227,7 @@ jobs:
       - name: Test architecture boundary checks
         run: npm run test:presentation-boundaries
 
-      - name: Check browser Worker, IndexedDB and patrol UI contracts
+      - name: Check patrol Worker transfer, IndexedDB and controls in Edge
         run: npm run test:engineering:worker -- "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" 14357 patrol
 
       - name: Check changed function complexity budgets

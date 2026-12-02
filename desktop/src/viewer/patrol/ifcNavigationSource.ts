@@ -1,3 +1,4 @@
+import { releaseIfcVector } from '../ifcWasmHandles.js';
 import { inspectDoorCandidate, type DoorDescriptor } from '@gim/patrol-core/doors';
 import type { ObjectFineResult } from '../ifcObjectFineData.js';
 import { type MappedDoorLeaf } from '@gim/patrol-core/doors';
@@ -55,7 +56,7 @@ function openingHosts(api: IfcAPI, model: number, index: RegionalIndex) {
       }
     }
   } finally {
-    (ids as unknown as { delete?: () => void }).delete?.();
+    releaseIfcVector(ids);
   }
   return byDoor;
 }
@@ -139,7 +140,7 @@ export function navigationCatalog(
       }
     }
   } finally {
-    (ids as unknown as { delete?: () => void }).delete?.();
+    releaseIfcVector(ids);
   }
   for (const product of products) {
     if (windowHosts.has(product.expressId) && !product.preparedDoor && !product.windowRole)
