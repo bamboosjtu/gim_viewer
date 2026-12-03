@@ -1,6 +1,6 @@
 import { Triangle, Vector3 } from "three";
 import { patrolProfile as profile } from "../navigationQueryPort.js";
-import { supportHeight } from "./patrolGeometry.js";
+import { supportHeight, transverseToSlope } from "./patrolGeometry.js";
 
 const tolerance = 1e-5;
 type Edge = [Vector3, Vector3];
@@ -18,30 +18,39 @@ const sameXY = (a: Vector3, b: Vector3) =>
 function isRiserBelow(t: Triangle, [a, b]: Edge) {
   const top = Math.max(t.a.z, t.b.z, t.c.z);
   if (
-    Math.abs(top - a.z) > tolerance ||
-    Math.min(t.a.z, t.b.z, t.c.z) >= top - tolerance
+    top < Math.min(a.z, b.z) - tolerance ||
+    top > Math.max(a.z, b.z) + tolerance
   )
     return false;
   const dx = b.x - a.x,
     dy = b.y - a.y,
     length = Math.hypot(dx, dy);
   if (length <= tolerance) return false;
-  return points(t).every((p) => {
+  let touches = false,
+    extendsBelow = false;
+  for (const p of points(t)) {
     const x = p.x - a.x,
       y = p.y - a.y,
       along = (x * dx + y * dy) / length;
-    return (
-      along >= -tolerance &&
-      along <= length + tolerance &&
-      Math.abs(x * dy - y * dx) <= tolerance * length
-    );
-  });
+    if (
+      along < -tolerance ||
+      along > length + tolerance ||
+      Math.abs(x * dy - y * dx) > tolerance * length
+    )
+      return false;
+    const depth = a.z + (b.z - a.z) * (along / length) - p.z;
+    if (depth < -tolerance) return false;
+    if (depth <= tolerance) touches = true;
+    else extendsBelow = true;
+  }
+  return touches && extendsBelow;
 }
 
 /** Evidence for contact with a reachable tread, scoped to one placed support mesh. */
 export class TreadContacts {
   readonly faces = new Set<number>();
   private readonly rim: Edge[] = [];
+  private readonly rampRims: Edge[] = [];
   private readonly lids: Triangle[] = [];
   private readonly adjacent: Triangle[] = [];
   private readonly sides: Triangle[] = [];
@@ -95,12 +104,47 @@ export class TreadContacts {
       atTarget !== undefined ||
       this.footprintHeight(t, from) !== undefined;
     if (reached) this.faces.add(index);
-    if (hi - lo > tolerance) return;
+    if (hi - lo > tolerance) {
+      if (reached) this.observeRampEnd(t, from, to);
+      return;
+    }
     const cap = t.clone();
     if (reached) {
       this.rim.push(...edges(cap));
       this.lids.push(cap);
     } else this.adjacent.push(cap);
+  }
+
+  // A walkable slope can meet a vertical end cap. Record only a transverse rim
+  // actually reached by the foot, never the lengthwise sides of the ramp.
+  private observeRampEnd(t: Triangle, from: Vector3, to: Vector3) {
+    const normal = t.getNormal(this.nearest);
+    const grade = Math.hypot(normal.x, normal.y);
+    for (const [a, b] of edges(t)) {
+      const dx = b.x - a.x,
+        dy = b.y - a.y,
+        lenSq = dx * dx + dy * dy;
+      // A near-level landing may have drainage crossfall in either direction.
+      // On a graded ramp, keep the lengthwise side walls solid.
+      if (!lenSq || (grade > 0.02 && !transverseToSlope(normal, dx, dy)))
+        continue;
+      for (const foot of [from, to]) {
+        const u = Math.max(
+          0,
+          Math.min(1, ((foot.x - a.x) * dx + (foot.y - a.y) * dy) / lenSq),
+        );
+        const z = a.z + u * (b.z - a.z) - foot.z;
+        if (z < -profile.stepDown - tolerance || z > profile.stepUp + tolerance)
+          continue;
+        if (
+          (a.x + u * dx - foot.x) ** 2 + (a.y + u * dy - foot.y) ** 2 <=
+          profile.radius ** 2 + tolerance
+        ) {
+          this.rampRims.push([a.clone(), b.clone()]);
+          break;
+        }
+      }
+    }
   }
 
   connect() {
@@ -135,6 +179,7 @@ export class TreadContacts {
   allowsContact(t: Triangle) {
     if (
       this.rim.some((edge) => isRiserBelow(t, edge)) ||
+      this.rampRims.some((edge) => isRiserBelow(t, edge)) ||
       this.bottoms.some((b) => isRiserBelow(t, b.edge))
     )
       return true;

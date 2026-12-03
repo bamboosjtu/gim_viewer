@@ -170,6 +170,13 @@ export function visitTriangles(
 
 const epsilon = 1e-5;
 const minUp = Math.cos((profile.maxSlopeDegrees * Math.PI) / 180);
+/** Compare a horizontal edge heading with the contour of a walkable slope. */
+export function transverseToSlope(normal: Vector3, dx: number, dy: number) {
+  return (
+    Math.abs(normal.x * dx + normal.y * dy) <=
+    0.3 * Math.hypot(normal.x, normal.y) * Math.hypot(dx, dy)
+  );
+}
 export function supportHeight(
   t: Triangle,
   p: Vector3,
