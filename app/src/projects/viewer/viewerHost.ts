@@ -1,5 +1,9 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import {
+  RenderDemand,
+  freezeContainerLocalMatrix,
+} from "@gim/gim-primitives/geometry/renderDemand.js";
 import type { CameraView } from "./cameraView";
 
 export class ViewerHost {
@@ -8,6 +12,9 @@ export class ViewerHost {
   readonly renderer: THREE.WebGLRenderer;
   readonly controls: OrbitControls;
   private frame = 0;
+  private wake?: ReturnType<typeof setTimeout>;
+  private readonly renderFlag = { needsUpdate: false };
+  private readonly demand = new RenderDemand(this.renderFlag, undefined, 140);
   private ended = false;
   private paused = false;
   private frameCount = 0;
@@ -27,6 +34,7 @@ export class ViewerHost {
       powerPreference: "low-power",
     });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
+    freezeContainerLocalMatrix(this.scene);
     this.scene.background = new THREE.Color(0xebf1f6);
     const main = new THREE.DirectionalLight(0xffffff, 2.4);
     main.position.set(3, 6, 5);
@@ -37,42 +45,69 @@ export class ViewerHost {
     this.observer = new ResizeObserver(this.invalidate);
     this.observer.observe(canvas);
   }
-  invalidate = () => {
+  invalidate = () => this.requestRender(true);
+  invalidateScene = () => this.requestRender(!this.first);
+  private requestRender(urgent: boolean) {
+    if (this.ended || this.paused) return;
+    this.demand.request(urgent);
+    this.scheduleFrame();
+  }
+  private scheduleFrame() {
     if (this.ended || this.paused || this.frame) return;
-    this.frame = requestAnimationFrame(() => {
-      this.frame = 0;
-      const w = this.canvas.clientWidth,
-        h = this.canvas.clientHeight;
-      if (!w || !h) return;
-      const size = this.renderer.getSize(new THREE.Vector2());
-      if (size.x !== w || size.y !== h) {
-        this.renderer.setSize(w, h, false);
-        this.camera.aspect = w / h;
-        this.camera.updateProjectionMatrix();
+    this.demand.tick();
+    if (this.renderFlag.needsUpdate) {
+      this.cancelWake();
+      this.frame = requestAnimationFrame(this.draw);
+      return;
+    }
+    const delay = this.demand.delay();
+    if (delay !== undefined && this.wake === undefined)
+      this.wake = setTimeout(() => {
+        this.wake = undefined;
+        this.scheduleFrame();
+      }, Math.ceil(delay));
+  }
+  private cancelWake() {
+    clearTimeout(this.wake);
+    this.wake = undefined;
+  }
+  private draw = () => {
+    this.frame = 0;
+    this.renderFlag.needsUpdate = false;
+    this.demand.before();
+    const w = this.canvas.clientWidth,
+      h = this.canvas.clientHeight;
+    if (!w || !h) return;
+    const size = this.renderer.getSize(new THREE.Vector2());
+    if (size.x !== w || size.y !== h) {
+      this.renderer.setSize(w, h, false);
+      this.camera.aspect = w / h;
+      this.camera.updateProjectionMatrix();
+    }
+    this.renderer.render(this.scene, this.camera);
+    const allocated =
+      this.renderer.info.memory.geometries + this.renderer.info.memory.textures;
+    if (allocated !== this.resources) {
+      this.resources = allocated;
+      const gl = this.renderer.getContext();
+      if (gl.isContextLost() || gl.getError() === gl.OUT_OF_MEMORY) {
+        this.graphicsUnavailable?.();
+        return;
       }
-      this.renderer.render(this.scene, this.camera);
-      const allocated =
-        this.renderer.info.memory.geometries +
-        this.renderer.info.memory.textures;
-      if (allocated !== this.resources) {
-        this.resources = allocated;
-        const gl = this.renderer.getContext();
-        if (gl.isContextLost() || gl.getError() === gl.OUT_OF_MEMORY) {
-          this.graphicsUnavailable?.();
-          return;
-        }
-      }
-      this.rendered?.(++this.frameCount);
-      const { calls, triangles } = this.renderer.info.render;
-      if (!this.first && triangles > 0) {
-        this.first = true;
-        this.drawn({ calls, triangles });
-      }
-    });
+    }
+    this.demand.after();
+    this.rendered?.(++this.frameCount);
+    const { calls, triangles } = this.renderer.info.render;
+    if (!this.first && triangles > 0) {
+      this.first = true;
+      this.drawn({ calls, triangles });
+    }
+    this.scheduleFrame();
   };
   setPaused(paused: boolean) {
     this.paused = paused;
     if (paused) {
+      this.cancelWake();
       cancelAnimationFrame(this.frame);
       this.frame = 0;
     } else this.invalidate();
@@ -133,6 +168,8 @@ export class ViewerHost {
   }
   dispose() {
     this.ended = true;
+    this.demand.dispose();
+    this.cancelWake();
     cancelAnimationFrame(this.frame);
     this.observer.disconnect();
     this.controls.dispose();

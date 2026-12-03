@@ -81,5 +81,6 @@ export function drawIfcDetails(
     .multiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2))
     .scale(new THREE.Vector3(0.001, 0.001, 0.001));
   draw.object.matrixWorldNeedsUpdate = true;
+  draw.freezePlacement();
   return { draw, ids, lod };
 }

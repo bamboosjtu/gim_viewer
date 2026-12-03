@@ -9,6 +9,7 @@ import {
   type PerspectiveCamera,
 } from "three";
 import { createIfcModelId } from "@gim/gim-sdk/source";
+import { observeFragmentVisualChanges } from "@gim/gim-primitives/geometry/renderDemand.js";
 import { ModelMemoryError, requireMemory } from "../modelMemory";
 import {
   sourceBytes,
@@ -89,6 +90,7 @@ export class IfcLayer {
   private readonly bindings = new Map<string, SiteIfcRow[]>();
   private readonly ambiguousIds = new Set<string>();
   private readonly models = new Map<string, FragmentsModel>();
+  private readonly visualListeners = new Map<string, () => void>();
   private readonly cache: ReturnType<typeof createSemanticCache>;
   private anchor?: Matrix4;
   private current?: IfcSourceTask;
@@ -278,6 +280,8 @@ export class IfcLayer {
       return true;
     } catch (error) {
       this.models.delete(id);
+      this.visualListeners.get(id)?.();
+      this.visualListeners.delete(id);
       await this.manager.disposeModel(id).catch(() => {});
       throw error;
     } finally {
@@ -308,9 +312,12 @@ export class IfcLayer {
     model.object.matrix.copy(alignIfcFrame(this.anchor, frame));
     model.object.matrixWorldNeedsUpdate = true;
     this.models.set(id, model);
-    model.onViewUpdated.add(() => {
-      if (this.active) this.redraw();
-    });
+    this.visualListeners.set(
+      id,
+      observeFragmentVisualChanges(model, () => {
+        if (this.active) this.redraw();
+      }),
+    );
     this.mount(model, this.anchor);
     this.tiers
       .register(
@@ -375,7 +382,6 @@ export class IfcLayer {
         if (this.activity.wait()) break;
         this.refreshWanted = false;
         await this.manager.update(true);
-        if (this.active) this.redraw();
       }
     } catch (error) {
       if (this.active) this.progress.diagnostics.push(String(error));
@@ -467,6 +473,8 @@ export class IfcLayer {
   }
   async dispose(graphicsLost = false) {
     this.controller.abort();
+    for (const release of this.visualListeners.values()) release();
+    this.visualListeners.clear();
     this.tiers.dispose();
     this.current?.stop("工程已关闭");
     if (!graphicsLost) {

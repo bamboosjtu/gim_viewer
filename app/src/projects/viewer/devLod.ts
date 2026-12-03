@@ -83,11 +83,17 @@ export class DevLodState {
   camera(view: MobileLodView) {
     this.view = view;
     this.parent.updateWorldMatrix(true, false);
-    for (const base of this.bases.values()) this.evaluate(base);
+    return this.evaluateBases();
   }
   fine(roots: ReadonlySet<string>) {
     this.pins = new Set(roots);
-    for (const base of this.bases.values()) this.evaluate(base);
+    return this.evaluateBases();
+  }
+  private evaluateBases() {
+    let changed = false;
+    for (const base of this.bases.values())
+      changed = this.evaluate(base) || changed;
+    return changed;
   }
   private evaluate({ set, draw }: Base) {
     let changed = false;
@@ -103,20 +109,25 @@ export class DevLodState {
             )) ||
           0;
       if (level === previous) continue;
-      changed = true;
-      if (level === 1 && this.active.get(id)?.lod === 2) this.active.delete(id);
-      if (!level) {
-        this.desired.delete(id);
-        this.active.delete(id);
-        continue;
-      }
-      this.desired.set(id, level);
-      const key = JSON.stringify([set.path, level]),
-        existing = this.upper.get(key);
-      if (existing?.roots.has(id)) this.active.set(id, existing);
-      else this.jobs.set(key, { set, lod: level });
+      const active = this.active.get(id);
+      this.setDesired(set, id, level);
+      changed ||= active !== this.active.get(id);
     }
     if (changed) this.sync(set.path);
+    return changed;
+  }
+  private setDesired(set: RootSet, id: string, level: 0 | 1 | 2) {
+    if (level === 1 && this.active.get(id)?.lod === 2) this.active.delete(id);
+    if (!level) {
+      this.desired.delete(id);
+      this.active.delete(id);
+      return;
+    }
+    this.desired.set(id, level);
+    const key = JSON.stringify([set.path, level]),
+      existing = this.upper.get(key);
+    if (existing?.roots.has(id)) this.active.set(id, existing);
+    else this.jobs.set(key, { set, lod: level });
   }
   take(fineOnly: boolean) {
     for (const [key, job] of this.jobs) {
