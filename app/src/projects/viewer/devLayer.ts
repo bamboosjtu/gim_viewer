@@ -174,10 +174,9 @@ export class DevLayer {
       if (this.active) this.changed("settled");
     }
   }
-  private schedule(set: RootSet, lod: GeometryLod, base: boolean) {
-    return this.activity.run(async () => {
-      if (this.active) await this.publish(set, lod, base);
-    });
+  private async schedule(set: RootSet, lod: GeometryLod, base: boolean) {
+    await this.activity.wait();
+    if (this.active) await this.publish(set, lod, base);
   }
   private async publish(set: RootSet, lod: GeometryLod, base: boolean) {
     try {
@@ -190,14 +189,16 @@ export class DevLayer {
         lod,
         available,
       );
-      const drawMemory = await systemMemoryBytes();
-      await this.activity.wait();
-      if (!this.active) return;
-      if (base) {
-        this.progress.templates++;
-        if (cached) this.progress.cached++;
-      }
-      this.admit(set, template, drawMemory);
+      await this.activity.run(async () => {
+        if (!this.active) return;
+        const drawMemory = await systemMemoryBytes();
+        if (!this.active) return;
+        if (base) {
+          this.progress.templates++;
+          if (cached) this.progress.cached++;
+        }
+        this.admit(set, template, drawMemory);
+      });
     } catch (error) {
       if (this.active) {
         if (base) {

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Box3, Group, PerspectiveCamera, Vector3 } from "three";
 import { IfcLayer } from "../ifcLayer";
+import { DevLayer } from "../devLayer";
+import type { DevTemplate } from "../../geometry/devTemplate";
 import { WorkActivity } from "../workActivity";
 
 const fakes = vi.hoisted(() => ({
@@ -12,8 +14,15 @@ const fakes = vi.hoisted(() => ({
   read: vi.fn(),
   cacheLoad: vi.fn(),
   memory: vi.fn(),
+  devCompile: vi.fn(),
 }));
 vi.mock("../ifcWorkerPort", () => ({ convertIfcSource: fakes.convert }));
+vi.mock("../../geometry/devWorker", () => ({
+  DevWorker: class {
+    compile = fakes.devCompile;
+    dispose() {}
+  },
+}));
 vi.mock("../../../native/projectSource", () => ({
   sourceBytes: fakes.read,
   systemMemoryBytes: fakes.memory,
@@ -150,6 +159,57 @@ it("keeps DEV progressing during the IFC tail and serializes publication after t
   expect(order).toEqual(["a.ifc", "DEV", "next DEV", "a.ifc"]);
   expect(layer.progress.loaded).toBe(2);
   saved.resolve();
+  await layer.dispose();
+});
+
+it("lets ready IFC reach the scene while a DEV assembly is still compiling", async () => {
+  const compiling = deferred<void>();
+  const template = deferred<{ template: DevTemplate; cached: boolean }>();
+  fakes.devCompile.mockImplementation(() => {
+    compiling.resolve();
+    return template.promise;
+  });
+  const activity = new WorkActivity();
+  const dev = new DevLayer(
+    [
+      {
+        id: "root",
+        sourceId: "root",
+        sourceContextId: "root",
+        devPath: "a.dev",
+        name: "root",
+        placementMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+      },
+    ],
+    [],
+    { id: "s", sourceSha256: "sha", generation: 1 },
+    activity,
+    () => {},
+    2048,
+  );
+  dev.start();
+  await compiling.promise;
+  const mounted = vi.fn(),
+    layer = site(activity, mounted, ["a.ifc"]);
+  await layer.start(() => {});
+  expect(mounted).toHaveBeenCalledOnce();
+  expect(dev.progress.processed).toBe(0);
+  template.resolve({
+    cached: false,
+    template: {
+      path: "a.dev",
+      lod: 0,
+      parts: [],
+      meshes: new Map(),
+      diagnostics: [],
+      missing: 0,
+      bytes: 0,
+      retryable: false,
+      visited: 1,
+    },
+  });
+  await vi.waitFor(() => expect(dev.progress.processed).toBe(1));
+  dev.dispose();
   await layer.dispose();
 });
 

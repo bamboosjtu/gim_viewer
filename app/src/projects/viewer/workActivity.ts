@@ -20,7 +20,7 @@ export class WorkActivity {
   wait() {
     return this.blocked;
   }
-  /** Serialize scene publication and refinement with the current DEV template. */
+  /** Serialize geometry publication and refinement. Base source Workers can keep compiling. */
   run<T>(job: () => Promise<T>): Promise<T> {
     const next = this.tail.then(async () => {
       await this.wait();
