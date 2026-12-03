@@ -1,6 +1,7 @@
 package com.gimviewer.powerline
 
 import android.os.Bundle
+import android.content.ComponentCallbacks2
 import android.webkit.WebView
 import android.view.View
 import android.graphics.Color
@@ -10,6 +11,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
 
 class MainActivity : TauriActivity() {
+  private var viewerWebView: java.lang.ref.WeakReference<WebView>? = null
+  override fun onTrimMemory(level: Int) {
+    super.onTrimMemory(level)
+    if (level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) {
+      viewerWebView?.get()?.evaluateJavascript("window.dispatchEvent(new Event('gim-critical-memory'))", null)
+    }
+  }
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT), navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT))
     super.onCreate(savedInstanceState)
@@ -20,6 +28,7 @@ class MainActivity : TauriActivity() {
   }
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
+    viewerWebView = java.lang.ref.WeakReference(webView)
     if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
     onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
       override fun handleOnBackPressed() {

@@ -1,0 +1,106 @@
+import * as THREE from "three";
+import type { GeometryIdentity } from "./sceneBinding";
+
+export interface DevPlacement {
+  identity: GeometryIdentity;
+  matrix: THREE.Matrix4;
+}
+export interface DevCluster {
+  meshKey: string;
+  color: number;
+  instance: boolean;
+  placements: DevPlacement[];
+}
+
+/** A template shares GL storage across its compatible parts. Keep the exact
+ * occurrence and assembly address for each Three batch instance. */
+export class DevBatch {
+  readonly mesh: THREE.BatchedMesh;
+  readonly bounds = new THREE.Box3();
+  private readonly material = new THREE.MeshStandardMaterial({
+    side: THREE.DoubleSide,
+  });
+  private readonly parts: Array<
+    DevPlacement & { color: THREE.Color; box: THREE.Box3 }
+  > = [];
+
+  constructor(
+    clusters: DevCluster[],
+    geometries: ReadonlyMap<string, THREE.BufferGeometry>,
+  ) {
+    const keys = new Set(clusters.map((row) => row.meshKey));
+    let vertices = 0,
+      indices = 0;
+    for (const key of keys) {
+      const geometry = geometries.get(key)!;
+      vertices += geometry.getAttribute("position").count;
+      indices += geometry.index?.count ?? 0;
+    }
+    this.mesh = new THREE.BatchedMesh(
+      clusters.reduce((n, r) => n + r.placements.length, 0),
+      vertices,
+      indices,
+      this.material,
+    );
+    this.mesh.sortObjects = false;
+    const ids = new Map<string, number>();
+    try {
+      for (const key of keys)
+        ids.set(key, this.mesh.addGeometry(geometries.get(key)!));
+      const box = new THREE.Box3();
+      for (const row of clusters) {
+        const local = geometries.get(row.meshKey)!.boundingBox!,
+          color = new THREE.Color(row.color);
+        for (const part of row.placements) {
+          const id = this.mesh.addInstance(ids.get(row.meshKey)!);
+          this.parts[id] = { ...part, color, box: local };
+          this.mesh.setMatrixAt(id, part.matrix);
+          this.mesh.setColorAt(id, color);
+          this.bounds.union(box.copy(local).applyMatrix4(part.matrix));
+        }
+      }
+      this.mesh.boundingBox = this.bounds.clone();
+      this.mesh.boundingSphere = this.bounds.getBoundingSphere(
+        new THREE.Sphere(),
+      );
+    } catch (error) {
+      this.dispose();
+      throw error;
+    }
+  }
+  update(
+    matches: (identity: GeometryIdentity) => boolean,
+    isolated: boolean,
+    highlight: THREE.Color,
+  ) {
+    this.parts.forEach((part, id) => {
+      const selected = matches(part.identity);
+      this.mesh.setVisibleAt(id, !isolated || selected);
+      this.mesh.setColorAt(id, selected ? highlight : part.color);
+    });
+  }
+  selectedBounds(
+    matches: (identity: GeometryIdentity) => boolean,
+    bounds: THREE.Box3,
+  ) {
+    this.mesh.updateWorldMatrix(true, false);
+    const box = new THREE.Box3(),
+      world = new THREE.Matrix4();
+    for (const part of this.parts)
+      if (matches(part.identity))
+        bounds.union(
+          box
+            .copy(part.box)
+            .applyMatrix4(
+              world.multiplyMatrices(this.mesh.matrixWorld, part.matrix),
+            ),
+        );
+  }
+  identity(id: number) {
+    return this.parts[id]?.identity;
+  }
+  dispose() {
+    this.mesh.dispose();
+    this.material.dispose();
+  }
+}

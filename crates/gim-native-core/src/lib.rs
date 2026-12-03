@@ -15,6 +15,8 @@ use std::io::{self, Cursor, Read, Seek, SeekFrom};
 use std::path::Path;
 use std::time::Instant;
 mod error;
+mod mobile_sources;
+pub use mobile_sources::{available_mobile_memory, write_mobile_sources, MobileSourceWriter};
 #[path = "../../../contracts/generated/native.rs"]
 mod native_contracts;
 pub use native_contracts::*;
@@ -976,25 +978,27 @@ fn inspect_substation_preflight(
     Ok((capability, entries))
 }
 
-fn extract_from_path_with_quota_profile_impl<F>(
-    path: &Path,
-    quota: &ExtractionQuota,
-    sink: F,
-    observer: Option<&mut dyn FnMut(ExtractionEntryTiming)>,
-    semantic_order: bool,
-    cancelled: Option<&std::sync::atomic::AtomicBool>,
-) -> Result<(ExtractionMetadata, ExtractionProfile), NativeError>
-where
-    F: FnMut(String, Vec<u8>) -> Result<(), NativeError>,
-{
+struct DiskArchive {
+    reader: OffsetReader<File>,
+    info: ExtractionMetadata,
+    is_sevenz: bool,
+    header_ms: f64,
+}
+
+/// Identity/header for a verified private source whose derived catalog could not be materialized.
+pub fn mobile_source_header(path: &Path) -> Result<ExtractionMetadata, NativeError> {
+    Ok(open_disk_archive(path, None)?.info)
+}
+
+fn open_disk_archive(path: &Path, archive_limit: Option<u64>) -> Result<DiskArchive, NativeError> {
     let started = Instant::now();
     let metadata =
         std::fs::metadata(path).map_err(|e| format!("读取 GIM 文件元信息失败: {}", e))?;
-    if metadata.len() > quota.max_archive_bytes {
+    if let Some(limit) = archive_limit.filter(|limit| metadata.len() > *limit) {
         return Err(quota_err(format!(
             "GIM 文件大小 {} 超限（>{})",
             metadata.len(),
-            quota.max_archive_bytes
+            limit
         )));
     }
     let mut file = File::open(path)
@@ -1012,10 +1016,37 @@ where
         .ok_or_else(|| "GIM 归档偏移越界".to_string())?;
     let reader = OffsetReader::new(file, offset as u64, archive_len)
         .map_err(|e| NativeError::new(NativeErrorCode::Io, format!("定位 GIM 归档失败: {}", e)))?;
+    Ok(DiskArchive {
+        reader,
+        info,
+        is_sevenz,
+        header_ms,
+    })
+}
+
+fn extract_from_path_with_quota_profile_impl<F>(
+    path: &Path,
+    quota: &ExtractionQuota,
+    sink: F,
+    observer: Option<&mut dyn FnMut(ExtractionEntryTiming)>,
+    semantic_order: bool,
+    cancelled: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<(ExtractionMetadata, ExtractionProfile), NativeError>
+where
+    F: FnMut(String, Vec<u8>) -> Result<(), NativeError>,
+{
+    let started = Instant::now();
+    let DiskArchive {
+        reader,
+        info,
+        is_sevenz,
+        header_ms,
+    } = open_disk_archive(path, Some(quota.max_archive_bytes))?;
+    let archive_len = reader.len;
     let archive_started = Instant::now();
     let mut profile = ExtractionProfile {
         header_ms,
-        archive_bytes: metadata.len(),
+        archive_bytes: reader.base + archive_len,
         ..ExtractionProfile::default()
     };
     extract_archive_reader(
@@ -1659,7 +1690,6 @@ mod tests {
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExtractionLimits {
-    pub mobile: ExtractionQuota,
     pub max_archive_bytes: u64,
     pub max_entries: usize,
     pub max_file_bytes: u64,

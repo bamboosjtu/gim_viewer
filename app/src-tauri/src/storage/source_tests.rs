@@ -252,51 +252,59 @@ fn local_source_ranges_match_independent_decoder() {
     let root = test_root();
     clean_imports(&root).unwrap();
     let flag = AtomicBool::new(false);
-    for c in cases {
+    for c in &cases {
         let bytes = fs::read(c["file"].as_str().unwrap()).unwrap();
         let project = prepare(&root, stage(&root, &bytes), &flag, |_, _, _| {}).unwrap();
         assert_eq!(project.meta.id, c["sha256"].as_str().unwrap());
         assert_eq!(project.meta.source_magic.as_deref(), c["magic"].as_str());
         ensure_project_sources(&root, &project.meta.id, &flag, false).unwrap();
-        let mut paths = HashMap::new();
-        let mut cursor = 0;
-        let mut pages = 0;
-        loop {
-            let page = project_source_page(&root, &project.meta.id, cursor, 256, &flag).unwrap();
-            if page.is_empty() {
-                break;
-            }
-            pages += 1;
-            for e in page {
-                assert!(e.id > cursor);
-                cursor = e.id;
-                paths.insert(e.path, e.id);
-            }
+        verify_range_receipt(&root, &project.meta.id, c, &flag);
+        if c["checkRebuild"].as_bool() == Some(true) {
+            ensure_project_sources(&root, &project.meta.id, &flag, true).unwrap();
+            verify_range_receipt(&root, &project.meta.id, c, &flag);
         }
-        assert_eq!(cursor, c["count"].as_u64().unwrap());
-        let ranges = c["ranges"].as_array().unwrap();
-        assert!(!ranges.is_empty());
-        for r in ranges {
-            let data = project_source_bytes(
-                &root,
-                &project.meta.id,
-                paths[r["path"].as_str().unwrap()],
-                r["offset"].as_u64().unwrap(),
-                r["length"].as_u64().unwrap() as u32,
-                &flag,
-            )
-            .unwrap();
-            assert_eq!(
-                format!("{:x}", Sha256::digest(data)),
-                r["sha256"].as_str().unwrap()
-            );
-        }
-        println!(
-            "source SHA {} magic {} entries {cursor} pages {pages} verified ranges {}",
-            project.meta.id,
-            project.meta.source_magic.unwrap(),
-            ranges.len()
-        );
     }
     fs::remove_dir_all(root).unwrap();
+}
+
+fn verify_range_receipt(root: &Path, id: &str, c: &serde_json::Value, flag: &AtomicBool) {
+    let mut paths = HashMap::new();
+    let mut cursor = 0;
+    let mut pages = 0;
+    loop {
+        let page = project_source_page(root, id, cursor, 256, flag).unwrap();
+        if page.is_empty() {
+            break;
+        }
+        pages += 1;
+        for e in page {
+            assert!(e.id > cursor);
+            cursor = e.id;
+            paths.insert(e.path, e.id);
+        }
+    }
+    assert_eq!(cursor, c["count"].as_u64().unwrap());
+    let ranges = c["ranges"].as_array().unwrap();
+    assert!(!ranges.is_empty());
+    for r in ranges {
+        let data = project_source_bytes(
+            root,
+            id,
+            paths[r["path"].as_str().unwrap()],
+            r["offset"].as_u64().unwrap(),
+            r["length"].as_u64().unwrap() as u32,
+            flag,
+        )
+        .unwrap();
+        assert_eq!(
+            format!("{:x}", Sha256::digest(data)),
+            r["sha256"].as_str().unwrap()
+        );
+    }
+    println!(
+        "source SHA {} magic {} entries {cursor} pages {pages} verified ranges {}",
+        id,
+        c["magic"].as_str().unwrap(),
+        ranges.len()
+    );
 }

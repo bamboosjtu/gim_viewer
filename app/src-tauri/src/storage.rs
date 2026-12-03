@@ -1,8 +1,8 @@
+mod line_sources;
 mod source_pack;
 mod source_store;
 #[cfg(test)]
 mod source_tests;
-use gim_native_core::extract_from_path_cancellable;
 pub use gim_native_core::{ImportFile, Prepared, ProjectMeta, TextEntry};
 use gim_native_core::{NativeError, NativeErrorCode};
 use rusqlite::{params, Connection};
@@ -280,7 +280,21 @@ fn stored_text_entries(root: &Path, id: &str) -> Result<Vec<TextEntry>, NativeEr
             })
         })
         .map_err(sqlite_error)?;
-    rows.collect::<Result<Vec<_>, _>>().map_err(sqlite_error)
+    let available = gim_native_core::available_mobile_memory();
+    let mut retained = 0u64;
+    let mut result = Vec::new();
+    for row in rows {
+        let row = row.map_err(sqlite_error)?;
+        retained = retained.saturating_add((row.path.len() + row.text.len()) as u64);
+        if available.is_some_and(|free| retained > free) || result.try_reserve(1).is_err() {
+            return Err(NativeError::new(
+                NativeErrorCode::ResourceLimit,
+                "当前内存不足以建立线路文本工作集",
+            ));
+        }
+        result.push(row);
+    }
+    Ok(result)
 }
 pub fn text_entries(root: &Path, id: &str) -> Result<Vec<TextEntry>, NativeError> {
     text_entries_cancellable(root, id, &AtomicBool::new(false))
@@ -318,19 +332,13 @@ fn rebuild_entries(root: &Path, id: &str, cancelled: &AtomicBool) -> Result<(), 
     let result = (|| {
         let mut db = Connection::open(&pending).map_err(sqlite_error)?;
         initialize_cache_schema(&db)?;
-        let tx = db.transaction().map_err(sqlite_error)?;
-        let quota = gim_native_core::extraction_limits().mobile.clone();
-        let decoded = extract_from_path_cancellable(&source, &quota, cancelled, |path, bytes| {
-            source_store::check_cancelled(cancelled)?;
-            insert_line_text(&tx, &path, &bytes)
-        })?;
+        let decoded = line_sources::build(&mut db, &source, cancelled, |_| {})?;
         if decoded.magic != meta.source_magic.as_deref().unwrap_or("GIMPKGT") {
             return Err(NativeError::new(
                 NativeErrorCode::SourceChanged,
                 "私有源包类型错误",
             ));
         }
-        tx.commit().map_err(sqlite_error)?;
         drop(db);
         let target = project.join("cache/project.sqlite");
         source_store::publish(&pending, &target, cancelled)
@@ -341,17 +349,18 @@ fn rebuild_entries(root: &Path, id: &str, cancelled: &AtomicBool) -> Result<(), 
     result
 }
 
-fn insert_line_text(db: &Connection, path: &str, bytes: &[u8]) -> Result<(), NativeError> {
-    if !matches!(
+fn line_text_path(path: &str) -> bool {
+    matches!(
         path.rsplit('.')
             .next()
             .unwrap_or("")
             .to_ascii_lowercase()
             .as_str(),
         "cbm" | "fam" | "dev" | "phm" | "mod"
-    ) {
-        return Ok(());
-    }
+    )
+}
+
+fn insert_line_text(db: &Connection, path: &str, bytes: &[u8]) -> Result<(), NativeError> {
     let text = std::str::from_utf8(bytes).map_err(|_| {
         NativeError::new(
             NativeErrorCode::InputCorrupt,
@@ -373,6 +382,7 @@ fn insert_line_text(db: &Connection, path: &str, bytes: &[u8]) -> Result<(), Nat
 fn line_project(meta: &ProjectMeta) -> bool {
     match meta.project_type.as_deref() {
         Some("transmission_line") => true,
+        Some("source_only") => meta.source_magic.as_deref() == Some("GIMPKGT"),
         None => meta.source_magic.as_deref().unwrap_or("GIMPKGT") == "GIMPKGT",
         _ => false,
     }
@@ -557,15 +567,6 @@ pub fn discard(root: &Path, input: &str) -> Result<(), NativeError> {
 }
 
 fn check_staged_size(size: u64, declared_size: u64) -> Result<(), NativeError> {
-    let limit = gim_native_core::extraction_limits()
-        .mobile
-        .max_archive_bytes;
-    if size > limit {
-        return Err(NativeError::new(
-            NativeErrorCode::ResourceLimit,
-            format!("文件超过 {} 字节导入限额", limit),
-        ));
-    }
     if size != declared_size {
         return Err(NativeError::new(
             NativeErrorCode::SourceChanged,
@@ -652,40 +653,37 @@ fn build_source_tables(
     magic: &str,
     cancelled: &AtomicBool,
     progress: &mut impl FnMut(&str, u64, Option<u64>),
-) -> Result<gim_native_core::ExtractionMetadata, NativeError> {
+) -> Result<(gim_native_core::ExtractionMetadata, bool), NativeError> {
     let mut db = Connection::open(staging.join("cache/project.sqlite")).map_err(sqlite_error)?;
     initialize_cache_schema(&db)?;
-    let tx = db.transaction().map_err(sqlite_error)?;
-    let mut count = 0u64;
     progress("解压归档", 0, None);
-    let quota = gim_native_core::extraction_limits().mobile.clone();
-    let mut pack = if magic == "GIMPKGT" {
-        None
-    } else {
-        Some(source_pack::Writer::create(&source_store::pack_path(
-            staging,
-        ))?)
-    };
-    let metadata = extract_from_path_cancellable(input_path, &quota, cancelled, |path, bytes| {
-        source_store::check_cancelled(cancelled)?;
-        count += 1;
-        if let Some(out) = pack.as_mut() {
-            out.append(&path, &bytes)?;
-        }
-        if magic == "GIMPKGT" {
-            insert_line_text(&tx, &path, &bytes)?;
-        }
+    let mut report = |count| {
         if count % 200 == 0 {
             progress("解压归档", count, None);
         }
-        Ok(())
-    })?;
-    tx.commit().map_err(sqlite_error)?;
-    drop(db);
-    if let Some(out) = pack {
-        out.finish(sha)?;
+    };
+    if magic == "GIMPKGT" {
+        match line_sources::build(&mut db, input_path, cancelled, &mut report) {
+            Ok(metadata) => return Ok((metadata, false)),
+            Err(error) if error.code == NativeErrorCode::ResourceLimit => {}
+            Err(error) => return Err(error),
+        }
     }
-    Ok(metadata)
+    let pack = source_store::pack_path(staging);
+    match source_pack::build(&pack, input_path, sha, cancelled, report) {
+        Ok(metadata) => Ok((metadata, magic == "GIMPKGT")),
+        Err(error)
+            if error.code == NativeErrorCode::ResourceLimit
+                || error.context.as_ref().and_then(|c| c.operation.as_deref())
+                    == Some("source-cache-space") =>
+        {
+            if pack.exists() {
+                fs::remove_file(&pack)?;
+            }
+            Ok((gim_native_core::mobile_source_header(input_path)?, true))
+        }
+        Err(error) => Err(error),
+    }
 }
 
 pub fn prepare(
@@ -711,7 +709,7 @@ pub fn prepare(
         fs::create_dir_all(staging.join("source")).map_err(NativeError::from)?;
         fs::create_dir_all(staging.join("cache/semantic")).map_err(NativeError::from)?;
         fs::create_dir_all(staging.join("cache/previews")).map_err(NativeError::from)?;
-        let metadata =
+        let (metadata, source_only) =
             build_source_tables(&staging, &input_path, &sha, magic, cancelled, &mut progress)?;
         if metadata.magic != magic {
             return Err(NativeError::new(
@@ -732,7 +730,9 @@ pub fn prepare(
             source_magic: Some(magic.into()),
             source_committed: Some(true),
             project_type: Some(
-                if magic == "GIMPKGT" {
+                if source_only {
+                    "source_only"
+                } else if magic == "GIMPKGT" {
                     "transmission_line"
                 } else {
                     "unknown"
@@ -771,10 +771,10 @@ pub fn commit_json(root: &Path, id: &str, json: String) -> Result<(), NativeErro
     let lock = source_store::owner(root, id)?;
     let _guard = lock.lock().map_err(internal)?;
     validate_source(root, id)?;
-    if json.len() > 64 * 1024 * 1024 {
+    if gim_native_core::available_mobile_memory().is_some_and(|free| json.len() as u64 > free) {
         return Err(NativeError::new(
             NativeErrorCode::ResourceLimit,
-            "语义缓存超过 64 MiB 限额",
+            "当前内存不足以保存线路语义缓存",
         ));
     }
     let payload: serde_json::Value = serde_json::from_str(&json)
@@ -812,6 +812,7 @@ pub fn commit_json(root: &Path, id: &str, json: String) -> Result<(), NativeErro
     .map_err(sqlite_error)?;
     tx.commit().map_err(sqlite_error)?;
     meta.name = payload["name"].as_str().unwrap_or(&meta.name).to_string();
+    meta.project_type = Some("transmission_line".into());
     meta.parser_version = PARSER.into();
     meta.counts = payload["counts"].clone();
     write_meta(&dir(root, id)?, &meta)
@@ -942,17 +943,10 @@ mod tests {
         serde_json::json!({"id":id,"sourceSha256":id,"sourceSize":size,"parserVersion":PARSER,"name":name,"objects":[{"id":"root","kind":"project"}],"rawWires":[],"tree":{"objectId":"root","children":[]},"counts":{"project":1,"line":0,"strain":0,"tower":0,"span":0,"cross":0}})
     }
     #[test]
-    fn staged_quota_and_identity_mismatch_have_distinct_contract_codes() {
-        let limit = gim_native_core::extraction_limits()
-            .mobile
-            .max_archive_bytes;
-        assert!(check_staged_size(limit, limit).is_ok());
-        let quota = check_staged_size(limit + 1, limit + 1).unwrap_err();
-        assert_eq!(
-            serde_json::to_value(quota).unwrap()["code"],
-            "RESOURCE_LIMIT"
-        );
-        let identity = check_staged_size(limit, limit - 1).unwrap_err();
+    fn staged_identity_check_accepts_large_originals_and_detects_changed_length() {
+        let size = 5_u64 << 30;
+        assert!(check_staged_size(size, size).is_ok());
+        let identity = check_staged_size(size, size - 1).unwrap_err();
         assert_eq!(
             serde_json::to_value(identity).unwrap()["code"],
             "SOURCE_CHANGED"

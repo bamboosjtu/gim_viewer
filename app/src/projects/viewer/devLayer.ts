@@ -8,13 +8,15 @@ import type {
   MobileSourceSession,
 } from "../../native/projectSource";
 import { DevWorker } from "../geometry/devWorker";
+import { systemMemoryBytes } from "../../native/projectSource";
+import { heapHeadroom } from "../modelMemory";
 import type { DevTemplate } from "../geometry/devTemplate";
 import { DevDrawGroup } from "./devDrawGroups";
 import type { GeometryIdentity } from "./sceneBinding";
 import type { WorkActivity } from "./workActivity";
 
 type RootSet = { path: string; roots: SourceGeometryOccurrence[] };
-type ActiveGroup = { draw: DevDrawGroup; lod: GeometryLod; bytes: number };
+type ActiveGroup = { draw: DevDrawGroup; lod: GeometryLod };
 export interface DevProgress {
   expected: number;
   processed: number;
@@ -39,7 +41,6 @@ export class DevLayer {
   private active = true;
   private started = false;
   private busy = false;
-  private bytes = 0;
   private readonly translation = new THREE.Box3();
   private match: (identity: GeometryIdentity) => boolean = () => false;
   private isolated = false;
@@ -51,6 +52,7 @@ export class DevLayer {
     session: MobileSourceSession,
     private readonly activity: WorkActivity,
     private changed: (event: "geometry" | "status" | "settled") => void,
+    private maxTextureSize: number,
   ) {
     for (const root of roots) {
       const set = this.byPath.get(root.devPath) ?? {
@@ -153,12 +155,19 @@ export class DevLayer {
   }
   private async publish(set: RootSet, lod: GeometryLod, base: boolean) {
     try {
-      const { template, cached } = await this.worker.compile(set.path, lod);
+      const available = await systemMemoryBytes();
+      if (!this.active) return;
+      const { template, cached } = await this.worker.compile(
+        set.path,
+        lod,
+        available,
+      );
+      const drawMemory = await systemMemoryBytes();
       await this.activity.wait();
       if (!this.active) return;
       this.progress.templates++;
       if (cached) this.progress.cached++;
-      this.admit(set, template, base);
+      this.admit(set, template, base, drawMemory);
     } catch (error) {
       if (this.active && base) {
         this.progress.incomplete += set.roots.length;
@@ -172,31 +181,40 @@ export class DevLayer {
       }
     }
   }
-  private admit(set: RootSet, template: DevTemplate, base: boolean) {
+  private admit(
+    set: RootSet,
+    template: DevTemplate,
+    base: boolean,
+    available: number | null,
+  ) {
     const previous = this.loaded.get(set.path);
     const count = set.roots.length;
-    const bytes = template.bytes + template.parts.length * count * 96;
-    const managed = this.bytes + bytes - (previous?.bytes ?? 0);
-    if (managed > 224 * 1024 * 1024) {
+    const instances = template.parts.length * count * 96;
+    const heap = heapHeadroom();
+    if (
+      (available != null && template.bytes + instances > available) ||
+      (heap != null && instances > heap)
+    ) {
       if (base) this.progress.deferred += count;
       return;
     }
     if (base) this.recordCoverage(template, count);
     if (!template.parts.length) return;
-    const draw = new DevDrawGroup(template, set.roots);
+    const draw = new DevDrawGroup(template, set.roots, this.maxTextureSize);
     draw.update(this.match, this.isolated);
     previous?.draw.dispose();
     this.object.add(draw.object);
-    this.loaded.set(set.path, { draw, lod: template.lod, bytes });
-    this.bytes = managed;
+    this.loaded.set(set.path, { draw, lod: template.lod });
     if (!previous) this.progress.visible += count;
     if (template.lod === 1 && previous?.lod !== 1)
       this.progress.detailed += count;
     this.changed("geometry");
   }
   private recordCoverage(template: DevTemplate, count: number) {
+    if (template.memoryDeferred) this.progress.deferred += count;
     if (template.missing) this.progress.incomplete += count;
-    else if (!template.parts.length) this.progress.empty += count;
+    else if (!template.parts.length && !template.memoryDeferred)
+      this.progress.empty += count;
     if (template.parts.some((part) => part.approximated))
       this.progress.approximated += count;
     this.progress.diagnostics.push(

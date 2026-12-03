@@ -20,6 +20,7 @@ let compiler: DevTemplateCompiler,
 let nextRead = 0,
   managedCacheBytes = 0;
 let work = Promise.resolve();
+let availableMemory: number | null = null;
 const reads = new Map<
   number,
   { read: (data: ArrayBuffer) => void; error: (error: Error) => void }
@@ -33,6 +34,7 @@ function transfer(ranges: MobileEntryRange[]): Promise<ArrayBuffer> {
   });
 }
 async function build(input: Extract<DevInput, { type: "build" }>) {
+  availableMemory = input.availableMemory ?? null;
   const { id, path, lod } = input,
     domain = JSON.stringify(["dev", path, lod]);
   try {
@@ -48,7 +50,7 @@ async function build(input: Extract<DevInput, { type: "build" }>) {
       send({ type: "template", id, cached: true, template: saved });
       return;
     }
-    const template = await compiler.build(path, lod);
+    const template = await compiler.build(path, lod, availableMemory);
     // Reply first. The cached geometry remains owned by the Worker.
     send({ type: "template", id, cached: false, template });
     if (
@@ -66,7 +68,12 @@ async function build(input: Extract<DevInput, { type: "build" }>) {
 }
 self.onmessage = ({ data }: MessageEvent<DevInput>) => {
   if (data.type === "open") {
-    const reader = new SemanticSourceReader(data.entries, transfer);
+    const reader = new SemanticSourceReader(
+      data.entries,
+      transfer,
+      undefined,
+      () => Promise.resolve(availableMemory),
+    );
     compiler = new DevTemplateCompiler(
       data.entries,
       {

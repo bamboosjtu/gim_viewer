@@ -46,16 +46,12 @@ async fn pick<R: Runtime>(
     #[cfg(target_os = "android")]
     {
         use tauri::Manager;
-        let archive_limit = gim_native_core::extraction_limits()
-            .mobile
-            .max_archive_bytes;
         app.state::<ImportHandle<R>>()
             .0
             .run_mobile_plugin_async(
                 "pick",
                 serde_json::json!({
                     "progress": progress,
-                    "maxArchiveBytes": archive_limit,
                 }),
             )
             .await

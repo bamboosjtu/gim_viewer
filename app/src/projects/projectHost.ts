@@ -1,4 +1,5 @@
 import type { ProjectMeta } from "@gim/contracts-native";
+import { hasErrorCode } from "@gim/contracts-native/errors.js";
 import {
   beginSourceSession,
   closeSourceSession,
@@ -13,6 +14,7 @@ export const projectKinds: Record<string, string> = {
   equipment: "独立设备",
   hybrid: "混合工程",
   unknown: "来源待识别",
+  source_only: "原始来源",
 };
 
 async function prepareCatalog(
@@ -28,6 +30,57 @@ async function prepareCatalog(
     if (!current()) return;
   }
   await prepareSourceCatalog(session, rebuild);
+}
+
+async function inspectRoute(
+  meta: ProjectMeta,
+  session: MobileSourceSession,
+  signal: AbortSignal,
+  current: () => boolean,
+  directoryReason?: string,
+) {
+  const { inspectSourceProject } = await import("./sourceWorkspace");
+  const inspection = await inspectSourceProject(meta, session, signal);
+  if (inspection.directoryOnly) return inspection;
+  if (directoryReason)
+    return { ...inspection, diagnostic: directoryReason, directoryOnly: true };
+  if (
+    current() &&
+    (meta.projectType !== inspection.kind ||
+      meta.rootEntry !== inspection.rootEntry)
+  ) {
+    await publishProjectRoute(session, inspection.kind, inspection.rootEntry);
+  }
+  return inspection;
+}
+
+async function prepareInspection(
+  meta: ProjectMeta,
+  session: MobileSourceSession,
+  signal: AbortSignal,
+  current: () => boolean,
+  rebuild: boolean,
+  reason?: string,
+): Promise<import("./sourceWorkspace").SourceInspection | undefined> {
+  try {
+    await prepareCatalog(session, current, rebuild);
+    if (!current()) return;
+    return await inspectRoute(meta, session, signal, current, reason);
+  } catch (error) {
+    if (
+      !hasErrorCode(error, "RESOURCE_LIMIT") &&
+      (error as { context?: { operation?: string } })?.context?.operation !==
+        "source-cache-space"
+    )
+      throw error;
+    return {
+      kind: "unknown",
+      entries: [],
+      directoryOnly: true,
+      catalogUnavailable: true,
+      diagnostic: "原始文件已登记，当前无法展开来源目录。" + String(error),
+    };
+  }
 }
 
 /** Owns the source session and any non-line workspace mounted for it. */
@@ -75,6 +128,7 @@ export class ProjectHost {
     isCurrent: () => boolean,
     projects: () => void,
     rebuild = false,
+    fallback?: string,
   ) {
     await this.close();
     if (!isCurrent()) return true;
@@ -93,25 +147,26 @@ export class ProjectHost {
       return true;
     }
     this.lease = session;
-    if ((meta.sourceMagic ?? "GIMPKGT") === "GIMPKGT") return false;
-    await prepareCatalog(session, current, rebuild);
-    if (!current()) return true;
-    const { inspectSourceProject, mountSourceWorkspace } =
+    const directoryReason =
+      fallback ??
+      (meta.projectType === "source_only" && !rebuild
+        ? "上次未能展开完整模型，可先查看来源，或在我的工程中重建。"
+        : undefined);
+    if (!directoryReason && (meta.sourceMagic ?? "GIMPKGT") === "GIMPKGT")
+      return false;
+    const { mountSourceWorkspace, mountSourceDirectory } =
       await import("./sourceWorkspace");
-    const inspection = await inspectSourceProject(
+    const inspection = await prepareInspection(
       meta,
       session,
       control.signal,
+      current,
+      rebuild,
+      directoryReason,
     );
-    if (!current()) return true;
-    if (
-      meta.projectType !== inspection.kind ||
-      meta.rootEntry !== inspection.rootEntry
-    ) {
-      await publishProjectRoute(session, inspection.kind, inspection.rootEntry);
-    }
-    if (!current()) return true;
-    if (inspection.kind === "transmission_line") return false;
+    if (!inspection || !current()) return true;
+    if (!inspection.directoryOnly && inspection.kind === "transmission_line")
+      return false;
     const parent = document.getElementById("app")!;
     const container = document.createElement("section");
     container.className = "mobile-source-view";
@@ -119,14 +174,23 @@ export class ProjectHost {
     this.container = container;
     parent.classList.add("source-open");
     try {
-      const view = await mountSourceWorkspace(
-        container,
-        meta,
-        session,
-        control.signal,
-        projects,
-        inspection,
-      );
+      const view = inspection.directoryOnly
+        ? mountSourceDirectory(
+            container,
+            meta,
+            session,
+            inspection,
+            control.signal,
+            projects,
+          )
+        : await mountSourceWorkspace(
+            container,
+            meta,
+            session,
+            control.signal,
+            projects,
+            inspection,
+          );
       if (!current()) {
         view.dispose();
         return true;

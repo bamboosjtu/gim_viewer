@@ -1,7 +1,9 @@
 import type { ProjectMeta } from "@gim/contracts-native";
 import {
   sourceBytes,
+  sourceBatch,
   sourcePage,
+  systemMemoryBytes,
   type MobileSourceSession,
   type SourceEntry,
 } from "../native/projectSource";
@@ -11,9 +13,14 @@ import {
   type ProjectKind,
 } from "./projectClassification";
 import "./sourceWorkspace.css";
+import { heapHeadroom } from "./modelMemory";
+import { SemanticSourceReader } from "./semantic/sourceReader";
 
 export interface SourceInspection extends ProjectClassification {
   entries: SourceEntry[];
+  directoryOnly?: boolean;
+  catalogUnavailable?: boolean;
+  paged?: boolean;
 }
 
 const labels: Record<ProjectKind, string> = {
@@ -48,25 +55,49 @@ export async function inspectSourceProject(
   signal: AbortSignal,
 ): Promise<SourceInspection> {
   let after = 0;
+  let retained = 0;
+  const headroom = Math.min(
+    (await systemMemoryBytes()) ?? Infinity,
+    heapHeadroom() ?? Infinity,
+  );
   const entries: SourceEntry[] = [];
   for (;;) {
     checkActive(signal);
     const page = await sourcePage(session, after, 256);
     checkActive(signal);
     if (!page.length) break;
+    const added = page.reduce((size, row) => size + row.path.length + 24, 0);
+    retained += added;
+    if (retained > headroom || added > (heapHeadroom() ?? Infinity))
+      return {
+        kind: "unknown",
+        entries: [],
+        directoryOnly: true,
+        paged: true,
+        diagnostic: "完整目录所需内存不足，当前可逐页查看来源。",
+      };
     const next = page[page.length - 1].id;
     if (next <= after) throw Error("来源清单游标没有前进");
     entries.push(...page);
     after = next;
   }
   let unreadable = false;
+  let large: SemanticSourceReader | undefined;
   const classification = await classifyProject(
     meta.sourceMagic,
     entries,
     async (entry) => {
-      if (entry.bytes > 262144) return;
       checkActive(signal);
       try {
+        if (entry.bytes > 262144) {
+          large ??= new SemanticSourceReader(
+            entries,
+            (ranges) => sourceBatch(session, ranges),
+            signal,
+            systemMemoryBytes,
+          );
+          return await large.read(entry.path);
+        }
         const data = await sourceBytes(session, entry.id, 0, entry.bytes);
         checkActive(signal);
         return decodeEntryText(data);
@@ -86,6 +117,52 @@ export async function inspectSourceProject(
       .filter(Boolean)
       .join("。");
   return { ...classification, entries };
+}
+
+function pagedDirectory(
+  host: HTMLElement,
+  session: MobileSourceSession,
+  signal: AbortSignal,
+  select: (entry: SourceEntry) => void,
+) {
+  const list = element("ul"),
+    nav = element("div"),
+    cursors = [0];
+  let next = 0,
+    revision = 0;
+  const back = button("上一页", () => {
+    cursors.pop();
+    load();
+  });
+  const forward = button("下一页", () => {
+    cursors.push(next);
+    load();
+  });
+  function load() {
+    const id = ++revision;
+    back.disabled = forward.disabled = true;
+    sourcePage(session, cursors[cursors.length - 1], pageSize + 1)
+      .then((rows) => {
+        if (signal.aborted || revision !== id || !host.isConnected) return;
+        list.replaceChildren();
+        for (const item of rows.slice(0, pageSize)) {
+          const row = element("li");
+          row.append(button(item.path, () => select(item)));
+          list.append(row);
+        }
+        next = rows[Math.min(pageSize, rows.length) - 1]?.id ?? 0;
+        back.disabled = cursors.length < 2;
+        forward.disabled = rows.length <= pageSize;
+      })
+      .catch((error) => {
+        if (!signal.aborted && revision === id)
+          list.textContent = String(error);
+      });
+  }
+  nav.className = "source-pager";
+  nav.append(back, forward);
+  host.append(list, nav);
+  load();
 }
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string) {
@@ -235,7 +312,11 @@ export function mountSourceDirectory(
   const summary = element(
     "p",
     [
-      `${model.entries.length.toLocaleString()} 个来源条目`,
+      model.catalogUnavailable
+        ? `已保留原包 · ${meta.size.toLocaleString()} 字节 · SHA-256 ${meta.sha256}`
+        : model.paged
+          ? "来源目录"
+          : `${model.entries.length.toLocaleString()} 个来源条目`,
       model.rootEntry && `入口 ${model.rootEntry}`,
       model.diagnostic,
     ]
@@ -260,7 +341,7 @@ export function mountSourceDirectory(
     signal.removeEventListener("abort", dispose);
     root.remove();
   };
-  sourceDirectory(sources, model.entries, (entry) => {
+  const preview = (entry: SourceEntry) => {
     const request = ++sequence;
     caption.textContent = entry.path;
     content.textContent = "正在读取…";
@@ -273,8 +354,11 @@ export function mountSourceDirectory(
           content.textContent = `来源读取失败：${error instanceof Error ? error.message : String(error)}`;
       },
     );
-  });
-  main.append(sources, detail);
+  };
+  if (model.paged) pagedDirectory(sources, session, signal, preview);
+  else if (!model.catalogUnavailable)
+    sourceDirectory(sources, model.entries, preview);
+  if (!model.catalogUnavailable) main.append(sources, detail);
   root.append(header, summary, main);
   container.append(root);
   signal.addEventListener("abort", dispose, { once: true });

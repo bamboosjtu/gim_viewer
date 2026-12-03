@@ -28,7 +28,7 @@ export class DevWorker {
     entries: SourceEntry[],
   ) {
     this.worker.onmessage = ({ data }: MessageEvent<DevOutput>) => {
-      void this.receive(data);
+      this.receive(data).catch((error: Error) => this.dispose(error));
     };
     this.worker.onerror = (event) =>
       this.dispose(Error(event.message || "DEV Worker 启动失败"));
@@ -67,7 +67,7 @@ export class DevWorker {
     if (data.type === "error") request?.reject(Error(data.message));
     else request?.resolve(data);
   }
-  compile(path: string, lod: GeometryLod) {
+  compile(path: string, lod: GeometryLod, availableMemory?: number | null) {
     return new Promise<{ template: DevTemplate; cached: boolean }>(
       (resolve, reject) => {
         if (this.closed) {
@@ -82,10 +82,11 @@ export class DevWorker {
             id,
             path,
             lod,
+            availableMemory,
           } satisfies DevInput);
         } catch (error) {
           this.pending.delete(id);
-          reject(error);
+          reject(error instanceof Error ? error : Error(String(error)));
         }
       },
     );

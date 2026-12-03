@@ -10,12 +10,17 @@ const fakes = vi.hoisted(() => ({
   disposeModel: vi.fn(),
   save: vi.fn(),
   read: vi.fn(),
+  cacheLoad: vi.fn(),
+  memory: vi.fn(),
 }));
 vi.mock("../ifcWorkerPort", () => ({ convertIfcSource: fakes.convert }));
-vi.mock("../../../native/projectSource", () => ({ sourceBytes: fakes.read }));
+vi.mock("../../../native/projectSource", () => ({
+  sourceBytes: fakes.read,
+  systemMemoryBytes: fakes.memory,
+}));
 vi.mock("../../semantic/cache", () => ({
   createSemanticCache: () => ({
-    load: async () => undefined,
+    load: fakes.cacheLoad,
     save: fakes.save,
     flush: async () => {},
     close: async () => {},
@@ -51,8 +56,13 @@ function site(
   activity: WorkActivity,
   mount: () => void,
   paths = ["a.ifc", "b.ifc"],
+  sizes: number[] = [],
 ) {
-  const entries = paths.map((path, id) => ({ path, id, bytes: 1 }));
+  const entries = paths.map((path, id) => ({
+    path,
+    id,
+    bytes: sizes[id] ?? 1,
+  }));
   return new IfcLayer(
     paths,
     entries,
@@ -74,6 +84,33 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+it("defers an unaffordable allocation and opens smaller cached fragments even for a multi-GiB source", async () => {
+  fakes.memory.mockResolvedValue(1024);
+  fakes.cacheLoad.mockImplementation((domain: string) =>
+    domain.includes("over.ifc") ? undefined : new Uint8Array([1]),
+  );
+  const layer = site(
+    new WorkActivity(),
+    vi.fn(),
+    ["over.ifc", "nested/large.IFC", "small.ifc"],
+    [2048, 5 * 1024 ** 3, 1],
+  );
+  await layer.start(() => {});
+  expect(layer.progress).toMatchObject({
+    expected: 3,
+    processed: 3,
+    loaded: 2,
+    cached: 2,
+    deferred: 1,
+    failed: 0,
+  });
+  expect(layer.progress.diagnostics).toEqual([
+    expect.stringContaining("over.ifc"),
+  ]);
+  expect(fakes.read).not.toHaveBeenCalled();
+  await layer.dispose();
 });
 
 it("runs the next queued DEV template after an actual anchor, ahead of a slow second IFC and cache writes", async () => {

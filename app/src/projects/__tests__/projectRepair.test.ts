@@ -8,6 +8,7 @@ import { clearSemanticCache } from "../semantic/cache";
 import { ProjectHost } from "../projectHost";
 
 vi.mock("../../native/projectSource", () => ({
+  systemMemoryBytes: vi.fn().mockResolvedValue(null),
   beginSourceSession: vi.fn(),
   prepareSourceCatalog: vi.fn(),
   closeSourceSession: vi.fn(),

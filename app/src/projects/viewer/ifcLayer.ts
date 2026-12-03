@@ -2,8 +2,10 @@ import { FragmentsModels, type FragmentsModel } from "@thatopen/fragments";
 import workerUrl from "@thatopen/fragments/worker?worker&url";
 import { Box3, Color, Matrix4, Vector2, type PerspectiveCamera } from "three";
 import { createIfcModelId } from "@gim/gim-sdk/source";
+import { ModelMemoryError, requireMemory } from "../modelMemory";
 import {
   sourceBytes,
+  systemMemoryBytes,
   type MobileSourceSession,
   type SourceEntry,
 } from "../../native/projectSource";
@@ -30,7 +32,6 @@ export interface IfcProgress {
 type SiteIfcRow = Extract<SourceRepresentation, { kind: "ifc" }>;
 type MountModel = (model: FragmentsModel, frame: Matrix4) => void;
 const ranges = 4 * 1024 * 1024;
-const cacheBytes = 96 * 1024 * 1024;
 
 export function ifcRuntimeSupport() {
   if (typeof WebAssembly === "undefined")
@@ -46,7 +47,16 @@ async function readIfc(
   session: MobileSourceSession,
   signal: AbortSignal,
 ) {
-  const out = new Uint8Array(entry.bytes);
+  requireMemory(entry.bytes, await systemMemoryBytes(), "IFC 转换缓冲区");
+  if (signal.aborted) throw new DOMException("工程已关闭", "AbortError");
+  let out: Uint8Array<ArrayBuffer>;
+  try {
+    out = new Uint8Array(entry.bytes);
+  } catch (error) {
+    if (error instanceof RangeError)
+      throw new ModelMemoryError("IFC 转换缓冲区");
+    throw error;
+  }
   for (let offset = 0; offset < entry.bytes; offset += ranges) {
     if (signal.aborted) throw new DOMException("工程已关闭", "AbortError");
     const length = Math.min(ranges, entry.bytes - offset);
@@ -72,7 +82,6 @@ export class IfcLayer {
   private readonly cache: ReturnType<typeof createSemanticCache>;
   private anchor?: Matrix4;
   private current?: IfcSourceTask;
-  private managedBytes = 0;
   private writes = Promise.resolve();
   private task?: Promise<void>;
   private updates?: Promise<void>;
@@ -146,9 +155,11 @@ export class IfcLayer {
       await source.wait(this.load(source));
     } catch (error) {
       if (!this.active) return;
-      if (source.reason) {
+      if (source.reason || error instanceof ModelMemoryError) {
         this.progress.deferred++;
-        this.progress.diagnostics.push(path + " · " + source.reason);
+        this.progress.diagnostics.push(
+          path + " · " + (source.reason ?? String(error)),
+        );
       } else {
         this.progress.failed++;
         this.progress.diagnostics.push(path + " · " + String(error));
@@ -169,19 +180,12 @@ export class IfcLayer {
       throw Error("IFC 来源路径对应多个同一模型标识");
     const entry = this.entries.get(path);
     if (!entry) throw Error("IFC 来源未入库");
-    if (entry.bytes > 64 * 1024 * 1024 || this.managedBytes >= cacheBytes) {
-      this.progress.deferred++;
-      this.progress.diagnostics.push(path + " · IFC 资源预算");
-      return;
-    }
     const domain = JSON.stringify(["ifc", path]);
     const policy = "mobile-ifc-v1-web-ifc-0.0.78-fragments-3.4.6-origin";
     const cached = await this.cache.load(domain, policy);
     source.check();
     const saved =
-      cached instanceof Uint8Array &&
-      cached.byteLength > 0 &&
-      cached.byteLength <= cacheBytes
+      cached instanceof Uint8Array && cached.byteLength > 0
         ? cached
         : undefined;
     if (saved) {
@@ -191,6 +195,7 @@ export class IfcLayer {
         return;
       } catch (error) {
         source.check();
+        if (error instanceof ModelMemoryError) throw error;
         await this.cache.forget(domain);
         source.check();
         this.progress.diagnostics.push(path + " · 缓存重建：" + String(error));
@@ -205,7 +210,7 @@ export class IfcLayer {
     if (shown && this.active) this.persist(domain, policy, fragments);
   }
   private persist(domain: string, policy: string, fragments: Uint8Array) {
-    // Only admitted fragments queue writes, bounded by this layer's managed byte budget.
+    // Publish the drawable first. Cache failures remain local to this source.
     this.writes = this.writes.then(async () => {
       try {
         await this.cache.save(domain, policy, fragments);
@@ -218,19 +223,18 @@ export class IfcLayer {
   private async loadModel(source: IfcSourceTask, fragments: Uint8Array) {
     await this.activity.wait();
     source.check();
-    const size = fragments.byteLength;
-    if (this.managedBytes + size > cacheBytes) {
-      this.progress.deferred++;
-      this.progress.diagnostics.push(source.path + " · IFC 产物超过预算");
-      return;
-    }
+    requireMemory(
+      fragments.byteLength,
+      await systemMemoryBytes(),
+      "IFC 几何装载",
+    );
+    source.check();
     const id = createIfcModelId(source.path);
     const cancel = () => this.manager.abort(id);
     source.signal.addEventListener("abort", cancel, { once: true });
     try {
       await this.publish(id, source, fragments);
       source.check();
-      this.managedBytes += size;
       this.progress.loaded++;
       return true;
     } catch (error) {
@@ -355,12 +359,14 @@ export class IfcLayer {
     }
     return best;
   }
-  async dispose() {
+  async dispose(graphicsLost = false) {
     this.controller.abort();
     this.current?.stop("工程已关闭");
-    await this.task;
-    await this.selection;
-    await this.updates;
+    if (!graphicsLost) {
+      await this.task;
+      await this.selection;
+      await this.updates;
+    }
     for (const model of this.models.values()) model.object.removeFromParent();
     this.models.clear();
     await this.manager.dispose();

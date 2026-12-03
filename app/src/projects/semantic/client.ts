@@ -1,6 +1,7 @@
 import type { MobileEntryRange, ProjectMeta } from "@gim/contracts-native";
 import {
   sourceBatch,
+  systemMemoryBytes,
   type MobileSourceSession,
 } from "../../native/projectSource";
 import type { SourceInspection } from "../sourceWorkspace";
@@ -68,6 +69,18 @@ class SemanticConnection {
   private receive(message: Output) {
     if (this.closed) return;
     switch (message.type) {
+      case "memory":
+        systemMemoryBytes()
+          .then((available) => {
+            if (!this.closed)
+              this.worker.postMessage({
+                type: "memory",
+                id: message.id,
+                available,
+              } satisfies Input);
+          })
+          .catch((error: Error) => this.dispose(error));
+        break;
       case "ready":
         this.current = message.summary;
         this.ready.resolve(message.summary);
@@ -76,7 +89,9 @@ class SemanticConnection {
         if (this.current) this.current.cache = message.cache;
         break;
       case "read":
-        void this.read(message.id, message.ranges);
+        this.read(message.id, message.ranges).catch((error: Error) =>
+          this.dispose(error),
+        );
         break;
       case "result":
         this.pending.get(message.id)?.resolve(message.value);

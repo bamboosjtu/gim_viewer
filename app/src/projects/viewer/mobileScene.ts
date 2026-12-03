@@ -6,6 +6,7 @@ import type { MobileScenePlan } from "../semantic/scenePlan";
 import type { Selected } from "../semanticLayout";
 import { DevLayer } from "./devLayer";
 import { createDevCoverage } from "./devCoverage";
+import type { SceneRecovery } from "../sceneRecovery";
 import { ViewerHost } from "./viewerHost";
 import { SceneBinding, type GeometryIdentity } from "./sceneBinding";
 import type { IfcLayer, IfcProgress } from "./ifcLayer";
@@ -54,6 +55,8 @@ export class MobileScene {
     private readonly plan: MobileScenePlan,
     session: MobileSourceSession,
     entries: SourceEntry[],
+    private recovery: SceneRecovery,
+    private onContextLoss: () => void,
   ) {
     this.sourceSha = session.sourceSha256;
     this.binding = new SceneBinding(plan);
@@ -79,6 +82,7 @@ export class MobileScene {
         (frame) => {
           this.status.dataset.frame = String(frame);
         },
+        this.releaseOnPressure,
       );
     } catch (error) {
       this.element.remove();
@@ -90,6 +94,7 @@ export class MobileScene {
       session,
       this.activity,
       (event) => this.changed(event),
+      this.viewer.renderer.capabilities.maxTextureSize,
     );
     this.viewer.scene.add(this.layer.object);
     if (plan.roots.length) {
@@ -182,7 +187,7 @@ export class MobileScene {
   }
   private syncForeground = () => {
     if (this.disposed) return;
-    const paused = document.hidden || this.lost;
+    const paused = document.hidden || this.lost || this.element.hidden;
     if (paused) this.saveView();
     this.activity.setPaused(paused);
     this.viewer.setPaused(paused);
@@ -192,23 +197,21 @@ export class MobileScene {
   private bindLifecycle() {
     this.viewer.controls.addEventListener("end", () => this.saveView());
     document.addEventListener("visibilitychange", this.syncForeground);
+    window.addEventListener("gim-critical-memory", this.releaseOnPressure);
     this.canvas.addEventListener("webglcontextlost", (event) => {
       event.preventDefault();
-      if (this.disposed) return;
-      this.lost = true;
-      this.status.dataset.context = "lost";
-      this.syncForeground();
-      this.status.textContent = "图形上下文中断，可继续查阅工程资料";
-    });
-    this.canvas.addEventListener("webglcontextrestored", () => {
-      if (this.disposed) return;
-      this.lost = false;
-      this.status.dataset.context = "restored";
-      this.syncForeground();
-      this.renderProgress();
+      this.releaseOnPressure();
     });
     this.syncForeground();
   }
+  private releaseOnPressure = () => {
+    if (this.disposed || this.lost) return;
+    this.lost = true;
+    this.recovery.mark("lost");
+    this.status.dataset.context = "lost";
+    this.syncForeground();
+    this.onContextLoss();
+  };
   private bindInteraction() {
     let down: { x: number; y: number; id: number } | undefined;
     this.canvas.onpointerdown = (e) => {
@@ -319,10 +322,12 @@ export class MobileScene {
   private overview() {
     this.element.hidden = true;
     this.root.classList.remove("has-mobile-geometry");
+    this.syncForeground();
   }
   show() {
     if (!this.visible) return;
     this.element.hidden = false;
+    this.syncForeground();
     this.element.classList.remove("geom-loading");
     this.root.classList.add("has-mobile-geometry");
     this.viewer.invalidate();
@@ -351,6 +356,12 @@ export class MobileScene {
   }
   private changed(event: "geometry" | "status" | "settled") {
     if (this.disposed) return;
+    if (
+      event === "settled" &&
+      this.layer.progress.processed === this.layer.progress.expected &&
+      (!this.ifc || this.ifc.progress.processed === this.ifc.progress.expected)
+    )
+      this.recovery.finish();
     if (!this.lost) this.renderProgress();
     if (event === "geometry") {
       if (!this.visible) {
@@ -400,21 +411,23 @@ export class MobileScene {
     if (this.disposed) return this.release;
     this.saveView();
     this.disposed = true;
+    this.recovery.finish();
     clearTimeout(this.previewTimer);
     document.removeEventListener("visibilitychange", this.syncForeground);
+    window.removeEventListener("gim-critical-memory", this.releaseOnPressure);
     this.activity.setPaused(false);
-    this.layer.dispose();
-    if (this.ifc) {
-      this.release = this.ifc
-        .dispose()
-        .catch((error) => {
-          this.root.dataset.geometryReleaseError = String(error);
-        })
-        .finally(() => this.finishRelease());
-    } else this.finishRelease();
     this.element.remove();
     this.root.classList.remove("has-mobile-geometry");
     this.coverage?.element.remove();
+    if (this.lost) this.finishRelease();
+    this.layer.dispose();
+    if (this.ifc) {
+      this.release = this.ifc.dispose(this.lost).catch((error) => {
+        this.root.dataset.geometryReleaseError = String(error);
+      });
+      if (!this.lost)
+        this.release = this.release.finally(() => this.finishRelease());
+    } else if (!this.lost) this.finishRelease();
     return this.release;
   }
   private finishRelease() {

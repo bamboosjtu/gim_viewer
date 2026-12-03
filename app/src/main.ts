@@ -1,3 +1,4 @@
+import { hasErrorCode } from "@gim/contracts-native/errors.js";
 import { drawTowerPreview } from "./ui/drawTowerPreview";
 import { overviewFields } from "./ui/overviewFields";
 import "./style.css";
@@ -727,12 +728,14 @@ class MobileApp {
     meta: bridge.ProjectMeta,
     token: number,
     rebuild = false,
+    fallback?: string,
   ): Promise<boolean> {
     const opened = await this.sourceHost.open(
       meta,
       () => this.session === token,
       () => this.runUiTask(this.showProjects()),
       rebuild,
+      fallback,
     );
     if (!opened) return false;
     if (token === this.session) {
@@ -769,6 +772,24 @@ class MobileApp {
   }
 
   private async parseStoredProject(
+    meta: bridge.ProjectMeta,
+    token: number,
+    save: (project: PowerlineProject) => Promise<void>,
+  ): Promise<PowerlineProject | undefined> {
+    try {
+      return await this.readLineProject(meta, token, save);
+    } catch (error) {
+      if (!hasErrorCode(error, "RESOURCE_LIMIT") || token !== this.session)
+        throw error;
+      await this.routeNative(
+        meta,
+        token,
+        false,
+        "线路模型内存不足，可在原始目录浏览。",
+      );
+    }
+  }
+  private async readLineProject(
     meta: bridge.ProjectMeta,
     token: number,
     save: (project: PowerlineProject) => Promise<void>,

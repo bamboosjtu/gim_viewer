@@ -11,6 +11,14 @@ const reads = new Map<
   { resolve: (bytes: ArrayBuffer) => void; reject: (error: Error) => void }
 >();
 const send = (message: Output) => self.postMessage(message);
+const memoryRequests = new Map<number, (available: number | null) => void>();
+function memory() {
+  const id = ++nextRead;
+  return new Promise<number | null>((resolve) => {
+    memoryRequests.set(id, resolve);
+    send({ type: "memory", id });
+  });
+}
 function transfer(ranges: MobileEntryRange[]): Promise<ArrayBuffer> {
   return new Promise((resolve, reject) => {
     const id = ++nextRead;
@@ -20,7 +28,12 @@ function transfer(ranges: MobileEntryRange[]): Promise<ArrayBuffer> {
 }
 async function open(input: Init) {
   const signal = new AbortController().signal;
-  const reader = new SemanticSourceReader(input.entries, transfer, signal);
+  const reader = new SemanticSourceReader(
+    input.entries,
+    transfer,
+    signal,
+    memory,
+  );
   const cache = createSemanticCache(input.sourceSha256);
   model = await buildMobileModel({
     ...input,
@@ -74,7 +87,10 @@ function query(q: Query) {
 }
 self.onmessage = async ({ data }: MessageEvent<Input>) => {
   try {
-    if (data.type === "bytes") {
+    if (data.type === "memory") {
+      memoryRequests.get(data.id)?.(data.available);
+      memoryRequests.delete(data.id);
+    } else if (data.type === "bytes") {
       const waiting = reads.get(data.id);
       reads.delete(data.id);
       if (data.bytes) waiting?.resolve(data.bytes);

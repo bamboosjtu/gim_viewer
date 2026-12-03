@@ -1,4 +1,5 @@
 import limits from "../../../../contracts/gim-limits.json";
+import { heapHeadroom, requireMemory } from "../modelMemory";
 
 export interface IfcTextSegments {
   segments: string[];
@@ -100,19 +101,29 @@ async function decodedSegments(
   read: ReadRange,
   batchBytes: number,
   signal?: AbortSignal,
+  systemAvailable?: number | null,
 ) {
   const decoder = new TextDecoder(encoding, { fatal: true });
   const result = new StepSegments();
+  const initialHeap = heapHeadroom();
+  let retainedUnits = 0;
   for (let offset = 0; offset < size; offset += batchBytes) {
     if (signal?.aborted) throw new DOMException("工程已关闭", "AbortError");
-    const bytes = await read(offset, Math.min(batchBytes, size - offset));
+    const length = Math.min(batchBytes, size - offset);
+    requireMemory(retainedUnits + length, systemAvailable, "IFC 分段读取");
+    const bytes = await read(offset, length);
     if (signal?.aborted) throw new DOMException("工程已关闭", "AbortError");
     // Decode smaller views of this existing transport buffer. A non-ASCII
     // string then needs wide characters only in the segments containing it.
     for (let i = 0; i < bytes.length; i += limits.smallTextBytes) {
-      result.append(
-        decode(decoder, bytes.subarray(i, i + limits.smallTextBytes)),
-      );
+      const part = bytes.subarray(i, i + limits.smallTextBytes);
+      requireMemory(part.length, heapHeadroom(), "IFC 文本解码");
+      const text = decode(decoder, part);
+      retainedUnits += text.length;
+      // One byte per UTF-16 unit is the minimum resident string representation.
+      // Wide strings and indices also consume the live heap checked above.
+      requireMemory(retainedUnits, initialHeap, "IFC 语义解析");
+      result.append(text);
     }
   }
   result.append(decode(decoder));
@@ -124,15 +135,28 @@ export async function readLargeIfc(
   read: ReadRange,
   batchBytes: number,
   signal?: AbortSignal,
+  systemAvailable?: number | null,
 ): Promise<IfcTextSegments> {
-  if (size > limits.mobile.maxFileBytes)
-    throw Error("IFC 条目超过移动端单条目容量上限，已暂缓此来源");
   try {
-    return await decodedSegments("utf-8", size, read, batchBytes, signal);
+    return await decodedSegments(
+      "utf-8",
+      size,
+      read,
+      batchBytes,
+      signal,
+      systemAvailable,
+    );
   } catch (error) {
     if (!(error instanceof InvalidEncoding)) throw error;
     // Encoding is a property of the entire entry. Replay from byte zero, even
     // if the invalid UTF-8 sequence was found in the last transport batch.
-    return decodedSegments("gb18030", size, read, batchBytes, signal);
+    return decodedSegments(
+      "gb18030",
+      size,
+      read,
+      batchBytes,
+      signal,
+      systemAvailable,
+    );
   }
 }

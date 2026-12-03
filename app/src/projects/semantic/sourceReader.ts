@@ -1,6 +1,7 @@
 import type { MobileEntryRange } from "@gim/contracts-native";
 import type { SourceEntry } from "../../native/projectSource";
 import { readLargeIfc, type IfcTextSegments } from "./ifcTextSegments";
+import { ModelMemoryError, requireMemory } from "../modelMemory";
 
 interface Waiting {
   entry: SourceEntry;
@@ -32,6 +33,7 @@ export class SemanticSourceReader {
     entries: readonly SourceEntry[],
     private transfer: (ranges: MobileEntryRange[]) => Promise<ArrayBuffer>,
     private signal?: AbortSignal,
+    private memory: () => Promise<number | null> = () => Promise.resolve(null),
   ) {
     this.byPath = new Map(entries.map((entry) => [entry.path, entry]));
   }
@@ -95,12 +97,18 @@ export class SemanticSourceReader {
     if (!entry || entry.bytes <= batchBytes) return undefined;
     const pending = this.ifcReads.get(path);
     if (pending) return pending;
-    const reading = readLargeIfc(
-      entry.bytes,
-      (offset, length) => this.block([{ entryId: entry.id, offset, length }]),
-      batchBytes,
-      this.signal,
-    ).finally(() => this.ifcReads.delete(path));
+    const reading = this.memory()
+      .then((available) =>
+        readLargeIfc(
+          entry.bytes,
+          (offset, length) =>
+            this.block([{ entryId: entry.id, offset, length }]),
+          batchBytes,
+          this.signal,
+          available,
+        ),
+      )
+      .finally(() => this.ifcReads.delete(path));
     this.ifcReads.set(path, reading);
     return reading;
   };
@@ -114,7 +122,14 @@ export class SemanticSourceReader {
     return this.large(entry);
   }
   private async large(entry: SourceEntry) {
-    const data = new Uint8Array(entry.bytes);
+    requireMemory(entry.bytes, await this.memory(), "来源缓冲区");
+    let data: Uint8Array;
+    try {
+      data = new Uint8Array(entry.bytes);
+    } catch (error) {
+      if (error instanceof RangeError) throw new ModelMemoryError("来源缓冲区");
+      throw error;
+    }
     for (let offset = 0; offset < data.length; offset += batchBytes) {
       data.set(
         await this.block([

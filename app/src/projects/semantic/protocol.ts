@@ -17,6 +17,7 @@ export type Init = {
 };
 export type Input =
   | Init
+  | { type: "memory"; id: number; available: number | null }
   | { type: "query"; id: number; query: Query }
   | { type: "bytes"; id: number; bytes?: ArrayBuffer; error?: string };
 export type Ready = MobileSummary & {
@@ -25,6 +26,7 @@ export type Ready = MobileSummary & {
 };
 export type Result = Row[] | string[] | Detail | MobileScenePlan;
 export type Output =
+  | { type: "memory"; id: number }
   | { type: "read"; id: number; ranges: MobileEntryRange[] }
   | { type: "ready"; summary: Ready }
   | { type: "cache-settled"; cache: Ready["cache"] }

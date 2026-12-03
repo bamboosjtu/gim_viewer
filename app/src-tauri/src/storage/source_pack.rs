@@ -1,9 +1,13 @@
 //! The data, fixed-width directory and source identity are published by a single rename.
-use gim_native_core::{MobileSourceEntry, NativeError, NativeErrorCode};
+use gim_native_core::{
+    write_mobile_sources, ExtractionMetadata, MobileSourceEntry, MobileSourceWriter, NativeError,
+    NativeErrorCode,
+};
 use std::{
     fs::{File, OpenOptions},
     io::{BufWriter, ErrorKind, Read, Seek, SeekFrom, Write},
     path::Path,
+    sync::atomic::AtomicBool,
 };
 
 const MAGIC: &[u8; 8] = b"GIMSRC01";
@@ -12,6 +16,22 @@ const FOOTER: usize = 88;
 const MAX_PAGE: u32 = 512;
 const PAGE_PATH_BYTES: usize = 512 * 1024;
 const MAX_RANGE: u32 = 4 * 1024 * 1024;
+
+#[cfg(test)]
+#[test]
+fn wide_entry_sizes_use_the_checked_span_and_keep_ordinary_v1_rows_strict() {
+    let mut row = [0; ROW];
+    row[8..12].copy_from_slice(&5u32.to_le_bytes());
+    row[12..16].copy_from_slice(&u32::MAX.to_le_bytes());
+    assert_eq!(
+        Reader::record(&row, true, 5 + (5u64 << 30)).unwrap().2,
+        5u64 << 30
+    );
+    assert!(Reader::record(&row, true, 100).is_err());
+    row[12..16].copy_from_slice(&95u32.to_le_bytes());
+    assert_eq!(Reader::record(&row, true, 100).unwrap().2, 95);
+    assert!(Reader::record(&row, true, 101).is_err());
+}
 
 fn invalid() -> NativeError {
     NativeError::new(NativeErrorCode::IndexInvalid, "来源目录缺失或无效")
@@ -26,32 +46,36 @@ fn cache_io(error: std::io::Error) -> NativeError {
     }
 }
 
-pub(super) struct Writer {
+struct Writer {
     data: BufWriter<File>,
     rows: Vec<u8>,
     position: u64,
+    disk_bytes: u64,
 }
+pub(super) fn build(
+    target: &Path,
+    source: &Path,
+    id: &str,
+    cancelled: &AtomicBool,
+    progress: impl FnMut(u64),
+) -> Result<ExtractionMetadata, NativeError> {
+    let mut writer = Writer::create(target)?;
+    let metadata = write_mobile_sources(source, cancelled, &mut writer, progress)?;
+    writer.finish(id)?;
+    Ok(metadata)
+}
+
 impl Writer {
-    pub(super) fn create(path: &Path) -> Result<Self, NativeError> {
+    fn create(path: &Path) -> Result<Self, NativeError> {
         let file = OpenOptions::new().write(true).create_new(true).open(path)?;
         Ok(Self {
             data: BufWriter::new(file),
             rows: vec![],
             position: 0,
+            disk_bytes: fs2::available_space(path)?,
         })
     }
-    pub(super) fn append(&mut self, path: &str, bytes: &[u8]) -> Result<(), NativeError> {
-        let path_len = u32::try_from(path.len()).map_err(|_| invalid())?;
-        let length = u32::try_from(bytes.len()).map_err(|_| invalid())?;
-        self.rows.extend(self.position.to_le_bytes());
-        self.rows.extend(path_len.to_le_bytes());
-        self.rows.extend(length.to_le_bytes());
-        self.data.write_all(path.as_bytes())?;
-        self.data.write_all(bytes)?;
-        self.position += u64::from(path_len) + u64::from(length);
-        Ok(())
-    }
-    pub(super) fn finish(mut self, id: &str) -> Result<(), NativeError> {
+    fn finish(mut self, id: &str) -> Result<(), NativeError> {
         super::validate_id(id)?;
         self.data.write_all(&self.rows)?;
         self.data.write_all(MAGIC)?;
@@ -61,6 +85,43 @@ impl Writer {
             .write_all(&((self.rows.len() / ROW) as u64).to_le_bytes())?;
         self.data.flush()?;
         Ok(())
+    }
+}
+
+impl MobileSourceWriter for Writer {
+    fn check_payload_space(&self, bytes: u128) -> Result<(), NativeError> {
+        if bytes > u128::from(self.disk_bytes) {
+            return Err(NativeError::new(
+                NativeErrorCode::Io,
+                "设备可写空间不足，无法保存来源缓存",
+            )
+            .operation("source-cache-space"));
+        }
+        Ok(())
+    }
+    fn begin_entry(&mut self, path: &str, size: u64) -> Result<&mut dyn Write, NativeError> {
+        let path_len = u32::try_from(path.len()).map_err(|_| invalid())?;
+        let next = self
+            .position
+            .checked_add(u64::from(path_len))
+            .and_then(|n| n.checked_add(size))
+            .ok_or_else(invalid)?;
+        let required = next
+            .checked_add(self.rows.len() as u64 + ROW as u64 + FOOTER as u64)
+            .ok_or_else(invalid)?;
+        self.check_payload_space(u128::from(required))?;
+        self.rows.try_reserve(ROW).map_err(|_| {
+            NativeError::new(NativeErrorCode::ResourceLimit, "当前内存不足以保存来源目录")
+        })?;
+        // Existing v1 rows use the exact u32 length. Spans at or above u32::MAX use
+        // that sentinel and the existing 64-bit next offset (or directory offset).
+        let length = u32::try_from(size).unwrap_or(u32::MAX);
+        self.rows.extend(self.position.to_le_bytes());
+        self.rows.extend(path_len.to_le_bytes());
+        self.rows.extend(length.to_le_bytes());
+        self.data.write_all(path.as_bytes())?;
+        self.position = next;
+        Ok(&mut self.data)
     }
 }
 
@@ -108,20 +169,24 @@ impl Reader {
         Ok(rows)
     }
 
-    fn record(&self, rows: &[u8], first: bool) -> Result<(u64, u32, u64), NativeError> {
+    fn record(rows: &[u8], first: bool, directory: u64) -> Result<(u64, u32, u64), NativeError> {
         let row = &rows[..ROW];
         let offset = u64::from_le_bytes(row[..8].try_into().unwrap());
         let name = u32::from_le_bytes(row[8..12].try_into().unwrap());
-        let bytes = u64::from(u32::from_le_bytes(row[12..16].try_into().unwrap()));
+        let stored = u32::from_le_bytes(row[12..16].try_into().unwrap());
         let end = rows
             .get(ROW..ROW + 8)
             .map(|n| u64::from_le_bytes(n.try_into().unwrap()))
-            .unwrap_or(self.directory);
+            .unwrap_or(directory);
+        let bytes = end
+            .checked_sub(offset)
+            .and_then(|n| n.checked_sub(u64::from(name)))
+            .ok_or_else(invalid)?;
         if (first && offset != 0)
             || name == 0
             || name > 4096
-            || end > self.directory
-            || offset.checked_add(u64::from(name) + bytes) != Some(end)
+            || end > directory
+            || u32::try_from(bytes).unwrap_or(u32::MAX) != stored
         {
             return Err(invalid());
         }
@@ -141,7 +206,8 @@ impl Reader {
         let mut out = Vec::with_capacity(count);
         let mut path_bytes = 0;
         for i in 0..count {
-            let (offset, name, bytes) = self.record(&rows[i * ROW..], after == 0 && i == 0)?;
+            let (offset, name, bytes) =
+                Self::record(&rows[i * ROW..], after == 0 && i == 0, self.directory)?;
             path_bytes += name as usize;
             if path_bytes > PAGE_PATH_BYTES {
                 break;
@@ -178,7 +244,7 @@ impl Reader {
             return Err(bad_range());
         }
         let row = self.records(id - 1, 1)?;
-        let (offset, name, bytes) = self.record(&row, id == 1)?;
+        let (offset, name, bytes) = Self::record(&row, id == 1, self.directory)?;
         if start > bytes || output.len() as u64 > bytes - start {
             return Err(bad_range());
         }

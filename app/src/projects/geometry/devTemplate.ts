@@ -7,6 +7,7 @@ import {
   type GeometryLod,
 } from "@gim/gim-sdk/geometry";
 import { createEntryIndex } from "@gim/gim-sdk/source";
+import { heapHeadroom, ModelMemoryError } from "../modelMemory";
 import type { SourceEntry } from "../../native/projectSource";
 import {
   compileDevSource,
@@ -23,6 +24,7 @@ export interface DevPart {
 }
 
 export interface DevTemplate {
+  memoryDeferred?: boolean;
   path: string;
   lod: GeometryLod;
   parts: DevPart[];
@@ -51,6 +53,7 @@ function meshBytes(mesh: MeshData) {
 }
 
 export class DevTemplateCompiler {
+  private memory?: number | null;
   private readonly index;
   private documents = new Map<string, ReturnType<typeof readAssemblyEdges>>();
   private leaves = new Map<
@@ -65,7 +68,11 @@ export class DevTemplateCompiler {
   ) {
     this.index = createEntryIndex(entries.map((e) => e.path));
   }
-  async build(path: string, lod: GeometryLod) {
+  async build(path: string, lod: GeometryLod, availableMemory?: number | null) {
+    this.memory = Math.min(
+      availableMemory ?? Infinity,
+      heapHeadroom() ?? Infinity,
+    );
     const result: DevTemplate = {
       path,
       lod,
@@ -100,6 +107,12 @@ export class DevTemplateCompiler {
     this.documents.set(path, parsed);
     return parsed;
   }
+  private deferMemory(result: DevTemplate, path: string) {
+    if (!result.memoryDeferred)
+      result.diagnostics.push(path + " · 装配所需内存超过当前可用内存");
+    result.memoryDeferred = true;
+    result.retryable = true;
+  }
   private async visit(
     path: string,
     assemblyPath: string,
@@ -108,12 +121,16 @@ export class DevTemplateCompiler {
     result: DevTemplate,
     color?: number,
   ) {
-    if (++result.visited > 16384) {
-      this.fail(result, path, "装配节点超过预算", true);
+    result.visited++;
+    if (parents.has(path)) {
+      this.fail(result, path, "装配引用成环");
       return;
     }
-    if (parents.has(path) || parents.size >= 256) {
-      this.fail(result, path, "装配环或深度超限");
+    if (
+      this.memory != null &&
+      result.bytes + (parents.size + result.parts.length) * 96 > this.memory
+    ) {
+      this.deferMemory(result, path);
       return;
     }
     if (!/\.(dev|phm)$/i.test(path)) {
@@ -135,11 +152,10 @@ export class DevTemplateCompiler {
       );
       for (const { edge, target } of refs) {
         if (
-          result.parts.length >= 24000 ||
-          result.bytes >= 64 * mib ||
-          result.visited > 16384
+          this.memory != null &&
+          result.bytes + result.parts.length * 96 > this.memory
         ) {
-          this.fail(result, path, "装配超过单模板资源预算", true);
+          this.deferMemory(result, path);
           break;
         }
         const child = assemblyPath ? assemblyPath + "/" + edge.slot : edge.slot;
@@ -156,7 +172,8 @@ export class DevTemplateCompiler {
           );
       }
     } catch (e) {
-      this.fail(result, path, String(e), true);
+      if (e instanceof ModelMemoryError) this.deferMemory(result, path);
+      else this.fail(result, path, String(e), true);
     } finally {
       parents.delete(path);
     }
@@ -221,8 +238,8 @@ export class DevTemplateCompiler {
         const meshKey = path + "\0" + result.lod + "\0" + part.templateKey;
         if (!result.meshes.has(meshKey)) {
           const nextBytes = result.bytes + meshBytes(template.mesh);
-          if (nextBytes > 64 * mib) {
-            this.fail(result, path, "模板网格超过 64 MiB", true);
+          if (this.memory != null && nextBytes > this.memory) {
+            this.deferMemory(result, path);
             return;
           }
           result.bytes = nextBytes;
