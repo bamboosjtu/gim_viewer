@@ -39,7 +39,6 @@ import java.util.concurrent.CompletableFuture
 @InvokeArg
 class PickArgs {
     lateinit var progress: Channel
-    var maxArchiveBytes: Long = 0
 }
 @InvokeArg
 class ImmersiveArgs { var enabled: Boolean = false }
@@ -137,10 +136,6 @@ class GimImportPlugin(private val activity: Activity): Plugin(activity) {
             invoke.reject("导入请求格式无效", "PROTOCOL_INVALID")
             return@post
         }
-        if (args.maxArchiveBytes <= 0) {
-            invoke.reject("导入资源配额无效", "PROTOCOL_INVALID")
-            return@post
-        }
         val request = PickRequest(invoke, args)
         val attempt = imports.begin(owner, request)
         if (attempt == null) {
@@ -205,13 +200,12 @@ class GimImportPlugin(private val activity: Activity): Plugin(activity) {
                 }
                 checkCancelled(attempt)
                 if (!name.endsWith(".gim", true)) throw ImportFailure("INVALID_INPUT", "请选择 .gim 文件")
-                val limit = request.args.maxArchiveBytes
-                checkArchiveSize(total, limit)
                 checkCancelled(attempt)
                 val dir = File(context.filesDir, "projects/.imports/${UUID.randomUUID()}")
                 if (!dir.mkdirs()) throw IOException("无法创建工程私有目录")
                 destination = dir
                 val file = File(dir, "original.gim")
+                val available = dir.usableSpace
                 val digest = MessageDigest.getInstance("SHA-256")
                 var copied = 0L; var lastEvent = 0L
                 resolver.openInputStream(uri)?.use { input ->
@@ -222,8 +216,8 @@ class GimImportPlugin(private val activity: Activity): Plugin(activity) {
                             val n = input.read(buffer)
                             checkCancelled(attempt)
                             if (n < 0) break
-                            copied += n
-                            checkArchiveSize(copied, limit)
+                            copied = Math.addExact(copied, n.toLong())
+                            if (available > 0 && copied > available) throw IOException("设备可写空间不足，无法保存所选原包")
                             output.write(buffer, 0, n); digest.update(buffer, 0, n)
                             val now = System.currentTimeMillis()
                             if (now - lastEvent > 100) {
@@ -272,7 +266,4 @@ class GimImportPlugin(private val activity: Activity): Plugin(activity) {
         if (attempt.cancelled.get()) throw ImportFailure("CANCELLED", "导入已取消")
     }
 
-    private fun checkArchiveSize(size: Long, limit: Long) {
-        if (size > limit) throw ImportFailure("RESOURCE_LIMIT", "文件超过 $limit 字节导入限额")
-    }
 }

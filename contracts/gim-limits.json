@@ -6,12 +6,5 @@
   "maxCompressionRatio": 1000,
   "maxPathBytes": 4096,
   "maxNestingDepth": 256,
-  "smallTextBytes": 262144,
-  "mobile": {
-    "maxArchiveBytes": 268435456,
-    "maxEntries": 100000,
-    "maxFileBytes": 67108864,
-    "maxTotalUncompressedBytes": 536870912,
-    "maxCompressionRatio": 200
-  }
+  "smallTextBytes": 262144
 }

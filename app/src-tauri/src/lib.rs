@@ -217,6 +217,13 @@ async fn save_settings(
         .map_err(|error| NativeError::new(NativeErrorCode::Internal, error.to_string()))?
 }
 #[tauri::command]
+async fn available_model_memory() -> Result<Option<u64>, NativeError> {
+    tauri::async_runtime::spawn_blocking(|| Ok(gim_native_core::available_mobile_memory()))
+        .await
+        .map_err(|error| NativeError::new(NativeErrorCode::Internal, error.to_string()))?
+}
+
+#[tauri::command]
 async fn begin_source_session(
     store: tauri::State<'_, Store>,
     id: String,
@@ -350,6 +357,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            available_model_memory,
             begin_source_session,
             close_source_session,
             prepare_source_catalog,

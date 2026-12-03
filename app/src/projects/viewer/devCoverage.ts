@@ -21,6 +21,8 @@ export function createDevCoverage(progress: DevProgress) {
   note.textContent =
     "按基础模型的 DEV 根计数。已加入场景的根计为「已显示」，其中可能含近似表示，也可能有来源缺口。";
   const list = document.createElement("dl");
+  const current = document.createElement("p");
+  current.className = "geom-source-progress";
   const values = devCoverageRows(progress).map(([label]) => {
     const row = document.createElement("div");
     const term = document.createElement("dt");
@@ -30,9 +32,13 @@ export function createDevCoverage(progress: DevProgress) {
     list.append(row);
     return value;
   });
-  element.append(summary, note, list);
+  element.append(summary, note, list, current);
   const update = () => {
     if (!element.open) return;
+    const job = progress.current;
+    const source = job ? "正在编译 L" + job.lod + " · " + job.path : "";
+    current.hidden = !job;
+    if (current.textContent !== source) current.textContent = source;
     devCoverageRows(progress).forEach(([, number], i) => {
       const value = values[i];
       const count = String(number);

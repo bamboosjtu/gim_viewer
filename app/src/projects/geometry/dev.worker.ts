@@ -5,6 +5,7 @@ import {
 import { SemanticSourceReader } from "../semantic/sourceReader";
 import { createSemanticCache } from "../semantic/cache";
 import { DevTemplateCompiler, type DevTemplate } from "./devTemplate";
+import { createDevCsgBackend } from "../viewer/devCsgBackend";
 import type { DevInput, DevOutput } from "./devWorkerProtocol";
 
 declare const __GIM_DEV_TEMPLATE_BUILD__: string;
@@ -20,6 +21,8 @@ let compiler: DevTemplateCompiler,
 let nextRead = 0,
   managedCacheBytes = 0;
 let work = Promise.resolve();
+const visitedMedium = new Set<string>();
+let availableMemory: number | null = null;
 const reads = new Map<
   number,
   { read: (data: ArrayBuffer) => void; error: (error: Error) => void }
@@ -33,11 +36,13 @@ function transfer(ranges: MobileEntryRange[]): Promise<ArrayBuffer> {
   });
 }
 async function build(input: Extract<DevInput, { type: "build" }>) {
+  availableMemory = input.availableMemory ?? null;
   const { id, path, lod } = input,
     domain = JSON.stringify(["dev", path, lod]);
   try {
-    const saved = (await cache?.load(domain, policy)) as
-      DevTemplate | undefined;
+    const saved = (
+      lod === 2 ? undefined : await cache?.load(domain, policy)
+    ) as DevTemplate | undefined;
     if (
       saved?.path === path &&
       saved.lod === lod &&
@@ -48,11 +53,14 @@ async function build(input: Extract<DevInput, { type: "build" }>) {
       send({ type: "template", id, cached: true, template: saved });
       return;
     }
-    const template = await compiler.build(path, lod);
+    const template = await compiler.build(path, lod, availableMemory);
     // Reply first. The cached geometry remains owned by the Worker.
     send({ type: "template", id, cached: false, template });
+    const storeLevel = lod === 0 || (lod === 1 && visitedMedium.has(path));
+    if (lod === 1) visitedMedium.add(path);
     if (
       cache &&
+      storeLevel &&
       !template.retryable &&
       managedCacheBytes + template.bytes <= 160 * 1024 * 1024
     ) {
@@ -66,7 +74,13 @@ async function build(input: Extract<DevInput, { type: "build" }>) {
 }
 self.onmessage = ({ data }: MessageEvent<DevInput>) => {
   if (data.type === "open") {
-    const reader = new SemanticSourceReader(data.entries, transfer);
+    visitedMedium.clear();
+    const reader = new SemanticSourceReader(
+      data.entries,
+      transfer,
+      undefined,
+      () => Promise.resolve(availableMemory),
+    );
     compiler = new DevTemplateCompiler(
       data.entries,
       {
@@ -75,6 +89,7 @@ self.onmessage = ({ data }: MessageEvent<DevInput>) => {
         readBinary: (path) => reader.readBinary(path),
       },
       data.sha,
+      createDevCsgBackend,
     );
     cache = policy ? createSemanticCache(data.sha) : undefined;
   } else if (data.type === "bytes") {

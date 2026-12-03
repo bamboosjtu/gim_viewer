@@ -1,17 +1,39 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ProjectMeta } from "@gim/contracts-native";
 import { inspectSourceProject, decodeEntryText } from "../sourceWorkspace";
-import { sourcePage, sourceBytes } from "../../native/projectSource";
+import {
+  sourcePage,
+  sourceBytes,
+  systemMemoryBytes,
+} from "../../native/projectSource";
 
 vi.mock("../../native/projectSource", () => ({
   sourcePage: vi.fn(),
   sourceBytes: vi.fn(),
+  systemMemoryBytes: vi.fn().mockResolvedValue(null),
 }));
 const session = { id: "p", generation: 1, sourceSha256: "sha" };
 const meta = { sourceMagic: "GIMPKGS" } as ProjectMeta;
 
 describe("mobile source inspection", () => {
+  it("keeps the native paged directory when the complete catalog cannot fit", async () => {
+    vi.mocked(systemMemoryBytes).mockResolvedValueOnce(0);
+    vi.mocked(sourcePage).mockResolvedValueOnce([
+      { id: 1, path: "root.cbm", bytes: 20 },
+    ]);
+    const result = await inspectSourceProject(
+      meta,
+      session,
+      new AbortController().signal,
+    );
+    expect(result).toMatchObject({
+      directoryOnly: true,
+      paged: true,
+      entries: [],
+    });
+  });
   it("continues through short native pages and only reads the device CBM", async () => {
+    vi.mocked(sourcePage).mockClear();
     const text = "ENTITYNAME=Device\nOBJECTMODELPOINTER=part.dev",
       bytes = new TextEncoder().encode(text);
     vi.mocked(sourcePage)

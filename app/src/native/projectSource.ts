@@ -20,6 +20,17 @@ async function request<T>(
 }
 export const beginSourceSession = (id: string) =>
   request<MobileSourceSession>("begin_source_session", { id });
+let memorySample: Promise<number | null> | undefined,
+  sampledAt = -Infinity;
+export function systemMemoryBytes() {
+  if (!memorySample || performance.now() - sampledAt > 1000) {
+    sampledAt = performance.now();
+    memorySample = request<number | null>("available_model_memory", {}).catch(
+      () => null,
+    );
+  }
+  return memorySample;
+}
 export const sourceBatch = (
   session: MobileSourceSession,
   ranges: import("@gim/contracts-native").MobileEntryRange[],

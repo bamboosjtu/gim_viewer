@@ -18,6 +18,9 @@
     "./sourceDocument.js": "./src/sourceDocument.ts",
     "./diagnostics.js": "./src/diagnostics.ts",
     "./geometry/ir.js": "./src/geometry/ir.ts",
+    "./geometry/browseLod.js": "./src/geometry/browseLod.ts",
+    "./ifcOpeningPolicy.js": "./src/ifcOpeningPolicy.ts",
+    "./ifcRegionPolicy.js": "./src/ifcRegionPolicy.ts",
     "./geometry/lineModParser.js": "./src/geometry/lineModParser.ts"
   }
 }

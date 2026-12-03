@@ -1,3 +1,4 @@
+import { hasErrorCode } from "@gim/contracts-native/errors.js";
 import { drawTowerPreview } from "./ui/drawTowerPreview";
 import { overviewFields } from "./ui/overviewFields";
 import "./style.css";
@@ -397,6 +398,7 @@ class MobileApp {
     if (this.immersive) this.runUiTask(this.setImmersive(false));
     const root = this.el("modal-root");
     root.innerHTML = `<div class="modal-scrim"><section class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="modal-heading"><h2>${esc(title)}</h2><button class="icon-button" id="modal-close" aria-label="关闭">${icon("close")}</button></div><div class="modal-body">${content}</div>${actions ? `<div class="modal-actions">${actions}</div>` : ""}</section></div>`;
+    this.sourceHost.setObscured(true);
     this.bind("modal-close", () => {
       if (this.importing) this.runUiTask(this.abortImport());
       else this.closeModal();
@@ -432,6 +434,7 @@ class MobileApp {
       return;
     }
     this.el("modal-root").innerHTML = "";
+    this.sourceHost.setObscured(false);
   }
   private async showProjects() {
     if (this.importing) return;
@@ -727,12 +730,14 @@ class MobileApp {
     meta: bridge.ProjectMeta,
     token: number,
     rebuild = false,
+    fallback?: string,
   ): Promise<boolean> {
     const opened = await this.sourceHost.open(
       meta,
       () => this.session === token,
       () => this.runUiTask(this.showProjects()),
       rebuild,
+      fallback,
     );
     if (!opened) return false;
     if (token === this.session) {
@@ -769,6 +774,24 @@ class MobileApp {
   }
 
   private async parseStoredProject(
+    meta: bridge.ProjectMeta,
+    token: number,
+    save: (project: PowerlineProject) => Promise<void>,
+  ): Promise<PowerlineProject | undefined> {
+    try {
+      return await this.readLineProject(meta, token, save);
+    } catch (error) {
+      if (!hasErrorCode(error, "RESOURCE_LIMIT") || token !== this.session)
+        throw error;
+      await this.routeNative(
+        meta,
+        token,
+        false,
+        "线路模型内存不足，可在原始目录浏览。",
+      );
+    }
+  }
+  private async readLineProject(
     meta: bridge.ProjectMeta,
     token: number,
     save: (project: PowerlineProject) => Promise<void>,

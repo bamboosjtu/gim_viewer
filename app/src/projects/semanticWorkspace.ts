@@ -1,4 +1,5 @@
 import type { ProjectMeta } from "@gim/contracts-native";
+import { SceneRecovery } from "./sceneRecovery";
 import type { MobileSourceSession } from "../native/projectSource";
 import { icon } from "../ui/icons";
 import { openSemanticModel } from "./semantic/client";
@@ -59,6 +60,7 @@ class SemanticWorkspace {
   private readonly device;
   private model?: SemanticModel;
   private geometry?: MobileScene;
+  private recovery: SceneRecovery;
   private detail?: Detail;
   private selectionRequest = 0;
   private tabRequest = 0;
@@ -73,6 +75,7 @@ class SemanticWorkspace {
     private projects: () => void,
   ) {
     this.device = inspection.kind === "equipment";
+    this.recovery = new SceneRecovery(session.sourceSha256);
     const views: View[] = this.device
       ? ["assembly"]
       : ["inventory", "composition", "source"];
@@ -87,7 +90,7 @@ class SemanticWorkspace {
       this.state.view,
       this.state.expansions,
       (view, row) => {
-        void this.select({ view, ...row }, true);
+        this.select({ view, ...row }, true).catch(this.reportError);
       },
       () => this.persist(),
     );
@@ -100,7 +103,7 @@ class SemanticWorkspace {
     this.root.addEventListener("gim-workspace-pick", (e) => {
       const selected = (e as CustomEvent<Selected>).detail;
       if (selected?.key && views.includes(selected.view))
-        void this.select(selected, true);
+        this.select(selected, true).catch(this.reportError);
     });
     signal.addEventListener("abort", this.dispose, { once: true });
     this.installSheetGesture();
@@ -153,6 +156,13 @@ class SemanticWorkspace {
       this.state.tab = t.dataset.semTab as Tab;
       this.renderDetails();
       this.persist();
+      return;
+    }
+    if (t.dataset.semAction === "refine") {
+      if (!this.geometry?.refine())
+        this.find(".sem-status").textContent =
+          "请在工程树或模型中选择一个有独立几何来源的对象。";
+      this.renderDetails();
       return;
     }
     this.performAction(t.dataset.semAction);
@@ -257,6 +267,9 @@ class SemanticWorkspace {
     );
     this.closeCatalog = close;
   }
+  readonly reportError = (error: unknown) => {
+    if (!this.closed) this.find(".sem-status").textContent = String(error);
+  };
   async start() {
     const status = this.find(".sem-status");
     try {
@@ -296,8 +309,11 @@ class SemanticWorkspace {
           dst.append(li);
         }
       }
-      if (this.state.selected) await this.select(this.state.selected, false);
-      void this.startGeometry(model);
+      if (this.state.selected)
+        this.select(this.state.selected, false).catch(this.reportError);
+      const recovery = this.recovery.notice();
+      if (recovery) this.offerGeometry(recovery);
+      else await this.startGeometry(model);
     } catch (error) {
       if (!this.closed)
         status.textContent =
@@ -306,25 +322,51 @@ class SemanticWorkspace {
   }
   private async startGeometry(model: SemanticModel) {
     try {
+      await this.closing;
+      if (this.closed) return;
       const plan = await model.scene();
       if (this.closed || (!plan.roots.length && !plan.ifcPaths.length)) return;
       const { MobileScene } = await import("./viewer/mobileScene");
       if (this.closed) return;
+      this.recovery.mark("loading");
+      delete this.root.dataset.geometryFallback;
       this.geometry = new MobileScene(
         this.root,
         plan,
         this.session,
         this.inspection.entries,
+        this.recovery,
+        () =>
+          this.offerGeometry(
+            "图形上下文中断或系统内存不足，已释放三维场景。可继续查阅工程树、属性及原始来源。",
+          ),
       );
       this.geometry.select(this.state.selected);
+      this.renderDetails();
       const title = this.find(".sem-nav [data-sem-action=overview] span");
       title.textContent = "模型";
       title.parentElement?.setAttribute("aria-label", "模型");
     } catch (error) {
       if (!this.closed)
-        this.find(".sem-status").textContent =
-          "三维暂不可用，可继续查阅资料。" + String(error);
+        this.offerGeometry("三维暂不可用，可继续查阅资料。" + String(error));
     }
+  }
+  private offerGeometry(reason: string) {
+    this.root.dataset.geometryFallback = reason;
+    this.closing = this.geometry?.dispose() ?? this.closing;
+    this.geometry = undefined;
+    this.find(".sem-status").textContent = reason;
+    const actions = this.find(".sem-overview-actions");
+    if (actions.querySelector(".sem-retry-geometry")) return;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "sem-retry-geometry";
+    button.textContent = "重新加载三维";
+    button.onclick = () => {
+      button.remove();
+      if (this.model) this.startGeometry(this.model).catch(this.reportError);
+    };
+    actions.append(button);
   }
   private async select(row: Selected, open: boolean) {
     if (!this.model || this.closed) return;
@@ -346,7 +388,7 @@ class SemanticWorkspace {
     this.layout();
     this.renderDetails();
     this.persist();
-    void this.tree.reveal(row.view, row.key);
+    this.tree.reveal(row.view, row.key).catch(this.reportError);
     try {
       const detail = await this.model.detail(row.view, row.key);
       if (this.closed || id !== this.selectionRequest) return;
@@ -391,10 +433,20 @@ class SemanticWorkspace {
         return previewSourceEntry(entry, this.session);
       },
       (view, key, title) => {
-        void this.select({ view, key, title }, true);
+        this.select({ view, key, title }, true).catch(this.reportError);
       },
       () => !this.closed && request === this.tabRequest,
     );
+    if (this.geometry) {
+      const fine = document.createElement("button");
+      fine.type = "button";
+      fine.className = "sem-fine-action";
+      fine.dataset.semAction = "refine";
+      fine.textContent = this.geometry.isFineSelected
+        ? "返回自动 L0/L1"
+        : "查看精细模型 L2";
+      body.prepend(fine);
+    }
   }
   dispose = () => {
     if (this.closed) return this.closing;
@@ -404,7 +456,7 @@ class SemanticWorkspace {
     this.signal.removeEventListener("abort", this.dispose);
     this.closeCatalog?.();
     this.tree.dispose();
-    this.closing = this.geometry?.dispose();
+    this.closing = this.geometry?.dispose() ?? this.closing;
     this.model?.dispose();
     this.root.remove();
     return this.closing;
@@ -427,7 +479,7 @@ export function mountSemanticWorkspace(
     projects,
   );
   container.append(workspace.root);
-  void workspace.start();
+  workspace.start().catch(workspace.reportError);
   return {
     kind: inspection.kind,
     rootEntry: inspection.rootEntry,

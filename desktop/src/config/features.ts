@@ -135,7 +135,7 @@ export const SUBSTATION_EARLY_SEMANTIC_DEFAULT = false;
 export type IfcOpeningPolicy = 'full' | 'omit-rel-voids' | 'bim-lod';
 export const IFC_DETAIL_MODE_KEY = 'gim-ifc-detail-mode';
 /** 近景 LOD1 的相机半径与中小开洞门槛（口径说明见 IFC 细节设置面板）。 */
-export const IFC_NEAR_DETAIL_RADIUS_M = 30;
+export { IFC_NEAR_DETAIL_RADIUS_M } from '@gim/gim-primitives/geometry/browseLod.js';
 export const IFC_NEAR_SMALL_HOLE_MM = 50;
 export function isIfcNearDetailEnabled(): boolean {
   try {

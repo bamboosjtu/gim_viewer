@@ -2,11 +2,14 @@ import {
   composePlacement,
   identityPlacement,
   placeGeometrySource,
-  type CompiledGeometrySource,
+  placeGeometryRange,
   type MeshData,
+  type SyncBooleanBackend,
   type GeometryLod,
 } from "@gim/gim-sdk/geometry";
 import { createEntryIndex } from "@gim/gim-sdk/source";
+import { heapHeadroom, ModelMemoryError } from "../modelMemory";
+import type { DevCompiledSource } from "./devBoolean";
 import type { SourceEntry } from "../../native/projectSource";
 import {
   compileDevSource,
@@ -23,6 +26,8 @@ export interface DevPart {
 }
 
 export interface DevTemplate {
+  omittedSmall?: number;
+  memoryDeferred?: boolean;
   path: string;
   lod: GeometryLod;
   parts: DevPart[];
@@ -51,21 +56,31 @@ function meshBytes(mesh: MeshData) {
 }
 
 export class DevTemplateCompiler {
+  private outlineFallback = new WeakMap<
+    DevTemplate,
+    { part: DevPart; mesh: MeshData; extent: number }
+  >();
+  private memory?: number | null;
   private readonly index;
   private documents = new Map<string, ReturnType<typeof readAssemblyEdges>>();
   private leaves = new Map<
     string,
-    { source: CompiledGeometrySource; bytes: number }
+    { source: DevCompiledSource; bytes: number }
   >();
   private leafBytes = 0;
   constructor(
     entries: readonly SourceEntry[],
     private reads: DevReads,
     private sha: string,
+    private createBackend?: () => SyncBooleanBackend,
   ) {
     this.index = createEntryIndex(entries.map((e) => e.path));
   }
-  async build(path: string, lod: GeometryLod) {
+  async build(path: string, lod: GeometryLod, availableMemory?: number | null) {
+    this.memory = Math.min(
+      availableMemory ?? Infinity,
+      heapHeadroom() ?? Infinity,
+    );
     const result: DevTemplate = {
       path,
       lod,
@@ -78,7 +93,25 @@ export class DevTemplateCompiler {
       visited: 0,
     };
     await this.visit(path, "", identityPlacement, new Set(), result);
+    const fallback = this.outlineFallback.get(result);
+    if (!result.parts.length && fallback) {
+      this.appendPart(result, fallback.part, fallback.mesh);
+      result.omittedSmall = (result.omittedSmall ?? 1) - 1;
+    }
+    this.outlineFallback.delete(result);
     return result;
+  }
+  private appendPart(result: DevTemplate, part: DevPart, mesh: MeshData) {
+    if (!result.meshes.has(part.meshKey)) {
+      const bytes = result.bytes + meshBytes(mesh);
+      if (this.memory != null && bytes > this.memory) {
+        this.deferMemory(result, result.path);
+        return;
+      }
+      result.bytes = bytes;
+      result.meshes.set(part.meshKey, mesh);
+    }
+    result.parts.push(part);
   }
   private fail(
     result: DevTemplate,
@@ -100,6 +133,12 @@ export class DevTemplateCompiler {
     this.documents.set(path, parsed);
     return parsed;
   }
+  private deferMemory(result: DevTemplate, path: string) {
+    if (!result.memoryDeferred)
+      result.diagnostics.push(path + " · 装配所需内存超过当前可用内存");
+    result.memoryDeferred = true;
+    result.retryable = true;
+  }
   private async visit(
     path: string,
     assemblyPath: string,
@@ -108,12 +147,16 @@ export class DevTemplateCompiler {
     result: DevTemplate,
     color?: number,
   ) {
-    if (++result.visited > 16384) {
-      this.fail(result, path, "装配节点超过预算", true);
+    result.visited++;
+    if (parents.has(path)) {
+      this.fail(result, path, "装配引用成环");
       return;
     }
-    if (parents.has(path) || parents.size >= 256) {
-      this.fail(result, path, "装配环或深度超限");
+    if (
+      this.memory != null &&
+      result.bytes + (parents.size + result.parts.length) * 96 > this.memory
+    ) {
+      this.deferMemory(result, path);
       return;
     }
     if (!/\.(dev|phm)$/i.test(path)) {
@@ -135,11 +178,10 @@ export class DevTemplateCompiler {
       );
       for (const { edge, target } of refs) {
         if (
-          result.parts.length >= 24000 ||
-          result.bytes >= 64 * mib ||
-          result.visited > 16384
+          this.memory != null &&
+          result.bytes + result.parts.length * 96 > this.memory
         ) {
-          this.fail(result, path, "装配超过单模板资源预算", true);
+          this.deferMemory(result, path);
           break;
         }
         const child = assemblyPath ? assemblyPath + "/" + edge.slot : edge.slot;
@@ -156,7 +198,8 @@ export class DevTemplateCompiler {
           );
       }
     } catch (e) {
-      this.fail(result, path, String(e), true);
+      if (e instanceof ModelMemoryError) this.deferMemory(result, path);
+      else this.fail(result, path, String(e), true);
     } finally {
       parents.delete(path);
     }
@@ -168,7 +211,13 @@ export class DevTemplateCompiler {
     const input = /\.stl$/i.test(path)
       ? await this.reads.readBinary(path)
       : await this.reads.read(path);
-    const source = compileDevSource(path, this.sha, input, lod);
+    const source = compileDevSource(
+      path,
+      this.sha,
+      input,
+      lod,
+      this.createBackend,
+    );
     let bytes = 0;
     for (const row of source.templates.values())
       if (row.kind === "mesh") bytes += meshBytes(row.mesh);
@@ -219,17 +268,8 @@ export class DevTemplateCompiler {
         const template = batch.templates.get(part.templateKey);
         if (template?.kind !== "mesh") continue;
         const meshKey = path + "\0" + result.lod + "\0" + part.templateKey;
-        if (!result.meshes.has(meshKey)) {
-          const nextBytes = result.bytes + meshBytes(template.mesh);
-          if (nextBytes > 64 * mib) {
-            this.fail(result, path, "模板网格超过 64 MiB", true);
-            return;
-          }
-          result.bytes = nextBytes;
-          result.meshes.set(meshKey, template.mesh);
-        }
         const tint = part.sourceColor;
-        result.parts.push({
+        const devicePart: DevPart = {
           meshKey,
           assemblyPath,
           matrix: part.localToParent,
@@ -240,7 +280,37 @@ export class DevTemplateCompiler {
               : undefined),
           approximated:
             part.quality === "preview-only" || part.quality === "estimated",
-        });
+        };
+        const cutoff =
+          result.lod < 2 ? source.thresholds?.get(part.templateKey) : undefined;
+        if (cutoff) {
+          const range = placeGeometryRange(
+            object.range,
+            part.localToParent,
+            "display",
+          );
+          if (range.coverage === "conservative") {
+            const { min, max } = range.bounds,
+              extent = Math.max(
+                max[0] - min[0],
+                max[1] - min[1],
+                max[2] - min[2],
+              );
+            if (extent <= cutoff) {
+              result.omittedSmall = (result.omittedSmall ?? 0) + 1;
+              if (
+                extent > (this.outlineFallback.get(result)?.extent ?? -Infinity)
+              )
+                this.outlineFallback.set(result, {
+                  extent,
+                  mesh: template.mesh,
+                  part: devicePart,
+                });
+              continue;
+            }
+          }
+        }
+        this.appendPart(result, devicePart, template.mesh);
       }
     }
   }

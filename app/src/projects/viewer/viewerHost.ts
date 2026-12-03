@@ -13,11 +13,13 @@ export class ViewerHost {
   private frameCount = 0;
   private observer: ResizeObserver;
   private first = false;
+  private resources = 0;
 
   constructor(
     readonly canvas: HTMLCanvasElement,
     private drawn: (geometry: { calls: number; triangles: number }) => void,
     private rendered?: (frame: number) => void,
+    private graphicsUnavailable?: () => void,
   ) {
     this.renderer = new THREE.WebGLRenderer({
       canvas,
@@ -49,6 +51,17 @@ export class ViewerHost {
         this.camera.updateProjectionMatrix();
       }
       this.renderer.render(this.scene, this.camera);
+      const allocated =
+        this.renderer.info.memory.geometries +
+        this.renderer.info.memory.textures;
+      if (allocated !== this.resources) {
+        this.resources = allocated;
+        const gl = this.renderer.getContext();
+        if (gl.isContextLost() || gl.getError() === gl.OUT_OF_MEMORY) {
+          this.graphicsUnavailable?.();
+          return;
+        }
+      }
       this.rendered?.(++this.frameCount);
       const { calls, triangles } = this.renderer.info.render;
       if (!this.first && triangles > 0) {
@@ -125,7 +138,8 @@ export class ViewerHost {
     this.controls.dispose();
     this.scene.clear();
     this.renderer.dispose();
-    this.renderer.forceContextLoss();
+    if (!this.renderer.getContext().isContextLost())
+      this.renderer.forceContextLoss();
     return {
       memory: { ...this.renderer.info.memory },
       contextLost: this.renderer.getContext().isContextLost(),

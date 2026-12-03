@@ -9,6 +9,15 @@ export interface GeometryIdentity {
   expressId?: number;
 }
 
+export type FineTarget =
+  | { kind: "dev"; root: string }
+  | { kind: "ifc"; modelId: string; expressId: number };
+export function sameFineTarget(a: FineTarget, b: FineTarget | undefined) {
+  if (a.kind === "dev") return b?.kind === "dev" && a.root === b.root;
+  return (
+    b?.kind === "ifc" && a.modelId === b.modelId && a.expressId === b.expressId
+  );
+}
 export class SceneBinding {
   private index: EngineeringRepresentationIndex<MobileScenePlan["membership"]>;
   private byRow = new Map<string, Selected>();
@@ -34,6 +43,30 @@ export class SceneBinding {
     }
     if (sources.length === 1) return this.plan.sourceRows.get(sources[0]);
     return undefined;
+  }
+  fineTarget(
+    selection?: Selected,
+    hit?: GeometryIdentity,
+  ): FineTarget | undefined {
+    if (!selection) return;
+    if (hit?.modelId !== undefined && hit.expressId !== undefined)
+      return { kind: "ifc", modelId: hit.modelId, expressId: hit.expressId };
+    if (hit) return { kind: "dev", root: hit.root };
+    const sourceId =
+      selection.sourceId ?? this.byRow.get(selection.key)?.sourceId;
+    const mask = sourceId ? new Set([sourceId]) : this.mask(selection);
+    let target: FineTarget | undefined;
+    for (const b of this.plan.bindings) {
+      if (!mask.has(b.sourceId)) continue;
+      let candidate: FineTarget;
+      if (b.kind === "dev") candidate = { kind: "dev", root: b.rootOccurrence };
+      else if (b.kind === "ifc" && !b.nonphysical)
+        candidate = { kind: "ifc", modelId: b.modelId, expressId: b.expressId };
+      else continue;
+      if (target && !sameFineTarget(target, candidate)) return;
+      target = candidate;
+    }
+    return target;
   }
   mask(selection?: Selected) {
     if (!selection) return new Set<string>();

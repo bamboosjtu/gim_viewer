@@ -5,7 +5,13 @@ import type { DevTemplate } from "./devTemplate";
 
 export type DevInput =
   | { type: "open"; entries: SourceEntry[]; sha: string }
-  | { type: "build"; id: number; path: string; lod: GeometryLod }
+  | {
+      type: "build";
+      id: number;
+      path: string;
+      lod: GeometryLod;
+      availableMemory?: number | null;
+    }
   | { type: "bytes"; id: number; data?: ArrayBuffer; error?: string };
 export type DevOutput =
   | { type: "read"; id: number; ranges: MobileEntryRange[] }

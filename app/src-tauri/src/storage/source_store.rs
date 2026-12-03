@@ -1,8 +1,5 @@
 use super::{dir, internal, open_private_source, read_meta, source_pack, write_meta};
-use gim_native_core::{
-    extract_from_path_cancellable, extraction_limits, MobileSourceEntry, NativeError,
-    NativeErrorCode,
-};
+use gim_native_core::{MobileSourceEntry, NativeError, NativeErrorCode};
 use sha2::{Digest, Sha256};
 use std::{
     collections::HashMap,
@@ -128,17 +125,7 @@ fn rebuild_locked(
     let temp = pending_path(project, "pack");
     fs::create_dir_all(project.join("cache"))?;
     let result = (|| {
-        let mut out = source_pack::Writer::create(&temp)?;
-        extract_from_path_cancellable(
-            &src,
-            &extraction_limits().mobile,
-            cancelled,
-            |path, bytes| {
-                check_cancelled(cancelled)?;
-                out.append(&path, &bytes)
-            },
-        )?;
-        out.finish(id)?;
+        source_pack::build(&temp, &src, id, cancelled, |_| {})?;
         super::validate_source(root, id)?;
         publish(&temp, &pack_path(project), cancelled)
     })();

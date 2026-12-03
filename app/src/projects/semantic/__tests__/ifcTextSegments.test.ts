@@ -4,6 +4,18 @@ import { SemanticSourceReader } from "../sourceReader";
 
 const encoder = new TextEncoder();
 
+it("streams even a multi-GiB declaration and only defers a read that cannot fit the reported memory", async () => {
+  const read = vi.fn().mockRejectedValue(new Error("range read reached"));
+  await expect(
+    readLargeIfc(5 * 1024 ** 3, read, 4 * 1024 * 1024),
+  ).rejects.toThrow("range read reached");
+  expect(read).toHaveBeenCalledOnce();
+  await expect(
+    readLargeIfc(5 * 1024 ** 3, read, 4 * 1024 * 1024, undefined, 1024),
+  ).rejects.toThrow("内存不足");
+  expect(read).toHaveBeenCalledOnce();
+});
+
 it("keeps complete STEP declarations across literal, delimiter, Unicode and nested argument boundaries", async () => {
   const statements = [
     "ISO-10303-21;",
@@ -63,12 +75,10 @@ it("routes entries before allocation, shares overlapping IFC reads and permits o
     [
       { id: 1, path: "large.ifc", bytes: bytes.length },
       { id: 2, path: "small.ifc", bytes: batch },
-      { id: 3, path: "invalid.ifc", bytes: 64 * 1024 * 1024 + 1 },
     ],
     transfer,
   );
   expect(reader.readIfcSegments("small.ifc")).toBeUndefined();
-  await expect(reader.readIfcSegments("invalid.ifc")).rejects.toThrow("单条目");
   expect(transfer).not.toHaveBeenCalled();
   const first = reader.readIfcSegments("large.ifc");
   expect(reader.readIfcSegments("large.ifc")).toBe(first);

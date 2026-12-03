@@ -5,9 +5,16 @@ import type {
 import type { MobileScenePlan } from "../semantic/scenePlan";
 import type { Selected } from "../semanticLayout";
 import { DevLayer } from "./devLayer";
+import { MobileLodView } from "./devLod";
 import { createDevCoverage } from "./devCoverage";
+import type { SceneRecovery } from "../sceneRecovery";
 import { ViewerHost } from "./viewerHost";
-import { SceneBinding, type GeometryIdentity } from "./sceneBinding";
+import {
+  SceneBinding,
+  sameFineTarget,
+  type FineTarget,
+  type GeometryIdentity,
+} from "./sceneBinding";
 import type { IfcLayer, IfcProgress } from "./ifcLayer";
 import { WorkActivity } from "./workActivity";
 import { readCameraView, writeCameraView } from "./cameraView";
@@ -21,6 +28,12 @@ function button(label: string, action: () => void) {
   return el;
 }
 
+function tierCounts(name: string, p?: { lod1?: number; lod2?: number }) {
+  return (
+    (p?.lod1 ? " · " + name + " L1 " + p.lod1 : "") +
+    (p?.lod2 ? " · " + name + " L2 " + p.lod2 : "")
+  );
+}
 export class MobileScene {
   private readonly layer: DevLayer;
   private readonly coverage?: ReturnType<typeof createDevCoverage>;
@@ -49,13 +62,24 @@ export class MobileScene {
   private lastPreview = 0;
   private previewTimer: ReturnType<typeof setTimeout> | undefined;
   private start = performance.now();
+  private firstDrawn = false;
+  private automaticLodWaiting = true;
+  private viewRequested = false;
+  private lodTimer?: ReturnType<typeof setTimeout>;
+  private viewSize = "";
+  private fineTarget?: FineTarget;
+  private picked?: { key: string; identity: GeometryIdentity };
+  private readonly host: HTMLElement | null;
   constructor(
     private readonly root: HTMLElement,
     private readonly plan: MobileScenePlan,
     session: MobileSourceSession,
     entries: SourceEntry[],
+    private recovery: SceneRecovery,
+    private onContextLoss: () => void,
   ) {
     this.sourceSha = session.sourceSha256;
+    this.host = root.closest(".mobile-source-view");
     this.binding = new SceneBinding(plan);
     this.element.className = "mobile-geometry";
     this.canvas.setAttribute("aria-label", "三维工程模型");
@@ -70,6 +94,8 @@ export class MobileScene {
       this.viewer = new ViewerHost(
         this.canvas,
         ({ calls, triangles }) => {
+          this.firstDrawn = true;
+          this.scheduleLod();
           this.status.dataset.firstDrawMs = String(
             Math.round(performance.now() - this.start),
           );
@@ -78,7 +104,13 @@ export class MobileScene {
         },
         (frame) => {
           this.status.dataset.frame = String(frame);
+          const size = this.canvas.clientWidth + "x" + this.canvas.clientHeight;
+          if (size !== this.viewSize) {
+            this.viewSize = size;
+            this.scheduleLod();
+          }
         },
+        this.releaseOnPressure,
       );
     } catch (error) {
       this.element.remove();
@@ -90,6 +122,7 @@ export class MobileScene {
       session,
       this.activity,
       (event) => this.changed(event),
+      this.viewer.renderer.capabilities.maxTextureSize,
     );
     this.viewer.scene.add(this.layer.object);
     if (plan.roots.length) {
@@ -100,8 +133,12 @@ export class MobileScene {
     }
     this.viewer.controls.addEventListener("start", () => {
       this.moved = true;
+      this.viewRequested = true;
     });
-    this.viewer.controls.addEventListener("change", () => this.ifc?.update());
+    this.viewer.controls.addEventListener("change", () => {
+      this.ifc?.update();
+      this.scheduleLod();
+    });
     this.bindLifecycle();
     this.bindInteraction();
     this.startModels(entries, session).catch((error) =>
@@ -146,6 +183,7 @@ export class MobileScene {
         },
         () => this.changed("status"),
         this.viewer.invalidate,
+        this.viewer.renderer.capabilities.maxTextureSize,
       );
       await this.ifc.start(() => this.layer.start());
     } catch (error) {
@@ -169,6 +207,22 @@ export class MobileScene {
       frame?.matrix ? [frame.anchor, frame.matrix] : ["local"],
     );
   }
+  private scheduleLod() {
+    if (!this.firstDrawn || this.disposed || this.lost) return;
+    if (this.automaticLodWaiting && !this.viewRequested) return;
+    clearTimeout(this.lodTimer);
+    this.lodTimer = setTimeout(() => {
+      if (this.disposed || this.element.hidden) return;
+      const view = new MobileLodView(
+        this.viewer.camera,
+        this.canvas.clientWidth,
+        this.canvas.clientHeight,
+      );
+      this.layer.camera(view);
+      this.ifc?.cameraLod(view);
+      this.renderProgress();
+    }, 200);
+  }
   private saveView() {
     if (!this.visible) return;
     writeCameraView(this.sourceSha, this.frameKey(), this.viewer.cameraView());
@@ -182,7 +236,11 @@ export class MobileScene {
   }
   private syncForeground = () => {
     if (this.disposed) return;
-    const paused = document.hidden || this.lost;
+    const paused =
+      document.hidden ||
+      this.lost ||
+      this.element.hidden ||
+      this.host?.hasAttribute("data-obscured") === true;
     if (paused) this.saveView();
     this.activity.setPaused(paused);
     this.viewer.setPaused(paused);
@@ -192,23 +250,25 @@ export class MobileScene {
   private bindLifecycle() {
     this.viewer.controls.addEventListener("end", () => this.saveView());
     document.addEventListener("visibilitychange", this.syncForeground);
+    this.host?.addEventListener(
+      "gim-workspace-visibility",
+      this.syncForeground,
+    );
+    window.addEventListener("gim-critical-memory", this.releaseOnPressure);
     this.canvas.addEventListener("webglcontextlost", (event) => {
       event.preventDefault();
-      if (this.disposed) return;
-      this.lost = true;
-      this.status.dataset.context = "lost";
-      this.syncForeground();
-      this.status.textContent = "图形上下文中断，可继续查阅工程资料";
-    });
-    this.canvas.addEventListener("webglcontextrestored", () => {
-      if (this.disposed) return;
-      this.lost = false;
-      this.status.dataset.context = "restored";
-      this.syncForeground();
-      this.renderProgress();
+      this.releaseOnPressure();
     });
     this.syncForeground();
   }
+  private releaseOnPressure = () => {
+    if (this.disposed || this.lost) return;
+    this.lost = true;
+    this.recovery.mark("lost");
+    this.status.dataset.context = "lost";
+    this.syncForeground();
+    this.onContextLoss();
+  };
   private bindInteraction() {
     let down: { x: number; y: number; id: number } | undefined;
     this.canvas.onpointerdown = (e) => {
@@ -244,7 +304,9 @@ export class MobileScene {
         this.isolated = !this.isolated;
         this.select(this.selected);
       }),
-      button("近景", () => this.detail()),
+      button("近景", () =>
+        this.locate().catch((error) => this.reportError("locateError", error)),
+      ),
       button("概览", () => this.overview()),
     );
     this.element.append(bar);
@@ -261,6 +323,7 @@ export class MobileScene {
     if (!this.disposed) this.status.dataset[key] = String(error);
   }
   private async locate() {
+    this.viewRequested = true;
     const revision = this.selectionRevision,
       box = this.layer.selectedBounds();
     try {
@@ -273,6 +336,7 @@ export class MobileScene {
     }
     if (!this.disposed && revision === this.selectionRevision) {
       this.viewer.fit(box);
+      this.scheduleLod();
       this.saveView();
     }
   }
@@ -303,31 +367,61 @@ export class MobileScene {
       hit.identity.expressId === undefined
         ? ""
         : String(hit.identity.expressId);
-    if (selected)
+    if (selected) {
+      this.picked = { key: selected.key, identity: hit.identity };
       this.root.dispatchEvent(
         new CustomEvent("gim-workspace-pick", { detail: selected }),
       );
-    else this.status.dataset.pickBinding = "无唯一来源";
+    } else this.status.dataset.pickBinding = "无唯一来源";
   }
-  private detail() {
-    if (!this.selected) return;
-    const mask = this.binding.mask(this.selected);
-    for (const binding of this.plan.bindings)
-      if (binding.kind === "dev" && mask.has(binding.sourceId))
-        this.layer.requestDetail(binding.rootOccurrence);
+  get isFineSelected() {
+    return !!this.fineTarget;
+  }
+  refine(): boolean {
+    if (!this.selected) return false;
+    if (this.isFineSelected) {
+      this.clearFine();
+      return true;
+    }
+    const target = this.binding.fineTarget(
+      this.selected,
+      this.picked?.identity,
+    );
+    if (!target) return false;
+    this.fineTarget = target;
+    this.layer.requestFine(new Set(target.kind === "dev" ? [target.root] : []));
+    this.ifc?.fine(target.kind === "ifc" ? target : undefined);
+    this.status.dataset.fineSelection = this.selected.key;
+    return true;
+  }
+  private clearFine() {
+    this.fineTarget = undefined;
+    delete this.status.dataset.fineSelection;
+    this.layer.requestFine(new Set());
+    this.ifc?.fine();
   }
   private overview() {
     this.element.hidden = true;
     this.root.classList.remove("has-mobile-geometry");
+    this.syncForeground();
   }
   show() {
     if (!this.visible) return;
     this.element.hidden = false;
+    this.syncForeground();
+    this.scheduleLod();
     this.element.classList.remove("geom-loading");
     this.root.classList.add("has-mobile-geometry");
     this.viewer.invalidate();
   }
   select(selection?: Selected) {
+    if (this.picked?.key !== selection?.key) this.picked = undefined;
+    if (this.fineTarget) {
+      const target = this.binding.fineTarget(selection, this.picked?.identity);
+      if (selection && sameFineTarget(this.fineTarget, target))
+        this.status.dataset.fineSelection = selection.key;
+      else this.clearFine();
+    }
     ++this.selectionRevision;
     this.selected = selection;
     if (!selection) this.isolated = false;
@@ -351,6 +445,17 @@ export class MobileScene {
   }
   private changed(event: "geometry" | "status" | "settled") {
     if (this.disposed) return;
+    const baseReady =
+      this.layer.progress.processed === this.layer.progress.expected &&
+      (!this.plan.ifcPaths.length ||
+        (this.ifc?.progress ?? this.noIfc)?.processed ===
+          this.plan.ifcPaths.length);
+    if (baseReady && this.automaticLodWaiting) {
+      this.automaticLodWaiting = false;
+      this.recovery.finish();
+      if (!this.moved && this.visible) this.viewer.fit(this.bounds());
+      this.scheduleLod();
+    }
     if (!this.lost) this.renderProgress();
     if (event === "geometry") {
       if (!this.visible) {
@@ -361,7 +466,6 @@ export class MobileScene {
         this.previewWhileLoading();
       }
     } else if (event === "settled" && this.visible) {
-      if (!this.moved) this.viewer.fit(this.bounds());
       this.viewer.invalidate();
     }
   }
@@ -383,38 +487,47 @@ export class MobileScene {
     this.coverage?.update();
     if (ifc) this.status.dataset.ifc = JSON.stringify(ifc);
     this.status.textContent =
-      `DEV ${p.processed}/${p.expected} · 已显示 ${p.visible}` +
+      `DEV L0 ${p.processed}/${p.expected} · 已显示 ${p.visible}` +
       (p.incomplete ? ` · 来源缺口 ${p.incomplete}` : "") +
       (p.deferred ? ` · 资源限制 ${p.deferred}` : "") +
-      (p.detailed ? ` · 近景 ${p.detailed}` : "") +
+      (p.current && p.processed < p.expected ? " · 编译中" : "") +
+      tierCounts("DEV", p) +
       (ifc
-        ? ` · IFC ${ifc.loaded}/${ifc.expected}`
+        ? ` · IFC L0 ${ifc.loaded}/${ifc.expected}`
         : this.plan.ifcPaths.length
           ? " · IFC 准备中"
           : "") +
       (ifc?.failed ? ` · IFC 缺口 ${ifc.failed}` : "") +
-      (ifc?.deferred ? ` · IFC 暂缓 ${ifc.deferred}` : "");
+      (ifc?.deferred ? ` · IFC 暂缓 ${ifc.deferred}` : "") +
+      tierCounts("IFC", ifc);
     if (ifc?.diagnostics.length) this.status.title = ifc.diagnostics.join("\n");
   }
   dispose() {
     if (this.disposed) return this.release;
     this.saveView();
     this.disposed = true;
+    clearTimeout(this.lodTimer);
+    this.recovery.finish();
     clearTimeout(this.previewTimer);
     document.removeEventListener("visibilitychange", this.syncForeground);
+    this.host?.removeEventListener(
+      "gim-workspace-visibility",
+      this.syncForeground,
+    );
+    window.removeEventListener("gim-critical-memory", this.releaseOnPressure);
     this.activity.setPaused(false);
-    this.layer.dispose();
-    if (this.ifc) {
-      this.release = this.ifc
-        .dispose()
-        .catch((error) => {
-          this.root.dataset.geometryReleaseError = String(error);
-        })
-        .finally(() => this.finishRelease());
-    } else this.finishRelease();
     this.element.remove();
     this.root.classList.remove("has-mobile-geometry");
     this.coverage?.element.remove();
+    if (this.lost) this.finishRelease();
+    this.layer.dispose();
+    if (this.ifc) {
+      this.release = this.ifc.dispose(this.lost).catch((error) => {
+        this.root.dataset.geometryReleaseError = String(error);
+      });
+      if (!this.lost)
+        this.release = this.release.finally(() => this.finishRelease());
+    } else if (!this.lost) this.finishRelease();
     return this.release;
   }
   private finishRelease() {

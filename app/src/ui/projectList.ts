@@ -19,7 +19,8 @@ function projectRow(meta: ProjectMeta, i: number) {
     ? `导入 ${new Date(meta.importedAt * 1000).toLocaleDateString("zh-CN")}`
     : "本地预览缓存";
   const rebuild =
-    meta.sourceMagic && meta.sourceMagic !== "GIMPKGT"
+    (meta.sourceMagic && meta.sourceMagic !== "GIMPKGT") ||
+    meta.projectType === "source_only"
       ? `<button class="icon-button" data-open="${i}" data-rebuild aria-label="从原包重建 ${name} 的来源缓存" title="从原包重建来源缓存">重建</button>`
       : "";
   return `<div class="project-entry">

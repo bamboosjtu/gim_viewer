@@ -20,13 +20,16 @@ export class WorkActivity {
   wait() {
     return this.blocked;
   }
-  /** Queue one IFC source or DEV template at a time. Each producer queues its next turn after this one. */
-  run(job: () => Promise<void>): Promise<void> {
+  /** Serialize geometry publication and refinement. Base source Workers can keep compiling. */
+  run<T>(job: () => Promise<T>): Promise<T> {
     const next = this.tail.then(async () => {
       await this.wait();
-      await job();
+      return job();
     });
-    this.tail = next.catch(() => {});
+    this.tail = next.then(
+      () => {},
+      () => {},
+    );
     return next;
   }
   foregroundTimeout(ms: number, expire: () => void) {
