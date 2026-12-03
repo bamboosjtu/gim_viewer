@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 // The same bounded adoption scope drives Prettier and type-checked ESLint.
 export const architectureModules = [
+  '../app/src/projects/viewer/sceneBinding.ts',
   '../app/src/projects/viewer/devCsgBackend.ts',
   '../app/src/projects/geometry/devSource.ts',
   '../app/src/projects/viewer/ifcConvert.worker.ts',

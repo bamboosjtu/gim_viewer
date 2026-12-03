@@ -3,7 +3,7 @@ import { Matrix4, Raycaster, Vector3, Scene } from "three";
 import type { SourceGeometryOccurrence } from "@gim/gim-sdk/geometry";
 import type { DevTemplate } from "../../geometry/devTemplate";
 import { DevDrawGroup } from "../devDrawGroups";
-import { SceneBinding } from "../sceneBinding";
+import { SceneBinding, sameFineTarget } from "../sceneBinding";
 import { BatchedMesh, Box3 } from "three";
 
 const identity = new Matrix4().toArray();
@@ -143,4 +143,63 @@ it("resolves a child against the exact assembly address with no sibling aliasing
   expect(
     plan.pick({ root: "root", assembly: "sub:16/solid:0" }),
   ).toBeUndefined();
+});
+
+it("retains explicit L2 across a source row and a pick of the same IFC object while distinguishing models and siblings", () => {
+  const row = {
+    view: "source",
+    key: "source-row",
+    title: "wall",
+    sourceId: "source",
+  } as const;
+  const owner = {
+    view: "inventory",
+    key: "owner-row",
+    title: "assembly",
+    entityId: "owner",
+  } as const;
+  const bindings = [
+    {
+      kind: "ifc" as const,
+      sourceId: "source",
+      modelId: "one",
+      globalId: "g",
+      expressId: 764,
+    },
+    {
+      kind: "ifc" as const,
+      sourceId: "other",
+      modelId: "two",
+      globalId: "h",
+      expressId: 764,
+    },
+  ];
+  const plan = new SceneBinding({
+    kind: "substation",
+    roots: [],
+    ifcPaths: [],
+    diagnostics: [],
+    bindings,
+    ownerRows: new Map([["owner", owner]]),
+    sourceRows: new Map([["source", row]]),
+    membership: {
+      entities: [{ id: "owner" }],
+      pending: [],
+      memberships: bindings.map((b) => ({
+        sourceId: b.sourceId,
+        ownerId: "owner",
+      })),
+    },
+  });
+  const target = plan.fineTarget(row)!;
+  const pick = { root: "764", assembly: "0", modelId: "one", expressId: 764 };
+  expect(plan.pick(pick)).toEqual(owner);
+  expect(sameFineTarget(target, plan.fineTarget(owner, pick))).toBe(true);
+  expect(plan.fineTarget(owner)).toBeUndefined();
+  expect(
+    sameFineTarget(target, plan.fineTarget(owner, { ...pick, modelId: "two" })),
+  ).toBe(false);
+  expect(
+    sameFineTarget(target, plan.fineTarget(owner, { ...pick, expressId: 765 })),
+  ).toBe(false);
 });

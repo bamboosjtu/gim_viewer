@@ -9,7 +9,12 @@ import { MobileLodView } from "./devLod";
 import { createDevCoverage } from "./devCoverage";
 import type { SceneRecovery } from "../sceneRecovery";
 import { ViewerHost } from "./viewerHost";
-import { SceneBinding, type GeometryIdentity } from "./sceneBinding";
+import {
+  SceneBinding,
+  sameFineTarget,
+  type FineTarget,
+  type GeometryIdentity,
+} from "./sceneBinding";
 import type { IfcLayer, IfcProgress } from "./ifcLayer";
 import { WorkActivity } from "./workActivity";
 import { readCameraView, writeCameraView } from "./cameraView";
@@ -60,7 +65,7 @@ export class MobileScene {
   private firstDrawn = false;
   private lodTimer?: ReturnType<typeof setTimeout>;
   private viewSize = "";
-  private fineKey?: string;
+  private fineTarget?: FineTarget;
   private picked?: { key: string; identity: GeometryIdentity };
   constructor(
     private readonly root: HTMLElement,
@@ -354,7 +359,7 @@ export class MobileScene {
     } else this.status.dataset.pickBinding = "无唯一来源";
   }
   get isFineSelected() {
-    return !!this.selected && this.fineKey === this.selected.key;
+    return !!this.fineTarget;
   }
   refine(): boolean {
     if (!this.selected) return false;
@@ -362,32 +367,19 @@ export class MobileScene {
       this.clearFine();
       return true;
     }
-    const roots = new Set<string>(),
-      ifcs = new Map<string, { modelId: string; expressId: number }>();
-    const hit =
-      this.picked?.key === this.selected.key ? this.picked.identity : undefined;
-    const mask = this.selected.sourceId
-      ? new Set([this.selected.sourceId])
-      : this.binding.mask(this.selected);
-    if (hit?.modelId !== undefined && hit.expressId !== undefined)
-      ifcs.set(hit.modelId, { modelId: hit.modelId, expressId: hit.expressId });
-    else if (hit) roots.add(hit.root);
-    else
-      for (const b of this.plan.bindings)
-        if (mask.has(b.sourceId)) {
-          if (b.kind === "dev") roots.add(b.rootOccurrence);
-          if (b.kind === "ifc" && !b.nonphysical)
-            ifcs.set(JSON.stringify([b.modelId, b.expressId]), b);
-        }
-    if (roots.size + ifcs.size !== 1) return false;
-    this.fineKey = this.selected.key;
-    this.layer.requestFine(roots);
-    this.ifc?.fine(ifcs.values().next().value);
-    this.status.dataset.fineSelection = this.fineKey;
+    const target = this.binding.fineTarget(
+      this.selected,
+      this.picked?.identity,
+    );
+    if (!target) return false;
+    this.fineTarget = target;
+    this.layer.requestFine(new Set(target.kind === "dev" ? [target.root] : []));
+    this.ifc?.fine(target.kind === "ifc" ? target : undefined);
+    this.status.dataset.fineSelection = this.selected.key;
     return true;
   }
   private clearFine() {
-    this.fineKey = undefined;
+    this.fineTarget = undefined;
     delete this.status.dataset.fineSelection;
     this.layer.requestFine(new Set());
     this.ifc?.fine();
@@ -408,7 +400,12 @@ export class MobileScene {
   }
   select(selection?: Selected) {
     if (this.picked?.key !== selection?.key) this.picked = undefined;
-    if (this.fineKey && this.fineKey !== selection?.key) this.clearFine();
+    if (this.fineTarget) {
+      const target = this.binding.fineTarget(selection, this.picked?.identity);
+      if (selection && sameFineTarget(this.fineTarget, target))
+        this.status.dataset.fineSelection = selection.key;
+      else this.clearFine();
+    }
     ++this.selectionRevision;
     this.selected = selection;
     if (!selection) this.isolated = false;
