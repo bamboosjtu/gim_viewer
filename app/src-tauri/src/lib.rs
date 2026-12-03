@@ -218,20 +218,20 @@ async fn save_settings(
 }
 #[tauri::command]
 async fn available_model_memory(app: tauri::AppHandle) -> Result<MobileMemoryStatus, NativeError> {
-    #[cfg(target_os = "android")]
-    if let Ok(status) = tauri_plugin_gim_import::model_memory(&app).await {
-        return Ok(status);
-    }
-    #[cfg(not(target_os = "android"))]
-    let _ = app;
-    let available_bytes =
-        tauri::async_runtime::spawn_blocking(gim_native_core::available_mobile_memory)
-            .await
-            .map_err(|error| NativeError::new(NativeErrorCode::Internal, error.to_string()))?;
-    Ok(MobileMemoryStatus {
-        available_bytes,
-        low_memory: None,
+    tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(target_os = "android")]
+        if let Ok(status) = tauri_plugin_gim_import::model_memory(&app) {
+            return Ok(status);
+        }
+        #[cfg(not(target_os = "android"))]
+        let _ = app;
+        Ok(MobileMemoryStatus {
+            available_bytes: gim_native_core::available_mobile_memory(),
+            low_memory: None,
+        })
     })
+    .await
+    .map_err(|error| NativeError::new(NativeErrorCode::Internal, error.to_string()))?
 }
 
 #[tauri::command]

@@ -89,13 +89,17 @@ export class IfcLayer {
   private readonly entries: Map<string, SourceEntry>;
   private readonly bindings = new Map<string, SiteIfcRow[]>();
   private readonly ambiguousIds = new Set<string>();
+  private readonly pathsById = new Map<string, string>();
   private readonly models = new Map<string, FragmentsModel>();
+  private readonly registeredTiers = new Set<string>();
   private readonly visualListeners = new Map<string, () => void>();
   private readonly cache: ReturnType<typeof createSemanticCache>;
   private anchor?: Matrix4;
   private current?: IfcSourceTask;
   private writes = Promise.resolve();
   private task?: Promise<void>;
+  private tailReady?: Promise<void>;
+  private releaseTail?: () => void;
   private updates?: Promise<void>;
   private selection = Promise.resolve();
   private selectionId = 0;
@@ -118,11 +122,10 @@ export class IfcLayer {
   ) {
     this.manager.settings.autoCoordinate = false;
     this.entries = new Map(entries.map((e) => [e.path, e]));
-    const seen = new Set<string>();
     for (const path of paths) {
       const id = createIfcModelId(path);
-      if (seen.has(id)) this.ambiguousIds.add(id);
-      seen.add(id);
+      if (this.pathsById.has(id)) this.ambiguousIds.add(id);
+      else this.pathsById.set(id, path);
     }
     this.cache = createSemanticCache(session.sourceSha256);
     this.progress = {
@@ -134,12 +137,7 @@ export class IfcLayer {
       deferred: 0,
       diagnostics: [],
     };
-    for (const bind of binds)
-      if (bind.kind === "ifc" && !bind.nonphysical) {
-        const rows = this.bindings.get(bind.modelId) ?? [];
-        rows.push(bind);
-        this.bindings.set(bind.modelId, rows);
-      }
+    this.indexBindings(binds);
     this.tiers = new IfcTiers(
       session.sourceSha256,
       activity,
@@ -160,20 +158,46 @@ export class IfcLayer {
       },
     );
   }
+  private indexBindings(binds: SourceRepresentation[]) {
+    for (const bind of binds)
+      if (bind.kind === "ifc" && !bind.nonphysical) {
+        const rows = this.bindings.get(bind.modelId) ?? [];
+        rows.push(bind);
+        this.bindings.set(bind.modelId, rows);
+      }
+  }
+  bindSources(binds: SourceRepresentation[]) {
+    if (!this.active || this.bindings.size) return;
+    this.indexBindings(binds);
+    for (const [id, model] of this.models) this.registerTiers(id, model);
+  }
   get active() {
     return !this.controller.signal.aborted;
   }
-  start(allowDev: () => void) {
-    return (this.task ??= this.loadAll(allowDev));
+  start(allowDev: () => void, deferTail = false) {
+    if (this.task) return this.task;
+    if (deferTail)
+      this.tailReady = new Promise<void>((release) => {
+        this.releaseTail = release;
+      });
+    return (this.task = this.loadAll(allowDev));
+  }
+  continueLoading() {
+    this.releaseTail?.();
+    this.releaseTail = undefined;
+    this.tailReady = undefined;
   }
   private async loadAll(allowDev: (() => void) | undefined) {
     for (const path of this.paths) {
       await this.activity.wait();
       if (!this.active) break;
       await this.loadSource(path);
-      if (this.active && this.anchor) {
-        allowDev?.();
+      if (this.active && this.anchor && allowDev) {
+        allowDev();
         allowDev = undefined;
+        // Keep trying sources until a usable anchor exists. After that, let
+        // semantic scanning finish while the first geometry and DEV can draw.
+        await this.tailReady;
       }
     }
     if (this.active) allowDev?.();
@@ -181,8 +205,12 @@ export class IfcLayer {
   skipCurrent() {
     this.current?.stop("用户跳过");
   }
-  private async loadSource(path: string) {
+  private async loadSource(
+    path: string,
+    retryAfterSemantics = true,
+  ): Promise<void> {
     if (!this.active) return;
+    let waitToRetry: Promise<void> | undefined;
     const source = new IfcSourceTask(path);
     this.current = source;
     this.progress.current = path;
@@ -191,7 +219,14 @@ export class IfcLayer {
       await source.wait(this.load(source));
     } catch (error) {
       if (!this.active) return;
-      if (source.reason || error instanceof ModelMemoryError) {
+      if (
+        !source.reason &&
+        error instanceof ModelMemoryError &&
+        retryAfterSemantics &&
+        this.tailReady
+      ) {
+        waitToRetry = this.tailReady;
+      } else if (source.reason || error instanceof ModelMemoryError) {
         this.progress.deferred++;
         this.progress.diagnostics.push(
           path + " · " + (source.reason ?? String(error)),
@@ -203,6 +238,12 @@ export class IfcLayer {
     } finally {
       this.current = undefined;
       this.progress.current = undefined;
+    }
+    if (waitToRetry) {
+      this.changed();
+      await waitToRetry;
+      await this.loadSource(path, false);
+      return;
     }
     if (this.active) {
       this.progress.processed++;
@@ -319,16 +360,24 @@ export class IfcLayer {
       }),
     );
     this.mount(model, this.anchor);
+    this.registerTiers(id, model);
+    this.update();
+  }
+  private registerTiers(id: string, model: FragmentsModel) {
+    const bindings = this.bindings.get(id);
+    const path = this.pathsById.get(id);
+    if (
+      !bindings?.length ||
+      !path ||
+      !this.anchor ||
+      this.registeredTiers.has(id)
+    )
+      return;
+    this.registeredTiers.add(id);
     this.tiers
-      .register(
-        id,
-        source.path,
-        model,
-        this.anchor,
-        this.bindings.get(id) ?? [],
-      )
+      .register(id, path, model, this.anchor, bindings)
       .then(() => {
-        if (this.active)
+        if (this.active && this.models.get(id) === model)
           this.tiers.select(
             id,
             [...(this.selected.get(id) ?? [])],
@@ -338,10 +387,9 @@ export class IfcLayer {
       .catch((error) => {
         if (this.active)
           this.progress.diagnostics.push(
-            source.path + " · 区域细化不可用：" + String(error),
+            path + " · 区域细化不可用：" + String(error),
           );
       });
-    this.update();
   }
   cameraLod(view: MobileLodView) {
     this.tiers.camera(view);
@@ -476,6 +524,7 @@ export class IfcLayer {
   }
   async dispose(graphicsLost = false) {
     this.controller.abort();
+    this.continueLoading();
     for (const release of this.visualListeners.values()) release();
     this.visualListeners.clear();
     this.tiers.dispose();

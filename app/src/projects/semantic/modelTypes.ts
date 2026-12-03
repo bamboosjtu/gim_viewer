@@ -1,5 +1,5 @@
 import type { SourceEntry } from "../../native/projectSource";
-import type { MobileScenePlan } from "./scenePlan";
+import type { MobilePhysicalPlan, MobileScenePlan } from "./scenePlan";
 import type { IfcTextSegments } from "./ifcTextSegments";
 
 export type View = "inventory" | "composition" | "source" | "assembly";
@@ -35,6 +35,7 @@ export interface MobileModelInput {
   readText: (path: string) => Promise<string>;
   readIfcSegments?: (path: string) => Promise<IfcTextSegments> | undefined;
   prefetchDocuments?: (paths: readonly string[]) => void;
+  publishPhysical?: (plan: MobilePhysicalPlan) => void;
   signal: AbortSignal;
   cache?: MobileSemanticCache;
 }

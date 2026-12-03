@@ -5,10 +5,13 @@ import type { EngineeringNavigationData } from "@gim/gim-sdk/projection";
 import type { EngineeringSnapshot } from "@gim/gim-sdk/semantic";
 import type { Selected } from "../semanticLayout";
 
-export interface MobileScenePlan {
+export interface MobilePhysicalPlan {
   kind: string;
   roots: SourceGeometryOccurrence[];
   ifcPaths: string[];
+}
+
+export interface MobileSceneBindings {
   bindings: SourceRepresentation[];
   membership: {
     entities: Array<{ id: string }>;
@@ -17,6 +20,10 @@ export interface MobileScenePlan {
   };
   sourceRows: Map<string, Selected>;
   ownerRows: Map<string, Selected>;
+}
+
+export interface MobileScenePlan
+  extends MobilePhysicalPlan, MobileSceneBindings {
   diagnostics: string[];
 }
 

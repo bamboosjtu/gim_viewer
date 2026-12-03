@@ -42,6 +42,8 @@ async function open(input: Init) {
     readText: reader.read,
     readIfcSegments: reader.readIfcSegments,
     prefetchDocuments: reader.prefetch,
+    publishPhysical: (plan) =>
+      send({ type: "physical", sourceSha256: input.sourceSha256, plan }),
   });
   send({
     type: "ready",
@@ -72,6 +74,11 @@ function query(q: Query) {
     case "scene": {
       if (!model.scene) throw Error("工程没有可用的几何目录");
       return model.scene();
+    }
+    case "scene-bindings": {
+      if (!model.scene) throw Error("工程没有可用的几何目录");
+      const { bindings, membership, sourceRows, ownerRows } = model.scene();
+      return { bindings, membership, sourceRows, ownerRows };
     }
     case "roots":
       return model.roots(q.view);

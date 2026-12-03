@@ -46,21 +46,19 @@ function template(memoryDeferred = false): DevTemplate {
     retryable: memoryDeferred,
   };
 }
-function layer() {
+function layer(activity = new WorkActivity(), paths = ["root.dev"]) {
   return new DevLayer(
-    [
-      {
-        id: "r",
-        sourceId: "r",
-        sourceContextId: "r",
-        name: "r",
-        devPath: "root.dev",
-        placementMatrix: matrix,
-      },
-    ],
+    paths.map((devPath) => ({
+      id: devPath,
+      sourceId: devPath,
+      sourceContextId: devPath,
+      name: devPath,
+      devPath,
+      placementMatrix: matrix,
+    })),
     [],
     { id: "p", generation: 1, sourceSha256: "sha" },
-    new WorkActivity(),
+    activity,
     () => {},
     2048,
   );
@@ -69,6 +67,29 @@ beforeEach(() => {
   vi.resetAllMocks();
 });
 
+it("prepares one DEV before the anchor and waits for semantics before compiling the tail", async () => {
+  mocks.memory.mockResolvedValue(64 * 1024 * 1024);
+  mocks.compile.mockImplementation(async (path: string) => ({
+    template: { ...template(), path },
+    cached: false,
+  }));
+  const activity = new WorkActivity();
+  const dev = layer(activity, ["root.dev", "tail.dev"]);
+  dev.start(true, true);
+  await vi.waitFor(() => expect(mocks.compile).toHaveBeenCalledOnce());
+  expect(dev.object.children).toHaveLength(0);
+  expect(dev.progress.processed).toBe(0);
+  await activity.run(async () => {
+    dev.setAnchor(new Matrix4().makeTranslation(7, 0, 0));
+    dev.allowPlacement();
+  });
+  await vi.waitFor(() => expect(dev.progress.visible).toBe(1));
+  expect(dev.bounds().min.x).toBe(7);
+  expect(mocks.compile).toHaveBeenCalledOnce();
+  dev.continueLoading();
+  await vi.waitFor(() => expect(dev.progress.visible).toBe(2));
+  dev.dispose();
+});
 it("reopens a rejected draw only when memory recovers and settles the same root once", async () => {
   mocks.memory.mockResolvedValue(100);
   mocks.compile.mockResolvedValue({ template: template(), cached: true });

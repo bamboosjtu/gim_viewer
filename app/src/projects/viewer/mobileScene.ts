@@ -3,7 +3,10 @@ import {
   type MobileSourceSession,
   type SourceEntry,
 } from "../../native/projectSource";
-import type { MobileScenePlan } from "../semantic/scenePlan";
+import type {
+  MobilePhysicalPlan,
+  MobileSceneBindings,
+} from "../semantic/scenePlan";
 import type { Selected } from "../semanticLayout";
 import { DevLayer } from "./devLayer";
 import { MobileLodView } from "./devLod";
@@ -39,7 +42,9 @@ export class MobileScene {
   private readonly layer: DevLayer;
   private readonly coverage?: ReturnType<typeof createDevCoverage>;
   private readonly viewer: ViewerHost;
-  private readonly binding: SceneBinding;
+  private binding?: SceneBinding;
+  private bindings?: MobileSceneBindings;
+  private semanticPending = true;
   private readonly element = document.createElement("div");
   private readonly canvas = document.createElement("canvas");
   private readonly status = document.createElement("output");
@@ -75,7 +80,7 @@ export class MobileScene {
   private readonly host: HTMLElement | null;
   constructor(
     private readonly root: HTMLElement,
-    private readonly plan: MobileScenePlan,
+    private readonly plan: MobilePhysicalPlan,
     session: MobileSourceSession,
     entries: SourceEntry[],
     private recovery: SceneRecovery,
@@ -83,7 +88,6 @@ export class MobileScene {
   ) {
     this.sourceSha = session.sourceSha256;
     this.host = root.closest(".mobile-source-view");
-    this.binding = new SceneBinding(plan);
     this.element.className = "mobile-geometry";
     this.canvas.setAttribute("aria-label", "三维工程模型");
     this.status.className = "geom-state";
@@ -156,9 +160,10 @@ export class MobileScene {
     entries: SourceEntry[],
     session: MobileSourceSession,
   ) {
+    this.layer.start(this.plan.ifcPaths.length > 0, this.semanticPending);
     if (this.plan.ifcPaths.length) await this.startIfc(entries, session);
     if (!this.disposed) {
-      this.layer.start();
+      this.layer.allowPlacement();
       if (this.layer.progress.processed === this.layer.progress.expected)
         this.changed("settled");
     }
@@ -173,7 +178,7 @@ export class MobileScene {
       this.ifc = new IfcLayer(
         this.plan.ifcPaths,
         entries,
-        this.plan.bindings,
+        this.bindings?.bindings ?? [],
         session,
         this.viewer.camera,
         this.activity,
@@ -184,7 +189,7 @@ export class MobileScene {
             this.anchorSet = true;
           }
           this.viewer.scene.add(model.object);
-          this.select(this.selected);
+          if (this.binding) this.select(this.selected);
           this.changed("geometry");
         },
         () => this.changed("status"),
@@ -192,7 +197,10 @@ export class MobileScene {
         this.viewer.renderer.capabilities.maxTextureSize,
       );
       this.ifc.setMemoryPressure(this.memoryPressure);
-      await this.ifc.start(() => this.layer.start());
+      await this.ifc.start(
+        () => this.layer.allowPlacement(),
+        this.semanticPending,
+      );
     } catch (error) {
       if (this.disposed) return;
       const n = this.plan.ifcPaths.length;
@@ -208,6 +216,26 @@ export class MobileScene {
     }
     this.changed("status");
   }
+  bindSemantics(bindings: MobileSceneBindings, selection?: Selected) {
+    if (this.disposed || this.binding) return;
+    this.bindings = bindings;
+    this.binding = new SceneBinding({
+      ...this.plan,
+      ...bindings,
+      diagnostics: [],
+    });
+    this.ifc?.bindSources(bindings.bindings);
+    this.select(selection);
+    this.semanticSettled();
+    this.scheduleLod();
+  }
+  semanticSettled() {
+    if (this.disposed) return;
+    this.semanticPending = false;
+    this.layer.continueLoading();
+    this.ifc?.continueLoading();
+    this.renderProgress();
+  }
   private frameKey() {
     const frame = this.ifc?.progress;
     return JSON.stringify(
@@ -216,6 +244,7 @@ export class MobileScene {
   }
   private scheduleLod() {
     if (!this.firstDrawn || this.disposed || this.lost) return;
+    if (!this.binding) return;
     if (this.automaticLodWaiting && !this.viewRequested) return;
     clearTimeout(this.lodTimer);
     this.lodTimer = setTimeout(() => {
@@ -369,7 +398,7 @@ export class MobileScene {
     const revision = this.selectionRevision,
       box = this.layer.selectedBounds();
     try {
-      if (this.ifc)
+      if (this.ifc && this.binding)
         box.union(
           await this.ifc.selectedBounds(this.binding.mask(this.selected)),
         );
@@ -383,6 +412,7 @@ export class MobileScene {
     }
   }
   private async pick(x: number, y: number) {
+    if (!this.binding) return;
     const token = ++this.pickRequest,
       revision = this.selectionRevision;
     const ray = this.viewer.ray(x, y),
@@ -420,7 +450,7 @@ export class MobileScene {
     return !!this.fineTarget;
   }
   refine(): boolean {
-    if (!this.selected) return false;
+    if (!this.selected || !this.binding) return false;
     if (this.isFineSelected) {
       this.clearFine();
       return true;
@@ -457,9 +487,11 @@ export class MobileScene {
     this.viewer.invalidate();
   }
   select(selection?: Selected) {
+    const binding = this.binding;
+    if (!binding) return;
     if (this.picked?.key !== selection?.key) this.picked = undefined;
     if (this.fineTarget) {
-      const target = this.binding.fineTarget(selection, this.picked?.identity);
+      const target = binding.fineTarget(selection, this.picked?.identity);
       if (selection && sameFineTarget(this.fineTarget, target))
         this.status.dataset.fineSelection = selection.key;
       else this.clearFine();
@@ -467,14 +499,14 @@ export class MobileScene {
     ++this.selectionRevision;
     this.selected = selection;
     if (!selection) this.isolated = false;
-    const mask = this.binding.mask(selection);
+    const mask = binding.mask(selection);
     const resolutions = new Map<string, boolean>();
     const matches = (identity: GeometryIdentity) => {
       if (!mask.size) return false;
       const key = identity.root + "\0" + identity.assembly;
       const cached = resolutions.get(key);
       if (cached !== undefined) return cached;
-      const sources = this.binding.sources(identity);
+      const sources = binding.sources(identity);
       const result = sources.length > 0 && sources.every((id) => mask.has(id));
       resolutions.set(key, result);
       return result;
@@ -530,7 +562,12 @@ export class MobileScene {
           : "") +
       (ifc?.failed ? ` · IFC 缺口 ${ifc.failed}` : "") +
       (ifc?.deferred ? ` · IFC 暂缓 ${ifc.deferred}` : "") +
-      tierCounts("IFC", ifc);
+      tierCounts("IFC", ifc) +
+      (this.binding
+        ? ""
+        : this.semanticPending
+          ? " · 工程树准备中"
+          : " · 工程语义暂不可用");
     if (ifc?.diagnostics.length) this.status.title = ifc.diagnostics.join("\n");
   }
   dispose() {

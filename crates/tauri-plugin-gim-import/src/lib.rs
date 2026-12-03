@@ -40,14 +40,13 @@ use tauri::{
 struct ImportHandle<R: Runtime>(tauri::plugin::PluginHandle<R>);
 
 #[cfg(target_os = "android")]
-pub async fn model_memory<R: Runtime>(
+pub fn model_memory<R: Runtime>(
     app: &tauri::AppHandle<R>,
 ) -> Result<gim_native_core::MobileMemoryStatus, NativeError> {
     use tauri::Manager;
     app.state::<ImportHandle<R>>()
         .0
-        .run_mobile_plugin_async("modelMemory", serde_json::json!({}))
-        .await
+        .run_mobile_plugin("modelMemory", serde_json::json!({}))
         .map_err(platform_error)
 }
 

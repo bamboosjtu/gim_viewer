@@ -6,7 +6,11 @@ import {
 } from "../../native/projectSource";
 import type { SourceInspection } from "../sourceWorkspace";
 import type { Detail, Row, View } from "./modelTypes";
-import type { MobileScenePlan } from "./scenePlan";
+import type {
+  MobilePhysicalPlan,
+  MobileSceneBindings,
+  MobileScenePlan,
+} from "./scenePlan";
 import type { Input, Output, Query, Ready, Result } from "./protocol";
 
 function deferred<T>() {
@@ -40,6 +44,7 @@ class SemanticConnection {
   constructor(
     private session: MobileSourceSession,
     private signal: AbortSignal,
+    private publishPhysical?: (plan: MobilePhysicalPlan) => void,
   ) {
     signal.addEventListener("abort", this.abort, { once: true });
     this.worker.onerror = (e) =>
@@ -69,6 +74,10 @@ class SemanticConnection {
   private receive(message: Output) {
     if (this.closed) return;
     switch (message.type) {
+      case "physical":
+        if (message.sourceSha256 === this.session.sourceSha256)
+          this.publishPhysical?.(message.plan);
+        break;
       case "memory":
         systemMemoryBytes()
           .then((available) => {
@@ -144,9 +153,10 @@ export async function openSemanticModel(
   session: MobileSourceSession,
   inspection: SourceInspection,
   signal: AbortSignal,
+  publishPhysical?: (plan: MobilePhysicalPlan) => void,
 ) {
   if (signal.aborted) throw cancelled();
-  const connection = new SemanticConnection(session, signal);
+  const connection = new SemanticConnection(session, signal, publishPhysical);
   const summary = await connection.initialize({
     type: "open",
     kind: inspection.kind,
@@ -157,6 +167,8 @@ export async function openSemanticModel(
   return {
     summary,
     scene: () => connection.call<MobileScenePlan>({ method: "scene" }),
+    sceneBindings: () =>
+      connection.call<MobileSceneBindings>({ method: "scene-bindings" }),
     dispose: connection.abort,
     roots: (view: View) => connection.call<Row[]>({ method: "roots", view }),
     children: (view: View, key: string) =>

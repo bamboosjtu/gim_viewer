@@ -50,6 +50,10 @@ export class DevLayer {
   private active = true;
   private started = false;
   private busy = false;
+  private placementReady?: Promise<void>;
+  private releasePlacement?: () => void;
+  private tailReady?: Promise<void>;
+  private releaseTail?: () => void;
   private readonly translation = new THREE.Box3();
   private match: (identity: GeometryIdentity) => boolean = () => false;
   private isolated = false;
@@ -100,10 +104,28 @@ export class DevLayer {
     this.object.scale.setScalar(0.001);
     freezeContainerLocalMatrix(this.object);
   }
-  start() {
+  start(waitForAnchor = false, deferTail = false) {
     if (this.started) return;
     this.started = true;
+    if (waitForAnchor)
+      this.placementReady = new Promise<void>((release) => {
+        this.releasePlacement = release;
+      });
+    if (deferTail)
+      this.tailReady = new Promise<void>((release) => {
+        this.releaseTail = release;
+      });
     this.resume();
+  }
+  allowPlacement() {
+    this.releasePlacement?.();
+    this.releasePlacement = undefined;
+    this.placementReady = undefined;
+  }
+  continueLoading() {
+    this.releaseTail?.();
+    this.releaseTail = undefined;
+    this.tailReady = undefined;
   }
   retryDeferred(available?: number) {
     if (!this.active || !this.started || !this.deferred.size) return;
@@ -191,6 +213,7 @@ export class DevLayer {
           this.retries.delete(task);
           lastWasBase = true;
           await this.schedule(task, 0, initial !== undefined);
+          await this.tailReady;
         }
         if (performance.now() - lastYield > 12) {
           await new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -218,6 +241,9 @@ export class DevLayer {
         lod,
         available,
       );
+      // Wait outside the shared publication queue. The first IFC mount owns the anchor.
+      await this.placementReady;
+      if (!this.active) return;
       await this.activity.run(async () => {
         if (!this.active) return;
         const drawMemory = await systemMemoryBytes();
@@ -409,6 +435,8 @@ export class DevLayer {
   }
   dispose() {
     this.active = false;
+    this.allowPlacement();
+    this.continueLoading();
     this.queue = [];
     this.deferred.clear();
     this.retries.clear();
