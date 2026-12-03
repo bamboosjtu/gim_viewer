@@ -647,6 +647,11 @@ export interface MobileEntryRange {
   length: number;
 }
 
+export interface MobileMemoryStatus {
+  availableBytes?: number;
+  lowMemory?: boolean;
+}
+
 export interface MobileSourceSession {
   id: string;
   sourceSha256: string;

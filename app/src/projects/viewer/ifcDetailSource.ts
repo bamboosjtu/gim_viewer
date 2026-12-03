@@ -90,7 +90,7 @@ export class IfcDetailSource {
       if (!this.closed) this.idle = setTimeout(() => this.release(), 30000);
     }
   }
-  private release(
+  release(
     error = new DOMException("IFC 细化任务已结束", "AbortError") as Error,
   ) {
     this.controller.abort();

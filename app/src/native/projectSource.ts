@@ -3,6 +3,7 @@ import {
   MOBILE_COMMANDS,
   type MobileSourceEntry,
   type MobileSourceSession,
+  type MobileMemoryStatus,
 } from "@gim/contracts-native";
 import { nativeError } from "@gim/contracts-native/errors.js";
 
@@ -20,16 +21,20 @@ async function request<T>(
 }
 export const beginSourceSession = (id: string) =>
   request<MobileSourceSession>("begin_source_session", { id });
-let memorySample: Promise<number | null> | undefined,
+let memorySample: Promise<MobileMemoryStatus> | undefined,
   sampledAt = -Infinity;
-export function systemMemoryBytes() {
+export function systemMemoryStatus() {
   if (!memorySample || performance.now() - sampledAt > 1000) {
     sampledAt = performance.now();
-    memorySample = request<number | null>("available_model_memory", {}).catch(
-      () => null,
-    );
+    memorySample = request<MobileMemoryStatus>(
+      "available_model_memory",
+      {},
+    ).catch(() => ({}));
   }
   return memorySample;
+}
+export async function systemMemoryBytes() {
+  return (await systemMemoryStatus())?.availableBytes ?? null;
 }
 export const sourceBatch = (
   session: MobileSourceSession,

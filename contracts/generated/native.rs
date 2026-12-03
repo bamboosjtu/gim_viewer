@@ -715,6 +715,15 @@ pub struct MobileEntryRange {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct MobileMemoryStatus {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub available_bytes: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub low_memory: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct MobileSourceSession {
     pub id: String,
     pub source_sha256: String,
@@ -1004,6 +1013,7 @@ pub fn roundtrip_native_model(name:&str,value:serde_json::Value)->Result<serde_j
     "TextEntry" => serde_json::from_value::<TextEntry>(value).and_then(serde_json::to_value),
     "MobileSourceEntry" => serde_json::from_value::<MobileSourceEntry>(value).and_then(serde_json::to_value),
     "MobileEntryRange" => serde_json::from_value::<MobileEntryRange>(value).and_then(serde_json::to_value),
+    "MobileMemoryStatus" => serde_json::from_value::<MobileMemoryStatus>(value).and_then(serde_json::to_value),
     "MobileSourceSession" => serde_json::from_value::<MobileSourceSession>(value).and_then(serde_json::to_value),
     "Settings" => serde_json::from_value::<Settings>(value).and_then(serde_json::to_value),
     "SavedSettings" => serde_json::from_value::<SavedSettings>(value).and_then(serde_json::to_value),

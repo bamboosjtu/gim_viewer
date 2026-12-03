@@ -35,6 +35,8 @@ export class IfcTiers {
   private busy = false;
   private closed = false;
   private isolated = false;
+  private pressure = false;
+  private pressureRevision = 0;
   private source: IfcDetailSource;
   constructor(
     private sha: string,
@@ -144,6 +146,14 @@ export class IfcTiers {
     }
     this.run();
   }
+  setMemoryPressure(pressure: boolean) {
+    if (this.pressure === pressure) return;
+    this.pressure = pressure;
+    this.pressureRevision++;
+    if (pressure) this.source.release();
+    for (const site of this.sites.values()) this.evaluate(site);
+    if (!pressure) this.run();
+  }
   select(modelId: string, ids: number[], isolated: boolean) {
     this.isolated = isolated;
     const s = this.sites.get(modelId);
@@ -156,7 +166,8 @@ export class IfcTiers {
   private evaluate(s: Site) {
     const restore: number[] = [];
     for (const o of s.items.values()) {
-      const permitted = !this.isolated || s.selected.has(o.id);
+      const permitted =
+        !this.pressure && (!this.isolated || s.selected.has(o.id));
       const fine =
         this.pinned?.modelId === s.id && this.pinned.expressId === o.id;
       const near =
@@ -214,13 +225,15 @@ export class IfcTiers {
   }
   private async load(s: Site, lod: 1 | 2, items: Item[]) {
     if (this.closed) return;
+    const revision = this.pressureRevision;
+    const current = () => !this.closed && revision === this.pressureRevision;
     const ids = items
       .filter((o) => s.desired.get(o.id) === lod)
       .map((o) => ({ expressId: o.id, globalId: o.guid }));
     if (!ids.length) return;
     try {
       const result = await this.source.objects(s.path, lod, ids);
-      if (this.closed) return;
+      if (!current()) return;
       result.objects = result.objects.filter(
         (o) => s.desired.get(o.expressId) === lod,
       );
@@ -230,7 +243,7 @@ export class IfcTiers {
         0,
       );
       requireMemory(bytes, await systemMemoryBytes(), "IFC 区域表示");
-      if (this.closed) return;
+      if (!current()) return;
       result.objects = result.objects.filter(
         (o) => s.desired.get(o.expressId) === lod,
       );
@@ -270,7 +283,7 @@ export class IfcTiers {
       this.visibility(s.id, [...group.ids]);
       this.changed();
     } catch (error) {
-      if (!this.closed) {
+      if (current()) {
         for (const o of ids) s.failed.set(o.expressId, lod);
         this.visibility(
           s.id,

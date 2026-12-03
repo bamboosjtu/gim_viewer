@@ -1,6 +1,7 @@
-import type {
-  MobileSourceSession,
-  SourceEntry,
+import {
+  systemMemoryStatus,
+  type MobileSourceSession,
+  type SourceEntry,
 } from "../../native/projectSource";
 import type { MobileScenePlan } from "../semantic/scenePlan";
 import type { Selected } from "../semanticLayout";
@@ -64,6 +65,10 @@ export class MobileScene {
   private automaticLodWaiting = true;
   private viewRequested = false;
   private lodTimer?: ReturnType<typeof setTimeout>;
+  private memoryTimer?: ReturnType<typeof setTimeout>;
+  private memoryRevision = 0;
+  private watchingMemory = false;
+  private memoryPressure = false;
   private viewSize = "";
   private fineTarget?: FineTarget;
   private picked?: { key: string; identity: GeometryIdentity };
@@ -124,7 +129,10 @@ export class MobileScene {
     );
     this.viewer.scene.add(this.layer.object);
     if (plan.roots.length) {
-      this.coverage = createDevCoverage(this.layer.progress);
+      this.coverage = createDevCoverage(this.layer.progress, () => {
+        this.show();
+        this.layer.retryDeferred();
+      });
       root
         .querySelector(".sem-overview-actions")
         ?.before(this.coverage.element);
@@ -183,6 +191,7 @@ export class MobileScene {
         this.viewer.invalidateScene,
         this.viewer.renderer.capabilities.maxTextureSize,
       );
+      this.ifc.setMemoryPressure(this.memoryPressure);
       await this.ifc.start(() => this.layer.start());
     } catch (error) {
       if (this.disposed) return;
@@ -242,9 +251,43 @@ export class MobileScene {
     if (paused) this.saveView();
     this.activity.setPaused(paused);
     this.viewer.setPaused(paused);
+    this.watchMemory(!paused);
     if (!paused) this.ifc?.update();
     this.status.dataset.paused = String(paused);
   };
+  private watchMemory(enabled: boolean) {
+    if (this.watchingMemory === enabled) return;
+    this.watchingMemory = enabled;
+    clearTimeout(this.memoryTimer);
+    const revision = ++this.memoryRevision;
+    if (enabled) this.requestMemorySample(revision);
+  }
+  private requestMemorySample(revision: number) {
+    this.sampleMemory(revision).catch((error: unknown) => {
+      if (this.memoryRevision === revision)
+        this.reportError("loadError", error);
+    });
+  }
+  private async sampleMemory(revision: number) {
+    const status = await systemMemoryStatus();
+    if (this.disposed || this.memoryRevision !== revision) return;
+    if (status.lowMemory !== undefined)
+      this.setMemoryPressure(status.lowMemory);
+    if (!this.memoryPressure && status.availableBytes !== undefined)
+      this.layer.retryDeferred(status.availableBytes);
+    this.memoryTimer = setTimeout(
+      () => this.requestMemorySample(revision),
+      3000,
+    );
+  }
+  private setMemoryPressure(pressure: boolean) {
+    if (pressure === this.memoryPressure || this.disposed) return;
+    this.memoryPressure = pressure;
+    this.status.dataset.memoryPressure = String(pressure);
+    this.layer.setMemoryPressure(pressure);
+    this.ifc?.setMemoryPressure(pressure);
+  }
+  private trimRenderMemory = () => this.setMemoryPressure(true);
   private bindLifecycle() {
     this.viewer.controls.addEventListener("end", () => this.saveView());
     document.addEventListener("visibilitychange", this.syncForeground);
@@ -253,6 +296,7 @@ export class MobileScene {
       this.syncForeground,
     );
     window.addEventListener("gim-critical-memory", this.releaseOnPressure);
+    window.addEventListener("gim-trim-render-memory", this.trimRenderMemory);
     this.canvas.addEventListener("webglcontextlost", (event) => {
       event.preventDefault();
       this.releaseOnPressure();
@@ -476,7 +520,7 @@ export class MobileScene {
     this.status.textContent =
       `DEV L0 ${p.processed}/${p.expected} · 已显示 ${p.visible}` +
       (p.incomplete ? ` · 来源缺口 ${p.incomplete}` : "") +
-      (p.deferred ? ` · 资源限制 ${p.deferred}` : "") +
+      (p.deferred ? ` · 容量暂缓 ${p.deferred}` : "") +
       (p.current && p.processed < p.expected ? " · 编译中" : "") +
       tierCounts("DEV", p) +
       (ifc
@@ -493,6 +537,7 @@ export class MobileScene {
     if (this.disposed) return this.release;
     this.saveView();
     this.disposed = true;
+    this.watchMemory(false);
     clearTimeout(this.lodTimer);
     this.recovery.finish();
     document.removeEventListener("visibilitychange", this.syncForeground);
@@ -501,6 +546,7 @@ export class MobileScene {
       this.syncForeground,
     );
     window.removeEventListener("gim-critical-memory", this.releaseOnPressure);
+    window.removeEventListener("gim-trim-render-memory", this.trimRenderMemory);
     this.activity.setPaused(false);
     this.element.remove();
     this.root.classList.remove("has-mobile-geometry");

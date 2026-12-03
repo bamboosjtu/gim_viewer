@@ -72,6 +72,7 @@ export class DevLodState {
   private pins = new Set<string>();
   private jobs = new Map<string, DetailJob>();
   private view?: MobileLodView;
+  private refining = true;
   private box = new THREE.Box3();
   private match: (id: GeometryIdentity) => boolean = () => false;
   private isolated = false;
@@ -89,6 +90,11 @@ export class DevLodState {
     this.pins = new Set(roots);
     return this.evaluateBases();
   }
+  setRefining(refining: boolean) {
+    if (this.refining === refining) return false;
+    this.refining = refining;
+    return this.evaluateBases();
+  }
   private evaluateBases() {
     let changed = false;
     for (const base of this.bases.values())
@@ -100,14 +106,16 @@ export class DevLodState {
     for (const { id } of set.roots) {
       const bounds = draw?.rootBounds.get(id);
       const previous = this.desired.get(id) ?? 0;
-      const level = this.pins.has(id)
-        ? 2
-        : (bounds &&
-            this.view?.level(
-              previous,
-              this.box.copy(bounds).applyMatrix4(this.parent.matrixWorld),
-            )) ||
-          0;
+      const level = !this.refining
+        ? 0
+        : this.pins.has(id)
+          ? 2
+          : (bounds &&
+              this.view?.level(
+                previous,
+                this.box.copy(bounds).applyMatrix4(this.parent.matrixWorld),
+              )) ||
+            0;
       if (level === previous) continue;
       const active = this.active.get(id);
       this.setDesired(set, id, level);

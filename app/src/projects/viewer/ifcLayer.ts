@@ -346,6 +346,9 @@ export class IfcLayer {
   cameraLod(view: MobileLodView) {
     this.tiers.camera(view);
   }
+  setMemoryPressure(pressure: boolean) {
+    this.tiers.setMemoryPressure(pressure);
+  }
   fine(object?: { modelId: string; expressId: number }) {
     this.tiers.fine(object);
   }

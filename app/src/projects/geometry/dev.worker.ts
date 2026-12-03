@@ -6,6 +6,7 @@ import { SemanticSourceReader } from "../semantic/sourceReader";
 import { createSemanticCache } from "../semantic/cache";
 import { DevTemplateCompiler, type DevTemplate } from "./devTemplate";
 import { createDevCsgBackend } from "../viewer/devCsgBackend";
+import { ModelMemoryError } from "../modelMemory";
 import type { DevInput, DevOutput } from "./devWorkerProtocol";
 
 declare const __GIM_DEV_TEMPLATE_BUILD__: string;
@@ -17,6 +18,7 @@ const policy =
   fingerprint &&
   [GEOMETRY_CACHE_VERSION, "mobile-dev-template-v1", fingerprint].join("|");
 let compiler: DevTemplateCompiler,
+  source: SemanticSourceReader,
   cache: ReturnType<typeof createSemanticCache> | undefined;
 let nextRead = 0,
   managedCacheBytes = 0;
@@ -69,24 +71,26 @@ async function build(input: Extract<DevInput, { type: "build" }>) {
       await cache.flush();
     }
   } catch (error) {
-    send({ type: "error", id, message: String(error) });
+    send({
+      type: "error",
+      id,
+      message: String(error),
+      memoryDeferred: error instanceof ModelMemoryError,
+    });
   }
 }
 self.onmessage = ({ data }: MessageEvent<DevInput>) => {
   if (data.type === "open") {
     visitedMedium.clear();
-    const reader = new SemanticSourceReader(
-      data.entries,
-      transfer,
-      undefined,
-      () => Promise.resolve(availableMemory),
+    source = new SemanticSourceReader(data.entries, transfer, undefined, () =>
+      Promise.resolve(availableMemory),
     );
     compiler = new DevTemplateCompiler(
       data.entries,
       {
-        read: reader.read,
-        prefetch: reader.prefetch,
-        readBinary: (path) => reader.readBinary(path),
+        read: source.read,
+        prefetch: source.prefetch,
+        readBinary: (path) => source.readBinary(path),
       },
       data.sha,
       createDevCsgBackend,
@@ -97,6 +101,11 @@ self.onmessage = ({ data }: MessageEvent<DevInput>) => {
     reads.delete(data.id);
     if (data.data) reply?.read(data.data);
     else reply?.error(Error(data.error));
+  } else if (data.type === "trim") {
+    work = work.then(() => {
+      compiler.trimCaches();
+      source.trimCache();
+    });
   } else {
     work = work.then(() => build(data));
   }
