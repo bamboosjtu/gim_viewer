@@ -163,6 +163,62 @@ it("keeps DEV progressing during the IFC tail and serializes publication after t
   await layer.dispose();
 });
 
+it("mounts the real anchor early and registers IFC object addresses when semantics arrive", async () => {
+  const indexed = vi.fn(async () => []);
+  fakes.load.mockImplementation(async () => ({
+    ...model(),
+    getItemsIdsWithGeometry: indexed,
+    getItemsOfCategories: async () => ({}),
+  }));
+  fakes.load.mockResolvedValueOnce({ ...model(), box: new Box3() });
+  const mount = vi.fn();
+  const layer = site(new WorkActivity(), mount, [
+    "empty.ifc",
+    "a.ifc",
+    "b.ifc",
+  ]);
+  const anchor = deferred<void>();
+  const loading = layer.start(() => anchor.resolve(), true);
+  await anchor.promise;
+  expect(mount).toHaveBeenCalledTimes(1);
+  expect(fakes.convert).toHaveBeenCalledTimes(2);
+  expect(indexed).not.toHaveBeenCalled();
+  const firstModelId = fakes.load.mock.calls[1][1].modelId as string;
+  layer.bindSources([
+    {
+      kind: "ifc",
+      sourceId: "entity",
+      modelId: firstModelId,
+      expressId: 12,
+      globalId: "guid",
+    },
+  ]);
+  await vi.waitFor(() => expect(indexed).toHaveBeenCalledOnce());
+  layer.continueLoading();
+  await loading;
+  expect(mount).toHaveBeenCalledTimes(2);
+  await layer.dispose();
+});
+
+it("reconsiders an early IFC rejected under memory pressure once semantics settles", async () => {
+  fakes.memory.mockResolvedValueOnce(0).mockResolvedValue(1024);
+  const mount = vi.fn();
+  const layer = site(new WorkActivity(), mount, ["a.ifc"]);
+  const loading = layer.start(() => {}, true);
+  await vi.waitFor(() => expect(fakes.memory).toHaveBeenCalledOnce());
+  expect(fakes.convert).not.toHaveBeenCalled();
+  expect(layer.progress).toMatchObject({ processed: 0, deferred: 0 });
+  layer.continueLoading();
+  await loading;
+  expect(layer.progress).toMatchObject({
+    processed: 1,
+    loaded: 1,
+    deferred: 0,
+  });
+  expect(mount).toHaveBeenCalledOnce();
+  await layer.dispose();
+});
+
 it("lets ready IFC reach the scene while a DEV assembly is still compiling", async () => {
   const compiling = deferred<void>();
   const template = deferred<{ template: DevTemplate; cached: boolean }>();

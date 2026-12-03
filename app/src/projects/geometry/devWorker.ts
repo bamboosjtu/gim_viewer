@@ -6,6 +6,7 @@ import {
 } from "../../native/projectSource";
 import type { DevTemplate } from "./devTemplate";
 import type { DevInput, DevOutput } from "./devWorkerProtocol";
+import { ModelMemoryError } from "../modelMemory";
 
 /** One worker consumes DEV requests in queue order and has at most one source batch in flight. */
 export class DevWorker {
@@ -64,7 +65,12 @@ export class DevWorker {
     }
     const request = this.pending.get(data.id);
     this.pending.delete(data.id);
-    if (data.type === "error") request?.reject(Error(data.message));
+    if (data.type === "error")
+      request?.reject(
+        data.memoryDeferred
+          ? new ModelMemoryError("DEV 编译")
+          : Error(data.message),
+      );
     else request?.resolve(data);
   }
   compile(path: string, lod: GeometryLod, availableMemory?: number | null) {
@@ -90,6 +96,10 @@ export class DevWorker {
         }
       },
     );
+  }
+  trimCache() {
+    if (!this.closed)
+      this.worker.postMessage({ type: "trim" } satisfies DevInput);
   }
   dispose(error: Error = new DOMException("工程已关闭", "AbortError")) {
     if (this.closed) return;

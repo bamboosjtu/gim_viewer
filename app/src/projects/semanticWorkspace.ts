@@ -3,6 +3,7 @@ import { SceneRecovery } from "./sceneRecovery";
 import type { MobileSourceSession } from "../native/projectSource";
 import { icon } from "../ui/icons";
 import { openSemanticModel } from "./semantic/client";
+import type { MobilePhysicalPlan } from "./semantic/scenePlan";
 import type { Detail, View } from "./semantic/modelTypes";
 import type { MobileScene } from "./viewer/mobileScene";
 import { showInspector, tabs, type Tab } from "./semanticInspector";
@@ -271,13 +272,22 @@ class SemanticWorkspace {
     if (!this.closed) this.find(".sem-status").textContent = String(error);
   };
   async start() {
-    const status = this.find(".sem-status");
+    const recovery = this.recovery.notice();
+    let geometryOpening: Promise<void> | undefined;
     try {
       const model = await openSemanticModel(
         this.meta,
         this.session,
         this.inspection,
         this.signal,
+        (plan) => {
+          if (
+            !this.closed &&
+            !recovery &&
+            (plan.roots.length || plan.ifcPaths.length)
+          )
+            geometryOpening ??= this.mountGeometry(plan);
+        },
       );
       if (this.closed) {
         model.dispose();
@@ -285,46 +295,74 @@ class SemanticWorkspace {
       }
       this.model = model;
       this.tree.connect(model);
-      const { counts, diagnostics, partial } = model.summary;
-      status.textContent = partial
-        ? "工程数据已读取，部分来源有缺口"
-        : "工程数据已就绪";
-      const list = this.find(".sem-counts");
-      for (const [k, v] of Object.entries(counts)) {
-        if (!countLabels[k]) continue;
-        const box = document.createElement("div"),
-          label = document.createElement("dt"),
-          number = document.createElement("dd");
-        label.textContent = countLabels[k];
-        number.textContent = String(v);
-        box.append(label, number);
-        list.append(box);
-      }
-      if (diagnostics.length) {
-        this.find(".sem-diagnostics").hidden = false;
-        const dst = this.find(".sem-diagnostics ul");
-        for (const d of diagnostics.slice(0, 12)) {
-          const li = document.createElement("li");
-          li.textContent = d;
-          dst.append(li);
-        }
-      }
+      this.showSummary(model);
       if (this.state.selected)
         this.select(this.state.selected, false).catch(this.reportError);
-      const recovery = this.recovery.notice();
       if (recovery) this.offerGeometry(recovery);
-      else await this.startGeometry(model);
+      else if (geometryOpening) {
+        await geometryOpening;
+        const geometry = this.geometry;
+        if (!this.closed && geometry) await this.bindScene(model, geometry);
+      } else await this.startGeometry(model);
     } catch (error) {
-      if (!this.closed)
-        status.textContent =
+      await geometryOpening;
+      if (!this.closed) {
+        this.geometry?.semanticSettled();
+        this.find(".sem-status").textContent =
           "语义读取失败，可在原始目录查阅来源。" + String(error);
+      }
+    }
+  }
+  private async bindScene(model: SemanticModel, geometry: MobileScene) {
+    try {
+      const bindings = await model.sceneBindings();
+      if (this.geometry === geometry && !this.closed)
+        geometry.bindSemantics(bindings, this.state.selected);
+    } catch (error) {
+      if (this.geometry !== geometry || this.closed) return;
+      geometry.semanticSettled();
+      this.root.dataset.geometryBindingError = String(error);
+    }
+  }
+  private showSummary(model: SemanticModel) {
+    const { counts, diagnostics, partial } = model.summary;
+    this.find(".sem-status").textContent =
+      this.root.dataset.geometryFallback ??
+      (partial ? "工程数据已读取，部分来源有缺口" : "工程数据已就绪");
+    const list = this.find(".sem-counts");
+    for (const [k, v] of Object.entries(counts)) {
+      if (!countLabels[k]) continue;
+      const box = document.createElement("div"),
+        label = document.createElement("dt"),
+        number = document.createElement("dd");
+      label.textContent = countLabels[k];
+      number.textContent = String(v);
+      box.append(label, number);
+      list.append(box);
+    }
+    if (diagnostics.length) {
+      this.find(".sem-diagnostics").hidden = false;
+      const dst = this.find(".sem-diagnostics ul");
+      for (const d of diagnostics.slice(0, 12)) {
+        const li = document.createElement("li");
+        li.textContent = d;
+        dst.append(li);
+      }
     }
   }
   private async startGeometry(model: SemanticModel) {
     try {
-      await this.closing;
-      if (this.closed) return;
       const plan = await model.scene();
+      await this.mountGeometry(plan);
+      if (!this.closed) this.geometry?.bindSemantics(plan, this.state.selected);
+    } catch (error) {
+      if (!this.closed)
+        this.offerGeometry("三维暂不可用，可继续查阅资料。" + String(error));
+    }
+  }
+  private async mountGeometry(plan: MobilePhysicalPlan) {
+    try {
+      await this.closing;
       if (this.closed || (!plan.roots.length && !plan.ifcPaths.length)) return;
       const { MobileScene } = await import("./viewer/mobileScene");
       if (this.closed) return;
@@ -341,7 +379,6 @@ class SemanticWorkspace {
             "图形上下文中断或系统内存不足，已释放三维场景。可继续查阅工程树、属性及原始来源。",
           ),
       );
-      this.geometry.select(this.state.selected);
       this.renderDetails();
       const title = this.find(".sem-nav [data-sem-action=overview] span");
       title.textContent = "模型";
@@ -363,8 +400,9 @@ class SemanticWorkspace {
     button.className = "sem-retry-geometry";
     button.textContent = "重新加载三维";
     button.onclick = () => {
+      if (!this.model) return;
       button.remove();
-      if (this.model) this.startGeometry(this.model).catch(this.reportError);
+      this.startGeometry(this.model).catch(this.reportError);
     };
     actions.append(button);
   }

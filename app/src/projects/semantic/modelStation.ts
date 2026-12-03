@@ -38,6 +38,19 @@ import { stationInspector } from "./modelStationDetail";
 import { stationScenePlan } from "./scenePlan";
 import type { MobileModelInput, MobileModel, View } from "./modelTypes";
 
+function publishPhysical(
+  input: MobileModelInput,
+  ifcPaths: string[],
+  catalog: SourceGeometryOccurrenceCatalog,
+) {
+  checkModelSignal(input.signal);
+  input.publishPhysical?.({
+    kind: "substation",
+    roots: catalog.occurrences,
+    ifcPaths,
+  });
+}
+
 async function buildSources(input: MobileModelInput) {
   const paths = input.entries.map((entry) => entry.path);
   const reader = {
@@ -51,11 +64,12 @@ async function buildSources(input: MobileModelInput) {
     signal: input.signal,
     deferFamilies: true,
   });
+  const physical = collectSourceGeometryOccurrences(graph);
+  publishPhysical(input, graph.ifcPaths, physical);
   const familyPaths = new Set(graph.familyAssignments?.map((a) => a.path));
   input.prefetchDocuments?.(Array.from(familyPaths));
   await materializeEngineeringFamilies(graph, input.readText);
   checkModelSignal(input.signal);
-  const physical = collectSourceGeometryOccurrences(graph);
   const ifc = await collectMobileIfc(
     graph.ifcPaths,
     input.readText,
@@ -135,7 +149,21 @@ export async function buildStation(
     ENGINEERING_SOURCE_VERSION,
     "ifc-spatial-v1",
   ].join("|");
-  const source = await loadStationSources(input, sourceKey);
+  let published = false;
+  const source = await loadStationSources(
+    {
+      ...input,
+      publishPhysical(plan) {
+        published = true;
+        input.publishPhysical?.(plan);
+      },
+    },
+    sourceKey,
+  );
+  const catalog = (source.physical ??= collectSourceGeometryOccurrences(
+    source.graph,
+  ));
+  if (!published) publishPhysical(input, source.graph.ifcPaths, catalog);
   // A later read may repair a temporarily incomplete source. Never pair it with
   // downstream snapshots produced for a different coverage of that source.
   const downstream = reusable(source) ? input : { ...input, cache: undefined };
@@ -169,9 +197,6 @@ export async function buildStation(
   return {
     ...model,
     scene() {
-      const catalog = (source.physical ??= collectSourceGeometryOccurrences(
-        source.graph,
-      ));
       return stationScenePlan(
         source,
         snapshot,

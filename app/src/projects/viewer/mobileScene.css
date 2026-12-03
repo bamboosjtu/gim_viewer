@@ -106,3 +106,7 @@
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
+.geom-retry-dev {
+  min-height: 44px;
+  margin-bottom: 12px;
+}

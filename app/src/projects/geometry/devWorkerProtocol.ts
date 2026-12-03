@@ -5,6 +5,7 @@ import type { DevTemplate } from "./devTemplate";
 
 export type DevInput =
   | { type: "open"; entries: SourceEntry[]; sha: string }
+  | { type: "trim" }
   | {
       type: "build";
       id: number;
@@ -16,4 +17,4 @@ export type DevInput =
 export type DevOutput =
   | { type: "read"; id: number; ranges: MobileEntryRange[] }
   | { type: "template"; id: number; cached: boolean; template: DevTemplate }
-  | { type: "error"; id: number; message: string };
+  | { type: "error"; id: number; message: string; memoryDeferred?: boolean };

@@ -77,6 +77,12 @@ it("changes the visible occurrence independently, keeps a pickable base until re
   expect(base.pick(ray)).toBeUndefined();
   expect(fine.pick(ray)?.identity.root).toBe("one");
   expect(state.counts()).toEqual({ l1: 0, l2: 1 });
+  expect(state.setRefining(false)).toBe(true);
+  expect(base.pick(ray)?.identity.root).toBe("one");
+  expect(state.counts()).toEqual({ l1: 0, l2: 0 });
+  expect(state.setRefining(true)).toBe(false);
+  expect(state.take(true)?.lod).toBe(2);
+  state.install(set, 2, devDraw([roots[0]]));
   expect(state.camera(view(100))).toBe(false);
   expect(state.fine(new Set())).toBe(true);
   expect(state.counts()).toEqual({ l1: 0, l2: 0 });
@@ -195,6 +201,11 @@ it("binds L1 and explicit L2 to the original IFC object, restores gross geometry
     modelId: "m",
     expressId: 4,
   });
+  tiers.setMemoryPressure(true);
+  expect(tiers.hidden("m")).toEqual([]);
+  expect(tiers.pick(ray)).toBeUndefined();
+  tiers.setMemoryPressure(false);
+  await vi.waitFor(() => expect(tiers.counts()).toEqual({ lod1: 0, lod2: 1 }));
   tiers.camera(view(100));
   tiers.fine();
   expect(tiers.hidden("m")).toEqual([]);

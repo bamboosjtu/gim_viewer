@@ -45,6 +45,10 @@ export class SemanticSourceReader {
         void this.read(path).catch(() => {});
     }
   };
+  trimCache() {
+    this.hot.clear();
+    this.hotBytes = 0;
+  }
   read = (path: string): Promise<string> => {
     const value = this.hot.get(path);
     if (value !== undefined) return Promise.resolve(value);

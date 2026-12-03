@@ -12,11 +12,15 @@ import androidx.activity.SystemBarStyle
 
 class MainActivity : TauriActivity() {
   private var viewerWebView: java.lang.ref.WeakReference<WebView>? = null
+  @Suppress("DEPRECATION")
   override fun onTrimMemory(level: Int) {
     super.onTrimMemory(level)
-    if (level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) {
-      viewerWebView?.get()?.evaluateJavascript("window.dispatchEvent(new Event('gim-critical-memory'))", null)
+    val event = when {
+      level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> "gim-trim-render-memory"
+      level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> "gim-critical-memory"
+      else -> return
     }
+    viewerWebView?.get()?.evaluateJavascript("window.dispatchEvent(new Event('$event'))", null)
   }
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT), navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT))

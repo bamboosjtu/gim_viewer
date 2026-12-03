@@ -10,7 +10,7 @@ import type {
 } from "../../native/projectSource";
 import { DevWorker } from "../geometry/devWorker";
 import { systemMemoryBytes } from "../../native/projectSource";
-import { heapHeadroom } from "../modelMemory";
+import { heapHeadroom, ModelMemoryError } from "../modelMemory";
 import type { DevTemplate } from "../geometry/devTemplate";
 import { DevDrawGroup } from "./devDrawGroups";
 import type { GeometryIdentity } from "./sceneBinding";
@@ -18,6 +18,7 @@ import type { WorkActivity } from "./workActivity";
 import { DevLodState, type MobileLodView, type RootSet } from "./devLod";
 
 type ActiveGroup = { draw: DevDrawGroup; lod: GeometryLod };
+type BaseCoverage = Pick<DevProgress, "incomplete" | "empty" | "approximated">;
 export interface DevProgress {
   expected: number;
   processed: number;
@@ -41,10 +42,18 @@ export class DevLayer {
   private loaded = new Map<string, ActiveGroup>();
   private readonly byPath = new Map<string, RootSet>();
   private queue: RootSet[];
+  private readonly deferred = new Map<RootSet, number>();
+  private readonly retries = new Set<RootSet>();
+  private readonly countedTemplates = new Set<RootSet>();
+  private readonly baseCoverage = new Map<RootSet, BaseCoverage>();
   private readonly lods = new DevLodState(this.object);
   private active = true;
   private started = false;
   private busy = false;
+  private placementReady?: Promise<void>;
+  private releasePlacement?: () => void;
+  private tailReady?: Promise<void>;
+  private releaseTail?: () => void;
   private readonly translation = new THREE.Box3();
   private match: (identity: GeometryIdentity) => boolean = () => false;
   private isolated = false;
@@ -95,10 +104,46 @@ export class DevLayer {
     this.object.scale.setScalar(0.001);
     freezeContainerLocalMatrix(this.object);
   }
-  start() {
+  start(waitForAnchor = false, deferTail = false) {
     if (this.started) return;
     this.started = true;
+    if (waitForAnchor)
+      this.placementReady = new Promise<void>((release) => {
+        this.releasePlacement = release;
+      });
+    if (deferTail)
+      this.tailReady = new Promise<void>((release) => {
+        this.releaseTail = release;
+      });
     this.resume();
+  }
+  allowPlacement() {
+    this.releasePlacement?.();
+    this.releasePlacement = undefined;
+    this.placementReady = undefined;
+  }
+  continueLoading() {
+    this.releaseTail?.();
+    this.releaseTail = undefined;
+    this.tailReady = undefined;
+  }
+  retryDeferred(available?: number) {
+    if (!this.active || !this.started || !this.deferred.size) return;
+    const offered =
+      available === undefined
+        ? Infinity
+        : Math.min(available, heapHeadroom() ?? Infinity);
+    for (const [set, retryAt] of this.deferred)
+      if (this.progress.current?.path !== set.path && offered >= retryAt)
+        this.retries.add(set);
+    this.resume();
+  }
+  setMemoryPressure(pressure: boolean) {
+    const changed = this.lods.setRefining(!pressure);
+    this.refreshLevels();
+    if (pressure) this.worker.trimCache();
+    if (changed) this.changed("geometry");
+    if (!pressure && this.started) this.resume();
   }
   setAnchor(anchor: THREE.Matrix4) {
     this.object.updateMatrix();
@@ -140,7 +185,7 @@ export class DevLayer {
     this.progress.detailed = l1 + l2;
   }
   private resume() {
-    if (!this.queue.length && !this.lods.pending) return;
+    if (!this.queue.length && !this.retries.size && !this.lods.pending) return;
     this.run().catch((error) => {
       if (!this.active) return;
       this.progress.diagnostics.push(String(error));
@@ -154,19 +199,21 @@ export class DevLayer {
     let lastWasBase = false;
     try {
       while (this.active) {
+        const pendingBase = this.queue.length || this.retries.size;
         const upper =
           this.lods.take(true) ??
-          (lastWasBase || !this.queue.length
-            ? this.lods.take(false)
-            : undefined);
+          (lastWasBase || !pendingBase ? this.lods.take(false) : undefined);
         if (upper) {
           lastWasBase = false;
           await this.schedule(upper.set, upper.lod, false);
         } else {
-          const task = this.queue.shift();
+          const initial = this.queue.shift();
+          const task = initial ?? this.retries.values().next().value;
           if (!task) break;
+          this.retries.delete(task);
           lastWasBase = true;
-          await this.schedule(task, 0, true);
+          await this.schedule(task, 0, initial !== undefined);
+          await this.tailReady;
         }
         if (performance.now() - lastYield > 12) {
           await new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -178,26 +225,31 @@ export class DevLayer {
       if (this.active) this.changed("settled");
     }
   }
-  private async schedule(set: RootSet, lod: GeometryLod, base: boolean) {
+  private async schedule(set: RootSet, lod: GeometryLod, initial: boolean) {
     await this.activity.wait();
-    if (this.active) await this.publish(set, lod, base);
+    if (this.active) await this.publish(set, lod, initial);
   }
-  private async publish(set: RootSet, lod: GeometryLod, base: boolean) {
+  private async publish(set: RootSet, lod: GeometryLod, initial: boolean) {
+    let available: number | null = null;
     try {
       this.progress.current = { path: set.path, lod };
       this.changed("status");
-      const available = await systemMemoryBytes();
+      available = await systemMemoryBytes();
       if (!this.active) return;
       const { template, cached } = await this.worker.compile(
         set.path,
         lod,
         available,
       );
+      // Wait outside the shared publication queue. The first IFC mount owns the anchor.
+      await this.placementReady;
+      if (!this.active) return;
       await this.activity.run(async () => {
         if (!this.active) return;
         const drawMemory = await systemMemoryBytes();
         if (!this.active) return;
-        if (base) {
+        if (lod === 0 && !this.countedTemplates.has(set)) {
+          this.countedTemplates.add(set);
           this.progress.templates++;
           if (cached) this.progress.cached++;
         }
@@ -205,9 +257,9 @@ export class DevLayer {
       });
     } catch (error) {
       if (this.active) {
-        if (base) {
-          this.progress.incomplete += set.roots.length;
-          this.lods.addBase(set);
+        if (lod === 0) {
+          if (error instanceof ModelMemoryError) this.defer(set, available);
+          else this.failBase(set);
         }
         if (this.progress.diagnostics.length < 60)
           this.progress.diagnostics.push(set.path + " · " + String(error));
@@ -215,10 +267,32 @@ export class DevLayer {
     } finally {
       this.progress.current = undefined;
       if (this.active) {
-        if (base) this.progress.processed += set.roots.length;
+        if (initial) this.progress.processed += set.roots.length;
         this.changed("status");
       }
     }
+  }
+  private defer(set: RootSet, available: number | null, heap = heapHeadroom()) {
+    const headroom = Math.min(available ?? Infinity, heap ?? Infinity);
+    // Require a meaningful increase before rebuilding an already deferred template.
+    const retryAt = headroom + Math.max(8 * 1024 * 1024, headroom / 8);
+    if (!this.deferred.has(set)) this.progress.deferred += set.roots.length;
+    this.deferred.set(set, retryAt);
+    if (!this.loaded.has(set.path)) this.lods.addBase(set);
+  }
+  private settleDeferred(set: RootSet) {
+    if (this.deferred.delete(set)) this.progress.deferred -= set.roots.length;
+    this.retries.delete(set);
+  }
+  private failBase(set: RootSet) {
+    this.settleDeferred(set);
+    const previous = this.baseCoverage.get(set);
+    this.setCoverage(set, {
+      approximated: previous?.approximated ?? 0,
+      empty: 0,
+      incomplete: set.roots.length,
+    });
+    if (!this.loaded.has(set.path)) this.lods.addBase(set);
   }
   private admit(set: RootSet, template: DevTemplate, available: number | null) {
     const lod = template.lod;
@@ -231,15 +305,20 @@ export class DevLayer {
       (available != null && template.bytes + instances > available) ||
       (heap != null && instances > heap)
     ) {
-      if (lod === 0) {
-        this.progress.deferred += count;
-        this.lods.addBase(set);
-      }
+      if (lod === 0) this.defer(set, available, heap);
       return;
     }
-    if (lod === 0) this.recordCoverage(template, count);
+    if (lod === 0 && template.memoryDeferred) {
+      this.defer(set, available, heap);
+      if (this.loaded.has(set.path)) return;
+    }
+    if (lod === 0 && template.retryable && this.loaded.has(set.path)) {
+      this.failBase(set);
+      this.recordDiagnostics(template);
+      return;
+    }
     if (!template.parts.length) {
-      if (lod === 0) this.lods.addBase(set);
+      if (lod === 0) this.publishBase(set, template);
       else if (!template.missing && !template.memoryDeferred) {
         const empty = new DevDrawGroup(template, [], this.maxTextureSize);
         this.lods.install(
@@ -261,23 +340,61 @@ export class DevLayer {
       this.changed("geometry");
       return;
     }
-    draw.update(this.match, this.isolated);
-    this.object.add(draw.object);
-    this.loaded.set(set.path, { draw, lod: template.lod });
-    this.progress.visible += count;
-    this.lods.addBase(set, draw);
-    this.changed("geometry");
+    this.publishBase(set, template, draw);
   }
-  private recordCoverage(template: DevTemplate, count: number) {
-    if (template.memoryDeferred) this.progress.deferred += count;
-    if (template.missing) this.progress.incomplete += count;
-    else if (!template.parts.length && !template.memoryDeferred)
-      this.progress.empty += count;
-    if (
-      template.omittedSmall ||
-      template.parts.some((part) => part.approximated)
-    )
-      this.progress.approximated += count;
+  private publishBase(
+    set: RootSet,
+    template: DevTemplate,
+    draw?: DevDrawGroup,
+  ) {
+    const old = this.loaded.get(set.path);
+    const count = set.roots.length;
+    // A retry that found a source failure must preserve an already usable part.
+    if (!draw && old && template.missing) {
+      this.settleDeferred(set);
+      const coverage = this.baseCoverage.get(set);
+      if (coverage) this.setCoverage(set, { ...coverage, incomplete: count });
+      this.recordDiagnostics(template);
+      return;
+    }
+    if (draw) {
+      draw.update(this.match, this.isolated);
+      this.object.add(draw.object);
+      this.loaded.set(set.path, { draw, lod: 0 });
+      if (!old) this.progress.visible += count;
+    } else if (old) {
+      this.loaded.delete(set.path);
+      this.progress.visible -= count;
+    }
+    old?.draw.dispose();
+    this.lods.addBase(set, draw);
+    if (!template.memoryDeferred) this.settleDeferred(set);
+    this.recordCoverage(set, template);
+    if (draw || old) this.changed("geometry");
+  }
+  private setCoverage(set: RootSet, coverage: BaseCoverage) {
+    const old = this.baseCoverage.get(set);
+    for (const key of ["incomplete", "empty", "approximated"] as const)
+      this.progress[key] += coverage[key] - (old?.[key] ?? 0);
+    this.baseCoverage.set(set, coverage);
+  }
+  private recordCoverage(set: RootSet, template: DevTemplate) {
+    const count = set.roots.length;
+    this.setCoverage(set, {
+      incomplete: template.missing ? count : 0,
+      empty:
+        !template.parts.length && !template.missing && !template.memoryDeferred
+          ? count
+          : 0,
+      approximated:
+        template.omittedSmall ||
+        template.parts.some((part) => part.approximated)
+          ? count
+          : 0,
+    });
+    this.recordDiagnostics(template);
+  }
+  private recordDiagnostics(template: DevTemplate) {
     this.progress.diagnostics.push(
       ...template.diagnostics.slice(
         0,
@@ -318,7 +435,13 @@ export class DevLayer {
   }
   dispose() {
     this.active = false;
+    this.allowPlacement();
+    this.continueLoading();
     this.queue = [];
+    this.deferred.clear();
+    this.retries.clear();
+    this.countedTemplates.clear();
+    this.baseCoverage.clear();
     this.lods.dispose();
     this.worker.dispose();
     for (const group of this.loaded.values()) group.draw.dispose();

@@ -114,4 +114,64 @@ describe("Android semantic queries", () => {
         model.children(view, model.roots(view)[0].key),
       );
   });
+  it("publishes stable physical roots before FAM reads and before warm recognition restores", async () => {
+    const input = reader(
+      {
+        "project.cbm": "ENTITYNAME=F4System\nOBJECTMODELPOINTER=unit.dev",
+        "unit.dev": "SYMBOLNAME=设备\nBASEFAMILY=u.fam",
+        "u.fam": "Projectname=工程中名称=设备一",
+        "nested/site.ifc": "ISO-10303-21;\nDATA;\nENDSEC;\nEND-ISO-10303-21;",
+      },
+      "substation",
+      "project.cbm",
+    );
+    const read = input.readText;
+    let allowFamilies!: () => void;
+    const waiting = new Promise<void>((resolve) => {
+      allowFamilies = resolve;
+    });
+    input.readText = vi.fn(async (path) => {
+      if (path === "u.fam") await waiting;
+      return read(path);
+    });
+    const publishPhysical = vi.fn();
+    const { cache } = memoryCache();
+    const cold = buildMobileModel({ ...input, publishPhysical }, cache);
+    await vi.waitFor(() => expect(publishPhysical).toHaveBeenCalledOnce());
+    const physical: import("../scenePlan").MobilePhysicalPlan =
+      publishPhysical.mock.calls[0][0];
+    expect(physical.ifcPaths).toEqual(["nested/site.ifc"]);
+    expect(physical.roots).toHaveLength(1);
+    expect(read).not.toHaveBeenCalledWith("nested/site.ifc");
+    allowFamilies();
+    const result = await cold;
+    const finalRoot = result.scene!().roots[0];
+    expect(physical.roots[0]).toMatchObject({
+      id: finalRoot.id,
+      sourceId: finalRoot.sourceId,
+      devPath: "unit.dev",
+      placementMatrix: finalRoot.placementMatrix,
+    });
+    const calls = vi.mocked(input.readText).mock.calls.length;
+    let allowEntities!: () => void;
+    const entities = new Promise<void>((resolve) => {
+      allowEntities = resolve;
+    });
+    const warmPublish = vi.fn();
+    const warm = buildMobileModel(
+      { ...input, publishPhysical: warmPublish },
+      {
+        ...cache,
+        load: async (domain, identity) => {
+          if (domain === "entities") await entities;
+          return cache.load(domain, identity);
+        },
+      },
+    );
+    await vi.waitFor(() => expect(warmPublish).toHaveBeenCalledOnce());
+    expect(warmPublish.mock.calls[0][0]).toEqual(physical);
+    allowEntities();
+    expect((await warm).summary).toEqual(result.summary);
+    expect(input.readText).toHaveBeenCalledTimes(calls);
+  });
 });

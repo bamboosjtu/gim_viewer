@@ -12,7 +12,10 @@ export function devCoverageRows(progress: DevProgress) {
   ] as const;
 }
 
-export function createDevCoverage(progress: DevProgress) {
+export function createDevCoverage(
+  progress: DevProgress,
+  retryDeferred: () => void,
+) {
   const element = document.createElement("details");
   element.className = "geom-coverage";
   const summary = document.createElement("summary");
@@ -21,6 +24,12 @@ export function createDevCoverage(progress: DevProgress) {
   note.textContent =
     "按基础模型的 DEV 根计数。已加入场景的根计为「已显示」，其中可能含近似表示，也可能有来源缺口。";
   const list = document.createElement("dl");
+  const retry = document.createElement("button");
+  retry.type = "button";
+  retry.className = "geom-retry-dev";
+  retry.textContent = "重试暂缓的 DEV";
+  retry.hidden = true;
+  retry.addEventListener("click", retryDeferred);
   const current = document.createElement("p");
   current.className = "geom-source-progress";
   const values = devCoverageRows(progress).map(([label]) => {
@@ -32,8 +41,9 @@ export function createDevCoverage(progress: DevProgress) {
     list.append(row);
     return value;
   });
-  element.append(summary, note, list, current);
+  element.append(summary, note, list, current, retry);
   const update = () => {
+    retry.hidden = !progress.deferred;
     if (!element.open) return;
     const job = progress.current;
     const source = job ? "正在编译 L" + job.lod + " · " + job.path : "";

@@ -2,7 +2,7 @@ use gim_native_core::{NativeError, NativeErrorCode};
 mod settings;
 mod source_sessions;
 mod storage;
-use gim_native_core::{MobileSourceEntry, MobileSourceSession};
+use gim_native_core::{MobileMemoryStatus, MobileSourceEntry, MobileSourceSession};
 use settings::Settings;
 use source_sessions::SourceSessions;
 use std::{
@@ -217,10 +217,21 @@ async fn save_settings(
         .map_err(|error| NativeError::new(NativeErrorCode::Internal, error.to_string()))?
 }
 #[tauri::command]
-async fn available_model_memory() -> Result<Option<u64>, NativeError> {
-    tauri::async_runtime::spawn_blocking(|| Ok(gim_native_core::available_mobile_memory()))
-        .await
-        .map_err(|error| NativeError::new(NativeErrorCode::Internal, error.to_string()))?
+async fn available_model_memory(app: tauri::AppHandle) -> Result<MobileMemoryStatus, NativeError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(target_os = "android")]
+        if let Ok(status) = tauri_plugin_gim_import::model_memory(&app) {
+            return Ok(status);
+        }
+        #[cfg(not(target_os = "android"))]
+        let _ = app;
+        Ok(MobileMemoryStatus {
+            available_bytes: gim_native_core::available_mobile_memory(),
+            low_memory: None,
+        })
+    })
+    .await
+    .map_err(|error| NativeError::new(NativeErrorCode::Internal, error.to_string()))?
 }
 
 #[tauri::command]

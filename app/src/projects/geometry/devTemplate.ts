@@ -89,6 +89,11 @@ export class DevTemplateCompiler {
       if (entry.bytes <= limits.smallTextBytes && isAssembly(entry.path))
         this.smallAssemblies.add(entry.path);
   }
+  trimCaches() {
+    this.documents.clear();
+    this.leaves.clear();
+    this.leafBytes = 0;
+  }
   async build(path: string, lod: GeometryLod, availableMemory?: number | null) {
     this.memory = Math.min(
       availableMemory ?? Infinity,

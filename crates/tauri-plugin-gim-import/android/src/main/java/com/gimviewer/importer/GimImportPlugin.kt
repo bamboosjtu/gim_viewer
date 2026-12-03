@@ -1,6 +1,7 @@
 package com.gimviewer.importer
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.webkit.WebView
 import android.Manifest
 import android.content.Context
@@ -61,6 +62,19 @@ private typealias PickAttempt = SafImportSlot.Attempt<AppCompatActivity, PickReq
     Permission(strings = [Manifest.permission.ACCESS_COARSE_LOCATION], alias = "coarseLocation")
 ])
 class GimImportPlugin(private val activity: Activity): Plugin(activity) {
+    @Command
+    fun modelMemory(invoke: Invoke) {
+        val manager = activity.getSystemService(ActivityManager::class.java)
+        if (manager == null) {
+            invoke.reject("无法读取 Android 内存状态", "BACKEND_UNAVAILABLE")
+            return
+        }
+        val info = ActivityManager.MemoryInfo()
+        manager.getMemoryInfo(info)
+        invoke.resolve(JSObject()
+            .put("availableBytes", info.availMem)
+            .put("lowMemory", info.lowMemory))
+    }
     private val windowState = MobileWindowState(activity)
     override fun load(webView: WebView) { windowState.load(webView) }
     @Command

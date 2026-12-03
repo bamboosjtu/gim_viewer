@@ -1613,6 +1613,11 @@
       "entry_id": { "type": "u64" }, "offset": { "type": "u64" }, "length": { "type": "u32" },
       "$renameAll": "camelCase"
     },
+    "MobileMemoryStatus": {
+      "available_bytes": { "type": "u64", "optional": true },
+      "low_memory": { "type": "bool", "optional": true },
+      "$renameAll": "camelCase"
+    },
     "MobileSourceSession": {
       "id": { "type": "string" },
       "source_sha256": { "type": "string" },

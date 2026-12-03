@@ -1,8 +1,12 @@
-import type {
-  MobileSourceSession,
-  SourceEntry,
+import {
+  systemMemoryStatus,
+  type MobileSourceSession,
+  type SourceEntry,
 } from "../../native/projectSource";
-import type { MobileScenePlan } from "../semantic/scenePlan";
+import type {
+  MobilePhysicalPlan,
+  MobileSceneBindings,
+} from "../semantic/scenePlan";
 import type { Selected } from "../semanticLayout";
 import { DevLayer } from "./devLayer";
 import { MobileLodView } from "./devLod";
@@ -38,7 +42,9 @@ export class MobileScene {
   private readonly layer: DevLayer;
   private readonly coverage?: ReturnType<typeof createDevCoverage>;
   private readonly viewer: ViewerHost;
-  private readonly binding: SceneBinding;
+  private binding?: SceneBinding;
+  private bindings?: MobileSceneBindings;
+  private semanticPending = true;
   private readonly element = document.createElement("div");
   private readonly canvas = document.createElement("canvas");
   private readonly status = document.createElement("output");
@@ -64,13 +70,17 @@ export class MobileScene {
   private automaticLodWaiting = true;
   private viewRequested = false;
   private lodTimer?: ReturnType<typeof setTimeout>;
+  private memoryTimer?: ReturnType<typeof setTimeout>;
+  private memoryRevision = 0;
+  private watchingMemory = false;
+  private memoryPressure = false;
   private viewSize = "";
   private fineTarget?: FineTarget;
   private picked?: { key: string; identity: GeometryIdentity };
   private readonly host: HTMLElement | null;
   constructor(
     private readonly root: HTMLElement,
-    private readonly plan: MobileScenePlan,
+    private readonly plan: MobilePhysicalPlan,
     session: MobileSourceSession,
     entries: SourceEntry[],
     private recovery: SceneRecovery,
@@ -78,7 +88,6 @@ export class MobileScene {
   ) {
     this.sourceSha = session.sourceSha256;
     this.host = root.closest(".mobile-source-view");
-    this.binding = new SceneBinding(plan);
     this.element.className = "mobile-geometry";
     this.canvas.setAttribute("aria-label", "三维工程模型");
     this.status.className = "geom-state";
@@ -124,7 +133,10 @@ export class MobileScene {
     );
     this.viewer.scene.add(this.layer.object);
     if (plan.roots.length) {
-      this.coverage = createDevCoverage(this.layer.progress);
+      this.coverage = createDevCoverage(this.layer.progress, () => {
+        this.show();
+        this.layer.retryDeferred();
+      });
       root
         .querySelector(".sem-overview-actions")
         ?.before(this.coverage.element);
@@ -148,9 +160,10 @@ export class MobileScene {
     entries: SourceEntry[],
     session: MobileSourceSession,
   ) {
+    this.layer.start(this.plan.ifcPaths.length > 0, this.semanticPending);
     if (this.plan.ifcPaths.length) await this.startIfc(entries, session);
     if (!this.disposed) {
-      this.layer.start();
+      this.layer.allowPlacement();
       if (this.layer.progress.processed === this.layer.progress.expected)
         this.changed("settled");
     }
@@ -165,7 +178,7 @@ export class MobileScene {
       this.ifc = new IfcLayer(
         this.plan.ifcPaths,
         entries,
-        this.plan.bindings,
+        this.bindings?.bindings ?? [],
         session,
         this.viewer.camera,
         this.activity,
@@ -176,14 +189,18 @@ export class MobileScene {
             this.anchorSet = true;
           }
           this.viewer.scene.add(model.object);
-          this.select(this.selected);
+          if (this.binding) this.select(this.selected);
           this.changed("geometry");
         },
         () => this.changed("status"),
         this.viewer.invalidateScene,
         this.viewer.renderer.capabilities.maxTextureSize,
       );
-      await this.ifc.start(() => this.layer.start());
+      this.ifc.setMemoryPressure(this.memoryPressure);
+      await this.ifc.start(
+        () => this.layer.allowPlacement(),
+        this.semanticPending,
+      );
     } catch (error) {
       if (this.disposed) return;
       const n = this.plan.ifcPaths.length;
@@ -199,6 +216,26 @@ export class MobileScene {
     }
     this.changed("status");
   }
+  bindSemantics(bindings: MobileSceneBindings, selection?: Selected) {
+    if (this.disposed || this.binding) return;
+    this.bindings = bindings;
+    this.binding = new SceneBinding({
+      ...this.plan,
+      ...bindings,
+      diagnostics: [],
+    });
+    this.ifc?.bindSources(bindings.bindings);
+    this.select(selection);
+    this.semanticSettled();
+    this.scheduleLod();
+  }
+  semanticSettled() {
+    if (this.disposed) return;
+    this.semanticPending = false;
+    this.layer.continueLoading();
+    this.ifc?.continueLoading();
+    this.renderProgress();
+  }
   private frameKey() {
     const frame = this.ifc?.progress;
     return JSON.stringify(
@@ -207,6 +244,7 @@ export class MobileScene {
   }
   private scheduleLod() {
     if (!this.firstDrawn || this.disposed || this.lost) return;
+    if (!this.binding) return;
     if (this.automaticLodWaiting && !this.viewRequested) return;
     clearTimeout(this.lodTimer);
     this.lodTimer = setTimeout(() => {
@@ -242,9 +280,43 @@ export class MobileScene {
     if (paused) this.saveView();
     this.activity.setPaused(paused);
     this.viewer.setPaused(paused);
+    this.watchMemory(!paused);
     if (!paused) this.ifc?.update();
     this.status.dataset.paused = String(paused);
   };
+  private watchMemory(enabled: boolean) {
+    if (this.watchingMemory === enabled) return;
+    this.watchingMemory = enabled;
+    clearTimeout(this.memoryTimer);
+    const revision = ++this.memoryRevision;
+    if (enabled) this.requestMemorySample(revision);
+  }
+  private requestMemorySample(revision: number) {
+    this.sampleMemory(revision).catch((error: unknown) => {
+      if (this.memoryRevision === revision)
+        this.reportError("loadError", error);
+    });
+  }
+  private async sampleMemory(revision: number) {
+    const status = await systemMemoryStatus();
+    if (this.disposed || this.memoryRevision !== revision) return;
+    if (status.lowMemory !== undefined)
+      this.setMemoryPressure(status.lowMemory);
+    if (!this.memoryPressure && status.availableBytes !== undefined)
+      this.layer.retryDeferred(status.availableBytes);
+    this.memoryTimer = setTimeout(
+      () => this.requestMemorySample(revision),
+      3000,
+    );
+  }
+  private setMemoryPressure(pressure: boolean) {
+    if (pressure === this.memoryPressure || this.disposed) return;
+    this.memoryPressure = pressure;
+    this.status.dataset.memoryPressure = String(pressure);
+    this.layer.setMemoryPressure(pressure);
+    this.ifc?.setMemoryPressure(pressure);
+  }
+  private trimRenderMemory = () => this.setMemoryPressure(true);
   private bindLifecycle() {
     this.viewer.controls.addEventListener("end", () => this.saveView());
     document.addEventListener("visibilitychange", this.syncForeground);
@@ -253,6 +325,7 @@ export class MobileScene {
       this.syncForeground,
     );
     window.addEventListener("gim-critical-memory", this.releaseOnPressure);
+    window.addEventListener("gim-trim-render-memory", this.trimRenderMemory);
     this.canvas.addEventListener("webglcontextlost", (event) => {
       event.preventDefault();
       this.releaseOnPressure();
@@ -325,7 +398,7 @@ export class MobileScene {
     const revision = this.selectionRevision,
       box = this.layer.selectedBounds();
     try {
-      if (this.ifc)
+      if (this.ifc && this.binding)
         box.union(
           await this.ifc.selectedBounds(this.binding.mask(this.selected)),
         );
@@ -339,6 +412,7 @@ export class MobileScene {
     }
   }
   private async pick(x: number, y: number) {
+    if (!this.binding) return;
     const token = ++this.pickRequest,
       revision = this.selectionRevision;
     const ray = this.viewer.ray(x, y),
@@ -376,7 +450,7 @@ export class MobileScene {
     return !!this.fineTarget;
   }
   refine(): boolean {
-    if (!this.selected) return false;
+    if (!this.selected || !this.binding) return false;
     if (this.isFineSelected) {
       this.clearFine();
       return true;
@@ -413,9 +487,11 @@ export class MobileScene {
     this.viewer.invalidate();
   }
   select(selection?: Selected) {
+    const binding = this.binding;
+    if (!binding) return;
     if (this.picked?.key !== selection?.key) this.picked = undefined;
     if (this.fineTarget) {
-      const target = this.binding.fineTarget(selection, this.picked?.identity);
+      const target = binding.fineTarget(selection, this.picked?.identity);
       if (selection && sameFineTarget(this.fineTarget, target))
         this.status.dataset.fineSelection = selection.key;
       else this.clearFine();
@@ -423,14 +499,14 @@ export class MobileScene {
     ++this.selectionRevision;
     this.selected = selection;
     if (!selection) this.isolated = false;
-    const mask = this.binding.mask(selection);
+    const mask = binding.mask(selection);
     const resolutions = new Map<string, boolean>();
     const matches = (identity: GeometryIdentity) => {
       if (!mask.size) return false;
       const key = identity.root + "\0" + identity.assembly;
       const cached = resolutions.get(key);
       if (cached !== undefined) return cached;
-      const sources = this.binding.sources(identity);
+      const sources = binding.sources(identity);
       const result = sources.length > 0 && sources.every((id) => mask.has(id));
       resolutions.set(key, result);
       return result;
@@ -476,7 +552,7 @@ export class MobileScene {
     this.status.textContent =
       `DEV L0 ${p.processed}/${p.expected} · 已显示 ${p.visible}` +
       (p.incomplete ? ` · 来源缺口 ${p.incomplete}` : "") +
-      (p.deferred ? ` · 资源限制 ${p.deferred}` : "") +
+      (p.deferred ? ` · 容量暂缓 ${p.deferred}` : "") +
       (p.current && p.processed < p.expected ? " · 编译中" : "") +
       tierCounts("DEV", p) +
       (ifc
@@ -486,13 +562,19 @@ export class MobileScene {
           : "") +
       (ifc?.failed ? ` · IFC 缺口 ${ifc.failed}` : "") +
       (ifc?.deferred ? ` · IFC 暂缓 ${ifc.deferred}` : "") +
-      tierCounts("IFC", ifc);
+      tierCounts("IFC", ifc) +
+      (this.binding
+        ? ""
+        : this.semanticPending
+          ? " · 工程树准备中"
+          : " · 工程语义暂不可用");
     if (ifc?.diagnostics.length) this.status.title = ifc.diagnostics.join("\n");
   }
   dispose() {
     if (this.disposed) return this.release;
     this.saveView();
     this.disposed = true;
+    this.watchMemory(false);
     clearTimeout(this.lodTimer);
     this.recovery.finish();
     document.removeEventListener("visibilitychange", this.syncForeground);
@@ -501,6 +583,7 @@ export class MobileScene {
       this.syncForeground,
     );
     window.removeEventListener("gim-critical-memory", this.releaseOnPressure);
+    window.removeEventListener("gim-trim-render-memory", this.trimRenderMemory);
     this.activity.setPaused(false);
     this.element.remove();
     this.root.classList.remove("has-mobile-geometry");
