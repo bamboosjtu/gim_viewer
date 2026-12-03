@@ -30,4 +30,11 @@ export class SceneRecovery {
       /* No stored marker to clear. */
     }
   }
+  reset() {
+    try {
+      localStorage.removeItem(this.key);
+    } catch {
+      /* Explicit rebuild can proceed without local preferences. */
+    }
+  }
 }

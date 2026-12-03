@@ -22,4 +22,11 @@ it("keeps source-specific recovery after a lost context and permits an explicit 
   a.mark("loading");
   a.finish();
   expect(a.notice()).toBeUndefined();
+  a.mark("loading");
+  b.mark("lost");
+  a.reset();
+  expect(a.notice()).toBeUndefined();
+  expect(b.notice()).toContain("图形");
+  b.reset();
+  expect(b.notice()).toBeUndefined();
 });

@@ -166,8 +166,9 @@ export class IfcLayer {
   }
   private async loadAll(allowDev: (() => void) | undefined) {
     for (const path of this.paths) {
+      await this.activity.wait();
       if (!this.active) break;
-      await this.activity.run(() => this.loadSource(path));
+      await this.loadSource(path);
       if (this.active && this.anchor) {
         allowDev?.();
         allowDev = undefined;
@@ -223,7 +224,7 @@ export class IfcLayer {
         : undefined;
     if (saved) {
       try {
-        const shown = await this.loadModel(source, saved);
+        const shown = await this.enqueueMount(source, saved);
         if (shown) this.progress.cached++;
         return;
       } catch (error) {
@@ -239,8 +240,13 @@ export class IfcLayer {
       source.signal,
     );
     source.check();
-    const shown = await this.loadModel(source, fragments);
+    const shown = await this.enqueueMount(source, fragments);
     if (shown && this.active) this.persist(domain, policy, fragments);
+  }
+  private enqueueMount(source: IfcSourceTask, fragments: Uint8Array) {
+    return this.activity.run(() =>
+      source.wait(this.loadModel(source, fragments)),
+    );
   }
   private persist(domain: string, policy: string, fragments: Uint8Array) {
     // Publish the drawable first. Cache failures remain local to this source.

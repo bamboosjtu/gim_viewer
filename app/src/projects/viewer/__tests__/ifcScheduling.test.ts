@@ -113,13 +113,19 @@ it("defers an unaffordable allocation and opens smaller cached fragments even fo
   await layer.dispose();
 });
 
-it("runs the next queued DEV template after an actual anchor, ahead of a slow second IFC and cache writes", async () => {
+it("keeps DEV progressing during the IFC tail and serializes publication after the anchor", async () => {
   const order: string[] = [];
   const activity = new WorkActivity();
   const saved = deferred<void>(),
     resumeDev = deferred<void>(),
-    startedDev = deferred<void>();
+    nextIfcStarted = deferred<void>(),
+    nextIfc = deferred<Uint8Array>();
   fakes.save.mockReturnValue(saved.promise);
+  fakes.convert.mockResolvedValueOnce(new Uint8Array([1]));
+  fakes.convert.mockImplementationOnce(() => {
+    nextIfcStarted.resolve();
+    return nextIfc.promise;
+  });
   const layer = site(activity, () => {
     order.push(layer.progress.anchor!);
   });
@@ -127,17 +133,21 @@ it("runs the next queued DEV template after an actual anchor, ahead of a slow se
   const loading = layer.start(() => {
     devJob = activity.run(async () => {
       order.push("DEV");
-      startedDev.resolve();
       await resumeDev.promise;
     });
   });
-  await startedDev.promise;
-  expect(fakes.convert).toHaveBeenCalledTimes(1);
+  await nextIfcStarted.promise;
+  expect(fakes.convert).toHaveBeenCalledTimes(2);
+  expect(fakes.load).toHaveBeenCalledTimes(1);
   expect(layer.progress.matrix?.slice(12, 15)).toEqual([6, 3, -2]);
   resumeDev.resolve();
   await devJob;
+  await activity.run(async () => {
+    order.push("next DEV");
+  });
+  nextIfc.resolve(new Uint8Array([1]));
   await loading;
-  expect(order).toEqual(["a.ifc", "DEV", "a.ifc"]);
+  expect(order).toEqual(["a.ifc", "DEV", "next DEV", "a.ifc"]);
   expect(layer.progress.loaded).toBe(2);
   saved.resolve();
   await layer.dispose();

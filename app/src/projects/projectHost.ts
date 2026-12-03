@@ -7,6 +7,7 @@ import {
   publishProjectRoute,
   type MobileSourceSession,
 } from "../native/projectSource";
+import { SceneRecovery } from "./sceneRecovery";
 
 export const projectKinds: Record<string, string> = {
   transmission_line: "线路工程",
@@ -184,6 +185,8 @@ export class ProjectHost {
     if (!inspection || !current()) return true;
     if (!inspection.directoryOnly && inspection.kind === "transmission_line")
       return false;
+    if (rebuild && !inspection.directoryOnly)
+      new SceneRecovery(session.sourceSha256).reset();
     const container = this.mountContainer();
     try {
       const view = inspection.directoryOnly
