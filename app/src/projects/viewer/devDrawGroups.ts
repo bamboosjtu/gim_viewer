@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { freezeContainerLocalMatrix } from "@gim/gim-primitives/geometry/renderDemand.js";
 import type { SourceGeometryOccurrence, MeshData } from "@gim/gim-sdk/geometry";
 import type { DevTemplate } from "../geometry/devTemplate";
 import type { GeometryIdentity } from "./sceneBinding";
@@ -154,6 +155,10 @@ export class DevDrawGroup {
         geometry.dispose();
         this.resources.delete(key);
       }
+  }
+  freezePlacement() {
+    freezeContainerLocalMatrix(this.object);
+    for (const child of this.object.children) freezeContainerLocalMatrix(child);
   }
   private add(row: DevCluster) {
     const geometry = this.resources.get(row.meshKey)!;

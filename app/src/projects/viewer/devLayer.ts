@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { freezeContainerLocalMatrix } from "@gim/gim-primitives/geometry/renderDemand.js";
 import type {
   SourceGeometryOccurrence,
   GeometryLod,
@@ -92,6 +93,7 @@ export class DevLayer {
     this.worker = new DevWorker(session, entries);
     this.object.rotation.x = -Math.PI / 2;
     this.object.scale.setScalar(0.001);
+    freezeContainerLocalMatrix(this.object);
   }
   start() {
     if (this.started) return;
@@ -120,13 +122,15 @@ export class DevLayer {
         ...this.queue.filter((set) => !priority.has(set)),
       ];
     }
-    this.lods.fine(roots);
+    const changed = this.lods.fine(roots);
     this.refreshLevels();
+    if (changed) this.changed("geometry");
     if (this.started) this.resume();
   }
   camera(view: MobileLodView) {
-    this.lods.camera(view);
+    const changed = this.lods.camera(view);
     this.refreshLevels();
+    if (changed) this.changed("geometry");
     if (this.started) this.resume();
   }
   private refreshLevels() {
@@ -250,6 +254,7 @@ export class DevLayer {
       return;
     }
     const draw = new DevDrawGroup(template, roots, this.maxTextureSize);
+    draw.freezePlacement();
     if (lod !== 0) {
       this.lods.install(set, lod, draw);
       this.refreshLevels();

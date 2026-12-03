@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { compileDevSource } from "../devSource";
 import { createDevCsgBackend } from "../../viewer/devCsgBackend";
 import { DevTemplateCompiler } from "../devTemplate";
+import { SemanticSourceReader } from "../../semantic/sourceReader";
 
 const box = '<Cuboid L="300" W="300" H="300"/>';
 const plate =
@@ -71,4 +72,55 @@ it("keeps the largest available part in an all-small assembly and recovers all s
     [1, 1],
     [2, 0],
   ]);
+});
+
+it("batches declarations and leaves across siblings without changing placed addresses", async () => {
+  const files = new Map([
+    [
+      "root.dev",
+      "SUBDEVICES.NUM=3\nSUBDEVICE0=a.dev\nSUBDEVICE1=b.dev\nSUBDEVICE2=a.dev",
+    ],
+    ["a.dev", "SOLIDMODELS.NUM=1\nSOLIDMODEL0=a.phm"],
+    ["b.dev", "SOLIDMODELS.NUM=1\nSOLIDMODEL0=b.phm"],
+    ["a.phm", "SOLIDS.NUM=1\nSOLIDS0=a.mod"],
+    ["b.phm", "SOLIDS.NUM=1\nSOLIDS0=b.mod"],
+    ["a.mod", wrap(entity(1, box))],
+    ["b.mod", wrap(entity(2, box))],
+  ]);
+  const bytes = [...files.values()].map((value) =>
+    new TextEncoder().encode(value),
+  );
+  const entries = [...files.keys()].map((path, id) => ({
+    path,
+    id,
+    bytes: bytes[id].length,
+  }));
+  const batches: string[][] = [];
+  const reader = new SemanticSourceReader(entries, async (ranges) => {
+    batches.push(ranges.map((r) => entries[r.entryId].path));
+    const output = new Uint8Array(ranges.reduce((n, r) => n + r.length, 0));
+    let next = 0;
+    for (const r of ranges) {
+      output.set(
+        bytes[r.entryId].subarray(r.offset, r.offset + r.length),
+        next,
+      );
+      next += r.length;
+    }
+    return output.buffer;
+  });
+  const compiler = new DevTemplateCompiler(entries, reader, "sha");
+  const result = await compiler.build("root.dev", 0);
+  expect(batches).toEqual([
+    ["root.dev"],
+    ["a.dev", "b.dev"],
+    ["a.phm", "b.phm"],
+    ["a.mod", "b.mod"],
+  ]);
+  expect(result.parts.map((p) => p.assemblyPath)).toEqual([
+    "sub:0/solid:0/solid:0",
+    "sub:1/solid:0/solid:0",
+    "sub:2/solid:0/solid:0",
+  ]);
+  expect(result.missing).toBe(0);
 });

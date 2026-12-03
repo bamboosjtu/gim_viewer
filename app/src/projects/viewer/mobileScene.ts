@@ -59,8 +59,6 @@ export class MobileScene {
   private disposed = false;
   private release?: Promise<void>;
   private lost = false;
-  private lastPreview = 0;
-  private previewTimer: ReturnType<typeof setTimeout> | undefined;
   private start = performance.now();
   private firstDrawn = false;
   private automaticLodWaiting = true;
@@ -182,7 +180,7 @@ export class MobileScene {
           this.changed("geometry");
         },
         () => this.changed("status"),
-        this.viewer.invalidate,
+        this.viewer.invalidateScene,
         this.viewer.renderer.capabilities.maxTextureSize,
       );
       await this.ifc.start(() => this.layer.start());
@@ -463,20 +461,9 @@ export class MobileScene {
         this.restoreView();
         this.show();
       } else {
-        this.previewWhileLoading();
+        this.viewer.invalidateScene();
       }
-    } else if (event === "settled" && this.visible) {
-      this.viewer.invalidate();
     }
-  }
-  private previewWhileLoading() {
-    if (this.previewTimer !== undefined) return;
-    const delay = Math.max(0, 140 - (performance.now() - this.lastPreview));
-    this.previewTimer = setTimeout(() => {
-      this.previewTimer = undefined;
-      this.lastPreview = performance.now();
-      this.viewer.invalidate();
-    }, delay);
   }
   private renderProgress() {
     const p = this.layer.progress;
@@ -508,7 +495,6 @@ export class MobileScene {
     this.disposed = true;
     clearTimeout(this.lodTimer);
     this.recovery.finish();
-    clearTimeout(this.previewTimer);
     document.removeEventListener("visibilitychange", this.syncForeground);
     this.host?.removeEventListener(
       "gim-workspace-visibility",

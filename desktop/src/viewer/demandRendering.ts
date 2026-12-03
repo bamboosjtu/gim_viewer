@@ -1,3 +1,8 @@
+import {
+  RenderDemand,
+  observeFragmentVisualChanges as observeTiles,
+} from '@gim/gim-primitives/geometry/renderDemand.js';
+export { RenderDemand };
 import { cameraPoseHub } from './cameraPoseHub.js';
 import type * as THREE from 'three';
 import type { ViewerContext } from './viewerEngine.js';
@@ -21,45 +26,6 @@ export function setRenderVisibility<T extends { visible: boolean }>(
   if (object.visible === visible) return;
   object.visible = visible;
   requestObjectRender(object, urgent);
-}
-
-/** O(1) per tick. Scene-only redraws yield time to import/IPC; camera/input bypass the cooldown.
- * This limits drawing, not camera updates, Fragments updates or business scheduling. */
-export class RenderDemand {
-  private dirty = true;
-  private urgent = true;
-  private nextSceneAt = -Infinity;
-  private startedAt = 0;
-  private released = false;
-  constructor(
-    private renderer: { needsUpdate: boolean },
-    private now: () => number = () => performance.now(),
-  ) {}
-  request = (urgent = false): void => {
-    if (this.released) return;
-    this.dirty = true;
-    this.urgent ||= urgent;
-    this.tick();
-  };
-  tick = (): void => {
-    if (!this.released && (this.urgent || (this.dirty && this.now() >= this.nextSceneAt)))
-      this.renderer.needsUpdate = true;
-  };
-  before = (): void => {
-    this.dirty = false;
-    this.urgent = false;
-    this.startedAt = this.now();
-  };
-  after = (): void => {
-    const now = this.now(),
-      elapsed = Math.max(0, now - this.startedAt);
-    // Let geometry decoding and IFC commits run between expensive background
-    // renders. Camera and explicit visibility changes still draw immediately.
-    this.nextSceneAt = now + Math.min(1500, Math.max(80, elapsed * 3));
-  };
-  dispose(): void {
-    this.released = true;
-  }
 }
 
 /** Subscribe once per attached subtree, never enumerate the scene in the frame loop.
@@ -114,88 +80,11 @@ interface FragmentVisualModel {
   tiles: ReadonlyMap<unknown, THREE.Mesh>;
   onViewUpdated: { add(callback: () => void): void; remove(callback: () => void): void };
 }
-/** Fragments emits FINISH even when no visual state changed. Inspect only the
- * completing model's public tiles and Three versions, never the scene or vertex
- * data. Attribute/interleaved-buffer versions also cover in-place LOD masks. */
 export function observeFragmentVisualChanges(
   model: FragmentVisualModel,
   request: () => void = () => requestObjectRender(model.object, false),
-): () => void {
-  const snapshots = new WeakMap<object, unknown[]>();
-  let size = -1;
-  const update = () => {
-    let changed = size !== model.tiles.size;
-    size = model.tiles.size;
-    for (const mesh of model.tiles.values()) {
-      let previous = snapshots.get(mesh);
-      if (!previous) {
-        previous = [];
-        snapshots.set(mesh, previous);
-        changed = true;
-      }
-      let index = 0;
-      const check = (value: unknown) => {
-        if (previous[index] !== value) {
-          previous[index] = value;
-          changed = true;
-        }
-        index++;
-      };
-      const geometry = mesh.geometry;
-      check(mesh.visible);
-      check(mesh.layers.mask);
-      check(mesh.renderOrder);
-      check(geometry);
-      for (const value of mesh.matrix.elements) check(value);
-      check(geometry.index);
-      check(geometry.index?.version);
-      check(geometry.drawRange.start);
-      check(geometry.drawRange.count);
-      for (const group of geometry.groups) {
-        check(group.start);
-        check(group.count);
-        check(group.materialIndex);
-      }
-      check(null);
-      for (const name of Object.keys(geometry.attributes)) {
-        const attribute = geometry.attributes[name];
-        check(name);
-        check(attribute);
-        if ('data' in attribute) {
-          check(attribute.data);
-          check(attribute.data.version);
-        } else check(attribute.version);
-      }
-      check(null);
-      for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
-        check(material);
-        check(material.version);
-        check(material.visible);
-        check(material.opacity);
-        const colored = material as THREE.Material & {
-          color?: THREE.Color;
-          emissive?: THREE.Color;
-        };
-        check(colored.color?.r);
-        check(colored.color?.g);
-        check(colored.color?.b);
-        check(colored.emissive?.r);
-        check(colored.emissive?.g);
-        check(colored.emissive?.b);
-        check(material.side);
-        check(material.transparent);
-        check(material.depthTest);
-        check(material.depthWrite);
-      }
-      if (previous.length !== index) {
-        previous.length = index;
-        changed = true;
-      }
-    }
-    if (changed) request();
-  };
-  model.onViewUpdated.add(update);
-  return () => model.onViewUpdated.remove(update);
+) {
+  return observeTiles(model, request);
 }
 
 export function installDemandRendering(ctx: ViewerContext, renderer: SimpleRenderer): () => void {

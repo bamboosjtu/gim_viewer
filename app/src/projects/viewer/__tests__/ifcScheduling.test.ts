@@ -58,7 +58,8 @@ function model() {
     box: new Box3(new Vector3(), new Vector3(1, 1, 1)),
     getCoordinates: async () => [6, 3, -2, 1, 0, 0, 0, 1, 0],
     object: new Group(),
-    onViewUpdated: { add() {} },
+    tiles: new Map(),
+    onViewUpdated: { add() {}, remove() {} },
   };
 }
 function site(
