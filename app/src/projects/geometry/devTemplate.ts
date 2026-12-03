@@ -15,7 +15,9 @@ import {
   compileDevSource,
   geometryColor,
   readAssemblyEdges,
+  type DevEdge,
 } from "./devSource";
+import limits from "../../../../contracts/gim-limits.json";
 
 export interface DevPart {
   meshKey: string;
@@ -45,6 +47,13 @@ interface DevReads {
   prefetch(paths: readonly string[]): void;
 }
 const mib = 1024 * 1024;
+const siblingBatchSize = 32;
+const isAssembly = (path: string) => /\.(dev|phm)$/i.test(path);
+type Reference = { edge: DevEdge; target: string | undefined };
+type Assembly = {
+  references: Reference[];
+  diagnostics: ReturnType<typeof readAssemblyEdges>["diagnostics"];
+};
 
 function meshBytes(mesh: MeshData) {
   return (
@@ -62,7 +71,8 @@ export class DevTemplateCompiler {
   >();
   private memory?: number | null;
   private readonly index;
-  private documents = new Map<string, ReturnType<typeof readAssemblyEdges>>();
+  private documents = new Map<string, Assembly>();
+  private readonly smallAssemblies = new Set<string>();
   private leaves = new Map<
     string,
     { source: DevCompiledSource; bytes: number }
@@ -75,6 +85,9 @@ export class DevTemplateCompiler {
     private createBackend?: () => SyncBooleanBackend,
   ) {
     this.index = createEntryIndex(entries.map((e) => e.path));
+    for (const entry of entries)
+      if (entry.bytes <= limits.smallTextBytes && isAssembly(entry.path))
+        this.smallAssemblies.add(entry.path);
   }
   async build(path: string, lod: GeometryLod, availableMemory?: number | null) {
     this.memory = Math.min(
@@ -127,11 +140,44 @@ export class DevTemplateCompiler {
   private async document(path: string) {
     const existing = this.documents.get(path);
     if (existing) return existing;
-    const parsed = readAssemblyEdges(await this.reads.read(path), path);
+    const { edges, diagnostics } = readAssemblyEdges(
+      await this.reads.read(path),
+      path,
+    );
+    const parsed = {
+      references: edges.map((edge) => ({
+        edge,
+        target: this.index.resolve(edge.reference, path) ?? undefined,
+      })),
+      diagnostics,
+    };
     if (this.documents.size >= 4096)
       this.documents.delete(this.documents.keys().next().value!);
     this.documents.set(path, parsed);
     return parsed;
+  }
+  private prefetchReferences(refs: Reference[]) {
+    const targets = new Set<string>();
+    for (const { target } of refs)
+      if (target && /\.(dev|phm|mod)$/i.test(target)) targets.add(target);
+    const paths = [...targets];
+    this.reads.prefetch(paths);
+    return paths;
+  }
+  private async prepareSiblings(paths: string[]) {
+    const small = paths.filter((path) => this.smallAssemblies.has(path));
+    const children = new Set<string>();
+    for (let start = 0; start < small.length; start += siblingBatchSize) {
+      const batch = small.slice(start, start + siblingBatchSize);
+      const rows = await Promise.all(
+        batch.map((path) => this.document(path).catch(() => undefined)),
+      );
+      for (const path of this.prefetchReferences(
+        rows.flatMap((row) => row?.references ?? []),
+      ))
+        children.add(path);
+    }
+    return [...children];
   }
   private deferMemory(result: DevTemplate, path: string) {
     if (!result.memoryDeferred)
@@ -159,30 +205,57 @@ export class DevTemplateCompiler {
       this.deferMemory(result, path);
       return;
     }
-    if (!/\.(dev|phm)$/i.test(path)) {
+    if (!isAssembly(path)) {
       await this.placeLeaf(path, assemblyPath, matrix, result, color);
       return;
     }
     parents.add(path);
     try {
-      const { edges, diagnostics } = await this.document(path);
+      const { references, diagnostics } = await this.document(path);
       for (const issue of diagnostics) this.fail(result, path, issue.kind);
-      const refs = edges.map((edge) => ({
-        edge,
-        target: this.index.resolve(edge.reference, path),
-      }));
-      this.reads.prefetch(
-        refs.flatMap(({ target }) =>
-          target && /\.(dev|phm|mod)$/i.test(target) ? [target] : [],
-        ),
+      await this.visitChildren(
+        path,
+        references,
+        assemblyPath,
+        matrix,
+        parents,
+        result,
+        color,
       );
-      for (const { edge, target } of refs) {
+    } catch (e) {
+      if (e instanceof ModelMemoryError) this.deferMemory(result, path);
+      else this.fail(result, path, String(e), true);
+    } finally {
+      parents.delete(path);
+    }
+  }
+  private async visitChildren(
+    path: string,
+    references: Reference[],
+    assemblyPath: string,
+    matrix: readonly number[],
+    parents: Set<string>,
+    result: DevTemplate,
+    color?: number,
+  ) {
+    for (let start = 0; start < references.length; start += siblingBatchSize) {
+      const batch = references.slice(start, start + siblingBatchSize);
+      const paths = this.prefetchReferences(batch);
+      // Gather across siblings before descending through DEV → PHM → MOD.
+      // Placement still walks every edge in the original order.
+      if (paths.length > 1) {
+        const children = await this.prepareSiblings(paths);
+        await this.prepareSiblings(
+          children.filter((child) => /\.phm$/i.test(child)),
+        );
+      }
+      for (const { edge, target } of batch) {
         if (
           this.memory != null &&
           result.bytes + result.parts.length * 96 > this.memory
         ) {
           this.deferMemory(result, path);
-          break;
+          return;
         }
         const child = assemblyPath ? assemblyPath + "/" + edge.slot : edge.slot;
         if (!target)
@@ -197,11 +270,6 @@ export class DevTemplateCompiler {
             edge.color ?? color,
           );
       }
-    } catch (e) {
-      if (e instanceof ModelMemoryError) this.deferMemory(result, path);
-      else this.fail(result, path, String(e), true);
-    } finally {
-      parents.delete(path);
     }
   }
   private async compileLeaf(path: string, lod: GeometryLod) {
