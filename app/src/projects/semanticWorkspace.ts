@@ -309,7 +309,8 @@ class SemanticWorkspace {
           dst.append(li);
         }
       }
-      if (this.state.selected) await this.select(this.state.selected, false);
+      if (this.state.selected)
+        this.select(this.state.selected, false).catch(this.reportError);
       const recovery = this.recovery.notice();
       if (recovery) this.offerGeometry(recovery);
       else await this.startGeometry(model);

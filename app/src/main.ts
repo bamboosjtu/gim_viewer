@@ -398,6 +398,7 @@ class MobileApp {
     if (this.immersive) this.runUiTask(this.setImmersive(false));
     const root = this.el("modal-root");
     root.innerHTML = `<div class="modal-scrim"><section class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="modal-heading"><h2>${esc(title)}</h2><button class="icon-button" id="modal-close" aria-label="关闭">${icon("close")}</button></div><div class="modal-body">${content}</div>${actions ? `<div class="modal-actions">${actions}</div>` : ""}</section></div>`;
+    this.sourceHost.setObscured(true);
     this.bind("modal-close", () => {
       if (this.importing) this.runUiTask(this.abortImport());
       else this.closeModal();
@@ -433,6 +434,7 @@ class MobileApp {
       return;
     }
     this.el("modal-root").innerHTML = "";
+    this.sourceHost.setObscured(false);
   }
   private async showProjects() {
     if (this.importing) return;

@@ -162,7 +162,7 @@ it("keeps ambiguous logical IFC identities unpublished and still loads unique si
   await layer.dispose();
 });
 
-it("expires only foreground time for a silent converter, skips that source and anchors the next one", async () => {
+it("keeps a slow conversion eligible after sustained foreground time and only skips on request", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
   const activity = new WorkActivity(),
     converting = deferred<AbortSignal>();
@@ -179,7 +179,10 @@ it("expires only foreground time for a silent converter, skips that source and a
   await vi.advanceTimersByTimeAsync(240_000);
   expect(signal.aborted).toBe(false);
   activity.setPaused(false);
-  await vi.advanceTimersByTimeAsync(120_000);
+  await vi.advanceTimersByTimeAsync(240_000);
+  expect(signal.aborted).toBe(false);
+  expect(layer.progress.processed).toBe(0);
+  layer.skipCurrent();
   await all;
   late.resolve(new Uint8Array([1]));
   await layer.dispose();

@@ -180,7 +180,7 @@ export class IfcLayer {
   }
   private async loadSource(path: string) {
     if (!this.active) return;
-    const source = new IfcSourceTask(path, this.activity);
+    const source = new IfcSourceTask(path);
     this.current = source;
     this.progress.current = path;
     this.changed();
@@ -198,7 +198,6 @@ export class IfcLayer {
         this.progress.diagnostics.push(path + " · " + String(error));
       }
     } finally {
-      source.finish();
       this.current = undefined;
       this.progress.current = undefined;
     }

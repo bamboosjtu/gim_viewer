@@ -63,10 +63,13 @@ export class MobileScene {
   private previewTimer: ReturnType<typeof setTimeout> | undefined;
   private start = performance.now();
   private firstDrawn = false;
+  private automaticLodWaiting = true;
+  private viewRequested = false;
   private lodTimer?: ReturnType<typeof setTimeout>;
   private viewSize = "";
   private fineTarget?: FineTarget;
   private picked?: { key: string; identity: GeometryIdentity };
+  private readonly host: HTMLElement | null;
   constructor(
     private readonly root: HTMLElement,
     private readonly plan: MobileScenePlan,
@@ -76,6 +79,7 @@ export class MobileScene {
     private onContextLoss: () => void,
   ) {
     this.sourceSha = session.sourceSha256;
+    this.host = root.closest(".mobile-source-view");
     this.binding = new SceneBinding(plan);
     this.element.className = "mobile-geometry";
     this.canvas.setAttribute("aria-label", "三维工程模型");
@@ -129,6 +133,7 @@ export class MobileScene {
     }
     this.viewer.controls.addEventListener("start", () => {
       this.moved = true;
+      this.viewRequested = true;
     });
     this.viewer.controls.addEventListener("change", () => {
       this.ifc?.update();
@@ -204,6 +209,7 @@ export class MobileScene {
   }
   private scheduleLod() {
     if (!this.firstDrawn || this.disposed || this.lost) return;
+    if (this.automaticLodWaiting && !this.viewRequested) return;
     clearTimeout(this.lodTimer);
     this.lodTimer = setTimeout(() => {
       if (this.disposed || this.element.hidden) return;
@@ -230,7 +236,11 @@ export class MobileScene {
   }
   private syncForeground = () => {
     if (this.disposed) return;
-    const paused = document.hidden || this.lost || this.element.hidden;
+    const paused =
+      document.hidden ||
+      this.lost ||
+      this.element.hidden ||
+      this.host?.hasAttribute("data-obscured") === true;
     if (paused) this.saveView();
     this.activity.setPaused(paused);
     this.viewer.setPaused(paused);
@@ -240,6 +250,10 @@ export class MobileScene {
   private bindLifecycle() {
     this.viewer.controls.addEventListener("end", () => this.saveView());
     document.addEventListener("visibilitychange", this.syncForeground);
+    this.host?.addEventListener(
+      "gim-workspace-visibility",
+      this.syncForeground,
+    );
     window.addEventListener("gim-critical-memory", this.releaseOnPressure);
     this.canvas.addEventListener("webglcontextlost", (event) => {
       event.preventDefault();
@@ -309,6 +323,7 @@ export class MobileScene {
     if (!this.disposed) this.status.dataset[key] = String(error);
   }
   private async locate() {
+    this.viewRequested = true;
     const revision = this.selectionRevision,
       box = this.layer.selectedBounds();
     try {
@@ -321,6 +336,7 @@ export class MobileScene {
     }
     if (!this.disposed && revision === this.selectionRevision) {
       this.viewer.fit(box);
+      this.scheduleLod();
       this.saveView();
     }
   }
@@ -429,12 +445,17 @@ export class MobileScene {
   }
   private changed(event: "geometry" | "status" | "settled") {
     if (this.disposed) return;
-    if (
-      event === "settled" &&
+    const baseReady =
       this.layer.progress.processed === this.layer.progress.expected &&
-      (!this.ifc || this.ifc.progress.processed === this.ifc.progress.expected)
-    )
+      (!this.plan.ifcPaths.length ||
+        (this.ifc?.progress ?? this.noIfc)?.processed ===
+          this.plan.ifcPaths.length);
+    if (baseReady && this.automaticLodWaiting) {
+      this.automaticLodWaiting = false;
       this.recovery.finish();
+      if (!this.moved && this.visible) this.viewer.fit(this.bounds());
+      this.scheduleLod();
+    }
     if (!this.lost) this.renderProgress();
     if (event === "geometry") {
       if (!this.visible) {
@@ -445,7 +466,6 @@ export class MobileScene {
         this.previewWhileLoading();
       }
     } else if (event === "settled" && this.visible) {
-      if (!this.moved) this.viewer.fit(this.bounds());
       this.viewer.invalidate();
     }
   }
@@ -490,6 +510,10 @@ export class MobileScene {
     this.recovery.finish();
     clearTimeout(this.previewTimer);
     document.removeEventListener("visibilitychange", this.syncForeground);
+    this.host?.removeEventListener(
+      "gim-workspace-visibility",
+      this.syncForeground,
+    );
     window.removeEventListener("gim-critical-memory", this.releaseOnPressure);
     this.activity.setPaused(false);
     this.element.remove();

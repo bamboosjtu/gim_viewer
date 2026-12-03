@@ -90,12 +90,29 @@ export class ProjectHost {
   private container?: HTMLElement;
   private disposeView?: () => void | Promise<void>;
   private opening: Promise<unknown> = Promise.resolve();
+  private obscured = false;
 
   get session() {
     return this.lease;
   }
   get visible() {
     return !!this.container?.isConnected;
+  }
+  setObscured(obscured: boolean) {
+    this.obscured = obscured;
+    if (!this.container) return;
+    this.container.toggleAttribute("data-obscured", obscured);
+    this.container.dispatchEvent(new Event("gim-workspace-visibility"));
+  }
+  private mountContainer() {
+    const parent = document.getElementById("app")!;
+    const container = document.createElement("section");
+    container.className = "mobile-source-view";
+    container.toggleAttribute("data-obscured", this.obscured);
+    parent.insertBefore(container, document.getElementById("modal-root"));
+    this.container = container;
+    parent.classList.add("source-open");
+    return container;
   }
   handleBack() {
     return (
@@ -167,12 +184,7 @@ export class ProjectHost {
     if (!inspection || !current()) return true;
     if (!inspection.directoryOnly && inspection.kind === "transmission_line")
       return false;
-    const parent = document.getElementById("app")!;
-    const container = document.createElement("section");
-    container.className = "mobile-source-view";
-    parent.insertBefore(container, document.getElementById("modal-root"));
-    this.container = container;
-    parent.classList.add("source-open");
+    const container = this.mountContainer();
     try {
       const view = inspection.directoryOnly
         ? mountSourceDirectory(
