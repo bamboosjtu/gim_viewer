@@ -18,22 +18,23 @@
     "check:native-contracts": "node ../contracts/generate-native.mjs --check"
   },
   "dependencies": {
+    "@gim/contracts-native": "file:../packages/contracts-native",
+    "@gim/gim-primitives": "file:../packages/gim-primitives",
     "@gim/gim-sdk": "file:../packages/gim-sdk",
-    "@thatopen/fragments": "3.4.6",
-    "fast-xml-parser": "5.7.2",
-    "three": "0.184.0",
-    "web-ifc": "0.0.78",
     "@gim/plugin-api": "file:../packages/plugin-api",
     "@gim/powerline-core": "file:../packages/powerline-core",
     "@tauri-apps/api": "^2.10.1",
+    "@thatopen/fragments": "3.4.6",
+    "fast-xml-parser": "5.7.2",
     "maplibre-gl": "^5.24.0",
-    "@gim/contracts-native": "file:../packages/contracts-native",
-    "@gim/gim-primitives": "file:../packages/gim-primitives"
+    "three": "0.184.0",
+    "three-bvh-csg": "0.0.18",
+    "web-ifc": "0.0.78"
   },
   "devDependencies": {
-    "@types/three": "0.184.1",
     "@tauri-apps/cli": "^2.11.3",
     "@types/node": "^22.0.0",
+    "@types/three": "0.184.1",
     "esbuild": "0.21.5",
     "typescript": "5.9.3",
     "vite": "^5.4.21",

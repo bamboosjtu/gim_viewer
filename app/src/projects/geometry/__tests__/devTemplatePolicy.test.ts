@@ -49,7 +49,7 @@ async function openWorker(sha: string, fingerprint: string) {
   vi.stubGlobal("self", worker);
   await import("../dev.worker");
   worker.onmessage!({ data: { type: "open", sha, entries: [] } });
-  return (path: string, lod: 0 | 1) =>
+  return (path: string, lod: 0 | 1 | 2) =>
     new Promise<boolean>((resolve, reject) => {
       reply = (output) => {
         if (output.type === "template") resolve(output.cached);
@@ -80,6 +80,11 @@ it("reuses the same built compiler and invalidates actual core or mobile LOD cha
   expect(await read("A.dev", 0)).toBe(false);
   expect(await read("A.dev", 1)).toBe(false);
   expect(await read("a.dev", 0)).toBe(false);
+  expect(memory.size).toBe(2);
+  expect(await read("A.dev", 1)).toBe(false);
+  expect(await read("A.dev", 1)).toBe(true);
+  expect(await read("A.dev", 2)).toBe(false);
+  expect(await read("A.dev", 2)).toBe(false);
   expect(memory.size).toBe(3);
   expect([...memory.values()][0].policy).toBe(
     [GEOMETRY_CACHE_VERSION, "mobile-dev-template-v1", first].join("|"),

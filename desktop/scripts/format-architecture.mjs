@@ -3,6 +3,21 @@ import { fileURLToPath } from 'node:url';
 
 // The same bounded adoption scope drives Prettier and type-checked ESLint.
 export const architectureModules = [
+  '../app/src/projects/viewer/devCsgBackend.ts',
+  '../app/src/projects/geometry/devSource.ts',
+  '../app/src/projects/viewer/ifcConvert.worker.ts',
+  'src/config/features.ts',
+  'src/viewer/devLodPolicy.ts',
+  '../app/src/projects/geometry/devBoolean.ts',
+  '../app/src/projects/viewer/devLod.ts',
+  '../app/src/projects/viewer/ifcDetail.worker.ts',
+  '../app/src/projects/viewer/ifcDetailDraw.ts',
+  '../app/src/projects/viewer/ifcDetailProtocol.ts',
+  '../app/src/projects/viewer/ifcDetailSource.ts',
+  '../app/src/projects/viewer/ifcTiers.ts',
+  '../packages/gim-primitives/src/geometry/browseLod.ts',
+  '../packages/gim-primitives/src/ifcOpeningPolicy.ts',
+  '../packages/gim-primitives/src/ifcRegionPolicy.ts',
   '../packages/measurement-core/src/collector.ts',
   'scripts/benchmarks/measurement-acceptance.mjs',
   'scripts/benchmarks/test-fixtures.mjs',

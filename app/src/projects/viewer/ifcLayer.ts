@@ -1,6 +1,13 @@
 import { FragmentsModels, type FragmentsModel } from "@thatopen/fragments";
 import workerUrl from "@thatopen/fragments/worker?worker&url";
-import { Box3, Color, Matrix4, Vector2, type PerspectiveCamera } from "three";
+import {
+  Box3,
+  Color,
+  Matrix4,
+  Vector2,
+  Raycaster,
+  type PerspectiveCamera,
+} from "three";
 import { createIfcModelId } from "@gim/gim-sdk/source";
 import { ModelMemoryError, requireMemory } from "../modelMemory";
 import {
@@ -13,11 +20,14 @@ import type { SourceRepresentation } from "@gim/gim-sdk/geometry";
 import { createSemanticCache } from "../semantic/cache";
 import { convertIfcSource } from "./ifcWorkerPort";
 import { alignIfcFrame, matrixFromIfcCoordinates } from "./ifcFrame";
-import type { GeometryIdentity } from "./sceneBinding";
 import type { WorkActivity } from "./workActivity";
 import { IfcSourceTask } from "./ifcSourceTask";
+import { IfcTiers } from "./ifcTiers";
+import type { MobileLodView } from "./devLod";
 
 export interface IfcProgress {
+  lod1?: number;
+  lod2?: number;
   expected: number;
   processed: number;
   loaded: number;
@@ -87,6 +97,9 @@ export class IfcLayer {
   private updates?: Promise<void>;
   private selection = Promise.resolve();
   private selectionId = 0;
+  private tiers: IfcTiers;
+  private selected = new Map<string, Set<number>>();
+  private isolated = false;
   private refreshWanted = false;
   readonly progress: IfcProgress;
   constructor(
@@ -99,6 +112,7 @@ export class IfcLayer {
     private readonly mount: MountModel,
     private readonly changed: () => void,
     private readonly redraw: () => void,
+    textureSize = 2048,
   ) {
     this.manager.settings.autoCoordinate = false;
     this.entries = new Map(entries.map((e) => [e.path, e]));
@@ -124,6 +138,25 @@ export class IfcLayer {
         rows.push(bind);
         this.bindings.set(bind.modelId, rows);
       }
+    this.tiers = new IfcTiers(
+      session.sourceSha256,
+      activity,
+      (path, signal) => readIfc(this.entries.get(path)!, session, signal),
+      textureSize,
+      (id, ids) => this.setFarVisibility(id, ids),
+      () => {
+        if (!this.active) return;
+        Object.assign(this.progress, this.tiers.counts());
+        this.changed();
+        this.redraw();
+      },
+      (reason) => {
+        if (this.active) {
+          this.progress.diagnostics.push(reason);
+          this.changed();
+        }
+      },
+    );
   }
   get active() {
     return !this.controller.signal.aborted;
@@ -181,7 +214,8 @@ export class IfcLayer {
     const entry = this.entries.get(path);
     if (!entry) throw Error("IFC 来源未入库");
     const domain = JSON.stringify(["ifc", path]);
-    const policy = "mobile-ifc-v1-web-ifc-0.0.78-fragments-3.4.6-origin";
+    const policy =
+      "mobile-ifc-v1-web-ifc-0.0.78-fragments-3.4.6-origin-gross-l0";
     const cached = await this.cache.load(domain, policy);
     source.check();
     const saved =
@@ -273,7 +307,57 @@ export class IfcLayer {
       if (this.active) this.redraw();
     });
     this.mount(model, this.anchor);
+    this.tiers
+      .register(
+        id,
+        source.path,
+        model,
+        this.anchor,
+        this.bindings.get(id) ?? [],
+      )
+      .then(() => {
+        if (this.active)
+          this.tiers.select(
+            id,
+            [...(this.selected.get(id) ?? [])],
+            this.isolated,
+          );
+      })
+      .catch((error) => {
+        if (this.active)
+          this.progress.diagnostics.push(
+            source.path + " · 区域细化不可用：" + String(error),
+          );
+      });
     this.update();
+  }
+  cameraLod(view: MobileLodView) {
+    this.tiers.camera(view);
+  }
+  fine(object?: { modelId: string; expressId: number }) {
+    this.tiers.fine(object);
+  }
+  private setFarVisibility(id: string, ids: number[]) {
+    if (!ids.length || !this.active) return;
+    this.selection = this.selection
+      .then(async () => {
+        const model = this.models.get(id);
+        if (!model || !this.active) return;
+        const show: number[] = [],
+          hide: number[] = [];
+        for (const n of ids)
+          (this.tiers.hides(id, n) ||
+          (this.isolated && !this.selected.get(id)?.has(n))
+            ? hide
+            : show
+          ).push(n);
+        if (show.length) await model.setVisible(show, true);
+        if (this.active && hide.length) await model.setVisible(hide, false);
+        this.update();
+      })
+      .catch((e) => {
+        if (this.active) this.progress.diagnostics.push(String(e));
+      });
   }
   update() {
     if (!this.active || !this.models.size || this.activity.wait()) return;
@@ -316,6 +400,12 @@ export class IfcLayer {
     return scope;
   }
   select(mask: ReadonlySet<string>, isolated: boolean) {
+    this.isolated = isolated;
+    for (const id of this.models.keys()) {
+      const ids = this.selectedIds(id, mask);
+      this.selected.set(id, new Set(ids));
+      this.tiers.select(id, ids, isolated);
+    }
     const revision = ++this.selectionId;
     this.selection = this.selection
       .then(async () => {
@@ -328,6 +418,8 @@ export class IfcLayer {
             await model.setVisible(undefined, false);
             if (ids.length) await model.setVisible(ids, true);
           } else await model.resetVisible();
+          const hidden = this.tiers.hidden(id);
+          if (hidden.length) await model.setVisible(hidden, false);
         }
         this.update();
       })
@@ -336,7 +428,16 @@ export class IfcLayer {
       });
   }
   async pick(canvas: HTMLCanvasElement, x: number, y: number) {
-    let best: { identity: GeometryIdentity; distance: number } | undefined;
+    const box = canvas.getBoundingClientRect(),
+      ray = new Raycaster();
+    ray.setFromCamera(
+      new Vector2(
+        ((x - box.left) * 2) / box.width - 1,
+        1 - ((y - box.top) * 2) / box.height,
+      ),
+      this.camera,
+    );
+    let best = this.tiers.pick(ray);
     for (const [modelId, model] of this.models) {
       const hit = await model.raycast({
         dom: canvas,
@@ -361,6 +462,7 @@ export class IfcLayer {
   }
   async dispose(graphicsLost = false) {
     this.controller.abort();
+    this.tiers.dispose();
     this.current?.stop("工程已关闭");
     if (!graphicsLost) {
       await this.task;

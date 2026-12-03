@@ -93,6 +93,9 @@
 .geom-coverage dl {
   margin: 0 0 12px;
 }
+.geom-source-progress {
+  overflow-wrap: anywhere;
+}
 .geom-coverage dl > div {
   display: flex;
   justify-content: space-between;

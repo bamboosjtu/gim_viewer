@@ -1,6 +1,11 @@
 import { parseDev, parsePhm } from "@gim/gim-sdk/parser";
-import { compileGeometrySource, type GeometryLod } from "@gim/gim-sdk/geometry";
+import {
+  compileGeometrySource,
+  type GeometryLod,
+  type SyncBooleanBackend,
+} from "@gim/gim-sdk/geometry";
 import { readXmlMod } from "./xmlMod";
+import { composeDevMod, type DevCompiledSource } from "./devBoolean";
 
 export interface DevEdge {
   reference: string;
@@ -44,14 +49,22 @@ export function compileDevSource(
   sourceVersion: string,
   input: string | Uint8Array,
   lod: GeometryLod,
-) {
-  return typeof input === "string"
-    ? compileGeometrySource(
-        { format: "xml-mod", sourceVersion, document: readXmlMod(input, path) },
+  createBackend?: () => SyncBooleanBackend,
+): DevCompiledSource {
+  if (typeof input === "string") {
+    const document = readXmlMod(input, path);
+    return composeDevMod(
+      document,
+      compileGeometrySource(
+        { format: "xml-mod", sourceVersion, document },
         { lod },
-      )
-    : compileGeometrySource(
-        { format: "stl", sourceVersion, sourcePath: path, bytes: input },
-        { lod },
-      );
+      ),
+      lod,
+      createBackend,
+    );
+  }
+  return compileGeometrySource(
+    { format: "stl", sourceVersion, sourcePath: path, bytes: input },
+    { lod },
+  );
 }

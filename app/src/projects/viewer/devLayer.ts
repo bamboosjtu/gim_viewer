@@ -14,8 +14,8 @@ import type { DevTemplate } from "../geometry/devTemplate";
 import { DevDrawGroup } from "./devDrawGroups";
 import type { GeometryIdentity } from "./sceneBinding";
 import type { WorkActivity } from "./workActivity";
+import { DevLodState, type MobileLodView, type RootSet } from "./devLod";
 
-type RootSet = { path: string; roots: SourceGeometryOccurrence[] };
 type ActiveGroup = { draw: DevDrawGroup; lod: GeometryLod };
 export interface DevProgress {
   expected: number;
@@ -27,6 +27,9 @@ export interface DevProgress {
   deferred: number;
   approximated: number;
   detailed: number;
+  lod1?: number;
+  lod2?: number;
+  current?: { path: string; lod: GeometryLod };
   empty: number;
   diagnostics: string[];
 }
@@ -37,7 +40,7 @@ export class DevLayer {
   private loaded = new Map<string, ActiveGroup>();
   private readonly byPath = new Map<string, RootSet>();
   private queue: RootSet[];
-  private pending = new Map<string, GeometryLod>();
+  private readonly lods = new DevLodState(this.object);
   private active = true;
   private started = false;
   private busy = false;
@@ -104,20 +107,36 @@ export class DevLayer {
   select(match: (identity: GeometryIdentity) => boolean, isolated: boolean) {
     this.match = match;
     this.isolated = isolated;
-    for (const group of this.loaded.values())
-      group.draw.update(match, isolated);
+    this.lods.select(match, isolated);
   }
-  requestDetail(root: string) {
-    for (const [path, set] of this.byPath)
-      if (set.roots.some((r) => r.id === root)) this.request(path, 1);
-  }
-  private request(path: string, lod: GeometryLod) {
-    if (this.loaded.get(path)?.lod === lod || this.pending.get(path) === lod)
-      return;
-    this.pending.set(path, lod);
+  requestFine(roots: ReadonlySet<string>) {
+    if (roots.size) {
+      const prioritized = this.queue.filter((set) =>
+        set.roots.some((r) => roots.has(r.id)),
+      );
+      const priority = new Set(prioritized);
+      this.queue = [
+        ...prioritized,
+        ...this.queue.filter((set) => !priority.has(set)),
+      ];
+    }
+    this.lods.fine(roots);
+    this.refreshLevels();
     if (this.started) this.resume();
   }
+  camera(view: MobileLodView) {
+    this.lods.camera(view);
+    this.refreshLevels();
+    if (this.started) this.resume();
+  }
+  private refreshLevels() {
+    const { l1, l2 } = this.lods.counts();
+    this.progress.lod1 = l1;
+    this.progress.lod2 = l2;
+    this.progress.detailed = l1 + l2;
+  }
   private resume() {
+    if (!this.queue.length && !this.lods.pending) return;
     this.run().catch((error) => {
       if (!this.active) return;
       this.progress.diagnostics.push(String(error));
@@ -128,15 +147,22 @@ export class DevLayer {
     if (this.busy || !this.active) return;
     this.busy = true;
     let lastYield = performance.now();
+    let lastWasBase = false;
     try {
       while (this.active) {
-        const task = this.queue.shift();
-        if (task) await this.schedule(task, 0, true);
-        else {
-          const update = this.pending.entries().next().value;
-          if (!update) break;
-          this.pending.delete(update[0]);
-          await this.schedule(this.byPath.get(update[0])!, update[1], false);
+        const upper =
+          this.lods.take(true) ??
+          (lastWasBase || !this.queue.length
+            ? this.lods.take(false)
+            : undefined);
+        if (upper) {
+          lastWasBase = false;
+          await this.schedule(upper.set, upper.lod, false);
+        } else {
+          const task = this.queue.shift();
+          if (!task) break;
+          lastWasBase = true;
+          await this.schedule(task, 0, true);
         }
         if (performance.now() - lastYield > 12) {
           await new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -155,6 +181,8 @@ export class DevLayer {
   }
   private async publish(set: RootSet, lod: GeometryLod, base: boolean) {
     try {
+      this.progress.current = { path: set.path, lod };
+      this.changed("status");
       const available = await systemMemoryBytes();
       if (!this.active) return;
       const { template, cached } = await this.worker.compile(
@@ -165,49 +193,73 @@ export class DevLayer {
       const drawMemory = await systemMemoryBytes();
       await this.activity.wait();
       if (!this.active) return;
-      this.progress.templates++;
-      if (cached) this.progress.cached++;
-      this.admit(set, template, base, drawMemory);
+      if (base) {
+        this.progress.templates++;
+        if (cached) this.progress.cached++;
+      }
+      this.admit(set, template, drawMemory);
     } catch (error) {
-      if (this.active && base) {
-        this.progress.incomplete += set.roots.length;
+      if (this.active) {
+        if (base) {
+          this.progress.incomplete += set.roots.length;
+          this.lods.addBase(set);
+        }
         if (this.progress.diagnostics.length < 60)
           this.progress.diagnostics.push(set.path + " · " + String(error));
       }
     } finally {
-      if (this.active && base) {
-        this.progress.processed += set.roots.length;
+      this.progress.current = undefined;
+      if (this.active) {
+        if (base) this.progress.processed += set.roots.length;
         this.changed("status");
       }
     }
   }
-  private admit(
-    set: RootSet,
-    template: DevTemplate,
-    base: boolean,
-    available: number | null,
-  ) {
-    const previous = this.loaded.get(set.path);
-    const count = set.roots.length;
+  private admit(set: RootSet, template: DevTemplate, available: number | null) {
+    const lod = template.lod;
+    const roots = lod === 0 ? set.roots : this.lods.targets(set, lod);
+    const count = roots.length;
+    if (!count) return;
     const instances = template.parts.length * count * 96;
     const heap = heapHeadroom();
     if (
       (available != null && template.bytes + instances > available) ||
       (heap != null && instances > heap)
     ) {
-      if (base) this.progress.deferred += count;
+      if (lod === 0) {
+        this.progress.deferred += count;
+        this.lods.addBase(set);
+      }
       return;
     }
-    if (base) this.recordCoverage(template, count);
-    if (!template.parts.length) return;
-    const draw = new DevDrawGroup(template, set.roots, this.maxTextureSize);
+    if (lod === 0) this.recordCoverage(template, count);
+    if (!template.parts.length) {
+      if (lod === 0) this.lods.addBase(set);
+      else if (!template.missing && !template.memoryDeferred) {
+        const empty = new DevDrawGroup(template, [], this.maxTextureSize);
+        this.lods.install(
+          set,
+          lod,
+          empty,
+          roots.map((r) => r.id),
+        );
+        this.refreshLevels();
+        this.changed("geometry");
+      }
+      return;
+    }
+    const draw = new DevDrawGroup(template, roots, this.maxTextureSize);
+    if (lod !== 0) {
+      this.lods.install(set, lod, draw);
+      this.refreshLevels();
+      this.changed("geometry");
+      return;
+    }
     draw.update(this.match, this.isolated);
-    previous?.draw.dispose();
     this.object.add(draw.object);
     this.loaded.set(set.path, { draw, lod: template.lod });
-    if (!previous) this.progress.visible += count;
-    if (template.lod === 1 && previous?.lod !== 1)
-      this.progress.detailed += count;
+    this.progress.visible += count;
+    this.lods.addBase(set, draw);
     this.changed("geometry");
   }
   private recordCoverage(template: DevTemplate, count: number) {
@@ -215,7 +267,10 @@ export class DevLayer {
     if (template.missing) this.progress.incomplete += count;
     else if (!template.parts.length && !template.memoryDeferred)
       this.progress.empty += count;
-    if (template.parts.some((part) => part.approximated))
+    if (
+      template.omittedSmall ||
+      template.parts.some((part) => part.approximated)
+    )
       this.progress.approximated += count;
     this.progress.diagnostics.push(
       ...template.diagnostics.slice(
@@ -228,6 +283,13 @@ export class DevLayer {
     const b = new THREE.Box3(),
       temp = new THREE.Box3();
     this.object.updateWorldMatrix(true, false);
+    if (
+      this.progress.processed < this.progress.expected &&
+      !this.translation.isEmpty()
+    )
+      b.union(
+        temp.copy(this.translation).applyMatrix4(this.object.matrixWorld),
+      );
     for (const group of this.loaded.values())
       b.union(
         temp.copy(group.draw.bounds).applyMatrix4(this.object.matrixWorld),
@@ -236,13 +298,12 @@ export class DevLayer {
   }
   selectedBounds() {
     const bounds = new THREE.Box3();
-    for (const group of this.loaded.values())
-      group.draw.selectedBounds(this.match, bounds);
+    this.lods.selectedBounds(bounds);
     return bounds;
   }
   pick(ray: THREE.Raycaster) {
     let best: ReturnType<DevDrawGroup["pick"]>;
-    for (const { draw } of this.loaded.values()) {
+    for (const draw of this.lods.draws()) {
       const current = draw.pick(ray);
       if (current && (!best || current.distance < best.distance))
         best = current;
@@ -252,7 +313,7 @@ export class DevLayer {
   dispose() {
     this.active = false;
     this.queue = [];
-    this.pending.clear();
+    this.lods.dispose();
     this.worker.dispose();
     for (const group of this.loaded.values()) group.draw.dispose();
     this.loaded.clear();

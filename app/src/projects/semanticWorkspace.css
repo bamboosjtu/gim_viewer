@@ -141,6 +141,14 @@
   color: white;
   border-color: #1768c8;
 }
+.sem-fine-action {
+  min-height: 44px;
+  margin-bottom: 8px;
+  padding: 0 12px;
+  border: 1px solid #ccd9e6;
+  border-radius: 7px;
+  background: white;
+}
 .sem-tree,
 .sem-inspector {
   display: none;

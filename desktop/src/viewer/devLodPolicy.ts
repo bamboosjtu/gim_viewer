@@ -1,11 +1,5 @@
 import * as THREE from 'three';
-export type DeviceLod = 0 | 1 | 2;
-/** Automatic browsing policy is intentionally capped at L1.  L2 is entered
- * only through an explicit refine request owned by the selection inspector. */
-export function chooseDeviceLod(previous: DeviceLod, visible: boolean, pixels: number): 0 | 1 {
-  if (!visible) return 0; // Every physical occurrence has an automatic base representation.
-  return pixels >= (previous > 0 ? 30 : 40) ? 1 : 0;
-}
+export { chooseDeviceLod, type DeviceLod } from '@gim/gim-primitives/geometry/browseLod.js';
 export function createDeviceViewContext(camera: THREE.Camera, width: number, height: number) {
   camera.updateMatrixWorld(true);
   const clip = new THREE.Matrix4().multiplyMatrices(

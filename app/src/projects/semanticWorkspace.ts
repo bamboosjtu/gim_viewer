@@ -158,6 +158,13 @@ class SemanticWorkspace {
       this.persist();
       return;
     }
+    if (t.dataset.semAction === "refine") {
+      if (!this.geometry?.refine())
+        this.find(".sem-status").textContent =
+          "请在工程树或模型中选择一个有独立几何来源的对象。";
+      this.renderDetails();
+      return;
+    }
     this.performAction(t.dataset.semAction);
   }
   private performAction(action: string | undefined) {
@@ -334,6 +341,7 @@ class SemanticWorkspace {
           ),
       );
       this.geometry.select(this.state.selected);
+      this.renderDetails();
       const title = this.find(".sem-nav [data-sem-action=overview] span");
       title.textContent = "模型";
       title.parentElement?.setAttribute("aria-label", "模型");
@@ -428,6 +436,16 @@ class SemanticWorkspace {
       },
       () => !this.closed && request === this.tabRequest,
     );
+    if (this.geometry) {
+      const fine = document.createElement("button");
+      fine.type = "button";
+      fine.className = "sem-fine-action";
+      fine.dataset.semAction = "refine";
+      fine.textContent = this.geometry.isFineSelected
+        ? "返回自动 L0/L1"
+        : "查看精细模型 L2";
+      body.prepend(fine);
+    }
   }
   dispose = () => {
     if (this.closed) return this.closing;

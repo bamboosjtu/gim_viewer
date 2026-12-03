@@ -6,6 +6,7 @@ export interface DevPlacement {
   matrix: THREE.Matrix4;
 }
 export interface DevCluster {
+  opacity?: number;
   meshKey: string;
   color: number;
   instance: boolean;
@@ -27,7 +28,10 @@ export class DevBatch {
   constructor(
     clusters: DevCluster[],
     geometries: ReadonlyMap<string, THREE.BufferGeometry>,
+    placed: (root: string, box: THREE.Box3) => void,
   ) {
+    this.material.opacity = clusters[0].opacity ?? 1;
+    this.material.transparent = this.material.opacity < 1;
     const keys = new Set(clusters.map((row) => row.meshKey));
     let vertices = 0,
       indices = 0;
@@ -56,7 +60,9 @@ export class DevBatch {
           this.parts[id] = { ...part, color, box: local };
           this.mesh.setMatrixAt(id, part.matrix);
           this.mesh.setColorAt(id, color);
-          this.bounds.union(box.copy(local).applyMatrix4(part.matrix));
+          box.copy(local).applyMatrix4(part.matrix);
+          this.bounds.union(box);
+          placed(part.identity.root, box);
         }
       }
       this.mesh.boundingBox = this.bounds.clone();
@@ -72,10 +78,14 @@ export class DevBatch {
     matches: (identity: GeometryIdentity) => boolean,
     isolated: boolean,
     highlight: THREE.Color,
+    shown: (root: string) => boolean,
   ) {
     this.parts.forEach((part, id) => {
       const selected = matches(part.identity);
-      this.mesh.setVisibleAt(id, !isolated || selected);
+      this.mesh.setVisibleAt(
+        id,
+        shown(part.identity.root) && (!isolated || selected),
+      );
       this.mesh.setColorAt(id, selected ? highlight : part.color);
     });
   }
