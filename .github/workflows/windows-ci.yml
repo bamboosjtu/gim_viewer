@@ -142,6 +142,10 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      - name: Install shared plugin UI dependencies
+        working-directory: packages/plugin-ui
+        run: npm ci
+
       - name: Install SDK dependencies
         run: npm ci --prefix ../packages/gim-sdk
 

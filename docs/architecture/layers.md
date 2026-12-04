@@ -206,7 +206,7 @@ SDK 的实现及模块测试归 `packages/gim-sdk/src/`。桌面与 Android 共�
 
 ## 源码包与跨层类型
 
-桌面与 Android 的内部共享包通过各自 package.json 的 exports 消费，随宿主编译 TypeScript。独立 Node SDK 与 Validate CLI 使用构建产物。Android 使用本仓声明的插件接口，目前没有内置外部 provider。
+桌面与 Android 的内部共享包通过各自 package.json 的 exports 消费，随宿主编译 TypeScript。独立 Node SDK 与 Validate CLI 使用构建产物。Android 插件面板以 `ProjectHost` 提供的 `PluginProjectContext` 和来源会话代际为作用域。签名包和业务请求由原生插件宿主管理。
 
 UI、features 和 services 可用 type-only 引用 AppState；新增读取应优先依赖使用到的状态域或窄接口。线路 UI 可消费已登记的 features/powerline 展示选择器。桌面 SDK 转发文件只承担已有调用点的命名转发，最后一个调用点改用 SDK 公共出口时一并删除。
 

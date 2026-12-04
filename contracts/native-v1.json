@@ -2197,6 +2197,7 @@
     "mobile": {
       "names": [
         "available_model_memory",
+        "plugin_management",
         "begin_source_session",
         "close_source_session",
         "prepare_source_catalog",

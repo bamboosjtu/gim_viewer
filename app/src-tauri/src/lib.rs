@@ -1,4 +1,5 @@
 use gim_native_core::{NativeError, NativeErrorCode};
+mod plugins;
 mod settings;
 mod source_sessions;
 mod storage;
@@ -19,6 +20,7 @@ struct Store {
     cancelled: Arc<AtomicBool>,
     busy: Arc<AtomicBool>,
     sessions: Arc<SourceSessions>,
+    plugin_install_busy: Arc<AtomicBool>,
 }
 struct ImportLease(Arc<AtomicBool>);
 impl Drop for ImportLease {
@@ -181,11 +183,18 @@ async fn read_project_header(
         .map_err(|e| NativeError::new(NativeErrorCode::Internal, e.to_string()))?
 }
 #[tauri::command]
-async fn delete_project(store: tauri::State<'_, Store>, id: String) -> Result<(), NativeError> {
+async fn delete_project(
+    app: tauri::AppHandle,
+    store: tauri::State<'_, Store>,
+    id: String,
+) -> Result<(), NativeError> {
     let root = store.root.clone();
-    tauri::async_runtime::spawn_blocking(move || storage::delete(&root, &id))
-        .await
-        .map_err(|error| NativeError::new(NativeErrorCode::Internal, error.to_string()))?
+    tauri::async_runtime::spawn_blocking(move || {
+        storage::delete(&root, &id)?;
+        plugins::clear_project(&app, &root, &id)
+    })
+    .await
+    .map_err(|error| NativeError::new(NativeErrorCode::Internal, error.to_string()))?
 }
 #[tauri::command]
 async fn preview_cache(
@@ -359,16 +368,19 @@ pub fn run() {
             let root = root.join("files"); // Tauri getDataDir is dataDir; SAF uses Android filesDir.
             std::fs::create_dir_all(&root)?;
             storage::clean_imports(&root).map_err(std::io::Error::other)?;
+            let _ = plugins::clean_imports(&root);
             app.manage(Store {
                 root,
                 cancelled: Arc::new(AtomicBool::new(false)),
                 busy: Arc::new(AtomicBool::new(false)),
                 sessions: Arc::new(SourceSessions::default()),
+                plugin_install_busy: Arc::new(AtomicBool::new(false)),
             });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             available_model_memory,
+            plugins::plugin_management,
             begin_source_session,
             close_source_session,
             prepare_source_catalog,

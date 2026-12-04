@@ -18,11 +18,14 @@
 //! the returned installation revision. The host coordinates secrets and execution.
 //! Reading the installed manifest for management never requires enabling the runtime.
 mod package;
+mod settings;
 mod store;
 
 pub use package::{
-    prepare_package, PackageInfo, PackageLimits, TrustedPublisher, VerifiedPackage, SIGNED_PREFIX,
+    prepare_package, PackageInfo, PackageLimits, PublisherTrustFile, TrustedPublisher,
+    VerifiedPackage, SIGNED_PREFIX,
 };
+pub use settings::PluginSettings;
 pub use store::{InstalledPlugin, PluginStore};
 
 pub type Result<T> = std::result::Result<T, StoreError>;

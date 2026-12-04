@@ -12,6 +12,8 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 tauri-plugin-gim-import = { path = "../../crates/tauri-plugin-gim-import" }
 gim-native-core = { path = "../../crates/gim-native-core" }
+gim-plugin-store = { path = "../../crates/gim-plugin-store" }
+base64 = "0.22"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"

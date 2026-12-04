@@ -44,6 +44,20 @@ const DESKTOP: &[(&str, &str)] = &[
         include_str!("db/substation_index.rs"),
     ),
 ];
+const MOBILE: &[(&str, &str)] = &[
+    (
+        "mobile/lib.rs",
+        include_str!("../../../app/src-tauri/src/lib.rs"),
+    ),
+    (
+        "mobile/plugins.rs",
+        include_str!("../../../app/src-tauri/src/plugins.rs"),
+    ),
+];
+const IMPORT_PLUGIN: &[(&str, &str)] = &[(
+    "plugin",
+    include_str!("../../../crates/tauri-plugin-gim-import/src/lib.rs"),
+)];
 fn path_name(path: &syn::Path) -> String {
     path.segments
         .iter()
@@ -296,32 +310,20 @@ fn registered_names_match_the_generated_v1_command_contract() {
         );
     }
     compare(DESKTOP, gim_native_core::DESKTOP_COMMAND_NAMES);
-    compare(
-        &[("mobile", include_str!("../../../app/src-tauri/src/lib.rs"))],
-        gim_native_core::MOBILE_COMMAND_NAMES,
-    );
-    compare(
-        &[(
-            "plugin",
-            include_str!("../../../crates/tauri-plugin-gim-import/src/lib.rs"),
-        )],
-        gim_native_core::IMPORT_PLUGIN_COMMAND_NAMES,
-    );
+    compare(MOBILE, gim_native_core::MOBILE_COMMAND_NAMES);
+    compare(IMPORT_PLUGIN, gim_native_core::IMPORT_PLUGIN_COMMAND_NAMES);
 }
 #[test]
 fn registered_command_failures_use_the_generated_error_contract() {
+    for sources in [DESKTOP, MOBILE, IMPORT_PLUGIN] {
+        check_error_contract(sources);
+    }
+}
+fn check_error_contract(sources: &[(&str, &str)]) {
     let mut registry = Registry::default();
-    for (_, source) in DESKTOP {
+    for (_, source) in sources {
         registry.visit_file(&syn::parse_file(source).unwrap());
     }
-    registry
-        .visit_file(&syn::parse_file(include_str!("../../../app/src-tauri/src/lib.rs")).unwrap());
-    registry.visit_file(
-        &syn::parse_file(include_str!(
-            "../../../crates/tauri-plugin-gim-import/src/lib.rs"
-        ))
-        .unwrap(),
-    );
     for (name, function) in registry.commands {
         if name == "cancel_import" {
             continue;
@@ -374,10 +376,7 @@ fn fam_dev_dtos_are_imported_from_the_generated_shared_contract() {
 }
 #[test]
 fn mobile_command_registry_thread_boundaries() {
-    check_registry(&[(
-        "mobile/lib.rs",
-        include_str!("../../../app/src-tauri/src/lib.rs"),
-    )]);
+    check_registry(MOBILE);
 }
 #[test]
 fn cancellation_and_start_control_helpers_remain_memory_only() {

@@ -39,7 +39,9 @@ import java.util.concurrent.CompletableFuture
 
 @InvokeArg
 class PickArgs {
-    lateinit var progress: Channel
+    var progress: Channel? = null
+    var kind: String = "project"
+    var maxArchiveBytes: Long = 0
 }
 @InvokeArg
 class ImmersiveArgs { var enabled: Boolean = false }
@@ -76,6 +78,14 @@ class GimImportPlugin(private val activity: Activity): Plugin(activity) {
             .put("lowMemory", info.lowMemory))
     }
     private val windowState = MobileWindowState(activity)
+    private val pluginSecurity = PluginSecurity(activity)
+    private val pluginExecution = PluginExecution(activity, pluginSecurity)
+    @Command fun confirmPluginAction(invoke: Invoke) { pluginSecurity.confirm(invoke) }
+    @Command fun sealPluginSecret(invoke: Invoke) { pluginSecurity.seal(invoke) }
+    @Command fun pluginRuntimeAvailability(invoke: Invoke) { pluginExecution.availability(invoke) }
+    @Command fun reservePluginRun(invoke: Invoke) { pluginExecution.reserve(invoke) }
+    @Command fun executePluginRun(invoke: Invoke) { pluginExecution.execute(invoke) }
+    @Command fun cancelPluginRun(invoke: Invoke) { pluginExecution.cancel(invoke) }
     override fun load(webView: WebView) { windowState.load(webView) }
     @Command
     fun getWindowState(invoke: Invoke) { activity.runOnUiThread { invoke.resolve(windowState.state()) } }
@@ -106,6 +116,8 @@ class GimImportPlugin(private val activity: Activity): Plugin(activity) {
         main.post { val pending = positionInvoke; stopPosition(); pending?.reject("定位已取消，应用已离开前台") }
     }
     override fun onDestroy(activity: AppCompatActivity) {
+        pluginSecurity.destroy()
+        pluginExecution.destroy()
         cancelPick(imports.cancel(activity))
         super.onDestroy(activity)
     }
@@ -148,6 +160,10 @@ class GimImportPlugin(private val activity: Activity): Plugin(activity) {
         val args = try { invoke.parseArgs(PickArgs::class.java) }
         catch (_: Exception) {
             invoke.reject("导入请求格式无效", "PROTOCOL_INVALID")
+            return@post
+        }
+        if (args.kind !in setOf("project", "plugin", "trust") || (args.kind != "project" && args.maxArchiveBytes <= 0)) {
+            invoke.reject("导入资源配额无效", "PROTOCOL_INVALID")
             return@post
         }
         val request = PickRequest(invoke, args)
@@ -213,14 +229,22 @@ class GimImportPlugin(private val activity: Activity): Plugin(activity) {
                     }
                 }
                 checkCancelled(attempt)
-                if (!name.endsWith(".gim", true)) throw ImportFailure("INVALID_INPUT", "请选择 .gim 文件")
+                val suffix = when (request.args.kind) {
+                    "trust" -> ".gimtrust"
+                    "plugin" -> ".gimplugin"
+                    else -> ".gim"
+                }
+                if (!name.endsWith(suffix, true)) throw ImportFailure("INVALID_INPUT", "请选择 $suffix 文件")
+                val limit = if (request.args.kind == "project") Long.MAX_VALUE else request.args.maxArchiveBytes
+                checkPluginFileSize(total, limit)
                 checkCancelled(attempt)
-                val dir = File(context.filesDir, "projects/.imports/${UUID.randomUUID()}")
+                val parent = if (request.args.kind == "project") "projects/.imports" else "plugins/.imports"
+                val dir = File(context.filesDir, "$parent/${UUID.randomUUID()}")
                 if (!dir.mkdirs()) throw IOException("无法创建工程私有目录")
                 destination = dir
-                val file = File(dir, "original.gim")
+                val file = File(dir, "original$suffix")
                 val available = dir.usableSpace
-                val digest = MessageDigest.getInstance("SHA-256")
+                val digest = if (request.args.kind == "project") MessageDigest.getInstance("SHA-256") else null
                 var copied = 0L; var lastEvent = 0L
                 resolver.openInputStream(uri)?.use { input ->
                     file.outputStream().buffered().use { output ->
@@ -232,19 +256,20 @@ class GimImportPlugin(private val activity: Activity): Plugin(activity) {
                             if (n < 0) break
                             copied = Math.addExact(copied, n.toLong())
                             if (available > 0 && copied > available) throw IOException("设备可写空间不足，无法保存所选原包")
-                            output.write(buffer, 0, n); digest.update(buffer, 0, n)
+                            checkPluginFileSize(copied, limit)
+                            output.write(buffer, 0, n); digest?.update(buffer, 0, n)
                             val now = System.currentTimeMillis()
                             if (now - lastEvent > 100) {
                                 lastEvent = now
                                 val progress = JSObject().put("stage", "复制文件与 SHA 校验").put("done", copied)
                                 if (total >= 0) progress.put("total", total)
-                                request.args.progress.send(progress)
+                                request.args.progress?.send(progress)
                             }
                         }
                     }
                 } ?: throw IOException("无法读取所选文件")
                 checkCancelled(attempt)
-                val sha = digest.digest().joinToString("") { "%02x".format(it) }
+                val sha = digest?.digest()?.joinToString("") { "%02x".format(it) } ?: ""
                 val response = JSObject().put("path", file.absolutePath).put("name", name).put("sha256", sha)
                     .put("size", copied).put("copyMs", SystemClock.elapsedRealtime() - copyStarted)
                 // Keep cleanup on this copy's worker. The main thread only
@@ -274,6 +299,10 @@ class GimImportPlugin(private val activity: Activity): Plugin(activity) {
         if (!started && imports.finish(attempt)) {
             request.invoke.reject("文件提供方仍在结束先前的读取，请稍后重试", "OPERATION_FAILED")
         }
+    }
+
+    private fun checkPluginFileSize(size: Long, limit: Long) {
+        if (size > limit) throw ImportFailure("RESOURCE_LIMIT", "所选插件文件超过大小限额")
     }
 
     private fun checkCancelled(attempt: PickAttempt) {

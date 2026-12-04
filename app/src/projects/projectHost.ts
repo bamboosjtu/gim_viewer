@@ -1,5 +1,6 @@
 import type { ProjectMeta } from "@gim/contracts-native";
 import { hasErrorCode } from "@gim/contracts-native/errors.js";
+import type { PluginProjectSession, PluginProjectType } from "@gim/plugin-api";
 import {
   beginSourceSession,
   closeSourceSession,
@@ -8,6 +9,7 @@ import {
   type MobileSourceSession,
 } from "../native/projectSource";
 import { SceneRecovery } from "./sceneRecovery";
+import type { SourceInspection } from "./sourceWorkspace";
 
 export const projectKinds: Record<string, string> = {
   transmission_line: "线路工程",
@@ -62,7 +64,7 @@ async function prepareInspection(
   current: () => boolean,
   rebuild: boolean,
   reason?: string,
-): Promise<import("./sourceWorkspace").SourceInspection | undefined> {
+): Promise<SourceInspection | undefined> {
   try {
     await prepareCatalog(session, current, rebuild);
     if (!current()) return;
@@ -84,10 +86,28 @@ async function prepareInspection(
   }
 }
 
-/** Owns the source session and any non-line workspace mounted for it. */
+export interface HostedPluginProject extends PluginProjectSession {
+  readonly signal: AbortSignal;
+}
+
+function storedProjectType(meta: ProjectMeta): PluginProjectType {
+  if (meta.sourceMagic === "GIMPKGT") return "transmission_line";
+  switch (meta.projectType) {
+    case "transmission_line":
+    case "substation":
+    case "equipment":
+    case "hybrid":
+      return meta.projectType;
+    default:
+      return "unknown";
+  }
+}
+
+/** Owns the source lease, its plugin context, and any non-line workspace. */
 export class ProjectHost {
   private controller?: AbortController;
   private lease?: MobileSourceSession;
+  private pluginScope: HostedPluginProject | null = null;
   private container?: HTMLElement;
   private disposeView?: () => void | Promise<void>;
   private opening: Promise<unknown> = Promise.resolve();
@@ -95,6 +115,27 @@ export class ProjectHost {
 
   get session() {
     return this.lease;
+  }
+  get pluginProject(): HostedPluginProject | null {
+    return this.pluginScope;
+  }
+  private publishPluginProject(
+    meta: ProjectMeta,
+    session: MobileSourceSession,
+    type: PluginProjectType,
+    signal: AbortSignal,
+  ) {
+    this.pluginScope = Object.freeze({
+      project: Object.freeze({
+        projectId: session.id,
+        sourceSha256: session.sourceSha256,
+        projectType: type,
+        name: meta.name,
+        externalProperties: Object.freeze({}),
+      }),
+      sessionGeneration: session.generation,
+      signal,
+    });
   }
   get visible() {
     return !!this.container?.isConnected;
@@ -128,6 +169,7 @@ export class ProjectHost {
   async close() {
     const previous = this.lease;
     this.lease = undefined;
+    this.pluginScope = null;
     this.controller?.abort();
     this.controller = undefined;
     const release = this.disposeView?.();
@@ -170,10 +212,15 @@ export class ProjectHost {
       (meta.projectType === "source_only" && !rebuild
         ? "上次未能展开完整模型，可先查看来源，或在我的工程中重建。"
         : undefined);
-    if (!directoryReason && (meta.sourceMagic ?? "GIMPKGT") === "GIMPKGT")
+    if (!directoryReason && (meta.sourceMagic ?? "GIMPKGT") === "GIMPKGT") {
+      this.publishPluginProject(
+        meta,
+        session,
+        "transmission_line",
+        control.signal,
+      );
       return false;
-    const { mountSourceWorkspace, mountSourceDirectory } =
-      await import("./sourceWorkspace");
+    }
     const inspection = await prepareInspection(
       meta,
       session,
@@ -183,36 +230,65 @@ export class ProjectHost {
       directoryReason,
     );
     if (!inspection || !current()) return true;
-    if (!inspection.directoryOnly && inspection.kind === "transmission_line")
+    if (!inspection.directoryOnly && inspection.kind === "transmission_line") {
+      this.publishPluginProject(meta, session, inspection.kind, control.signal);
       return false;
+    }
     if (rebuild && !inspection.directoryOnly)
       new SceneRecovery(session.sourceSha256).reset();
-    const container = this.mountContainer();
+    await this.mountInspection(
+      meta,
+      session,
+      inspection,
+      control.signal,
+      current,
+      projects,
+    );
+    return true;
+  }
+
+  private async mountInspection(
+    meta: ProjectMeta,
+    session: MobileSourceSession,
+    inspection: SourceInspection,
+    signal: AbortSignal,
+    current: () => boolean,
+    projects: () => void,
+  ) {
     try {
+      const { mountSourceWorkspace, mountSourceDirectory } =
+        await import("./sourceWorkspace");
+      if (!current()) return;
+      const container = this.mountContainer();
       const view = inspection.directoryOnly
         ? mountSourceDirectory(
             container,
             meta,
             session,
             inspection,
-            control.signal,
+            signal,
             projects,
           )
         : await mountSourceWorkspace(
             container,
             meta,
             session,
-            control.signal,
+            signal,
             projects,
             inspection,
           );
       if (!current()) {
         view.dispose();
-        return true;
+        return;
       }
       this.disposeView = view.dispose;
+      this.publishPluginProject(
+        meta,
+        session,
+        inspection.directoryOnly ? storedProjectType(meta) : inspection.kind,
+        signal,
+      );
       localStorage.setItem("gim-mobile-last-project", meta.id);
-      return true;
     } catch (error) {
       if (current()) await this.close();
       throw error;

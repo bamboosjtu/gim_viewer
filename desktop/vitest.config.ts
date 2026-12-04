@@ -60,6 +60,7 @@ export default defineConfig({
       '../packages/patrol-core/src/**/__tests__/**/*.test.ts',
       '../packages/contracts-native/src/**/__tests__/**/*.test.ts',
       '../packages/plugin-api/__tests__/**/*.test.ts',
+      '../packages/plugin-ui/__tests__/**/*.test.ts',
       '../packages/gim-primitives/src/**/__tests__/**/*.test.ts',
       '../packages/measurement-core/src/**/__tests__/**/*.test.ts',
       ...(process.env.GIM_SDK_COVERAGE_OWNED
