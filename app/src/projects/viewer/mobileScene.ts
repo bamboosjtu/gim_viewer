@@ -1,3 +1,4 @@
+import type { Box3 } from "three";
 import {
   systemMemoryStatus,
   type MobileSourceSession,
@@ -201,6 +202,8 @@ export class MobileScene {
         () => this.layer.allowPlacement(),
         this.semanticPending,
       );
+      if (!this.disposed && this.visible && this.automaticLodWaiting)
+        this.extendSceneDepth(this.bounds());
     } catch (error) {
       if (this.disposed) return;
       const n = this.plan.ifcPaths.length;
@@ -267,8 +270,8 @@ export class MobileScene {
     const stored = readCameraView(this.sourceSha, this.frameKey());
     if (stored) {
       this.moved = true;
-      this.viewer.restoreView(stored);
-    } else this.viewer.fit(this.bounds());
+      this.viewer.restoreView(stored, this.bounds());
+    } else this.fitOverview();
   }
   private syncForeground = () => {
     if (this.disposed) return;
@@ -365,7 +368,7 @@ export class MobileScene {
     bar.className = "geom-tools";
     bar.append(
       button("全图", () => {
-        this.viewer.fit(this.bounds());
+        this.fitOverview();
         this.saveView();
       }),
       button("定位", () => {
@@ -387,6 +390,16 @@ export class MobileScene {
     if (this.ifc) result.union(this.ifc.bounds());
     return result;
   }
+  private fitOverview() {
+    const overview = this.layer.bounds();
+    const scope = overview.clone();
+    if (this.ifc) {
+      overview.union(this.ifc.bounds(true));
+      scope.union(this.ifc.bounds());
+    }
+    this.viewer.fitOverview(overview, scope);
+    this.ifc?.update();
+  }
   private reportError(
     key: "loadError" | "pickError" | "locateError",
     error: unknown,
@@ -406,7 +419,10 @@ export class MobileScene {
       this.reportError("locateError", error);
     }
     if (!this.disposed && revision === this.selectionRevision) {
-      this.viewer.fit(box);
+      if (!box.isEmpty()) {
+        this.viewer.fit(box, this.bounds());
+        this.ifc?.update();
+      }
       this.scheduleLod();
       this.saveView();
     }
@@ -527,7 +543,10 @@ export class MobileScene {
     if (baseReady && this.automaticLodWaiting) {
       this.automaticLodWaiting = false;
       this.recovery.finish();
-      if (!this.moved && this.visible) this.viewer.fit(this.bounds());
+      if (this.visible) {
+        if (this.moved) this.extendSceneDepth(this.bounds());
+        else this.fitOverview();
+      }
       this.scheduleLod();
     }
     if (!this.lost) this.renderProgress();
@@ -540,6 +559,9 @@ export class MobileScene {
         this.viewer.invalidateScene();
       }
     }
+  }
+  private extendSceneDepth(bounds: Box3) {
+    if (this.viewer.extendSceneDepth(bounds)) this.ifc?.update();
   }
   private renderProgress() {
     const p = this.layer.progress;

@@ -5,7 +5,9 @@ import {
   Color,
   Matrix4,
   Vector2,
+  Vector3,
   Raycaster,
+  type Object3D,
   type PerspectiveCamera,
 } from "three";
 import { createIfcModelId } from "@gim/gim-sdk/source";
@@ -80,6 +82,42 @@ async function readIfc(
   return out.buffer;
 }
 
+function overviewHeightLimit(box: Box3) {
+  const size = box.getSize(new Vector3());
+  return 4 * Math.max(size.x, size.z, 1);
+}
+
+async function readOverviewBox(
+  model: FragmentsModel,
+  source: IfcSourceTask,
+  heightLimit: number,
+) {
+  const markers = new Set(
+    await source.wait(
+      model.getItemsByQuery({
+        categories: [/^IFCBUILDINGELEMENTPROXY$/i],
+        attributes: {
+          aggregation: "exclusive",
+          queries: [
+            { name: /^Name$/i, value: /^BCModCube$/ },
+            { name: /^Description$/i, value: /^BCModCube$/ },
+          ],
+        },
+      }),
+    ),
+  );
+  source.check();
+  const ids = await source.wait(model.getItemsIdsWithGeometry());
+  source.check();
+  const included = ids.filter((id) => !markers.has(id));
+  if (!included.length) return;
+  const boxes = await source.wait(model.getBoxes(included));
+  const overview = new Box3();
+  for (const box of boxes)
+    if (box.max.y - box.min.y <= heightLimit) overview.union(box);
+  return overview.isEmpty() ? undefined : overview;
+}
+
 export class IfcLayer {
   private readonly manager = new FragmentsModels(workerUrl, {
     maxWorkers: 2,
@@ -91,6 +129,7 @@ export class IfcLayer {
   private readonly ambiguousIds = new Set<string>();
   private readonly pathsById = new Map<string, string>();
   private readonly models = new Map<string, FragmentsModel>();
+  private readonly overviewBoxes = new WeakMap<FragmentsModel, Box3>();
   private readonly registeredTiers = new Set<string>();
   private readonly visualListeners = new Map<string, () => void>();
   private readonly cache: ReturnType<typeof createSemanticCache>;
@@ -334,16 +373,26 @@ export class IfcLayer {
     source: IfcSourceTask,
     fragments: Uint8Array,
   ) {
-    const model = await this.manager.load(fragments, {
-      modelId: id,
-      camera: this.camera,
-    });
+    const model = await this.manager.load(fragments, { modelId: id });
+    model.frozen = true;
     source.check();
     const frame = matrixFromIfcCoordinates(
       await source.wait(model.getCoordinates()),
     );
     source.check();
-    if (model.box.isEmpty()) throw Error("IFC 无可绘制范围");
+    const localBox = model.box;
+    if (localBox.isEmpty()) throw Error("IFC 无可绘制范围");
+    const heightLimit = overviewHeightLimit(localBox);
+    if (localBox.max.y - localBox.min.y > heightLimit) {
+      // The model is still detached, so the returned box is in model space.
+      const overviewBox = await readOverviewBox(
+        model,
+        source,
+        heightLimit,
+      ).catch(() => undefined);
+      source.check();
+      if (overviewBox) this.overviewBoxes.set(model, overviewBox);
+    }
     if (!this.anchor) {
       this.anchor = frame;
       this.progress.anchor = source.path;
@@ -353,15 +402,30 @@ export class IfcLayer {
     model.object.matrix.copy(alignIfcFrame(this.anchor, frame));
     model.object.matrixWorldNeedsUpdate = true;
     this.models.set(id, model);
-    this.visualListeners.set(
-      id,
-      observeFragmentVisualChanges(model, () => {
-        if (this.active) this.redraw();
-      }),
-    );
+    this.visualListeners.set(id, this.observeModel(model));
     this.mount(model, this.anchor);
+    // Fragments reads matrixWorld for culling before Three renders the scene.
+    model.object.updateWorldMatrix(true, false);
+    model.useCamera(this.camera);
+    model.frozen = false;
     this.registerTiers(id, model);
     this.update();
+  }
+  private observeModel(model: FragmentsModel) {
+    // Fragments freezes tile matrices while assembling them off-scene.
+    // Late tiles need their own world update under our static model group.
+    const place = ({ value }: { value: Object3D }) => {
+      value.matrixWorldNeedsUpdate = true;
+    };
+    for (const tile of model.tiles.values()) place({ value: tile });
+    model.tiles.onItemSet.add(place);
+    const stopRedraw = observeFragmentVisualChanges(model, () => {
+      if (this.active) this.redraw();
+    });
+    return () => {
+      model.tiles.onItemSet.remove(place);
+      stopRedraw();
+    };
   }
   private registerTiers(id: string, model: FragmentsModel) {
     const bindings = this.bindings.get(id);
@@ -440,11 +504,14 @@ export class IfcLayer {
       this.updates = undefined;
     }
   }
-  bounds() {
+  bounds(overview = false) {
     const scope = new Box3();
     for (const model of this.models.values()) {
       model.object.updateWorldMatrix(true, false);
-      scope.union(model.box);
+      const box = overview ? this.overviewBoxes.get(model) : undefined;
+      scope.union(
+        box ? box.clone().applyMatrix4(model.object.matrixWorld) : model.box,
+      );
     }
     return scope;
   }

@@ -54,17 +54,30 @@ function deferred<T>() {
   return { promise, resolve };
 }
 function model() {
+  type TileEvent = { value: Group };
+  const listeners = new Set<(event: TileEvent) => void>();
   return {
     box: new Box3(new Vector3(), new Vector3(1, 1, 1)),
     getCoordinates: async () => [6, 3, -2, 1, 0, 0, 0, 1, 0],
     object: new Group(),
-    tiles: new Map(),
+    frozen: false,
+    useCamera() {},
+    tiles: Object.assign(new Map<string, Group>(), {
+      onItemSet: {
+        add: (listener: (event: TileEvent) => void) => listeners.add(listener),
+        remove: (listener: (event: TileEvent) => void) =>
+          listeners.delete(listener),
+        trigger: (event: TileEvent) => {
+          for (const listener of listeners) listener(event);
+        },
+      },
+    }),
     onViewUpdated: { add() {}, remove() {} },
   };
 }
 function site(
   activity: WorkActivity,
-  mount: () => void,
+  mount: ConstructorParameters<typeof IfcLayer>[6],
   paths = ["a.ifc", "b.ifc"],
   sizes: number[] = [],
 ) {
@@ -160,6 +173,123 @@ it("keeps DEV progressing during the IFC tail and serializes publication after t
   expect(order).toEqual(["a.ifc", "DEV", "next DEV", "a.ifc"]);
   expect(layer.progress.loaded).toBe(2);
   saved.resolve();
+  await layer.dispose();
+});
+
+it.each([false, true])(
+  "binds the IFC camera after publishing the shared world frame (cache hit: %s)",
+  async (cached) => {
+    if (cached) fakes.cacheLoad.mockResolvedValue(new Uint8Array([1]));
+    const parent = new Group();
+    parent.position.set(2, 3, 4);
+    const first = model();
+    const second = {
+      ...model(),
+      getCoordinates: async () => [-14, 1, 4, 1, 0, 0, 0, 1, 0],
+    };
+    const cameraFrames: number[][] = [];
+    for (const item of [first, second]) {
+      item.useCamera = () => {
+        expect(item.frozen).toBe(true);
+        expect(item.object.parent).toBe(parent);
+        cameraFrames.push(item.object.matrixWorld.toArray().slice(12, 15));
+      };
+    }
+    fakes.load.mockResolvedValueOnce(first).mockResolvedValueOnce(second);
+    const layer = site(new WorkActivity(), (item) => parent.add(item.object));
+    await layer.start(() => {});
+    expect(fakes.load.mock.calls.map(([, options]) => options.camera)).toEqual([
+      undefined,
+      undefined,
+    ]);
+    expect(cameraFrames).toEqual([
+      [2, 3, 4],
+      [22, 5, -2],
+    ]);
+    expect([first.frozen, second.frozen]).toEqual([false, false]);
+    expect(layer.progress).toMatchObject({ loaded: 2, cached: cached ? 2 : 0 });
+    await layer.dispose();
+  },
+);
+
+it("places asynchronous IFC tiles under an already rendered static model", async () => {
+  const scene = new Group();
+  scene.matrixAutoUpdate = false;
+  const second = {
+    ...model(),
+    getCoordinates: async () => [-14, 1, 4, 1, 0, 0, 0, 1, 0],
+  };
+  fakes.load.mockResolvedValueOnce(model()).mockResolvedValueOnce(second);
+  const layer = site(new WorkActivity(), (item) => scene.add(item.object));
+  await layer.start(() => {});
+  scene.updateMatrixWorld();
+  expect(second.object.matrixWorldNeedsUpdate).toBe(false);
+
+  const tile = new Group();
+  tile.matrixAutoUpdate = false;
+  tile.matrix.makeTranslation(3, 5, 7);
+  second.object.add(tile);
+  second.tiles.set("late", tile);
+  second.tiles.onItemSet.trigger({ value: tile });
+  scene.updateMatrixWorld();
+  expect(tile.matrixWorld.toArray().slice(12, 15)).toEqual([23, 7, 1]);
+
+  await layer.dispose();
+  tile.matrixWorldNeedsUpdate = false;
+  second.tiles.onItemSet.trigger({ value: tile });
+  expect(tile.matrixWorldNeedsUpdate).toBe(false);
+});
+
+it("omits distant markers and vertically extended outliers from overview bounds", async () => {
+  const large = new Box3(
+    new Vector3(-10, -42_845, -5),
+    new Vector3(150, 13, 40),
+  );
+  const indexed = vi.fn(async () => [38, 50, 55]);
+  const boxes = vi.fn(async () => [
+    new Box3(new Vector3(-10, -3, -5), new Vector3(150, 13, 40)),
+  ]);
+  const marker = vi.fn(async () => [38]);
+  const noMarker = vi.fn(async () => []);
+  const tall = new Box3(new Vector3(-4, -200, -3), new Vector3(5, 4, 8));
+  const secondBoxes = vi.fn(async () => [
+    tall,
+    new Box3(new Vector3(-4, -10, -3), new Vector3(5, 4, 8)),
+  ]);
+  fakes.load
+    .mockResolvedValueOnce({
+      ...model(),
+      box: large,
+      getItemsByQuery: marker,
+      getItemsIdsWithGeometry: indexed,
+      getBoxes: boxes,
+    })
+    .mockResolvedValueOnce({
+      ...model(),
+      box: tall,
+      getItemsByQuery: noMarker,
+      getItemsIdsWithGeometry: async () => [70, 71],
+      getBoxes: secondBoxes,
+    });
+  const layer = site(new WorkActivity(), () => {});
+  await layer.start(() => {});
+  expect(marker).toHaveBeenCalledWith({
+    categories: [/^IFCBUILDINGELEMENTPROXY$/i],
+    attributes: {
+      aggregation: "exclusive",
+      queries: [
+        { name: /^Name$/i, value: /^BCModCube$/ },
+        { name: /^Description$/i, value: /^BCModCube$/ },
+      ],
+    },
+  });
+  expect(noMarker).toHaveBeenCalledOnce();
+  expect(indexed).toHaveBeenCalledOnce();
+  expect(boxes).toHaveBeenCalledWith([50, 55]);
+  expect(secondBoxes).toHaveBeenCalledWith([70, 71]);
+  expect(layer.bounds().min.y).toBe(-42_845);
+  expect(layer.bounds(true).min.y).toBe(-10);
+  expect(layer.progress.loaded).toBe(2);
   await layer.dispose();
 });
 

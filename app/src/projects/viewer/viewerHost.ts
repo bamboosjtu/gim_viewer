@@ -6,6 +6,8 @@ import {
 } from "@gim/gim-primitives/geometry/renderDemand.js";
 import type { CameraView } from "./cameraView";
 
+const overviewDirection = new THREE.Vector3(3, 2.4, 3).normalize();
+
 export class ViewerHost {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(42, 1, 0.01, 10000);
@@ -120,16 +122,26 @@ export class ViewerHost {
       far: this.camera.far,
     };
   }
-  restoreView(view: CameraView) {
+  restoreView(view: CameraView, sceneBounds: THREE.Box3) {
     this.camera.position.fromArray(view.position);
     this.controls.target.fromArray(view.target);
     this.camera.near = view.near;
-    this.camera.far = view.far;
+    this.camera.far = Math.max(view.far, this.sceneFar(sceneBounds));
     this.camera.updateProjectionMatrix();
     this.controls.update();
     this.invalidate();
   }
-  fit(box: THREE.Box3) {
+  fitOverview(box: THREE.Box3, sceneBounds = box) {
+    this.fit(box, sceneBounds, overviewDirection);
+  }
+  fit(
+    box: THREE.Box3,
+    sceneBounds: THREE.Box3,
+    direction = this.camera.position
+      .clone()
+      .sub(this.controls.target)
+      .normalize(),
+  ) {
     if (box.isEmpty()) return;
     const center = box.getCenter(new THREE.Vector3());
     const radius = Math.max(
@@ -143,16 +155,31 @@ export class ViewerHost {
         Math.min(1, aspect),
     );
     const distance = (radius * 1.1) / Math.max(0.05, Math.sin(angle));
-    const direction = new THREE.Vector3()
-      .subVectors(this.camera.position, this.controls.target)
-      .normalize();
     this.camera.position.copy(center).addScaledVector(direction, distance);
     this.camera.near = Math.max(0.002, distance / 1000);
-    this.camera.far = distance + radius * 12 + 50;
+    this.camera.far = Math.max(
+      distance + radius * 12 + 50,
+      this.sceneFar(sceneBounds),
+    );
     this.camera.updateProjectionMatrix();
     this.controls.target.copy(center);
     this.controls.update();
     this.invalidate();
+  }
+  extendSceneDepth(bounds: THREE.Box3) {
+    const far = this.sceneFar(bounds);
+    if (far <= this.camera.far) return false;
+    this.camera.far = far;
+    this.camera.updateProjectionMatrix();
+    this.invalidateScene();
+    return true;
+  }
+  private sceneFar(bounds: THREE.Box3) {
+    if (bounds.isEmpty()) return 0;
+    const distance = this.camera.position.distanceTo(
+      bounds.getCenter(new THREE.Vector3()),
+    );
+    return distance + bounds.getSize(new THREE.Vector3()).length() / 2 + 50;
   }
   ray(x: number, y: number) {
     const box = this.canvas.getBoundingClientRect();

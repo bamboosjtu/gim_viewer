@@ -12,6 +12,7 @@
     "moduleResolution": "bundler",
     "baseUrl": ".",
     "paths": {
+      "@gim/gim-primitives/line-template-types.json": ["../packages/gim-primitives/src/line-template-types.json"],
       "@gim/patrol-core/spatial": ["../packages/patrol-core/src/patrolSpatialAsset.ts"],
       "@gim/patrol-core/navigation": ["../packages/patrol-core/src/navigationQueryPort.ts"],
       "@gim/patrol-core/collision": ["../packages/patrol-core/src/collision.ts"],
