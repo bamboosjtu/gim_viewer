@@ -231,10 +231,11 @@ class GimImportPlugin(private val activity: Activity): Plugin(activity) {
                 checkCancelled(attempt)
                 val suffix = when (request.args.kind) {
                     "trust" -> ".gimtrust"
-                    "plugin" -> ".gimplugin"
+                    "plugin" -> ".zip"
                     else -> ".gim"
                 }
-                if (!name.endsWith(suffix, true)) throw ImportFailure("INVALID_INPUT", "请选择 $suffix 文件")
+                val allowedSuffixes = if (request.args.kind == "plugin") listOf(".zip", ".gimplugin") else listOf(suffix)
+                if (allowedSuffixes.none { name.endsWith(it, true) }) throw ImportFailure("INVALID_INPUT", "请选择 .zip 插件包")
                 val limit = if (request.args.kind == "project") Long.MAX_VALUE else request.args.maxArchiveBytes
                 checkPluginFileSize(total, limit)
                 checkCancelled(attempt)

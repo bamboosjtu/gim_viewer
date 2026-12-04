@@ -163,7 +163,7 @@ pub(super) fn clean_imports(root: &Path) -> std::io::Result<()> {
         if !child.file_type()?.is_dir() {
             continue;
         }
-        for name in ["original.gimtrust", "original.gimplugin"] {
+        for name in ["original.gimtrust", "original.zip", "original.gimplugin"] {
             let file = child.path().join(name);
             if file.is_file() {
                 fs::remove_file(file)?;
@@ -191,13 +191,13 @@ fn install(app: &tauri::AppHandle, state: &Store) -> Result<Value, NativeError> 
     consent(
         app,
         "选择发布者信任文件",
-        "请从独立可信渠道取得 .gimtrust 发布者公钥文件。先选择公钥文件，再选择本地 .gimplugin 包。",
+        "请从独立可信渠道取得 .gimtrust 发布者公钥文件。先选择公钥文件，再选择本地 .zip 插件包。",
     )?;
     let picked = pick_plugin_file(app, PluginFile::Trust, TRUST_BYTES)?;
     let trust = Staged::accept(&state.root, picked.path, "original.gimtrust")?;
     let key = PublisherTrustFile::parse(&fs::read(&trust.0)?).map_err(error)?;
     let picked = pick_plugin_file(app, PluginFile::Package, LIMITS.archive_bytes)?;
-    let staged = Staged::accept(&state.root, picked.path, "original.gimplugin")?;
+    let staged = Staged::accept(&state.root, picked.path, "original.zip")?;
     let fingerprint = key.fingerprint().map_err(error)?;
     let verified = {
         prepare_package(
