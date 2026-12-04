@@ -60,8 +60,9 @@ app/src-tauri/gen/android/**/build/
 app/src-tauri/gen/android/local.properties
 app/playwright-report/
 app/src-tauri/gen/android/app/src/main/jniLibs/
-app/src-tauri/gen/android/.tauri/
+crates/tauri-plugin-gim-import/android/.tauri/
 crates/**/android/build/
 crates/**/target/
+crates/tauri-plugin-gim-import/android/.tauri/
 app/test-results/
 /desktop/src-tauri/validation-cli/
