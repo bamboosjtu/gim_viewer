@@ -146,17 +146,20 @@ enum Request {
 pub(crate) struct PluginHost {
     db: Option<Mutex<PluginStore>>,
     unavailable: Option<String>,
+    scratch: PathBuf,
     runs: Mutex<HashMap<u64, Arc<Mutex<Child>>>>,
 }
 
 impl PluginHost {
     pub fn open(root: &Path) -> Result<Self, NativeError> {
         let dir = root.join("plugins");
-        fs::create_dir_all(&dir)?;
+        let scratch = dir.join(".runs");
+        fs::create_dir_all(&scratch)?;
         let db = PluginStore::open(dir.join("registry.sqlite")).map_err(error)?;
         Ok(Self {
             db: Some(Mutex::new(db)),
             unavailable: None,
+            scratch,
             runs: Mutex::new(HashMap::new()),
         })
     }
@@ -166,6 +169,7 @@ impl PluginHost {
         Self {
             db: None,
             unavailable: Some(reason),
+            scratch: std::env::temp_dir(),
             runs: Mutex::new(HashMap::new()),
         }
     }
@@ -478,11 +482,7 @@ fn input_payload(
     } else if !capable(manifest, "test-connection") || !inputs.is_empty() {
         return Err(invalid("插件未声明连接测试"));
     }
-    let settings = if test {
-        json!({"installation": {}, "project": {}})
-    } else {
-        settings_for(db, installed, project)?
-    };
+    let settings = settings_for(db, installed, project)?;
     let mut resources = BTreeMap::new();
     let mut size = 0usize;
     if capable(manifest, "resources") {
@@ -567,7 +567,9 @@ fn spawn_runner(
     channel: Option<&tauri::ipc::Channel<Value>>,
 ) -> Result<Value, NativeError> {
     let (dir, node) = runtime_node(app)?;
-    let scratch = tempfile::Builder::new().prefix("gim-plugin-").tempdir()?;
+    let scratch = tempfile::Builder::new()
+        .prefix("gim-plugin-")
+        .tempdir_in(&host.scratch)?;
     let mut command = Command::new(node);
     command
         .current_dir(&dir)

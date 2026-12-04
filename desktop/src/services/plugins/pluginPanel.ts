@@ -63,6 +63,17 @@ function nativeProject(project: PanelProject | null) {
   };
 }
 
+function sameProject(left: PanelProject | null, right: PanelProject | null): boolean {
+  if (!left || !right) return left === right;
+  return (
+    left.project.projectId === right.project.projectId &&
+    left.project.sourceSha256 === right.project.sourceSha256 &&
+    left.project.projectType === right.project.projectType &&
+    left.project.name === right.project.name &&
+    left.sessionGeneration === right.sessionGeneration
+  );
+}
+
 async function execute(
   item: Row,
   query: DatasetRequest | null,
@@ -70,17 +81,19 @@ async function execute(
   publish: (pages: number) => void,
 ) {
   if (item.runtimeUnavailableReason) throw new DatasetQueryError('unsupported');
-  const requestId = query?.requestId ?? -Date.now();
+  const requestId = query?.requestId ?? Date.now();
   const project = query?.context.project
     ? {
         project: query.context.project,
         sessionGeneration: query.context.sessionGeneration,
       }
     : null;
-  const progress = new Channel<{ pages: number }>();
-  progress.onmessage = ({ pages }) => {
-    if (!signal.aborted && Number.isSafeInteger(pages) && pages > 0) publish(pages);
-  };
+  const progress = query ? new Channel<{ pages: number }>() : undefined;
+  if (progress) {
+    progress.onmessage = ({ pages }) => {
+      if (!signal.aborted && Number.isSafeInteger(pages) && pages > 0) publish(pages);
+    };
+  }
   const cancelled = () => {
     void request({ action: 'cancel', requestId }).catch(() => {});
   };
@@ -132,7 +145,7 @@ class DesktopPluginPanel implements PluginPanelAdapter {
   ) {
     const revision = this.registered.get(installationId)?.configRevision;
     if (revision === undefined) return Promise.reject(new Error('插件状态已变化，请刷新'));
-    if (expectedProject !== undefined && expectedProject !== this.currentProject())
+    if (expectedProject !== undefined && !sameProject(expectedProject, this.currentProject()))
       return Promise.reject(new Error('当前工程已切换，请刷新'));
     this.connection?.abort();
     this.datasets.cancel();
@@ -148,7 +161,7 @@ class DesktopPluginPanel implements PluginPanelAdapter {
       ...row,
       manifest: parsePluginManifest(row.manifest),
     }));
-    if (project !== this.currentProject()) throw new Error('当前工程已切换，请刷新');
+    if (!sameProject(project, this.currentProject())) throw new Error('当前工程已切换，请刷新');
     for (const [id, old] of this.registered) {
       if (stamp !== this.generation) throw new Error('插件列表已刷新');
       if (
