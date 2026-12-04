@@ -43,10 +43,10 @@ GIMPKGT / 裸包
 |---|---|
 | `app/src/main.ts` | 界面和会话编排，接线地图、工程树、导入与属性面板 |
 | `app/src/core/` | 项目头部解析和线路解析 Worker 接线，领域能力由 `powerline-core` 提供 |
-| `app/src/native/` | Tauri 桥接和单次 SAF 导入的准备、写入及回滚 |
+| `app/src/native/` | Tauri 桥接、单次 SAF 导入的准备、写入及回滚，以及移动插件面板适配 |
 | `app/src/map/` | MapLibre/Canvas 底图、相机、覆盖物和地图代次 |
 | `app/src/ui/` | 虚拟工程树和展示资源 |
-| `app/src/plugins/` | 按插件接口装配移动端宿主 |
+| `app/src/projects/` | 工程会话、来源代际和插件工程上下文 |
 | `app/src-tauri/src/` | Android 原生命令、设置与私有存储 |
 
 Android 使用独立工程和原生生命周期。冷导入与暖缓存重建复用已存来源的读取与解析，调用方分别拥有提交和回滚。原生准备分别校验已认领的来源、恢复重复工程及发布新工程。

@@ -548,7 +548,9 @@ fn valid_day(value: &str) -> bool {
     let month: u32 = value[5..7].parse().unwrap_or(0);
     let day: u32 = value[8..].parse().unwrap_or(0);
     let max = match month {
-        2 if year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) => 29,
+        2 if year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400)) => {
+            29
+        }
         2 => 28,
         4 | 6 | 9 | 11 => 30,
         1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
@@ -650,7 +652,7 @@ fn spawn_runner(
         line.clear();
     }
     let _ = write.join();
-    let status = shared
+    let _ = shared
         .lock()
         .map(|mut child| child.wait())
         .ok()
@@ -668,7 +670,6 @@ fn spawn_runner(
         let code = message["code"].as_str().unwrap_or("failed");
         return Ok(json!({"ok": false, "code": code}));
     }
-    let _ = status;
     Err(invalid(if detail.trim().is_empty() {
         "插件运行时未返回结果".to_owned()
     } else {
@@ -811,31 +812,4 @@ pub(crate) async fn plugin_management(
         dispatch(&app, &host, request, channel.as_ref())
     })
     .await
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    #[ignore = "local acceptance helper; requires explicit trust/package/database paths"]
-    fn seed_plugin_from_environment() {
-        let trust_path = std::env::var("GIM_PLUGIN_SEED_TRUST").expect("trust path");
-        let package_path = std::env::var("GIM_PLUGIN_SEED_PACKAGE").expect("package path");
-        let db_path = std::env::var("GIM_PLUGIN_SEED_DB").expect("database path");
-        let trust =
-            PublisherTrustFile::parse(&read_limited(Path::new(&trust_path), TRUST_BYTES).unwrap())
-                .expect("trust file");
-        let bytes = read_limited(Path::new(&package_path), LIMITS.archive_bytes).unwrap();
-        let verified = prepare_package(
-            std::io::Cursor::new(bytes),
-            &[trust.binding().unwrap()],
-            LIMITS,
-        )
-        .expect("package");
-        let mut db = PluginStore::open(db_path).expect("plugin store");
-        let installed = db.install(verified).expect("install");
-        db.set_enabled(&installed, true).expect("enable");
-        println!("{}", serde_json::to_string(&installed).unwrap());
-    }
 }

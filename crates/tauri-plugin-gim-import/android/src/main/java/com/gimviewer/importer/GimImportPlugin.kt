@@ -229,13 +229,12 @@ class GimImportPlugin(private val activity: Activity): Plugin(activity) {
                     }
                 }
                 checkCancelled(attempt)
-                val suffix = when (request.args.kind) {
+                val allowedSuffix = when (request.args.kind) {
                     "trust" -> ".gimtrust"
                     "plugin" -> ".zip"
                     else -> ".gim"
                 }
-                val allowedSuffixes = if (request.args.kind == "plugin") listOf(".zip", ".gimplugin") else listOf(suffix)
-                if (allowedSuffixes.none { name.endsWith(it, true) }) throw ImportFailure("INVALID_INPUT", "请选择 .zip 插件包")
+                if (!name.endsWith(allowedSuffix, true)) throw ImportFailure("INVALID_INPUT", "请选择 .zip 插件包")
                 val limit = if (request.args.kind == "project") Long.MAX_VALUE else request.args.maxArchiveBytes
                 checkPluginFileSize(total, limit)
                 checkCancelled(attempt)
@@ -243,7 +242,7 @@ class GimImportPlugin(private val activity: Activity): Plugin(activity) {
                 val dir = File(context.filesDir, "$parent/${UUID.randomUUID()}")
                 if (!dir.mkdirs()) throw IOException("无法创建工程私有目录")
                 destination = dir
-                val file = File(dir, "original$suffix")
+                val file = File(dir, "original$allowedSuffix")
                 val available = dir.usableSpace
                 val digest = if (request.args.kind == "project") MessageDigest.getInstance("SHA-256") else null
                 var copied = 0L; var lastEvent = 0L

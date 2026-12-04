@@ -90,7 +90,7 @@ Android 安装包不读取或内嵌 `.env` 密钥。首次安装的天地图密�
 - `packages/powerline-core`：桌面/移动共用的 CBM/FAM/DEV、线路 MOD、graph 与路径解析；移动领域投影、距离和 HNum 预览也在纯模块中。
 - `crates/gim-native-core`：两个平台共用的有界容器解压，移动路径输入无需经 JS 读取整包。
 - `crates/tauri-plugin-gim-import`：Android SAF、ContentResolver 流式复制、SHA、取消与进度，以及 Android 系统前台定位、WindowInsets 和地图沉浸窗口控制。
-- `packages/plugin-api`：中立 provider 接口；`src/plugins/host.ts` 提供注册、取消与 dispose。尚无实际外部业务插件。
+- `packages/plugin-api`：Host API v1 的清单、工程上下文、数据集生命周期和只读查询契约；`app/src/native/pluginPanel.ts` 装配移动端宿主，`desktop/src/services/plugins/pluginPanel.ts` 装配桌面端宿主。签名 `.zip` 由两端原生宿主验签，业务运行时分别隔离在 Node Mobile 服务和桌面 Node 子进程。
 
 线路入口使用 Canvas 和按需加载的地图。变电和独立设备通过各自的工程工作区按需加载 Three.js。混合站逐源加载随包 Fragments 和 web-ifc WASM。线路工程覆盖层先用 Canvas 显示，
 底图按设置加载，天地图失败回退 OSM，再回退 Canvas。生产解析 Worker 为普通 IIFE，

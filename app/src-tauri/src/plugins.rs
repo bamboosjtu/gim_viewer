@@ -163,7 +163,7 @@ pub(super) fn clean_imports(root: &Path) -> std::io::Result<()> {
         if !child.file_type()?.is_dir() {
             continue;
         }
-        for name in ["original.gimtrust", "original.zip", "original.gimplugin"] {
+        for name in ["original.gimtrust", "original.zip"] {
             let file = child.path().join(name);
             if file.is_file() {
                 fs::remove_file(file)?;
