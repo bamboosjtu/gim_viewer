@@ -109,6 +109,8 @@ cargo test --manifest-path crates/gim-native-core/Cargo.toml
 
 插件设置和只读数据视图共用 `packages/plugin-ui`。首次构建在该目录执行 `npm ci`，再安装宿主依赖。Android 原生构建使用 Python 3、NDK 28.2.13676358 和固定版本的 Node.js Mobile 18.20.4 ARM64 发行包。Gradle 构建任务从上游下载并校验归档与运行库。离线构建可将 `GIM_NODE_MOBILE_ARCHIVE` 设为同一上游 ZIP 的本地路径。下载缓存与 JNI 输出位于模块构建目录。运行时来自公开制品，业务插件由用户另行安装。[构建与校验脚本](../crates/tauri-plugin-gim-import/android/runtime/prepare_runtime.py)
 
+桌面端同样安装已验签的 `.zip`，由 `desktop/src-tauri/src/plugins.rs` 持有包、设置和查询生命周期；查询通过 `desktop/scripts/plugin-runtime/plugin-runner.cjs` 在独立 Node 子进程中执行，`prepare-validation-cli.mjs` 将该运行器复制到 `validation-cli/`。桌面凭据只以 Windows DPAPI 密文保存。插件包、日志和仓库不得包含真实账号或工程地理数据。
+
 Android 从 `app/` 执行，环境要求（JDK 17、Android SDK 36、NDK 28+、Rust Android target）与构建步骤见 [App README](../app/README.md)：
 
 ```powershell

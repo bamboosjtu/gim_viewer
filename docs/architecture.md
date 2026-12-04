@@ -29,7 +29,7 @@ Browser 与 Validate 共享实体识别和相应的来源定位地址。Browser 
 | `desktop/local-tests/`、`benchmarks/l0/`、`benchmarks/l1/`、`benchmarks/l2/` | 开发者基础功能注册表与分级性能注册表；不存放 GIM 字节或运行报告 |
 | `app/` | Android 线路应用、SAF 导入与移动端界面 |
 | `packages/gim-sdk/` | GIM 格式 Parser、来源、领域语义、独立物理目录、表示绑定与只读投影；自有测试和目录配置 |
-| `packages/powerline-core/`、`packages/measurement-core/`、`packages/plugin-api/` | 跨端纯线路核心、无平台依赖的测量协议、线路扩展与跨端插件契约。插件包定义 Host API v1 的清单、配置和数据集描述；数据集宿主管理显式查询、取消及工程会话内的只读快照。 |
+| `packages/powerline-core/`、`packages/measurement-core/`、`packages/plugin-api/` | 跨端纯线路核心、无平台依赖的测量协议、线路扩展与跨端插件契约。插件包定义 Host API v1 的清单、配置和数据集描述；数据集宿主管理显式查询、取消及工程会话内的只读快照。桌面和 Android 都从已验签的 `.zip` 安装插件，并各自持有隔离运行时。 |
 | `packages/contracts-native/`、`packages/gim-primitives/` | 原生 v1 TypeScript 契约、结构化错误和通用格式原语 |
 | `packages/validate-core/` | 规则目录、适用性、局部证据和判定。[规则执行](../packages/validate-core/README.md) |
 | `packages/patrol-core/` | 独立巡视包，编译碰撞资产并计算门扇运动、楼面支持和行走碰撞。[巡视接口](../packages/patrol-core/README.md) |
