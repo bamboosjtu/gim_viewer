@@ -46,8 +46,14 @@ class HostHttpsBrokerTest {
 
     @Test fun explicitGrantAndHeaderPolicy() {
         val broker = HostHttpsBroker(setOf("service.example"))
-        val signed = broker.authorizedRequest("https://service.example/read", "POST", mapOf("Content-Type" to "application/json"), "{}".toByteArray())
+        val signed = broker.authorizedRequest(
+            "https://service.example/read", "POST",
+            mapOf("Content-Type" to "application/json", "cis-random-key" to "cipher", "userTicket" to "null"),
+            "{}".toByteArray(),
+        )
         assertEquals("service.example", signed.url.host)
+        assertEquals("cipher", signed.header("cis-random-key"))
+        assertEquals("null", signed.header("userTicket"))
         for (url in listOf("https://other.example/a","http://service.example/a","https://service.example:4443/a",
                 "https://service.example.other.example/a","https://user@service.example/a","https://127.0.0.1/a")) {
             assertTrue(runCatching { broker.authorizedRequest(url,"GET",emptyMap(),byteArrayOf()) }.isFailure)
@@ -65,6 +71,7 @@ class HostHttpsBrokerTest {
             calls++
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
                 .code(302).message("Found").header("Location","https://other.example")
+                .header("cis-token","session-token").header("Connection","keep-alive")
                 .body(body.toResponseBody()).build()
         }.build()
         val broker = HostHttpsBroker(setOf("service.example"), transport)
@@ -72,6 +79,8 @@ class HostHttpsBrokerTest {
         assertEquals(302,response.status)
         assertEquals("fixture",String(response.body))
         assertEquals(listOf("https://other.example"),response.headers["location"])
+        assertEquals(listOf("session-token"),response.headers["cis-token"])
+        assertNull(response.headers["connection"])
         assertEquals(1,calls)
         body = ByteArray(2 * 1024 * 1024 + 1)
         assertTrue(runCatching { broker.fetch("https://service.example/notes","GET",emptyMap(),byteArrayOf()) }.isFailure)

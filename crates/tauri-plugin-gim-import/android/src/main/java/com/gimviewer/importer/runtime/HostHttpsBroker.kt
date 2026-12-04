@@ -24,8 +24,17 @@ private const val REQUEST_BODY_MAX = 1024 * 1024
 private const val RESPONSE_BODY_MAX = 2 * 1024 * 1024
 private const val REQUEST_FRAME_MAX = 2 * 1024 * 1024
 private const val RESPONSE_FRAME_MAX = 4 * 1024 * 1024
-private val INPUT_HEADERS = setOf("accept", "accept-language", "content-type", "authorization", "cookie", "if-none-match", "if-modified-since")
-private val OUTPUT_HEADERS = setOf("content-type", "etag", "last-modified", "set-cookie", "retry-after", "location")
+// A plugin-declared domain is the security boundary. Header names are not a
+// capability: private protocols legitimately use custom authentication and
+// trace headers. Reject only framing/hop-by-hop headers and bound the rest.
+private val DENIED_HEADERS = setOf(
+    "host", "content-length", "transfer-encoding", "connection", "upgrade",
+    "te", "trailer", "expect", "proxy-connection", "proxy-authenticate",
+    "proxy-authorization", "keep-alive",
+)
+private const val HEADER_MAX = 64
+private const val HEADER_VALUE_MAX = 8192
+private const val RESPONSE_HEADER_BYTES_MAX = 64 * 1024
 private class Denied : Exception()
 
 /** Trust comes from the verified installation. Never use a domain supplied in plugin IPC as a grant. */
@@ -79,6 +88,7 @@ internal class HostHttpsBroker(domains: Set<String>, private val transport: Call
     private fun execute(message: JSONObject): JSONObject {
         val headers = mutableMapOf<String, String>()
         val fields = message.optJSONObject("headers")
+        if ((fields?.length() ?: 0) > HEADER_MAX) throw Denied()
         fields?.keys()?.forEach { key -> headers[key] = fields.get(key) as? String ?: throw Denied() }
         val body = message.optString("body", "")
         if (body.length > (REQUEST_BODY_MAX + 2) / 3 * 4) throw Denied()
@@ -99,9 +109,14 @@ internal class HostHttpsBroker(domains: Set<String>, private val transport: Call
                 if (payload != null && payload.contentLength() > RESPONSE_BODY_MAX) throw Denied()
                 val result = payload?.byteStream()?.let(::boundedResponse) ?: byteArrayOf()
                 val responseHeaders = mutableMapOf<String,List<String>>()
-                for (name in OUTPUT_HEADERS) {
+                var responseHeaderBytes = 0
+                for (name in response.headers.names()) {
+                    val key = name.lowercase(Locale.ROOT)
+                    if (key in DENIED_HEADERS) continue
                     val values = response.headers.values(name)
-                    if (values.isNotEmpty()) responseHeaders[name] = values
+                    responseHeaderBytes += key.length + values.sumOf { it.length }
+                    if (responseHeaderBytes > RESPONSE_HEADER_BYTES_MAX) throw Denied()
+                    responseHeaders[key] = values
                 }
                 Reply(response.code, responseHeaders, result)
             }
@@ -115,10 +130,11 @@ internal class HostHttpsBroker(domains: Set<String>, private val transport: Call
             url.encodedUsername.isNotEmpty() || url.encodedPassword.isNotEmpty() || url.encodedFragment != null)
             throw Denied()
         if (method !in setOf("GET", "POST") || (method == "GET" && body.isNotEmpty()) ||
-            body.size > REQUEST_BODY_MAX || headers.size > INPUT_HEADERS.size) throw Denied()
+            body.size > REQUEST_BODY_MAX || headers.size > HEADER_MAX) throw Denied()
         val builder = Request.Builder().url(url)
         for ((key, value) in headers) {
-            if (key.lowercase(Locale.ROOT) !in INPUT_HEADERS || value.length > 8192) throw Denied()
+            val name = key.lowercase(Locale.ROOT)
+            if (name in DENIED_HEADERS || key.length > 256 || value.length > HEADER_VALUE_MAX) throw Denied()
             builder.header(key, value)
         }
         return if (method == "POST") builder.post(body.toRequestBody()).build() else builder.get().build()
