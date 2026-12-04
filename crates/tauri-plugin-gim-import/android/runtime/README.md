@@ -8,6 +8,8 @@
 
 宿主只将已验签 Manifest 的 HTTPS 目的域名授予该次请求。授权列表为空时不创建网络通道，调用 `https` 返回 `permission`。获准的请求通过单独的本地 socket 文件描述符传给宿主，使用平台证书信任和主机名校验。隔离 Service 自身没有 INTERNET 权限。
 
+宿主进程内的 Broker 连接按次串行。取消在途操作会关闭它的通道，后续连接等待该 Broker 退出后才开始发送请求。
+
 `https({method, url, headers?, body?})` 接受 HTTPS 默认 443 端口的 GET 和 POST。只允许精确获准的 DNS 主机名。POST 的 `body` 为 Base64，解码后最多 1 MiB；GET 没有请求正文。允许的请求头为 Accept、Accept-Language、Content-Type、Authorization、Cookie、If-None-Match、If-Modified-Since。宿主不共享系统或 WebView 的 Cookie，不跟随重定向，也不自动重试。调用总时限 30 秒，平台取消会同时取消在途请求。
 
 响应为 `{status, headers, body}`。正文为 Base64，原始或解压后的响应正文最多 2 MiB。返回的头字段以小写键和数组值携带，仅包含 Content-Type、ETag、Last-Modified、Set-Cookie、Retry-After、Location。3xx 结果原样返回；后续每次请求均重新执行目的地授权。

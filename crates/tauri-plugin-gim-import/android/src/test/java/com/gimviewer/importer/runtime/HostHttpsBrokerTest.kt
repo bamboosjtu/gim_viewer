@@ -6,8 +6,44 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.*
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit.MILLISECONDS
+import java.util.concurrent.TimeUnit.SECONDS
+import java.util.concurrent.TimeoutException
 
 class HostHttpsBrokerTest {
+    @Test fun nextBrokerWaitsForPreviousConnectionToDrainAfterCancellation() {
+        val first = HostHttpsBroker(setOf("service.example"))
+        val second = HostHttpsBroker(setOf("service.example"))
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val offered = CountDownLatch(1)
+        val workers = Executors.newFixedThreadPool(2)
+        try {
+            val previous = workers.submit {
+                first.withConnection {
+                    entered.countDown()
+                    check(release.await(5, SECONDS))
+                }
+            }
+            assertTrue(entered.await(5, SECONDS))
+            first.cancel()
+            val next = workers.submit {
+                offered.countDown()
+                second.withConnection { assertEquals(0L, release.count) }
+            }
+            assertTrue(offered.await(5, SECONDS))
+            assertTrue(runCatching { next.get(150, MILLISECONDS) }.exceptionOrNull() is TimeoutException)
+            release.countDown()
+            previous.get(5, SECONDS)
+            next.get(5, SECONDS)
+        } finally {
+            release.countDown()
+            workers.shutdownNow()
+        }
+    }
+
     @Test fun explicitGrantAndHeaderPolicy() {
         val broker = HostHttpsBroker(setOf("service.example"))
         val signed = broker.authorizedRequest("https://service.example/read", "POST", mapOf("Content-Type" to "application/json"), "{}".toByteArray())

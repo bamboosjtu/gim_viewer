@@ -278,7 +278,12 @@ fn checked_reply(
             .filter(|code| {
                 matches!(
                     *code,
-                    "permission" | "authentication" | "network" | "incomplete" | "unsupported"
+                    "permission"
+                        | "authentication"
+                        | "busy"
+                        | "network"
+                        | "incomplete"
+                        | "unsupported"
                 )
             })
             .unwrap_or("failed");

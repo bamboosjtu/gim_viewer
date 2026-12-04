@@ -17,6 +17,8 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 private const val REQUEST_BODY_MAX = 1024 * 1024
 private const val RESPONSE_BODY_MAX = 2 * 1024 * 1024
@@ -38,6 +40,17 @@ internal class HostHttpsBroker(domains: Set<String>, private val transport: Call
     }
 
     fun serve(descriptor: ParcelFileDescriptor) {
+        withConnection { serveFrames(descriptor) }
+    }
+
+    // Keep the lease until the previous connection's broker has drained, including after cancellation.
+    internal fun withConnection(block: () -> Unit) {
+        connectionGate.withLock {
+            if (!stopped.get()) block()
+        }
+    }
+
+    private fun serveFrames(descriptor: ParcelFileDescriptor) {
         val writer = ParcelFileDescriptor.dup(descriptor.fileDescriptor)
         DataInputStream(ParcelFileDescriptor.AutoCloseInputStream(descriptor)).use { input ->
             DataOutputStream(ParcelFileDescriptor.AutoCloseOutputStream(writer)).use { output ->
@@ -123,6 +136,7 @@ internal class HostHttpsBroker(domains: Set<String>, private val transport: Call
     }
 
     companion object {
+        private val connectionGate = ReentrantLock(true)
         // No shared app/browser cookie jar, ambient origin credentials, redirects or automatic retries.
         private val client = OkHttpClient.Builder()
             .cookieJar(CookieJar.NO_COOKIES).followRedirects(false).followSslRedirects(false)

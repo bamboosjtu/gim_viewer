@@ -36,6 +36,7 @@ export interface PluginDatasetRuntime {
 
 const queryErrorCodes = [
   "authentication",
+  "busy",
   "permission",
   "network",
   "incomplete",

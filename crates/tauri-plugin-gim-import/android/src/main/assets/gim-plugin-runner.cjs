@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const { Module } = require('node:module');
 const [input, output, broker] = process.argv.slice(1).map(Number);
-const codes = new Set(['authentication', 'permission', 'network', 'incomplete', 'unsupported', 'failed']);
+const codes = new Set(['authentication', 'busy', 'permission', 'network', 'incomplete', 'unsupported', 'failed']);
 const limit = 32 * 1024 * 1024;
 const datasetError = code => Object.assign(new Error('Plugin action failed'), {code: codes.has(code) ? code : 'failed'});
 

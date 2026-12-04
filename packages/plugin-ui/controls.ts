@@ -33,6 +33,7 @@ export function failureText(error: unknown, fallback: string): string {
   if (!(error instanceof DatasetQueryError)) return fallback;
   const labels = {
     authentication: "认证失败，请检查账号设置",
+    busy: "已有操作正在使用连接，请稍后重试",
     permission: "当前账号无权访问所选数据",
     network: "网络连接中断，请重试",
     incomplete: "数据未完整返回，请重新查询",

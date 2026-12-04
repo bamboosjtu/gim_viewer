@@ -44,3 +44,9 @@ test('Android bootstrap sends only a safe failure code for missing resources or 
     query:()=>https({url:'https://sample.invalid',method:'GET'}),dispose(){}
   })`}), [{ok:false, code:'permission'}]);
 });
+
+test('Android bootstrap preserves the single-session busy result', () => {
+  assert.deepEqual(run({...job, entry:`module.exports.createRuntime=({datasetError})=>({
+    query(){ throw datasetError('busy') },dispose(){}
+  })`}), [{ok:false, code:'busy'}]);
+});
