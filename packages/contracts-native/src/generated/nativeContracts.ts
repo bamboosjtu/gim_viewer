@@ -38,6 +38,7 @@ export const GEOMETRY_CACHE_VERSION = "geometry-cache-v1-source-bound-stl" as co
 export const MOBILE_PARSER_VERSION = "mobile-powerline-v1" as const;
 export const DESKTOP_COMMANDS = {
   "save_engineering_tree_json": "save_engineering_tree_json",
+  "plugin_management": "plugin_management",
   "start_project_validation": "start_project_validation",
   "poll_project_validation": "poll_project_validation",
   "open_validation_report": "open_validation_report",

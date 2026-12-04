@@ -39,6 +39,10 @@ const bin = process.platform === 'win32' ? '.exe' : '';
 for (const name of ['command.js', 'gim-archive-reader' + bin])
   copyFileSync(join(cli, 'dist', name), join(dest, name));
 cpSync(join(cli, 'dist/ifc'), join(dest, 'ifc'), { recursive: true });
+copyFileSync(
+  join(desktop, 'scripts/plugin-runtime/plugin-runner.cjs'),
+  join(dest, 'plugin-runner.cjs'),
+);
 copyFileSync(process.execPath, join(dest, 'node' + bin));
 const nodeHome = dirname(process.execPath);
 const license = [
@@ -53,6 +57,7 @@ writeFileSync(join(dest, 'package.json'), JSON.stringify({ type: 'module' }));
 const runtimeFiles = [
   'node' + bin,
   'command.js',
+  'plugin-runner.cjs',
   'package.json',
   'gim-archive-reader' + bin,
   'ifc/web-ifc-api-node.cjs',

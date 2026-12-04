@@ -109,6 +109,7 @@ fn verify_runtime(dir: &Path) -> Result<(), NativeError> {
     for name in [
         if cfg!(windows) { "node.exe" } else { "node" },
         "command.js",
+        "plugin-runner.cjs",
         "package.json",
         if cfg!(windows) {
             "gim-archive-reader.exe"

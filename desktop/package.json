@@ -72,7 +72,9 @@
     "web-ifc": "0.0.78",
     "@gim/gim-sdk": "file:../packages/gim-sdk",
     "@gim/contracts-native": "file:../packages/contracts-native",
-    "@gim/gim-primitives": "file:../packages/gim-primitives"
+    "@gim/gim-primitives": "file:../packages/gim-primitives",
+    "@gim/plugin-api": "file:../packages/plugin-api",
+    "@gim/plugin-ui": "file:../packages/plugin-ui"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.11.3",

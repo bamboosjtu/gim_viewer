@@ -43,6 +43,7 @@ const DESKTOP: &[(&str, &str)] = &[
         "db/substation_index.rs",
         include_str!("db/substation_index.rs"),
     ),
+    ("plugins.rs", include_str!("plugins.rs")),
 ];
 const MOBILE: &[(&str, &str)] = &[
     (

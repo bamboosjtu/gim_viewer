@@ -254,6 +254,12 @@ export function setupViewerShell(
       import('../settingsPanel.js').then(({ openSettingsPanel }) => openSettingsPanel()),
     ).catch(reportBackgroundError);
   });
+  document.getElementById('menu-plugins')?.addEventListener('click', () => {
+    closeMenu();
+    void Promise.resolve(
+      import('../plugins/panelDialog.js').then(({ openPluginPanel }) => openPluginPanel(state)),
+    ).catch(reportBackgroundError);
+  });
   document.getElementById('menu-previous-view')?.addEventListener('click', () => {
     closeMenu();
     const session = state.captureProjectSession();

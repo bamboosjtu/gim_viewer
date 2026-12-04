@@ -4,11 +4,13 @@ mod benchmark;
 #[cfg(test)]
 mod command_registry_tests;
 mod db;
+mod dpapi;
 mod gim_extract;
 mod gim_extract_command;
 mod native_command;
 #[cfg(test)]
 mod native_io_tests;
+mod plugins;
 mod seven_zip_cli;
 mod substation_extraction_job;
 mod substation_extraction_profile;
@@ -532,10 +534,20 @@ pub fn run() {
             window_placement::restore(app, &conn);
             app.manage(db::DbState(std::sync::Mutex::new(conn)));
             app.manage(AuthorizedFilePaths(std::sync::Mutex::new(HashSet::new())));
+            let root = application_data_dir(app.handle())?;
+            let host = match plugins::PluginHost::open(&root) {
+                Ok(host) => host,
+                Err(error) => {
+                    eprintln!("[plugins] 插件数据库不可用: {error}");
+                    plugins::PluginHost::unavailable(error.message)
+                }
+            };
+            app.manage(host);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             tree_export::save_engineering_tree_json,
+            plugins::plugin_management,
             validation_run::start_project_validation,
             validation_run::poll_project_validation,
             validation_report::open_validation_report,

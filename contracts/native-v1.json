@@ -2141,6 +2141,7 @@
     "desktop": {
       "names": [
         "save_engineering_tree_json",
+        "plugin_management",
         "start_project_validation",
         "poll_project_validation",
         "open_validation_report",
