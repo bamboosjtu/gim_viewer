@@ -22,6 +22,11 @@ export const architectureModules = [
   '../packages/gim-primitives/src/geometry/browseLod.ts',
   '../packages/gim-primitives/src/ifcOpeningPolicy.ts',
   '../packages/gim-primitives/src/ifcRegionPolicy.ts',
+  '../packages/plugin-api/index.ts',
+  '../packages/plugin-api/project.ts',
+  '../packages/plugin-api/manifest.ts',
+  '../packages/plugin-api/dataset.ts',
+  '../packages/plugin-api/runtime.ts',
   '../packages/measurement-core/src/collector.ts',
   'scripts/benchmarks/measurement-acceptance.mjs',
   'scripts/benchmarks/test-fixtures.mjs',
@@ -762,6 +767,7 @@ export const typescriptSourceRoots = [
   'packages/powerline-core/src',
   'packages/patrol-core/src',
   'packages/contracts-native/src',
+  'packages/plugin-api',
   'packages/gim-primitives/src',
 ];
 // Format the full tracked production tree, including modules predating typed-script lint adoption.

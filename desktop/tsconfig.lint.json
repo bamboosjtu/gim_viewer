@@ -13,6 +13,7 @@
     "../packages/gim-sdk/*.js",
     "../packages/gim-sdk/*.cjs",
     "../packages/measurement-core",
+    "../packages/plugin-api",
     "../packages/validate-core/src",
     "../packages/validate-cli/src",
     "../packages/validate-cli/build.mjs",
