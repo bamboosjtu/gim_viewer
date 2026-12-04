@@ -24,7 +24,7 @@ on:
   workflow_dispatch:
     inputs:
       source_sha:
-        description: 'Full 40-character source commit SHA (must be in main history)'
+        description: 'Commit SHA in main history (full SHA or unique prefix of at least 7 hex digits)'
         type: string
         required: true
 
@@ -45,12 +45,38 @@ jobs:
       run:
         working-directory: app
     steps:
-      - name: Checkout selected source
+      - name: Checkout workflow commit
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.source_sha || github.ref }}
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Select manual build source
+        id: source
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: .
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = 'refs/heads/main' || {
+            echo '::error::Select main as the workflow branch.'; exit 1;
+          }
+          [[ "$SOURCE_SHA" =~ ^[a-fA-F0-9]{7,40}$ ]] || {
+            echo '::error::source_sha must contain 7 to 40 hexadecimal digits.'; exit 1;
+          }
+          commit=$(git rev-parse --disambiguate="$SOURCE_SHA")
+          [[ "$commit" =~ ^[a-f0-9]{40}$ ]] || {
+            echo '::error::Unknown or ambiguous source_sha. Check the full commit SHA.'; exit 1;
+          }
+          [[ "$(git cat-file -t "$commit")" == commit ]] || {
+            echo '::error::source_sha must identify a commit.'; exit 1;
+          }
+          git merge-base --is-ancestor "$commit" refs/remotes/origin/main || {
+            echo '::error::source_sha is not an ancestor of main.'; exit 1;
+          }
+          git checkout --detach "$commit"
+          echo "sha=$commit" >> "$GITHUB_OUTPUT"
 
       - name: Reject tracked Android plugin build outputs
         shell: pwsh
@@ -61,27 +87,6 @@ jobs:
           if ($tracked.Count -gt 0) {
             $tracked | ForEach-Object { Write-Host $_ }
             throw "Android plugin build outputs must not be tracked ($($tracked.Count) files)"
-          }
-
-      # Only the workflow on the default branch may sign packages. The checked-
-      # out source must be an existing commit in the history of main.
-      - name: Validate manual build source
-        if: github.event_name == 'workflow_dispatch'
-        working-directory: .
-        env:
-          SOURCE_SHA: ${{ inputs.source_sha }}
-        run: |
-          set -euo pipefail
-          test "$GITHUB_REF" = 'refs/heads/main' || {
-            echo '::error::Select main as the workflow branch.'; exit 1;
-          }
-          [[ "$SOURCE_SHA" =~ ^[a-f0-9]{40}$ ]] || {
-            echo '::error::source_sha must be a full lowercase 40-character SHA.'; exit 1;
-          }
-          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-          git fetch --no-tags origin main:refs/remotes/origin/main
-          git merge-base --is-ancestor "$SOURCE_SHA" refs/remotes/origin/main || {
-            echo '::error::source_sha is not an ancestor of main.'; exit 1;
           }
 
       - name: Set up Node.js
@@ -280,7 +285,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v7
         with:
-          name: gim-viewer-android-${{ inputs.source_sha }}
+          name: gim-viewer-android-${{ steps.source.outputs.sha }}
           path: dist/android/*
           retention-days: 30
           if-no-files-found: error
