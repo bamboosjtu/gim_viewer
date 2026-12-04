@@ -160,8 +160,19 @@ function connectionButton(
     run(
       test,
       async () => {
-        await adapter.testConnection(installation.installationId);
-        feedback.textContent = `连接已验证 · ${new Date().toLocaleTimeString()}`;
+        const pending = "正在验证连接…";
+        feedback.textContent = pending;
+        let verified = false;
+        try {
+          await adapter.testConnection(installation.installationId);
+          verified = true;
+        } finally {
+          if (feedback.textContent === pending) {
+            feedback.textContent = verified
+              ? `连接已验证 · ${new Date().toLocaleTimeString()}`
+              : "";
+          }
+        }
       },
       "无法验证连接",
       false,

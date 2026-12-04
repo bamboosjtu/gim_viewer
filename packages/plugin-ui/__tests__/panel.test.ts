@@ -194,6 +194,39 @@ describe("native plugin management surface", () => {
     await tick();
     expect(adapter.uninstall).toHaveBeenCalledWith("instance");
   });
+  it("replaces a prior connection success when verification fails", async () => {
+    const { root, adapter, button } = setup();
+    await tick();
+    button("测试连接").click();
+    await tick();
+    expect(root.textContent).toContain("连接已验证");
+    adapter.testConnection.mockRejectedValueOnce(
+      new DatasetQueryError("authentication"),
+    );
+    button("测试连接").click();
+    await tick();
+    expect(root.textContent).toContain("认证失败，请检查账号设置");
+    expect(root.textContent).not.toContain("连接已验证");
+  });
+  it("does not verify edited settings with the previous connection result", async () => {
+    const { root, adapter, button } = setup();
+    await tick();
+    let finish!: () => void;
+    adapter.testConnection.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    button("测试连接").click();
+    expect(root.textContent).toContain("正在验证连接");
+    const account = root.querySelector<HTMLInputElement>("input[type=text]")!;
+    account.value = "edited";
+    account.dispatchEvent(new Event("input"));
+    finish();
+    await tick();
+    expect(root.textContent).not.toContain("连接已验证");
+  });
 });
 
 describe("user-driven dataset panel", () => {
