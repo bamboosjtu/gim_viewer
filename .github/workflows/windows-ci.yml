@@ -2,64 +2,76 @@ name: Windows Desktop CI
 
 on:
   push:
-    paths:
-      - 'desktop/**'
-      - 'app/**'
-      - 'packages/**'
-      - 'tools/gim_element/*.json'
+    branches: ['**']
+    paths: &ci_paths
+      - 'desktop/**/*.[jt]s'
+      - 'desktop/**/*.[cm]js'
+      - 'desktop/**/*.[cm]ts'
+      - 'desktop/**/*.[jt]sx'
+      - 'desktop/**/*.css'
+      - 'desktop/**/*.html'
+      - 'desktop/**/*.json'
+      - 'desktop/**/*.rs'
+      - 'desktop/**/*.toml'
+      - 'desktop/**/*.py'
+      - 'desktop/**/*.ps1'
+      - 'desktop/**/*.sh'
+      - 'desktop/**/*.cmd'
+      - 'desktop/**/*.manifest'
+      - 'desktop/**/*.wasm'
+      - 'desktop/**/*.exe'
+      - 'desktop/**/*.dll'
+      - 'desktop/**/Cargo.lock'
+      - 'desktop/.prettierrc.json'
+      - 'desktop/src-tauri/.cargo/config.toml'
+      - 'app/**/*.[jt]s'
+      - 'app/**/*.[cm]js'
+      - 'app/**/*.[cm]ts'
+      - 'app/**/*.[jt]sx'
+      - 'app/**/*.css'
+      - 'app/**/*.html'
+      - 'app/**/*.json'
+      - 'app/**/*.rs'
+      - 'app/**/*.toml'
+      - 'app/**/*.ps1'
+      - 'app/**/Cargo.lock'
+      - 'packages/**/*.[jt]s'
+      - 'packages/**/*.[cm]js'
+      - 'packages/**/*.[cm]ts'
+      - 'packages/**/*.[jt]sx'
+      - 'packages/**/*.css'
+      - 'packages/**/*.html'
+      - 'packages/**/*.json'
+      - 'packages/**/*.py'
+      - 'crates/**/*.rs'
+      - 'crates/**/*.toml'
+      - 'crates/**/*.json'
+      - 'crates/**/Cargo.lock'
+      - 'contracts/**/*.mjs'
+      - 'contracts/**/*.json'
+      - 'contracts/**/*.rs'
+      - 'scripts/**/*.mjs'
+      - 'scripts/**/*.py'
       - 'tools/**/*.py'
       - 'tools/**/*.spec'
-      - 'tools/**/*.js'
-      - 'tools/**/*.cjs'
-      - 'tools/**/*.mjs'
-      - 'tools/**/*.ts'
-      - 'tools/**/*.mts'
       - 'tools/**/*.ps1'
+      - 'tools/**/*.[jt]s'
+      - 'tools/**/*.[cm]js'
+      - 'tools/**/*.[cm]ts'
       - 'tools/**/*.sh'
       - '!tools/**/snapshot/**'
-      - 'crates/**'
-      - 'contracts/**'
-      - 'scripts/**'
+      - 'tools/gim_element/*.json'
+      - 'tools/gim_element/tests/contracts/*.json'
       - '.gitignore'
       - '.gitattributes'
       - '.editorconfig'
       - 'eslint.config.mjs'
       - '.github/action-versions.json'
-      - '.github/scripts/**'
-      - 'docs/**'
-      - 'README.md'
-      - 'AGENTS.md'
-      - '.github/workflows/**'
-
+      - '.github/scripts/*.mjs'
+      - '.github/workflows/*.yml'
+      - '!**/docs/**'
   pull_request:
-    paths:
-      - 'desktop/**'
-      - 'app/**'
-      - 'packages/**'
-      - 'tools/gim_element/*.json'
-      - 'tools/**/*.py'
-      - 'tools/**/*.spec'
-      - 'tools/**/*.js'
-      - 'tools/**/*.cjs'
-      - 'tools/**/*.mjs'
-      - 'tools/**/*.ts'
-      - 'tools/**/*.mts'
-      - 'tools/**/*.ps1'
-      - 'tools/**/*.sh'
-      - '!tools/**/snapshot/**'
-      - 'crates/**'
-      - 'contracts/**'
-      - 'scripts/**'
-      - '.gitignore'
-      - '.gitattributes'
-      - '.editorconfig'
-      - 'eslint.config.mjs'
-      - '.github/action-versions.json'
-      - '.github/scripts/**'
-      - 'docs/**'
-      - 'README.md'
-      - 'AGENTS.md'
-      - '.github/workflows/**'
+    paths: *ci_paths
   workflow_dispatch:
 
 permissions:
@@ -71,7 +83,7 @@ concurrency:
 
 jobs:
   sdk-node24:
-    name: SDK tarball · Node 24 / npm 11
+    name: SDK tarball 路 Node 24 / npm 11
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -380,7 +392,7 @@ jobs:
           $archive = [IO.Compression.ZipFile]::OpenRead($zip.FullName)
           try {
             $prefix = [IO.Path]::GetFileNameWithoutExtension($zip.Name)
-            foreach ($entry in @('GIM-Reader.exe', 'portable-manifest.json', '使用说明.txt',
+            foreach ($entry in @('GIM-Reader.exe', 'portable-manifest.json', '浣跨敤璇存槑.txt',
                 'validation-cli/node.exe', 'validation-cli/command.js', 'validation-cli/gim-archive-reader.exe',
                 'validation-cli/ifc/web-ifc-api-node.cjs', 'validation-cli/ifc/web-ifc-node.wasm',
                 'webview2-fixed-runtime/msedgewebview2.exe', 'webview2-fixed-runtime/msedge.dll',

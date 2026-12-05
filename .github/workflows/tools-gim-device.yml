@@ -2,11 +2,20 @@ name: Windows gim_device CI
 
 on:
   push:
-    paths:
-      - 'tools/gim_device/**'
+    branches: ['**']
+    paths: &ci_paths
+      - 'tools/gim_device/**/*.py'
+      - 'tools/gim_device/**/*.spec'
+      - 'tools/gim_device/**/*.ps1'
+      - 'tools/gim_device/**/*.[jt]s'
+      - 'tools/gim_device/**/*.html'
+      - 'tools/gim_device/**/*.css'
+      - 'tools/gim_device/**/*.json'
+      - 'tools/gim_device/**/requirements*.txt'
+      - '.github/workflows/tools-gim-device.yml'
+      - '!**/docs/**'
   pull_request:
-    paths:
-      - 'tools/gim_device/**'
+    paths: *ci_paths
 
 permissions:
   contents: read

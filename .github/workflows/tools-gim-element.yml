@@ -2,11 +2,17 @@ name: Windows gim_element CI
 
 on:
   push:
-    paths:
-      - 'tools/gim_element/**'
+    branches: ['**']
+    paths: &ci_paths
+      - 'tools/gim_element/**/*.py'
+      - 'tools/gim_element/**/*.spec'
+      - 'tools/gim_element/**/*.ps1'
+      - 'tools/gim_element/**/*.json'
+      - 'tools/gim_element/**/requirements*.txt'
+      - '.github/workflows/tools-gim-element.yml'
+      - '!**/docs/**'
   pull_request:
-    paths:
-      - 'tools/gim_element/**'
+    paths: *ci_paths
 
 permissions:
   contents: read

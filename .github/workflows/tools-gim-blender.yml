@@ -2,11 +2,25 @@ name: Windows gim_blender CI
 
 on:
   push:
-    paths:
-      - 'tools/gim_blender/**'
+    branches: ['**']
+    paths: &ci_paths
+      - 'tools/gim_blender/**/*.py'
+      - 'tools/gim_blender/**/*.spec'
+      - 'tools/gim_blender/**/*.ps1'
+      - 'tools/gim_blender/**/*.[jt]s'
+      - 'tools/gim_blender/**/*.[cm]js'
+      - 'tools/gim_blender/**/*.[cm]ts'
+      - 'tools/gim_blender/**/*.[jt]sx'
+      - 'tools/gim_blender/**/*.css'
+      - 'tools/gim_blender/**/*.html'
+      - 'tools/gim_blender/**/*.json'
+      - 'tools/gim_blender/**/*.wasm'
+      - 'tools/gim_blender/**/*.cmd'
+      - 'tools/gim_blender/**/requirements*.txt'
+      - '.github/workflows/tools-gim-blender.yml'
+      - '!**/docs/**'
   pull_request:
-    paths:
-      - 'tools/gim_blender/**'
+    paths: *ci_paths
 
 permissions:
   contents: read
