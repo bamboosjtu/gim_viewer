@@ -186,6 +186,29 @@ it('falls back to one compile when a split part exceeds its reserved transfer bu
     expect(client.diagnostics.splitFallbacks).toBe(1);
   }finally{cancelled.mockRestore();client.cancel();SplitWorker.instances=[];}
 });
+it.each(['high', 'critical'] as const)('admits a promoted patrol mesh while background detail stays paused at %s pressure', async pressure => {
+  vi.stubGlobal('Worker', ControlledWorker);
+  vi.stubGlobal('navigator', { hardwareConcurrency: 4, deviceMemory: 4 });
+  const client = new DevGeometryPreprocessor([], new Map(), () => true);
+  try {
+    client.setMemoryPressure(pressure);
+    client.setPaused(true);
+    const background = client.compile('other.dev', 2, 'other', 2);
+    const cancelled = expect(background).rejects.toMatchObject({ name: 'AbortError' });
+    const patrol = client.compile('required.dev', 2, 'required', 1);
+    const sent = () => ControlledWorker.instances.flatMap(w => w.sent).filter(m => m.kind === 'compile');
+    expect(sent()).toHaveLength(0);
+    client.promote('required', 0);
+    expect(sent().map(m => m.key)).toEqual(['required']);
+    ControlledWorker.instances.find(w => w.sent.some(m => m.key === 'required'))!.complete();
+    expect((await patrol).status).toBe('complete');
+    client.acknowledge('required');
+    client.cancelQueued(new Set());
+    await cancelled;
+    expect(sent()).toHaveLength(1);
+  } finally { client.cancel(); }
+});
+
 it('disables split planning on a high-memory-pressure compile request',async()=>{
   vi.stubGlobal('Worker',SplitWorker);vi.stubGlobal('navigator',{hardwareConcurrency:4,deviceMemory:4});
   const client=new DevGeometryPreprocessor([],new Map(),()=>true),internal=client as any;

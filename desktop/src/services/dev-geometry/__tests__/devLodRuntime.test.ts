@@ -799,6 +799,7 @@ it('admits a partially labelled L2 collision source only when empty siblings exp
       source = directory.sources[0];
     template.mockResolvedValue(row());
     const parts = await source.load(signal);
+    expect(template).toHaveBeenCalledWith('a.dev', 2, 0);
     expect(parts).toHaveLength(1);
     expect(parts[0].indices.length).toBe(36);
     expect(parts[0].previewShapes).toEqual(diagnostics.previewShapes);

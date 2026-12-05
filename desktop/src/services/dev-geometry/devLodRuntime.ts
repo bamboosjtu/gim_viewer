@@ -306,7 +306,9 @@ export class DevLodRuntime {
     this.patrolWanted.add(key);
     this.wanted.add(key);
     try {
-      const result = await this.template(dev, 2, 1);
+      // Entering patrol waits for this exact mesh. Use the foreground priority so
+      // pausing automatic LOD refinement cannot strand the collision compiler.
+      const result = await this.template(dev, 2, 0);
       signal.throwIfAborted();
       if (!this.current()) throw Error('DEV 来源已切换');
       const terminal = this.templateStore.nullResults.get(key);
