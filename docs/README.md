@@ -1,6 +1,6 @@
 # GIM Viewer 文档
 
-本目录描述当前实现、契约和验收状态。桌面版本为 `0.2.5`，Android 开发版本为 `0.2.0`。版本以 `desktop/package.json` 和 `app/package.json` 为准。
+本目录描述当前实现、契约和验收状态。Windows 和 Android 当前开发版本均为 `0.3.0`。版本以 `desktop/package.json` 和 `app/package.json` 为准。
 
 文档以源码、测试和实际运行证据为准。研究材料在 `research/`，未关闭缺陷在[问题与限制](open-issues.md)，工程样本放在 `demo/`（不随仓库分发），性能输入登记在 [`benchmarks/`](../benchmarks/README.md)。
 

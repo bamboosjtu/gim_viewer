@@ -1,30 +1,36 @@
 # GIM Viewer
 
-在本地浏览电网工程 GIM 文件。Windows 桌面版支持变电站、输电线路和独立设备，Android 预览版面向输电线路现场查阅。
+在本地浏览变电站、输电线路和独立设备 GIM 模型。Windows 支持第一人称巡视和工程校验，Windows 与 Android 均支持签名插件。仓库中的两端开发版均为 0.3.0。
 
-[下载 Windows 0.2.1 预览版](https://github.com/bamboosjtu/gim_viewer/releases/tag/desktop-v0.2.1-preview) · [下载 Android 预览版](https://github.com/bamboosjtu/gim_viewer/releases/tag/android-v0.1.6-preview) · [全部发布](https://github.com/bamboosjtu/gim_viewer/releases)
+[下载 Windows 0.2.1 预览版](https://github.com/bamboosjtu/gim_viewer/releases/tag/desktop-v0.2.1-preview) · [下载 Android 0.1.6 预览版](https://github.com/bamboosjtu/gim_viewer/releases/tag/android-v0.1.6-preview) · [全部发布](https://github.com/bamboosjtu/gim_viewer/releases)
 
 ## 界面预览
 
-### Windows 桌面版
+### 变电站浏览
 
 ![Windows 桌面版显示 110-B1-2 户外变电站，清册与对象属性中选中油浸式变压器](docs/screenshots/desktop-substation.png)
 
-*0.2.5 开发版的 Windows 实拍，使用 110 kV 户外变电站通用设计 110-B1-2 方案。左侧清册选中一台油浸式变压器，三维视图同步高亮，右侧显示对象属性。*
+*Windows 0.3.0 开发版，打开 110 kV 户外变电站通用设计 110-B1-2 方案。左侧清册选中一台油浸式变压器，三维视图同步高亮，右侧显示对象属性。*
 
-桌面三维视口提供对象显隐、楼层过滤、平面与盒式剖切、两点表面距离和标准视角。测量结果显示米制距离与起终点的工程坐标。[桌面端 UI 规范](docs/desktop/ui.md)
+<img src="docs/screenshots/android-substation.png" width="300" alt="Android 0.3.0 显示 110-B1-2 户外变电站三维模型和底部导航">
 
-### Android 线路版
+*Android 0.3.0 开发版在模拟器上打开同一份 110-B1-2 GIM 文件，展示整站模型和工程树、详情入口。*
 
-<img src="docs/screenshots/android-powerline.png" width="300" alt="Android 线路界面，关闭底图后仅显示杆塔、导线与工程坐标">
+### 输电线路浏览
 
-*移动界面的浏览器预览。示例线路使用虚构数据，截图采用无底图模式。*
+<img src="docs/screenshots/android-powerline.png" width="300" alt="Android 无底图线路工程图，显示虚构杆塔编号和档线">
 
-手机与折叠屏的界面布局、地图控件和属性面板见[移动端 UI 规范](docs/app/ui.md)。
+*Android 界面的无底图预览。画面只显示工程图，线路走向和杆塔编号均为虚构示例。*
+
+### 独立设备浏览
+
+![Windows 打开独立变压器 GIM 包，装配树选中油枕，三维同步高亮并显示属性](docs/screenshots/desktop-device.png)
+
+*Windows 0.3.0 开发版打开主变压器通用模型。左侧装配树选中油枕，三维视图同步高亮，右侧显示部件属性。*
 
 ## 下载后开始
 
-页首链接指向已发布的预览包。源码树的桌面与 Android 版本分别以 [desktop/package.json](desktop/package.json) 和 [app/package.json](app/package.json) 为准。
+页首链接指向已发布的预览包，其中 Android 0.1.6 面向输电线路。源码树的桌面与 Android 版本分别以 [desktop/package.json](desktop/package.json) 和 [app/package.json](app/package.json) 为准。
 
 | 平台 | 使用方法 |
 | --- | --- |
@@ -33,11 +39,18 @@
 
 ## 功能
 
-- **变电站与独立设备**　浏览 IFC、DEV/MOD/STL 的三维表示，通过工程树和搜索定位设备，查看分层属性和对应来源。
-- **输电线路**　在地图上浏览杆塔、物理档和跨越对象，通过工程树与地图联动查看原始属性和来源。移动端支持现场定位、杆塔局部骨架预览和离线工程图。
+- **变电站与独立设备**　浏览 IFC、DEV/MOD/STL 的三维模型，通过清册、工程树或装配树定位对象并查看属性和来源。Windows 提供对象显隐、楼层过滤、剖切和两点测距。
+- **输电线路**　浏览杆塔、物理档和跨越对象，通过工程树与工程图联动查看属性和来源。Android 支持现场定位、杆塔局部骨架预览和无底图离线浏览。
+- **第一人称巡视（Windows）**　从站区入口或指定位置进入变电模型，沿站内道路、门洞和楼梯行走，检查准星所指对象。[巡视操作](docs/desktop/ui.md#第一人称巡视)
+- **工程校验（Windows）**　在工具栏选择初步设计或施工图设计校验，按实体查看缺项及问题，定位到模型并导出报告。[校验操作](docs/desktop/ui.md#校验工作台)
+- **签名插件（Windows、Android）**　从「插件管理」安装签名 ZIP、测试连接并绑定工程。配套插件 `gim_dcp_plugin` 可按施工日期查询已绑定工程的站班会，查看记录和关联作业票。插件由有权限的用户单独安装。[插件运行说明](docs/architecture/platform.md#安全边界)
 - **本地工程管理**　解析、索引和缓存均在本机完成。暖开复用有效的工程缓存。在线底图需要网络，无底图模式可离线查阅工程。
 
-产品行为与已知限制见[桌面规格](docs/desktop/spec.md)、[移动端规格](docs/app/spec.md)和[问题清单](docs/open-issues.md)。
+![DCP 站班会查询界面，展示虚构集合点、标段和作业票](docs/screenshots/dcp-demo.png)
+
+*DCP 插件界面示例，使用虚构的工程、集合点、标段与作业票。*
+
+使用说明见[桌面 UI](docs/desktop/ui.md)和[移动端 UI](docs/app/ui.md)。产品行为与已知限制见[桌面规格](docs/desktop/spec.md)、[移动端规格](docs/app/spec.md)和[问题清单](docs/open-issues.md)。
 
 ## 性能基线
 
