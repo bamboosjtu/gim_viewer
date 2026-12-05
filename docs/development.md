@@ -88,7 +88,15 @@ npm run tauri:dev     # Tauri 开发窗口
 
 Windows CI 有前端与 Rust 集成作业，以及独立的 SDK tarball 消费作业。集成作业检查版本、分层、类型、lint、测量协议、覆盖率、原生单测和前端构建。`workflow_dispatch` 还构建并上传便携 Benchmark 发布包。Android PR 和 main 的 push 构建 ARM64 调试 APK 并执行 Android 插件单测，手动签包在签名前也执行插件单测。其他分支的直接 push 执行前端与脚本检查。性能样本及其接受决定由开发者在本地完成。
 
-CI Action 版本由 `.github/action-versions.json` 统一登记。GitHub 维护的 Action 固定于各自的主版本，第三方仓库 Action 固定于完整的提交 SHA。Windows Desktop CI 运行 `node .github/scripts/check-action-versions.mjs`，核对所有工作流的引用与登记值。四个工具 CI 各自只签出本工具目录，并由该目录的变更触发。
+CI Action 版本由 `.github/action-versions.json` 统一登记。GitHub 维护的 Action 固定于各自的主版本，第三方仓库 Action 固定于完整的提交 SHA。Windows Desktop CI 运行 `node .github/scripts/check-action-versions.mjs`，核对所有工作流的引用与登记值。四个工具 CI 各自只签出本工具目录。六个工作流对分支推送和 PR 共用源码与构建输入白名单，发布标签与手动构建入口独立。纯 README、文档、截图、图标、字体和音视频变更可在本地执行 `node .github/scripts/check-docs.mjs` 检查文档引用。
+
+| 自动 CI | 匹配的变更 |
+| --- | --- |
+| Windows Desktop CI | 桌面、跨端集成和原生测试使用的代码、依赖与规则目录，以及分层检查覆盖的工具代码和工作流配置 |
+| Android CI | 移动前端、Android 原生代码与构建配置，以及移动端使用的共享包、原生库和契约 |
+| 四个独立工具 CI | 各工具的实现、测试、构建脚本、依赖清单及其自身工作流 |
+
+HTML、CSS、可执行的 WASM 和规则 JSON 是相应产品的构建输入。同时修改代码与文档时，按代码所属范围运行。
 
 单元测试随模块放入 `__tests__/`，共享包持有自己的测试，跨模块编排测试归编排模块；组织规则见[测试组织](validation.md#测试组织)。`test:module` 在 desktop 和 app 下均可使用，会加载各自的 Vitest 配置及排除规则；它不替代独立的原生/样本门禁。
 
