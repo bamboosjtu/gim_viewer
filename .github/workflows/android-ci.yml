@@ -82,7 +82,7 @@ jobs:
         shell: pwsh
         working-directory: .
         run: |
-          $tracked = @(git ls-files -- ':(glob)crates/**/android/build/**')
+          $tracked = @(git ls-files -- ':(glob)crates/**/android/build/**' ':(glob)crates/**/android/.tauri/**')
           if ($LASTEXITCODE -ne 0) { throw 'git ls-files failed' }
           if ($tracked.Count -gt 0) {
             $tracked | ForEach-Object { Write-Host $_ }
@@ -131,21 +131,21 @@ jobs:
         run: npm run build:probe
 
       - name: Set up Java
-        if: github.event_name != 'push'
+        if: github.event_name != 'push' || github.ref == 'refs/heads/main'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Android SDK
-        if: github.event_name != 'push'
+        if: github.event_name != 'push' || github.ref == 'refs/heads/main'
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
         with:
           # Google removed the legacy 'tools' SDK package requested by v3.
           packages: 'platform-tools'
 
       - name: Install Android SDK, Build Tools and NDK
-        if: github.event_name != 'push'
+        if: github.event_name != 'push' || github.ref == 'refs/heads/main'
         run: |
           set -euo pipefail
           sdkmanager --install \
@@ -158,18 +158,17 @@ jobs:
           test -f "$ANDROID_HOME/ndk/28.2.13676358/source.properties"
 
       - name: Set up Rust Android target
-        if: github.event_name != 'push'
+        if: github.event_name != 'push' || github.ref == 'refs/heads/main'
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: stable
           targets: ${{ github.event_name == 'workflow_dispatch' && 'aarch64-linux-android,x86_64-linux-android' || 'aarch64-linux-android' }}
 
-      - name: Check Android ARM64 and run native contracts on PRs
-        if: github.event_name == 'pull_request'
+      - name: Build the Android ARM64 debug APK
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
         run: |
           chmod +x src-tauri/gen/android/gradlew
           npm run tauri -- android build --debug --target aarch64 --apk
-          src-tauri/gen/android/gradlew -p src-tauri/gen/android :tauri-plugin-gim-import:testDebugUnitTest
 
       - name: Build ARM64 release APK
         if: github.event_name == 'workflow_dispatch'
@@ -177,6 +176,10 @@ jobs:
           set -euo pipefail
           chmod +x src-tauri/gen/android/gradlew
           npm run android:build
+
+      - name: Test Android plugin contracts
+        if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+        run: src-tauri/gen/android/gradlew -p src-tauri/gen/android :tauri-plugin-gim-import:testDebugUnitTest
 
       # Signing is performed AFTER the unsigned Tauri/Gradle build. This means
       # we can sign an exact old source SHA without changing its Gradle files.

@@ -37,7 +37,6 @@ base64 = "0.22"
 sha2 = "0.10"
 crc32fast = "1"
 rusqlite = { version = "0.31", features = ["bundled", "backup"] }
-sevenz-rust = "0.6"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]

@@ -104,7 +104,7 @@ jobs:
         shell: pwsh
         working-directory: .
         run: |
-          $tracked = @(git ls-files -- ':(glob)crates/**/android/build/**')
+          $tracked = @(git ls-files -- ':(glob)crates/**/android/build/**' ':(glob)crates/**/android/.tauri/**')
           if ($LASTEXITCODE -ne 0) { throw 'git ls-files failed' }
           if ($tracked.Count -gt 0) {
             $tracked | ForEach-Object { Write-Host $_ }
@@ -260,7 +260,7 @@ jobs:
             ~/.cargo/git/db
           key: ${{ runner.os }}-${{ runner.arch }}-cargo-downloads-${{ hashFiles('desktop/src-tauri/Cargo.lock', 'app/src-tauri/Cargo.lock', 'crates/gim-native-core/Cargo.lock') }}
 
-      - name: Check changed Rust formatting and Clippy
+      - name: Check Rust formatting and Clippy correctness and suspicious lints
         run: npm run check:rust
 
       - name: Build standalone archive reader and validate CLI package

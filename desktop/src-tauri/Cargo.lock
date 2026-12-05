@@ -1264,7 +1264,6 @@ dependencies = [
  "same-file",
  "serde",
  "serde_json",
- "sevenz-rust",
  "sha2",
  "syn 2.0.118",
  "tauri",

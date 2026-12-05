@@ -215,13 +215,16 @@ test('checker keeps equipment independent of station presentation and shared DEV
   const { files, run } = fixture();
   files('desktop/src/features/equipment/application/openEquipmentProject.ts',
     "const station = () => import('../../substation/presentation/substationPresentation.js');");
+  files('desktop/src/features/substation/presentation/substationPresentation.ts',
+    "const line = () => import('../../powerline/presentation/lineProjectProjection.js');");
   files('desktop/src/services/dev-geometry/geometryOnlyRuntime.ts',
     "import { equipmentPresentationFor } from '../../features/equipment/presentation/equipmentPresentationPort.js';");
   files('desktop/src/services/dev-geometry/devLodRuntime.ts',
     "import { stationViewPolicy } from '../../features/substation/runtime/stationViewPolicy.js';");
   const rejected = run();
   assert.equal(rejected.status, 1);
-  assert.match(rejected.stderr, /Equipment must not depend on another feature/);
+  assert.match(rejected.stderr, /feature cannot depend directly on another feature/);
+  assert.match(rejected.stderr, /substationPresentation\.ts: feature cannot depend directly on another feature/);
   assert.match(rejected.stderr, /shared DEV geometry must stay independent of features/);
   assert.match(rejected.stderr, /devLodRuntime\.ts: shared DEV geometry must stay independent of features/);
 });

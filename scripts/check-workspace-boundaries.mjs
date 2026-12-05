@@ -128,9 +128,7 @@ checkHost("app");
 if (host === "desktop") checkHost("desktop");
 for (const owner of packages.values()) {
   const src = resolve(owner.path, "src");
-  for (const file of existsSync(src)
-    ? sources(src)
-    : [resolve(owner.path, "index.ts")])
+  for (const file of sources(existsSync(src) ? src : owner.path))
     checkSource(file, owner, false);
 }
 if (errors.length) {

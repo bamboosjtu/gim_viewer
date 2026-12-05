@@ -17,7 +17,7 @@
 
 ## 环境与首次运行
 
-- Windows x64 桌面开发；Node.js **>= 22**（`camera-controls` 3.1.2 的 engines 约束），CI 使用 Node 22。
+- Windows x64 桌面开发使用 Node.js **>= 22**（`camera-controls` 3.1.2 的 engines 约束）。桌面与 Android 集成作业使用 Node 22，SDK tarball 另有 Node 24 / npm 11 作业。
 - 桌面命令从 `desktop/` 执行，Android 命令从 `app/` 执行。Rust 门禁使用稳定工具链，首次运行前执行 `rustup component add rustfmt clippy`。
 - 首次运行：
 
@@ -86,7 +86,7 @@ npm run tauri:dev     # Tauri 开发窗口
 | `npm run test:measurement-tools` | 测量 CLI、Trace/CPU/WPA 协议与正确性规则（无工程样本） |
 | `npm run test:local-contract` | 本地注册表协议 |
 
-Windows CI 保持一个串行任务：版本、测量协议、验收工具、本地注册表、分层、类型和 lint 检查在 Rust 编译及覆盖率之前执行；随后运行 Rust 单元测试、前端覆盖率、SQLite 集成、前端构建和 Rust 编译边界。`workflow_dispatch` 才构建、校验和上传便携 Benchmark 发布包。以上步骤均不执行工程性能样本；性能优化须取得可测的明显提升，功能和正确性修正应避免过大回退；实测收益、具体成本与未决项分别报告，没有统一时间、内存或增长比例验收线，是否接受及复核范围由开发者决定。
+Windows CI 有前端与 Rust 集成作业，以及独立的 SDK tarball 消费作业。集成作业检查版本、分层、类型、lint、测量协议、覆盖率、原生单测和前端构建。`workflow_dispatch` 还构建并上传便携 Benchmark 发布包。Android PR 和 main 的 push 构建 ARM64 调试 APK 并执行 Android 插件单测，手动签包在签名前也执行插件单测。其他分支的直接 push 执行前端与脚本检查。性能样本及其接受决定由开发者在本地完成。
 
 CI Action 版本由 `.github/action-versions.json` 统一登记。GitHub 维护的 Action 固定于各自的主版本，第三方仓库 Action 固定于完整的提交 SHA。Windows Desktop CI 运行 `node .github/scripts/check-action-versions.mjs`，核对所有工作流的引用与登记值。四个工具 CI 各自只签出本工具目录，并由该目录的变更触发。
 

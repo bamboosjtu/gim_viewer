@@ -224,19 +224,6 @@ const viewerSourceValues = new Map([
       'composePlacement',
     ]),
   ],
-  [
-    'gim/geometry/xmlModDocument.ts',
-    new Set([
-      'BooleanGraph',
-      'DetailedBooleanEvaluation',
-      'booleanFailure',
-      'visibleGeometryRoots',
-      'outlinePartThresholdMm',
-      'entityIndex',
-      'compileStandardLeaf',
-      'standardConnectionLine',
-    ]),
-  ],
   ['gim/geometry/ir.ts', new Set(['DEFAULT_ANGULAR_SEGMENTS', 'DEFAULT_LINEAR_SEGMENTS'])],
 ]);
 const adapterSemanticPorts = new Map([
@@ -453,6 +440,15 @@ for (const [layer, sourceRoot] of [
           failures.push(`${localPath}: SDK parser consumes format primitives only (${name})`);
         if (sourceRoot === root && !typeOnly) {
           if (
+            ['gim', 'shared', 'runtime'].includes(layer) &&
+            /^(?:three(?:-bvh-csg)?|web-ifc|maplibre-gl|@thatopen)(?:\/|$)/.test(name)
+          )
+            failures.push(
+              `${localPath}: rendering dependency belongs to the host representation layer (${name})`,
+            );
+          if (localPath.startsWith('app/session/') && name === '@desktop/database.js')
+            failures.push(`${localPath}: project persistence must use the service port (${name})`);
+          if (
             layer === 'shared' &&
             /^(?:app|features|gim|viewer|services|ui|infrastructure|measurement)$/.test(target) &&
             (!valueSymbols(node)?.length ||
@@ -544,11 +540,13 @@ for (const [layer, sourceRoot] of [
             `${localPath}: shared DEV geometry must stay independent of features (${name})`,
           );
         if (
-          localPath.startsWith('features/equipment/') &&
+          layer === 'features' &&
           target === 'features' &&
-          !targetPath.startsWith('features/equipment/')
+          localPath.split('/')[1] !== targetPath.split('/')[1]
         )
-          failures.push(`${localPath}: Equipment must not depend on another feature (${name})`);
+          failures.push(
+            `${localPath}: feature cannot depend directly on another feature (${name})`,
+          );
         if (
           sourceRoot === root &&
           targetPath.startsWith('features/powerline/runtime/') &&
