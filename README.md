@@ -16,7 +16,17 @@
 
 *Android 0.3.0 开发版在模拟器上打开同一份 110-B1-2 GIM 文件，展示整站模型和工程树、详情入口。*
 
+### 变电站第一人称巡视（Windows）
+
+![Windows 第一人称巡视，沿站内道路查看两侧设备，画面中央为准星](docs/screenshots/desktop-patrol.png)
+
+*从 110-B1-2 变电站大门进入站区后，按 WASD 沿道路行走。将准星对准设备，按 F 查看属性。*
+
 ### 输电线路浏览
+
+![Windows 无底图线路视图，左侧按耐张段列出杆塔和档距，右侧显示示例线路全景](docs/screenshots/desktop-powerline.png)
+
+*Windows 0.3.0 打开虚构线路 GIM。左侧展开 P01 至 P12 所在的耐张段，右侧无底图工程图显示 12 个塔位和 11 段导线。*
 
 <img src="docs/screenshots/android-powerline.png" width="300" alt="Android 无底图线路工程图，显示虚构杆塔编号和档线">
 
