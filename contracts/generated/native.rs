@@ -737,7 +737,7 @@ pub struct Settings {
     #[serde(deserialize_with = "deserialize_mobilebaselayer")]
     pub base_layer: MobileBaseLayer,
 }
-impl Default for Settings {fn default()->Self {Self{tianditu_key: "".into(), base_layer: "imagery".into()}}}
+impl Default for Settings {fn default()->Self {Self{tianditu_key: "".into(), base_layer: "osm".into()}}}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

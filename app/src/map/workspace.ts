@@ -255,6 +255,9 @@ export class MapWorkspace {
     this.syncCamera();
     this.draw();
   }
+  needsBaseRetry(settings: Settings): boolean {
+    return this.base === "canvas" && settings.baseLayer !== "canvas";
+  }
   async setBase(settings: Settings) {
     this.settings = settings;
     this.camera = this.getCamera();

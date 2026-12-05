@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DatasetHost, type PluginProjectSession } from "@gim/plugin-api";
 import { MOBILE_COMMANDS } from "@gim/contracts-native";
-import { createMobilePluginPanelAdapter, mobileHasProjectDatasets } from "../pluginPanel";
+import { createMobilePluginPanelAdapter } from "../pluginPanel";
 
 const { invoke, isTauri } = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -77,11 +77,7 @@ describe("mobile plugin management adapter", () => {
       "工程已切换",
     );
     expect(invoke).toHaveBeenCalledTimes(2);
-    invoke.mockResolvedValueOnce(true);
-    expect(await mobileHasProjectDatasets(active)).toBe(true);
-    expect(invoke).toHaveBeenLastCalledWith(MOBILE_COMMANDS.plugin_management, {
-      request: { action: "hasDatasets", sourceSession: { id: a, sourceSha256: a, generation: 2 } },
-    });
+
   });
 
   it("shows an empty inventory and an explicit install limitation in browser previews", async () => {

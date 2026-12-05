@@ -49,6 +49,7 @@ export interface PluginPanel {
 
 export interface PluginPanelOptions {
   readonly openSettings?: () => void;
+  readonly closeData?: () => void;
   readonly onSettingsChanged?: () => void;
   readonly onDetailChanged?: (open: boolean) => void;
 }

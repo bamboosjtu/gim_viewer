@@ -60,7 +60,7 @@ class ProjectDataWorkspace {
       );
     } catch (error) {
       if (stamp !== this.version) return;
-      host.textContent = '无法读取工程数据';
+      host.textContent = '无法读取数据';
       reportBackgroundError(error);
     } finally {
       if (stamp === this.version) this.mounting = false;

@@ -1633,7 +1633,7 @@
       },
       "$defaultValues": {
         "tianditu_key": "",
-        "base_layer": "imagery"
+        "base_layer": "osm"
       },
       "$renameAll": "camelCase"
     },

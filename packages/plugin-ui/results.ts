@@ -3,12 +3,9 @@ import type {
   DatasetRow,
   PluginDatasetSchema,
 } from "@gim/plugin-api";
-import { button, element } from "./controls";
+import { element } from "./controls";
 
-function cell(row: DatasetRow, key: string): string {
-  const value = row.values[key];
-  return value == null || value === "" ? "—" : String(value);
-}
+import { cell, displayed, recordDetails, recordLayout } from "./recordDetails";
 
 /** Add context for rows that otherwise look identical in the declared columns. */
 function subtitles(schema: PluginDatasetSchema, rows: readonly DatasetRow[]) {
@@ -35,36 +32,20 @@ function subtitles(schema: PluginDatasetSchema, rows: readonly DatasetRow[]) {
   return result;
 }
 
-function details(
-  schema: PluginDatasetSchema,
-  row: DatasetRow,
-  back: () => void,
-) {
-  const pane = element("section", undefined, "gp-detail");
-  const heading = element("h4", "记录详情");
-  heading.tabIndex = -1;
-  const header = element("header", undefined, "gp-header");
-  header.append(heading, button("关闭详情", back));
-  const primary = schema.columns[0];
-  const summary = element("p", cell(row, primary.key), "gp-record-title");
-  const list = element("dl");
-  for (const field of schema.details.filter(
-    (field) => field.key !== primary.key,
-  ))
-    list.append(
-      element("dt", field.label),
-      element("dd", cell(row, field.key)),
-    );
-  pane.append(header, summary, list);
-  return { pane, heading };
-}
-
 export function resultsView(
   schema: PluginDatasetSchema,
   snapshot: DatasetSnapshot,
+  host: HTMLElement,
   detailChanged: (open: boolean) => void,
 ) {
   const view = element("div", undefined, "gp-results");
+  const bar = element("div", undefined, "gp-result-bar");
+  bar.append(
+    element("h3", "查询结果"),
+    element("span", snapshot.rows.length + " 条记录"),
+  );
+  view.append(bar);
+
   const table = element("table");
   const header = element("tr");
   for (const field of schema.columns) {
@@ -81,8 +62,6 @@ export function resultsView(
     panel.remove();
     panel = undefined;
     view.classList.remove("gp-show-detail");
-    selected?.removeAttribute("aria-current");
-    selected?.closest("tr")?.removeAttribute("data-selected");
     detailChanged(false);
     selected?.focus({ preventScroll: true });
     return true;
@@ -95,34 +74,55 @@ export function resultsView(
     selected = trigger;
     selected.setAttribute("aria-current", "true");
     selected.closest("tr")?.setAttribute("data-selected", "");
-    const detail = details(schema, row, close);
+    const detail = recordDetails(schema, row, close);
     panel = detail.pane;
     view.classList.add("gp-show-detail");
-    view.append(panel);
+    host.append(panel);
     detail.heading.focus({ preventScroll: true });
   }
-  const context = subtitles(schema, snapshot.rows);
-  for (const row of snapshot.rows) {
-    const tr = element("tr");
-    for (const [i, field] of schema.columns.entries()) {
-      const td = element("td");
-      td.dataset.label = field.label;
-      if (i === 0 && schema.details.length) {
-        const trigger = element("button", cell(row, field.key), "gp-record");
-        trigger.type = "button";
-        tr.className = "gp-selectable";
-        tr.addEventListener("click", () => show(row, trigger));
-        td.append(trigger);
-        const subtitle = context.get(row.key);
-        if (subtitle)
-          td.append(element("small", subtitle, "gp-record-context"));
-      } else td.textContent = cell(row, field.key);
-      tr.append(td);
-    }
-    body.append(tr);
-  }
+  appendRows(body, schema, snapshot.rows, show);
   const scroll = element("div", undefined, "gp-table-wrap");
   scroll.append(table);
   view.append(scroll);
   return { view, close };
+}
+
+function appendRows(
+  body: HTMLTableSectionElement,
+  schema: PluginDatasetSchema,
+  rows: readonly DatasetRow[],
+  show: (row: DatasetRow, trigger: HTMLButtonElement) => void,
+) {
+  const layout = recordLayout(schema);
+  const context = layout.related ? undefined : subtitles(schema, rows);
+  for (const row of rows) {
+    const tr = element("tr");
+    if (layout.count) tr.classList.add("gp-count-row");
+    for (const [i, field] of schema.columns.entries()) {
+      const td = element("td");
+      td.dataset.label = field.label;
+      if (field === layout.count) td.dataset.count = "";
+      if (i === 0 && schema.details.length) {
+        const trigger = element("button", cell(row, field.key), "gp-record");
+        trigger.type = "button";
+        tr.classList.add("gp-selectable");
+        tr.addEventListener("click", () => show(row, trigger));
+        td.append(trigger);
+        const subtitle = layout.related
+          ? cell(row, layout.related.key)
+          : context?.get(row.key);
+        if (subtitle)
+          td.append(element("small", subtitle, "gp-record-context"));
+      } else {
+        td.append(element("span", displayed(row, field)));
+        const code = layout.fields.find((f) => f.key === field.key + "Code");
+        if (code)
+          td.append(
+            element("small", cell(row, code.key), "gp-record-context gp-code"),
+          );
+      }
+      tr.append(td);
+    }
+    body.append(tr);
+  }
 }

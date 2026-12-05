@@ -195,7 +195,14 @@ fn install(app: &tauri::AppHandle, state: &Store) -> Result<Value, NativeError> 
     )?;
     let picked = pick_plugin_file(app, PluginFile::Trust, TRUST_BYTES)?;
     let trust = Staged::accept(&state.root, picked.path, "original.gimtrust")?;
-    let key = PublisherTrustFile::parse(&fs::read(&trust.0)?).map_err(error)?;
+    let bytes = fs::read(&trust.0)?;
+    let key = PublisherTrustFile::parse(bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes))
+        .map_err(|_| invalid("无法读取发布者公钥。请选择发布者提供的 .gimtrust 文件。"))?;
+    consent(
+        app,
+        "选择插件包",
+        "发布者信任文件已读取。接下来请选择与该发布者对应的 .zip 插件包。",
+    )?;
     let picked = pick_plugin_file(app, PluginFile::Package, LIMITS.archive_bytes)?;
     let staged = Staged::accept(&state.root, picked.path, "original.zip")?;
     let fingerprint = key.fingerprint().map_err(error)?;

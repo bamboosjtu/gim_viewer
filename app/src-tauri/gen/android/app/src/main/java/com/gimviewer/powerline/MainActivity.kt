@@ -32,6 +32,7 @@ class MainActivity : TauriActivity() {
   }
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
+    webView.settings.userAgentString += " GIMViewer/${BuildConfig.VERSION_NAME}"
     viewerWebView = java.lang.ref.WeakReference(webView)
     if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
     onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {

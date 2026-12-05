@@ -102,8 +102,13 @@
         min-width: 0;
         min-height: 0;
         overflow: auto;
-        padding: clamp(16px, 3vw, 40px);
+        padding: 0;
         background: var(--surface-1);
+      }
+
+      @media (min-width:701px) {
+        #tab-project-data > .gp-data { height:100%; min-height:0; }
+        #tab-project-data .gp-main, #tab-project-data .gp-detail-host { overflow:auto; }
       }
 
       /* ── 导航器（左侧面板）── */

@@ -33,9 +33,14 @@ export function mountPluginPanel(
 
 class Panel implements PluginPanel {
   private readonly root = element("section", undefined, "gp-panel");
-  private readonly content = element("div");
+  private readonly content = element("div", undefined, "gp-content");
+  private readonly main = element("div", undefined, "gp-main");
+  private readonly detail = element("aside", undefined, "gp-detail-host");
+  private readonly breadcrumb = element("span", "数据", "gp-breadcrumb");
   private readonly feedback = status();
   private readonly install: HTMLButtonElement;
+  private readonly mobileTitle = element("strong", "数据");
+  private readonly mobileProject = element("small");
   private selected?: string;
   private version = 0;
   private disposed = false;
@@ -56,16 +61,30 @@ class Panel implements PluginPanel {
   ) {
     this.root.classList.add(mode === "data" ? "gp-data" : "gp-manage");
     const header = element("header", undefined, "gp-header");
-    if (mode === "data") header.append(element("h2", "工程数据"));
+    if (mode === "data") {
+      header.append(this.breadcrumb);
+      if (options.closeData) {
+        const back = button("返回", options.closeData);
+        back.classList.add("gp-data-back");
+        const title = element("div", undefined, "gp-mobile-heading");
+        title.append(this.mobileTitle, this.mobileProject);
+        header.append(back, title);
+      }
+    }
     this.install = button(
       "安装本地插件",
       () => this.run(this.install, () => adapter.install(), "未能安装插件"),
       true,
     );
     if (mode === "manage") header.append(this.install);
-    if (mode === "data" && options.openSettings)
-      header.append(button("插件设置", options.openSettings));
-    this.root.append(header, this.feedback, this.content);
+    if (mode === "data" && options.openSettings) {
+      const settings = button("插件设置", options.openSettings);
+      settings.classList.add("gp-settings-link");
+      header.append(settings);
+    }
+    this.main.append(header, this.feedback, this.content);
+    this.root.append(this.main);
+    if (mode === "data") this.root.append(this.detail);
     container.append(this.root);
   }
 
@@ -89,7 +108,10 @@ class Panel implements PluginPanel {
       }
     } catch (err) {
       if (version === this.version)
-        this.feedback.textContent = failureText(err, fallback);
+        this.feedback.textContent =
+          control === this.install && err instanceof Error && err.message
+            ? err.message
+            : failureText(err, fallback);
     } finally {
       if (version === this.version) control.disabled = false;
       this.busy = false;
@@ -127,12 +149,19 @@ class Panel implements PluginPanel {
           );
     if (!installations.length) {
       this.selected = undefined;
+      this.breadcrumb.textContent = "数据";
+      this.mobileTitle.textContent = "数据";
+      this.mobileProject.textContent = state.project?.project.name ?? "";
       this.content.append(
         element(
           "p",
           this.mode === "manage"
             ? "尚未安装插件，请选择本地插件包。"
-            : "当前工程暂无可用的插件数据集",
+            : state.installations.some(
+                  (item) => !item.enabled && item.manifest.datasets.length,
+                )
+              ? "数据插件已安装，请在插件设置中启用。"
+              : "当前工程暂无可用的插件数据集",
         ),
       );
       return;
@@ -217,22 +246,26 @@ class Panel implements PluginPanel {
         );
       return;
     }
+    this.breadcrumb.textContent = `数据 / ${item.manifest.name}`;
+    this.mobileTitle.textContent =
+      item.manifest.datasets.length === 1
+        ? item.manifest.datasets[0].label
+        : item.manifest.name;
+    this.mobileProject.textContent = project?.project.name ?? "";
+    const context = element("div", undefined, "gp-project");
     if (project) {
-      const binding = item.manifest.settings
-        .filter(
-          (field) =>
-            field.scope === "project" &&
-            field.type === "text" &&
-            item.values[field.key],
+      context.append(element("strong", project.project.name));
+      for (const field of item.manifest.settings) {
+        if (
+          field.scope !== "project" ||
+          field.type !== "text" ||
+          !item.values[field.key]
         )
-        .map((field) => `${field.label} ${item.values[field.key]}`);
-      this.content.append(
-        element(
-          "p",
-          [project.project.name, ...binding].join(" · "),
-          "gp-project",
-        ),
-      );
+          continue;
+        const binding = element("span", field.label + " ");
+        binding.append(element("b", item.values[field.key]));
+        context.append(binding);
+      }
     }
     this.adapter.datasets.setContext(
       project
@@ -243,11 +276,18 @@ class Panel implements PluginPanel {
           }
         : null,
     );
-    this.dataset = queryView(item, project, this.adapter, (open) => {
-      if (open) this.options.onDetailChanged?.(true);
-      this.root.toggleAttribute("data-detail", open);
-      if (!open) this.options.onDetailChanged?.(false);
-    });
+    this.dataset = queryView(
+      item,
+      project,
+      this.adapter,
+      context,
+      this.detail,
+      (open) => {
+        if (open) this.options.onDetailChanged?.(true);
+        this.root.toggleAttribute("data-detail", open);
+        if (!open) this.options.onDetailChanged?.(false);
+      },
+    );
     this.content.append(this.dataset.view);
   }
 

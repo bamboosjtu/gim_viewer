@@ -12,9 +12,18 @@ export function queryView(
   installation: PanelInstallation,
   project: PanelProject | null,
   adapter: PluginPanelAdapter,
+  context: HTMLElement,
+  detailHost: HTMLElement,
   detailChanged: (open: boolean) => void,
 ) {
-  return new QueryPane(installation, project, adapter, detailChanged);
+  return new QueryPane(
+    installation,
+    project,
+    adapter,
+    context,
+    detailHost,
+    detailChanged,
+  );
 }
 
 class QueryPane {
@@ -35,6 +44,8 @@ class QueryPane {
     private readonly installation: PanelInstallation,
     project: PanelProject | null,
     private readonly adapter: PluginPanelAdapter,
+    context: HTMLElement,
+    private readonly detailHost: HTMLElement,
     private readonly detailChanged: (open: boolean) => void,
   ) {
     this.unavailable =
@@ -50,6 +61,7 @@ class QueryPane {
     this.submit.type = "submit";
     this.view.append(
       this.datasetSelector(datasets),
+      context,
       this.filter,
       this.feedback,
       this.result,
@@ -58,7 +70,8 @@ class QueryPane {
   }
 
   private datasetSelector(datasets: readonly PluginDatasetSchema[]) {
-    if (datasets.length === 1) return element("h3", datasets[0].label);
+    if (datasets.length === 1)
+      return element("h2", datasets[0].label, "gp-dataset-title");
     const label = element("label", "数据集 ", "gp-field");
     const chooser = element("select");
     for (const dataset of datasets) {
@@ -87,7 +100,7 @@ class QueryPane {
   }
 
   private clearResult(): void {
-    if (this.results) this.detailChanged(false);
+    this.results?.close();
     this.results = undefined;
     setContents(this.result);
   }
@@ -101,6 +114,12 @@ class QueryPane {
       const input = element("input");
       input.type = "date";
       input.required = true;
+      const now = new Date();
+      input.value = [
+        now.getFullYear(),
+        String(now.getMonth() + 1).padStart(2, "0"),
+        String(now.getDate()).padStart(2, "0"),
+      ].join("-");
       input.disabled = !!this.unavailable;
       input.addEventListener("input", () => this.reset());
       label.append(element("span", field.label), input);
@@ -149,10 +168,15 @@ class QueryPane {
         return;
       }
       this.feedback.textContent = data.rows.length
-        ? `共 ${data.rows.length} 条记录`
+        ? ""
         : "当前工程在所选日期暂无记录";
       if (data.rows.length) {
-        this.results = resultsView(schema, data, this.detailChanged);
+        this.results = resultsView(
+          schema,
+          data,
+          this.detailHost,
+          this.detailChanged,
+        );
         this.result.append(this.results.view);
       }
     } catch (err) {

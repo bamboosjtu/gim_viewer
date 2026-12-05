@@ -308,11 +308,8 @@ export function mountSourceDirectory(
   name.title = meta.name;
   const title = element("div");
   title.append(name, element("small", labels[model.kind]));
-  const datasets = element("button", "工程数据");
-  datasets.type = "button";
-  datasets.setAttribute("data-source-project-data", "");
-  datasets.hidden = true;
-  header.append(title, datasets, button(exitLabel, onExit));
+  header.append(title);
+  if (exitLabel !== "我的工程") header.append(button(exitLabel, onExit));
   const summary = element(
     "p",
     [
@@ -364,7 +361,39 @@ export function mountSourceDirectory(
     sourceDirectory(sources, model.entries, preview);
   if (!model.catalogUnavailable) main.append(sources, detail);
   root.append(header, summary, main);
+  if (exitLabel === "我的工程") {
+    root.classList.add("source-with-nav");
+    root.append(
+      directoryNav(model.catalogUnavailable === true, sources, detail, onExit),
+    );
+  }
   container.append(root);
   signal.addEventListener("abort", dispose, { once: true });
   return { kind: model.kind, rootEntry: model.rootEntry, dispose };
+}
+
+function directoryNav(
+  unavailable: boolean,
+  sources: HTMLElement,
+  detail: HTMLElement,
+  onExit: () => void,
+) {
+  const datasets = element("button", "数据");
+  datasets.type = "button";
+  datasets.setAttribute("data-source-project-data", "");
+
+  const nav = element("nav");
+  nav.className = "sem-nav source-nav";
+  nav.setAttribute("aria-label", "主导航");
+  if (!unavailable) {
+    for (const [label, region] of [
+      ["来源", sources],
+      ["详情", detail],
+    ] as const) {
+      region.tabIndex = -1;
+      nav.append(button(label, () => region.focus()));
+    }
+  }
+  nav.append(datasets, button("我的工程", onExit));
+  return nav;
 }

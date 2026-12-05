@@ -5,6 +5,7 @@ import {
   parsePluginManifest,
   type PluginDatasetRuntime,
 } from "@gim/plugin-api";
+import { resultsView } from "../results";
 import {
   mountPluginPanel,
   type PanelInstallation,
@@ -237,7 +238,7 @@ describe("user-driven dataset panel", () => {
       "data",
     );
     await tick();
-    expect(root.textContent).toContain("工程数据");
+    expect(root.textContent).toContain("数据");
     expect(root.textContent).not.toContain("安装本地插件");
     expect(root.querySelector("input[type=password]")).toBeNull();
     expect(button("查询").disabled).toBe(true);
@@ -313,4 +314,59 @@ describe("user-driven dataset panel", () => {
     expect(root.querySelector("tbody")).toBeNull();
     expect(button("查询").disabled).toBe(true);
   });
+});
+
+it("keeps distinct ticket subtitles and section codes even when similar records have different counts", () => {
+  const field = (
+    key: string,
+    label: string,
+    type: "text" | "number" = "text",
+  ) => ({ key, label, type });
+  const schema = {
+    id: "example",
+    label: "示例",
+    inputs: [],
+    columns: [
+      field("address", "集合点"),
+      field("section", "标段"),
+      field("headcount", "人数", "number"),
+    ],
+    details: [
+      field("sectionCode", "编码"),
+      field("ticketName", "关联作业票"),
+      field("ticketNo", "票号"),
+    ],
+  };
+  const rows = [0, 2].map((headcount, i) => ({
+    key: String(i),
+    values: {
+      address: "示例地点",
+      section: "一标",
+      sectionCode: "DEMO",
+      headcount,
+      ticketName: "任务" + i,
+      ticketNo: "T" + i,
+    },
+  }));
+  const host = document.createElement("aside");
+  const snapshot = {
+    requestId: 1,
+    installationId: "test",
+    pluginId: "test",
+    datasetId: schema.id,
+    inputs: {},
+    context: { ...project, configRevision: 1 },
+    rows,
+  };
+  const list = resultsView(schema, snapshot, host, () => {});
+  expect(
+    [...list.view.querySelectorAll(".gp-record-context")].map(
+      (e) => e.textContent,
+    ),
+  ).toEqual(["任务0", "DEMO", "任务1", "DEMO"]);
+  expect(list.view.textContent).toContain("0 人");
+  list.view.querySelectorAll("button")[1].click();
+  expect(host.textContent).toContain("T1");
+  expect(list.close()).toBe(true);
+  expect(host.childElementCount).toBe(0);
 });

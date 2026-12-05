@@ -106,3 +106,4 @@
     border-left: 1px solid #dce5ef;
   }
 }
+.mobile-source-workspace.source-with-nav { grid-template-rows: auto auto minmax(0, 1fr) auto; }

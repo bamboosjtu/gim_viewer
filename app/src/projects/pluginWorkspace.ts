@@ -34,25 +34,10 @@ export class MobilePluginWorkspace {
     this.project = project;
     project?.signal.addEventListener("abort", this.release, { once: true });
     this.drop();
-    this.available(false);
-    this.refresh();
   }
 
   refresh(): void {
-    const project = this.project;
-    if (!project || project.signal.aborted) return;
-    const version = ++this.version;
     if (this.panel) void this.panel.refresh().catch(this.reportError);
-    void import("../native/pluginPanel")
-      .then(({ mobileHasProjectDatasets }) => mobileHasProjectDatasets(project))
-      .then((available) => {
-        if (version !== this.version) return;
-        this.available(available);
-        if (!available) this.drop();
-        else if (this.pane && !this.panel)
-          this.mount(this.pane, project, version);
-      })
-      .catch(this.reportError);
   }
 
   back(): boolean {
@@ -61,16 +46,9 @@ export class MobilePluginWorkspace {
     return true;
   }
 
-  private available(available: boolean): void {
-    for (const button of this.host.querySelectorAll<HTMLButtonElement>(
-      dataButton,
-    ))
-      button.hidden = !available;
-  }
-
   private show(): void {
     const { project } = this;
-    if (!project || project.signal.aborted) return;
+    if (project?.signal.aborted) return;
     if (!this.pane) {
       const body =
         this.host.querySelector(
@@ -79,7 +57,7 @@ export class MobilePluginWorkspace {
       if (!body) return;
       const pane = document.createElement("section");
       pane.className = "mobile-project-data";
-      pane.setAttribute("aria-label", "工程数据");
+      pane.setAttribute("aria-label", "数据");
       pane.textContent = "正在读取插件…";
       body.append(pane);
       this.pane = pane;
@@ -90,7 +68,7 @@ export class MobilePluginWorkspace {
 
   private mount(
     pane: HTMLElement,
-    project: HostedPluginProject,
+    project: HostedPluginProject | null,
     version: number,
   ): void {
     void Promise.all([
@@ -107,7 +85,7 @@ export class MobilePluginWorkspace {
           if (
             version !== this.version ||
             pane !== this.pane ||
-            project.signal.aborted ||
+            project?.signal.aborted ||
             this.panel
           )
             return;
@@ -122,6 +100,7 @@ export class MobilePluginWorkspace {
             "data",
             {
               openSettings: this.openSettings,
+              closeData: () => this.setVisible(false),
               onDetailChanged(open) {
                 if (open) {
                   listScroll = pane.scrollTop;
@@ -134,7 +113,7 @@ export class MobilePluginWorkspace {
       )
       .catch((error: unknown) => {
         if (pane !== this.pane) return;
-        pane.textContent = "无法读取工程数据";
+        pane.textContent = "无法读取数据";
         this.reportError(error);
       });
   }

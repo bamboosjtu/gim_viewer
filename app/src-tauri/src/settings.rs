@@ -44,6 +44,22 @@ pub fn save(root: &Path, settings: Settings) -> Result<(), NativeError> {
 mod tests {
     use super::*;
     #[test]
+    fn first_open_uses_osm_and_an_explicit_offline_choice_survives() {
+        assert_eq!(Settings::default().base_layer, "osm");
+        let saved = SavedSettings {
+            version: 1,
+            settings: Settings {
+                base_layer: "canvas".into(),
+                ..Settings::default()
+            },
+        };
+        assert_eq!(
+            decode(&serde_json::to_vec(&saved).unwrap()).base_layer,
+            "canvas"
+        );
+    }
+
+    #[test]
     fn explicitly_saved_key_survives_reload_and_can_be_cleared() {
         for key in ["user-configured-key", ""] {
             let bytes = serde_json::to_vec(&SavedSettings {

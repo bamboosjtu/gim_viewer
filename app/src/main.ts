@@ -58,7 +58,7 @@ host.innerHTML = `
       .join(
         "",
       )}</div><div class="inspector-content" id="inspector-content"></div></section>
-  </main><nav class="bottom-nav" aria-label="主导航"><button id="nav-map" class="active">${icon("map", 22)}<span>地图</span></button><button id="nav-tree" aria-controls="tree-panel" aria-expanded="false">${icon("tree", 22)}<span>工程树</span></button><button id="nav-details" aria-controls="inspector" aria-expanded="false">${icon("info", 22)}<span>详情</span></button><button id="nav-project-data" aria-pressed="false" hidden>${icon("layers", 22)}<span>工程数据</span></button><button id="nav-projects">${icon("folder", 22)}<span>我的工程</span></button></nav><div id="toast" class="toast" role="status" hidden></div><div id="modal-root"></div>`;
+  </main><nav class="bottom-nav" aria-label="主导航"><button id="nav-map" class="active">${icon("map", 22)}<span>地图</span></button><button id="nav-tree" aria-controls="tree-panel" aria-expanded="false">${icon("tree", 22)}<span>工程树</span></button><button id="nav-details" aria-controls="inspector" aria-expanded="false">${icon("info", 22)}<span>详情</span></button><button id="nav-project-data" aria-pressed="false">${icon("layers", 22)}<span>数据</span></button><button id="nav-projects">${icon("folder", 22)}<span>我的工程</span></button></nav><div id="toast" class="toast" role="status" hidden></div><div id="modal-root"></div>`;
 
 class MobileApp {
   private sourceHost = new ProjectHost();
@@ -67,7 +67,7 @@ class MobileApp {
     () => this.runUiTask(this.showPluginManagement()),
     (error) => this.notify(String(error)),
   );
-  private mapPaused = false;
+  private mapPaused = true;
   private project?: PowerlineProject;
   private header?: ProjectHeader;
   private headerError?: string;
@@ -82,7 +82,7 @@ class MobileApp {
   private treeOpen = false;
   private inspectorOpen = false;
   private tab: InspectorTab = "overview";
-  private settings: bridge.Settings = { tiandituKey: "", baseLayer: "imagery" };
+  private settings: bridge.Settings = { tiandituKey: "", baseLayer: "osm" };
   private parser = new ParserWorker();
   private previewParser = new ParserWorker();
   private map: MapWorkspace;
@@ -257,8 +257,6 @@ class MobileApp {
       const projects = await bridge.listProjects();
       const last = localStorage.getItem("gim-mobile-last-project");
       const meta = projects.find((p) => p.id === last);
-      this.mapPaused = !!meta?.sourceMagic && meta.sourceMagic !== "GIMPKGT";
-      if (!this.mapPaused) this.runUiTask(this.map.setBase(this.settings));
       if (meta) await this.openProject(meta);
     } catch (error) {
       this.notify(`初始化失败：${String(error)}`);
@@ -453,6 +451,7 @@ class MobileApp {
   private async showPluginManagement() {
     this.modal("插件管理", '<div id="plugin-manager"></div>');
     const container = this.el("plugin-manager");
+    container.closest(".modal")?.classList.add("plugin-settings-modal");
     const scope = this.sourceHost.pluginProject;
     const [
       { mountPluginPanel },
@@ -861,10 +860,7 @@ class MobileApp {
   private activate(project: PowerlineProject) {
     this.persist();
     this.pluginWorkspace.setProject(this.sourceHost.pluginProject);
-    if (this.mapPaused) {
-      this.mapPaused = false;
-      this.runUiTask(this.map.setBase(this.settings));
-    }
+
     this.project = project;
     this.immersiveRendered = undefined;
     this.immersiveDismissed = undefined;
@@ -899,6 +895,10 @@ class MobileApp {
     this.el("workspace").classList.add("has-project");
     this.applyPanels(false);
     this.map.setProject(project, state.camera);
+    if (this.mapPaused || this.map.needsBaseRetry(this.settings)) {
+      this.mapPaused = false;
+      this.runUiTask(this.map.setBase(this.settings));
+    }
     this.map.select(this.selected);
     this.el("project-title").textContent = project.name;
     this.el("project-subtitle").textContent =

@@ -49,7 +49,7 @@ function shell(device: boolean, views: View[]) {
     <div class="sem-overview-actions">${action("browse", device ? "浏览装配树" : "浏览清册", "tree")}${action("files", "原始目录", "folder")}</div></div></section>
     <aside class="sem-inspector">${action("resize-sheet", "展开或收起详情")}<div class="sem-heading"><h2>对象详情</h2>${action("close-details", "关闭详情", "close", true)}</div>
     <div class="sem-tabs">${tabs.map((tab) => `<button type="button" data-sem-tab="${tab}">${tab}</button>`).join("")}</div><div class="sem-inspector-content"></div></aside>
-    </main><nav class="sem-nav" aria-label="主导航">${action("overview", "工程", "layers")}${action("tree", "工程树", "tree")}${action("details", "详情", "info")}<button type="button" data-sem-action="project-data" aria-pressed="false" hidden>${icon("layers", 20)}<span>工程数据</span></button>${action("projects", "我的工程", "folder")}</nav>`;
+    </main><nav class="sem-nav" aria-label="主导航">${action("overview", "工程", "layers")}${action("tree", "工程树", "tree")}${action("details", "详情", "info")}<button type="button" data-sem-action="project-data" aria-pressed="false">${icon("layers", 20)}<span>数据</span></button>${action("projects", "我的工程", "folder")}</nav>`;
   return el;
 }
 

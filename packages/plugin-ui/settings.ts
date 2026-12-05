@@ -112,7 +112,12 @@ function appendSettingGroups(
     if (!declared.length) continue;
     const group = element("fieldset");
     group.append(
-      element("legend", scope === "installation" ? "本机设置" : "当前工程设置"),
+      element(
+        "legend",
+        scope === "installation"
+          ? "账号设置 · 本机共用"
+          : "工程关联 · 仅当前工程",
+      ),
     );
     const projectDisabled = scope === "project" && !project;
     if (scope === "project")

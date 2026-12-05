@@ -23,9 +23,7 @@
   overflow: auto;
   background: #f4f8fc;
   color: #19334c;
-  padding: 16px;
-  padding-left: var(--dialog-left, 16px);
-  padding-right: var(--dialog-right, 16px);
+  padding: 0 var(--safe-right, 0px) 0 var(--safe-left, 0px);
 }
 
 #app[data-project-data-active] #nav-project-data,
@@ -34,8 +32,119 @@
   font-weight: 650;
 }
 
-#app[data-project-data-active] .sem-nav button:not([data-sem-action="project-data"]),
+#app[data-project-data-active]
+  .sem-nav
+  button:not([data-sem-action="project-data"]),
 #app[data-project-data-active] .bottom-nav button:not(#nav-project-data) {
   color: #19334c;
   font-weight: 400;
+}
+
+#app .bottom-nav button,
+#app .sem-nav button {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+}
+@media (max-width: 700px) {
+  .mobile-project-data .gp-main > .gp-header {
+    margin: -14px -14px 12px;
+    padding: 8px 14px;
+    color: white;
+    background: #195fb2;
+  }
+  .mobile-project-data .gp-header .gp-breadcrumb {
+    color: white;
+  }
+  .mobile-project-data .gp-header .gp-button {
+    background: transparent;
+    color: white;
+    border-color: #ffffff70;
+  }
+  #app .modal.plugin-settings-modal {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    border-radius: 0;
+  }
+  .plugin-settings-modal .modal-heading {
+    background: #195fb2;
+    color: white;
+  }
+  .plugin-settings-modal .modal-body {
+    background: #f3f7fb;
+  }
+  .plugin-settings-modal .gp-settings fieldset {
+    background: white;
+  }
+}
+
+@media (max-width: 700px) {
+  #app[data-project-data-active]:not(.source-open),
+  #app[data-project-data-active] .semantic-workspace {
+    grid-template-rows: 0 minmax(0, 1fr) auto;
+  }
+  #app[data-project-data-active] .app-header,
+  #app[data-project-data-active] .sem-header {
+    visibility: hidden;
+    overflow: hidden;
+  }
+  #app[data-project-data-active] .source-with-nav {
+    grid-template-rows: 0 0 minmax(0, 1fr) auto;
+  }
+  #app[data-project-data-active] .source-with-nav > header,
+  #app[data-project-data-active] .source-with-nav > p {
+    visibility: hidden;
+  }
+  .mobile-project-data {
+    background: #f3f7fb;
+  }
+  .mobile-project-data .gp-main > .gp-header,
+  .mobile-project-data .gp-detail-bar {
+    padding-top: calc(8px + var(--safe-top, 0px));
+    min-height: calc(52px + var(--safe-top, 0px));
+  }
+  .mobile-project-data .gp-header .gp-breadcrumb,
+  .mobile-project-data .gp-dataset-title,
+  .mobile-project-data .gp-project strong {
+    display: none;
+  }
+  .mobile-project-data .gp-project span {
+    border: 0;
+    padding: 0;
+  }
+  .mobile-project-data .gp-project:empty {
+    display: none;
+  }
+  .mobile-project-data .gp-mobile-heading {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+  }
+  .mobile-project-data .gp-mobile-heading strong,
+  .mobile-project-data .gp-mobile-heading small {
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .mobile-project-data .gp-header .gp-data-back,
+  .mobile-project-data .gp-header .gp-settings-link {
+    display: block;
+    border: 0;
+    min-width: 40px;
+    min-height: 40px;
+    font-size: 0;
+  }
+  .mobile-project-data .gp-data-back::before {
+    content: "‹";
+    font-size: 30px;
+  }
+  .mobile-project-data .gp-settings-link::before {
+    content: "⚙";
+    font-size: 22px;
+  }
+  .mobile-project-data .gp-filter .gp-field input {
+    width: 100%;
+  }
 }

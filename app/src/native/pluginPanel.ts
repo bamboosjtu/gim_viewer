@@ -101,16 +101,6 @@ async function execute(
   }
 }
 
-export async function mobileHasProjectDatasets(
-  project: PanelProject,
-): Promise<boolean> {
-  if (!isTauri()) return false;
-  return await request<boolean>({
-    action: "hasDatasets",
-    sourceSession: sourceSession(project),
-  });
-}
-
 class MobilePluginPanel implements PluginPanelAdapter {
   private readonly registered = new Map<string, Row>();
   private connection?: AbortController;

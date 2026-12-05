@@ -219,12 +219,20 @@ class GimImportPlugin(private val activity: Activity): Plugin(activity) {
             var destination: File? = null
             try {
                 checkCancelled(attempt)
-                var name = "工程.gim"
+                var name: String? = null
                 var total = -1L
                 val resolver = context.contentResolver
-                resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
+                // Providers may offer a readable stream without supporting these metadata columns.
+                val metadata = try {
+                    resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)
+                } catch (_: IllegalArgumentException) {
+                    null
+                } catch (_: UnsupportedOperationException) {
+                    null
+                }
+                metadata?.use { c ->
                     if (c.moveToFirst()) {
-                        val ni = c.getColumnIndex(OpenableColumns.DISPLAY_NAME); if (ni >= 0) name = c.getString(ni) ?: name
+                        val ni = c.getColumnIndex(OpenableColumns.DISPLAY_NAME); if (ni >= 0) name = c.getString(ni)
                         val si = c.getColumnIndex(OpenableColumns.SIZE); if (si >= 0 && !c.isNull(si)) total = c.getLong(si)
                     }
                 }
@@ -234,7 +242,11 @@ class GimImportPlugin(private val activity: Activity): Plugin(activity) {
                     "plugin" -> ".zip"
                     else -> ".gim"
                 }
-                if (!name.endsWith(allowedSuffix, true)) throw ImportFailure("INVALID_INPUT", "请选择 .zip 插件包")
+                // SAF display names are optional and may gain a .txt/.json suffix in transit.
+                // Plugin inputs are identified and verified from their bytes by the installer.
+                if (request.args.kind == "project" && name?.endsWith(".gim", true) == false) {
+                    throw ImportFailure("INVALID_INPUT", "请选择 .gim 工程文件；插件请从插件管理安装")
+                }
                 val limit = if (request.args.kind == "project") Long.MAX_VALUE else request.args.maxArchiveBytes
                 checkPluginFileSize(total, limit)
                 checkCancelled(attempt)
@@ -270,7 +282,7 @@ class GimImportPlugin(private val activity: Activity): Plugin(activity) {
                 } ?: throw IOException("无法读取所选文件")
                 checkCancelled(attempt)
                 val sha = digest?.digest()?.joinToString("") { "%02x".format(it) } ?: ""
-                val response = JSObject().put("path", file.absolutePath).put("name", name).put("sha256", sha)
+                val response = JSObject().put("path", file.absolutePath).put("name", name ?: file.name).put("sha256", sha)
                     .put("size", copied).put("copyMs", SystemClock.elapsedRealtime() - copyStarted)
                 // Keep cleanup on this copy's worker. The main thread only
                 // decides whether the completed file belongs to this request.
