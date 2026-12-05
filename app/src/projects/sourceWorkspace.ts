@@ -308,7 +308,11 @@ export function mountSourceDirectory(
   name.title = meta.name;
   const title = element("div");
   title.append(name, element("small", labels[model.kind]));
-  header.append(title, button(exitLabel, onExit));
+  const datasets = element("button", "工程数据");
+  datasets.type = "button";
+  datasets.setAttribute("data-source-project-data", "");
+  datasets.hidden = true;
+  header.append(title, datasets, button(exitLabel, onExit));
   const summary = element(
     "p",
     [

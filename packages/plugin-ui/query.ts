@@ -12,15 +12,16 @@ export function queryView(
   installation: PanelInstallation,
   project: PanelProject | null,
   adapter: PluginPanelAdapter,
+  detailChanged: (open: boolean) => void,
 ) {
-  return new QueryPane(installation, project, adapter);
+  return new QueryPane(installation, project, adapter, detailChanged);
 }
 
 class QueryPane {
   readonly view = element("section", undefined, "gp-query");
-  private readonly filter = element("div");
+  private readonly filter = element("div", undefined, "gp-filter");
   private readonly feedback = status();
-  private readonly result = element("div");
+  private readonly result = element("div", undefined, "gp-query-result");
   private readonly submit = element("button", "查询", "gp-primary");
   private readonly cancel = button("取消查询", () => {
     this.reset();
@@ -28,11 +29,13 @@ class QueryPane {
   });
   private readonly unavailable: string;
   private sequence = 0;
+  private results?: ReturnType<typeof resultsView>;
 
   constructor(
     private readonly installation: PanelInstallation,
     project: PanelProject | null,
     private readonly adapter: PluginPanelAdapter,
+    private readonly detailChanged: (open: boolean) => void,
   ) {
     this.unavailable =
       installation.runtimeUnavailableReason ??
@@ -74,9 +77,19 @@ class QueryPane {
     ++this.sequence;
     this.adapter.datasets.cancel();
     this.feedback.textContent = this.unavailable;
-    setContents(this.result);
+    this.clearResult();
     this.cancel.hidden = true;
     this.submit.disabled = !!this.unavailable;
+  }
+
+  closeDetail(): boolean {
+    return this.results?.close() ?? false;
+  }
+
+  private clearResult(): void {
+    if (this.results) this.detailChanged(false);
+    this.results = undefined;
+    setContents(this.result);
   }
 
   private select(schema: PluginDatasetSchema) {
@@ -116,7 +129,7 @@ class QueryPane {
     payload: Record<string, string>,
   ) {
     const request = ++this.sequence;
-    setContents(this.result);
+    this.clearResult();
     this.submit.disabled = true;
     this.cancel.hidden = false;
     this.feedback.textContent = "正在查询…";
@@ -138,7 +151,10 @@ class QueryPane {
       this.feedback.textContent = data.rows.length
         ? `共 ${data.rows.length} 条记录`
         : "当前工程在所选日期暂无记录";
-      if (data.rows.length) this.result.append(resultsView(schema, data));
+      if (data.rows.length) {
+        this.results = resultsView(schema, data, this.detailChanged);
+        this.result.append(this.results.view);
+      }
     } catch (err) {
       if (this.sequence === request)
         this.feedback.textContent = failureText(err, "查询未完成，请重试");

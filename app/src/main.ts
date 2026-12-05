@@ -12,6 +12,7 @@ import {
 import * as bridge from "./native/bridge";
 import { NativeImportSession } from "./native/importSession";
 import { ProjectHost } from "./projects/projectHost";
+import { MobilePluginWorkspace } from "./projects/pluginWorkspace";
 import { projectList } from "./ui/projectList";
 import { parseProjectHeader, type ProjectHeader } from "./core/header";
 import { ParserWorker } from "./core/parser";
@@ -57,10 +58,15 @@ host.innerHTML = `
       .join(
         "",
       )}</div><div class="inspector-content" id="inspector-content"></div></section>
-  </main><nav class="bottom-nav" aria-label="主导航"><button id="nav-map" class="active">${icon("map", 22)}<span>地图</span></button><button id="nav-tree" aria-controls="tree-panel" aria-expanded="false">${icon("tree", 22)}<span>工程树</span></button><button id="nav-details" aria-controls="inspector" aria-expanded="false">${icon("info", 22)}<span>详情</span></button><button id="nav-projects">${icon("folder", 22)}<span>我的工程</span></button></nav><div id="toast" class="toast" role="status" hidden></div><div id="modal-root"></div>`;
+  </main><nav class="bottom-nav" aria-label="主导航"><button id="nav-map" class="active">${icon("map", 22)}<span>地图</span></button><button id="nav-tree" aria-controls="tree-panel" aria-expanded="false">${icon("tree", 22)}<span>工程树</span></button><button id="nav-details" aria-controls="inspector" aria-expanded="false">${icon("info", 22)}<span>详情</span></button><button id="nav-project-data" aria-pressed="false" hidden>${icon("layers", 22)}<span>工程数据</span></button><button id="nav-projects">${icon("folder", 22)}<span>我的工程</span></button></nav><div id="toast" class="toast" role="status" hidden></div><div id="modal-root"></div>`;
 
 class MobileApp {
   private sourceHost = new ProjectHost();
+  private pluginWorkspace = new MobilePluginWorkspace(
+    host,
+    () => this.runUiTask(this.showPluginManagement()),
+    (error) => this.notify(String(error)),
+  );
   private mapPaused = false;
   private project?: PowerlineProject;
   private header?: ProjectHeader;
@@ -198,6 +204,7 @@ class MobileApp {
       this.closeModal();
       return true;
     }
+    if (this.pluginWorkspace.back()) return true;
     if (this.sourceHost.visible) {
       if (this.sourceHost.handleBack()) return true;
       this.runUiTask(this.showProjects());
@@ -443,11 +450,8 @@ class MobileApp {
     this.disposePluginPanel = undefined;
   }
 
-  private async showPluginManagement(mode: "manage" | "data") {
-    this.modal(
-      mode === "manage" ? "工程插件" : "工程数据",
-      '<div id="plugin-manager"></div>',
-    );
+  private async showPluginManagement() {
+    this.modal("插件管理", '<div id="plugin-manager"></div>');
     const container = this.el("plugin-manager");
     const scope = this.sourceHost.pluginProject;
     const [
@@ -465,31 +469,15 @@ class MobileApp {
       () => this.sourceHost.pluginProject,
       new DatasetHost(),
     );
-    const panel = mountPluginPanel(container, adapter, mode);
+    const panel = mountPluginPanel(container, adapter, "manage", {
+      onSettingsChanged: () => this.pluginWorkspace.refresh(),
+    });
     const close = () => this.closeModal();
     scope?.signal.addEventListener("abort", close, { once: true });
     this.disposePluginPanel = () => {
       scope?.signal.removeEventListener("abort", close);
       panel.dispose();
     };
-  }
-  private bindProjectPlugins() {
-    this.bind("project-plugins", () =>
-      this.runUiTask(this.showPluginManagement("manage")),
-    );
-    const scope = this.sourceHost.pluginProject;
-    if (!scope) return;
-    const button = this.el("project-datasets");
-    button.onclick = () => this.runUiTask(this.showPluginManagement("data"));
-    import("./native/pluginPanel")
-      .then((api) => api.mobileHasProjectDatasets(scope))
-      .then((visible) => {
-        if (button.isConnected && this.sourceHost.pluginProject === scope)
-          button.hidden = !visible;
-      })
-      .catch(() => {
-        /* Plugin management remains available if the registry cannot be read. */
-      });
   }
   private async showProjects() {
     if (this.importing) return;
@@ -499,9 +487,12 @@ class MobileApp {
     this.modal(
       "我的工程",
       projectList(projects),
-      `${bridge.native ? '<button class="secondary" id="project-datasets" hidden>工程数据</button><button class="secondary" id="project-plugins">插件管理</button>' : ""}<button class="primary" id="import-project">${icon("plus", 18)}导入工程</button>`,
+      `${bridge.native ? '<button class="secondary" id="project-plugins">插件管理</button>' : ""}<button class="primary" id="import-project">${icon("plus", 18)}导入工程</button>`,
     );
-    if (bridge.native) this.bindProjectPlugins();
+    if (bridge.native)
+      this.bind("project-plugins", () =>
+        this.runUiTask(this.showPluginManagement()),
+      );
     this.bind("import-project", () => this.runUiTask(this.showImport()));
     document.querySelectorAll<HTMLButtonElement>("[data-open]").forEach(
       (b) =>
@@ -797,6 +788,7 @@ class MobileApp {
     );
     if (!opened) return false;
     if (token === this.session) {
+      this.pluginWorkspace.setProject(this.sourceHost.pluginProject);
       this.clearLineView();
       if (!this.mapPaused) {
         this.mapPaused = true;
@@ -868,6 +860,7 @@ class MobileApp {
   }
   private activate(project: PowerlineProject) {
     this.persist();
+    this.pluginWorkspace.setProject(this.sourceHost.pluginProject);
     if (this.mapPaused) {
       this.mapPaused = false;
       this.runUiTask(this.map.setBase(this.settings));

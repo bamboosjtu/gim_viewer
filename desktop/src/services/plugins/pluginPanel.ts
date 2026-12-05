@@ -30,8 +30,9 @@ function projectType(state: AppState): PluginProjectType {
 }
 
 function projectFor(state: AppState): PanelProject | null {
-  const id = state.currentProjectId;
-  const sha = state.currentSourceSha256;
+  const session = state.captureProjectSession();
+  if (!state.isCurrentSession(session)) return null;
+  const { projectId: id, sourceSha256: sha, generation } = session;
   if (id == null || !sha || !/^[a-f0-9]{64}$/i.test(sha)) return null;
   const context: PluginProjectSession = {
     project: {
@@ -41,9 +42,13 @@ function projectFor(state: AppState): PanelProject | null {
       name: state.projectName || '未命名工程',
       externalProperties: {},
     },
-    sessionGeneration: state.projectGeneration,
+    sessionGeneration: generation,
   };
   return context;
+}
+
+export function desktopHasDatasets(project: PanelProject) {
+  return request<boolean>({ action: 'hasDatasets', project: nativeProject(project) });
 }
 
 function request<T>(args: Record<string, unknown>, progress?: Channel<{ pages: number }>) {
@@ -81,25 +86,26 @@ async function execute(
   publish: (pages: number) => void,
 ) {
   if (item.runtimeUnavailableReason) throw new DatasetQueryError('unsupported');
-  const requestId = query?.requestId ?? Date.now();
+  if (signal.aborted) throw new DatasetQueryError('failed');
+  const { requestId } = await request<{ requestId: number }>({ action: 'prepare' });
   const project = query?.context.project
     ? {
         project: query.context.project,
         sessionGeneration: query.context.sessionGeneration,
       }
     : null;
-  const progress = query ? new Channel<{ pages: number }>() : undefined;
-  if (progress) {
-    progress.onmessage = ({ pages }) => {
-      if (!signal.aborted && Number.isSafeInteger(pages) && pages > 0) publish(pages);
-    };
-  }
   const cancelled = () => {
     void request({ action: 'cancel', requestId }).catch(() => {});
   };
   signal.addEventListener('abort', cancelled, { once: true });
   try {
     if (signal.aborted) throw new DatasetQueryError('failed');
+    const progress = query ? new Channel<{ pages: number }>() : undefined;
+    if (progress) {
+      progress.onmessage = ({ pages }) => {
+        if (!signal.aborted && Number.isSafeInteger(pages) && pages > 0) publish(pages);
+      };
+    }
     const result = await request<Reply>(
       query
         ? {

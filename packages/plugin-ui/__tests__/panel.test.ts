@@ -103,7 +103,8 @@ function setup(
   } satisfies PluginPanelAdapter;
   const root = document.createElement("div");
   document.body.append(root);
-  const panel = mountPluginPanel(root, adapter, mode);
+  const openSettings = vi.fn();
+  const panel = mountPluginPanel(root, adapter, mode, { openSettings });
   cleanups.push(() => panel.dispose());
   const button = (label: string) => {
     const item = Array.from(root.querySelectorAll("button")).find(
@@ -112,7 +113,7 @@ function setup(
     if (!item) throw new Error("Missing button: " + label);
     return item;
   };
-  return { adapter, root, panel, button };
+  return { adapter, root, panel, button, openSettings };
 }
 function day(root: HTMLElement, value = "2028-02-29") {
   const input = root.querySelector<HTMLInputElement>("input[type=date]")!;
@@ -137,6 +138,7 @@ describe("native plugin management surface", () => {
   it("validates modified groups and submits only edited values in the current scope", async () => {
     const { root, button, adapter } = setup();
     await tick();
+    expect(root.querySelector(".gp-query")).toBeNull();
     const secret = root.querySelector<HTMLInputElement>(
       "input[type=password]",
     )!;
@@ -152,13 +154,9 @@ describe("native plugin management surface", () => {
     code.dispatchEvent(new Event("input"));
     button("保存设置").click();
     await tick();
-    expect(adapter.saveSettings).toHaveBeenCalledWith(
-      "instance",
-      project,
-      {
-        scope: "B003",
-      },
-    );
+    expect(adapter.saveSettings).toHaveBeenCalledWith("instance", project, {
+      scope: "B003",
+    });
     expect(adapter.testConnection).not.toHaveBeenCalled();
   });
   it("saves installation credentials without an open project and erases the submitted input", async () => {
@@ -173,7 +171,6 @@ describe("native plugin management surface", () => {
     )!;
     account.value = "worker";
     secret.value = "test-secret";
-    expect(button("查询").disabled).toBe(true);
     button("保存设置").click();
     expect(adapter.saveSettings).toHaveBeenCalledWith("instance", null, {
       profile: "worker",
@@ -231,7 +228,7 @@ describe("native plugin management surface", () => {
 
 describe("user-driven dataset panel", () => {
   it("opens project datasets directly and offers settings when the project binding is missing", async () => {
-    const { root, button, panel, adapter } = setup(
+    const { root, button, panel, adapter, openSettings } = setup(
       undefined,
       {
         project,
@@ -245,14 +242,15 @@ describe("user-driven dataset panel", () => {
     expect(root.querySelector("input[type=password]")).toBeNull();
     expect(button("查询").disabled).toBe(true);
     button("插件设置").click();
-    expect(root.querySelector("input[type=password]")).not.toBeNull();
+    expect(openSettings).toHaveBeenCalledOnce();
+    expect(root.querySelector("input[type=password]")).toBeNull();
     panel.dispose();
     panel.dispose();
     expect(adapter.dispose).toHaveBeenCalledTimes(1);
   });
   it("retains form nodes, selects exact records as text and renders zero in details", async () => {
     const query = vi.fn(async () => result);
-    const { root, button } = setup(query);
+    const { root, button, panel } = setup(query, undefined, "data");
     await tick();
     expect(query).not.toHaveBeenCalled();
     const input = day(root);
@@ -262,7 +260,7 @@ describe("user-driven dataset panel", () => {
     expect(root.querySelector("em")).toBeNull();
     button("<em>地点</em>").click();
     expect(root.querySelector("dd")?.textContent).toBe("0");
-    button("返回列表").click();
+    expect(panel.closeDetail()).toBe(true);
     expect(root.querySelector("dd")).toBeNull();
     expect(input.value).toBe("2028-02-29");
     expect(query).toHaveBeenCalledTimes(1);
@@ -275,7 +273,7 @@ describe("user-driven dataset panel", () => {
       if (attempt === 2) throw new DatasetQueryError("network");
       return new Promise(() => {});
     };
-    const { root, button } = setup(query);
+    const { root, button } = setup(query, undefined, "data");
     await tick();
     day(root);
     button("查询").click();
@@ -297,6 +295,8 @@ describe("user-driven dataset panel", () => {
         new Promise((resolve) => {
           complete = resolve;
         }),
+      undefined,
+      "data",
     );
     await tick();
     day(root);

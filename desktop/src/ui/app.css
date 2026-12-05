@@ -95,6 +95,16 @@
       .rail-item.active { color: #1d4ed8; border-left-color: var(--primary); background: rgba(58,141,255,.14); }
       .rail-item.active .rail-icon { color: var(--primary); }
       .rail-item.hidden { display: none; }
+      .rail-item[hidden], #tab-project-data[hidden] { display: none; }
+      #main[data-project-data] { grid-template-columns: var(--rail-width) minmax(0, 1fr); }
+      #main[data-project-data] > :is(#navigator, #center, #props-drawer) { display: none; }
+      #tab-project-data.active {
+        min-width: 0;
+        min-height: 0;
+        overflow: auto;
+        padding: clamp(16px, 3vw, 40px);
+        background: var(--surface-1);
+      }
 
       /* ── 导航器（左侧面板）── */
       #navigator {

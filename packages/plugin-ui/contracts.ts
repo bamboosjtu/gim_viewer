@@ -43,5 +43,12 @@ export interface PluginPanelAdapter {
 
 export interface PluginPanel {
   refresh(): Promise<void>;
+  closeDetail(): boolean;
   dispose(): void;
+}
+
+export interface PluginPanelOptions {
+  readonly openSettings?: () => void;
+  readonly onSettingsChanged?: () => void;
+  readonly onDetailChanged?: (open: boolean) => void;
 }

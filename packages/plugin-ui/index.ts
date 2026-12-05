@@ -2,6 +2,7 @@ import type {
   PanelInstallation,
   PluginPanel,
   PluginPanelAdapter,
+  PluginPanelOptions,
   PluginPanelState,
 } from "./contracts";
 import {
@@ -23,8 +24,9 @@ export function mountPluginPanel(
   container: HTMLElement,
   adapter: PluginPanelAdapter,
   mode: "manage" | "data" = "manage",
+  options: PluginPanelOptions = {},
 ): PluginPanel {
-  const panel = new Panel(container, adapter, mode);
+  const panel = new Panel(container, adapter, mode, options);
   panel.requestRefresh();
   return panel;
 }
@@ -50,15 +52,19 @@ class Panel implements PluginPanel {
     container: HTMLElement,
     private readonly adapter: PluginPanelAdapter,
     private readonly mode: "manage" | "data",
+    private readonly options: PluginPanelOptions,
   ) {
+    this.root.classList.add(mode === "data" ? "gp-data" : "gp-manage");
     const header = element("header", undefined, "gp-header");
-    header.append(element("h2", mode === "manage" ? "插件管理" : "工程数据"));
+    if (mode === "data") header.append(element("h2", "工程数据"));
     this.install = button(
       "安装本地插件",
       () => this.run(this.install, () => adapter.install(), "未能安装插件"),
       true,
     );
     if (mode === "manage") header.append(this.install);
+    if (mode === "data" && options.openSettings)
+      header.append(button("插件设置", options.openSettings));
     this.root.append(header, this.feedback, this.content);
     container.append(this.root);
   }
@@ -77,7 +83,10 @@ class Panel implements PluginPanel {
     this.dataset?.reset();
     try {
       await action();
-      if (reRead && !this.disposed) await this.refresh();
+      if (reRead) {
+        this.options.onSettingsChanged?.();
+        if (!this.disposed) await this.refresh();
+      }
     } catch (err) {
       if (version === this.version)
         this.feedback.textContent = failureText(err, fallback);
@@ -151,20 +160,8 @@ class Panel implements PluginPanel {
     this.showInstallation(state, selected);
   }
 
-  private showInstallation(
-    state: PluginPanelState,
-    item: PanelInstallation,
-  ): void {
-    const { project } = state;
+  private managementActions(item: PanelInstallation): HTMLElement {
     const id = item.installationId;
-    const header = element("div", undefined, "gp-header");
-    header.append(
-      element("h3", item.manifest.name),
-      element(
-        "span",
-        `${item.manifest.version} · ${item.enabled ? "已启用" : "已停用"}`,
-      ),
-    );
     const actions = element("div", undefined, "gp-actions");
     const toggle = button(item.enabled ? "停用插件" : "启用插件", () =>
       this.run(
@@ -197,9 +194,46 @@ class Panel implements PluginPanel {
       );
       actions.append(revert);
     }
-    this.content.append(header);
-    if (this.mode === "manage") this.content.append(actions);
-    if (!item.enabled) return;
+    return actions;
+  }
+
+  private showInstallation(
+    { project }: PluginPanelState,
+    item: PanelInstallation,
+  ): void {
+    if (this.mode === "manage") {
+      const header = element("div", undefined, "gp-header");
+      header.append(
+        element("h3", item.manifest.name),
+        element(
+          "span",
+          `${item.manifest.version} · ${item.enabled ? "已启用" : "已停用"}`,
+        ),
+      );
+      this.content.append(header, this.managementActions(item));
+      if (item.enabled)
+        this.content.append(
+          settingsView(item, project, this.adapter, this.run),
+        );
+      return;
+    }
+    if (project) {
+      const binding = item.manifest.settings
+        .filter(
+          (field) =>
+            field.scope === "project" &&
+            field.type === "text" &&
+            item.values[field.key],
+        )
+        .map((field) => `${field.label} ${item.values[field.key]}`);
+      this.content.append(
+        element(
+          "p",
+          [project.project.name, ...binding].join(" · "),
+          "gp-project",
+        ),
+      );
+    }
     this.adapter.datasets.setContext(
       project
         ? {
@@ -209,17 +243,16 @@ class Panel implements PluginPanel {
           }
         : null,
     );
-    if (this.mode === "manage")
-      this.content.append(settingsView(item, project, this.adapter, this.run));
-    else {
-      const edit = button("插件设置", () => {
-        edit.hidden = true;
-        edit.after(settingsView(item, project, this.adapter, this.run));
-      });
-      this.content.append(edit);
-    }
-    this.dataset = queryView(item, project, this.adapter);
+    this.dataset = queryView(item, project, this.adapter, (open) => {
+      if (open) this.options.onDetailChanged?.(true);
+      this.root.toggleAttribute("data-detail", open);
+      if (!open) this.options.onDetailChanged?.(false);
+    });
     this.content.append(this.dataset.view);
+  }
+
+  closeDetail(): boolean {
+    return this.dataset?.closeDetail() ?? false;
   }
 
   dispose(): void {

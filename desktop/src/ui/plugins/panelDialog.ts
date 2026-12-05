@@ -1,11 +1,11 @@
 import type { AppState } from '../../app/state.js';
 import { reportBackgroundError } from '../../utils/backgroundErrors.js';
 
-let active: HTMLElement | null = null;
+let closeActive: (() => void) | undefined;
 
 /** Mount the shared plugin panel in a desktop modal. */
-export function openPluginPanel(state: AppState): void {
-  active?.remove();
+export function openPluginPanel(state: AppState, onSettingsChanged?: () => void): void {
+  closeActive?.();
   const modal = document.createElement('div');
   modal.id = 'plugin-modal';
   modal.className = 'cache-modal';
@@ -21,13 +21,14 @@ export function openPluginPanel(state: AppState): void {
       <div class="cache-body"><div id="plugin-manager"></div></div>
     </div>`;
   document.body.append(modal);
-  active = modal;
   let dispose: (() => void) | undefined;
   const close = () => {
+    if (closeActive !== close) return;
+    closeActive = undefined;
+    unsubscribe();
+    document.removeEventListener('keydown', key);
     dispose?.();
-    dispose = undefined;
     modal.remove();
-    if (active === modal) active = null;
   };
   modal.querySelector('#plugin-close')?.addEventListener('click', close);
   modal.addEventListener('click', (event) => {
@@ -39,7 +40,9 @@ export function openPluginPanel(state: AppState): void {
       close();
     }
   };
-  document.addEventListener('keydown', key, { once: true });
+  closeActive = close;
+  const unsubscribe = state.projectSession.observeIdentity(close);
+  document.addEventListener('keydown', key);
   void Promise.all([
     import('@gim/plugin-ui'),
     import('@gim/plugin-api'),
@@ -57,7 +60,7 @@ export function openPluginPanel(state: AppState): void {
           () => desktopPluginProject(state),
           new DatasetHost(),
         );
-        const panel = mountPluginPanel(container, adapter, 'manage');
+        const panel = mountPluginPanel(container, adapter, 'manage', { onSettingsChanged });
         dispose = () => panel.dispose();
       },
     )

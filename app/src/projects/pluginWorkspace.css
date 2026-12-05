@@ -1,0 +1,41 @@
+#app #nav-project-data[hidden],
+#app [data-sem-action="project-data"][hidden],
+#app [data-source-project-data][hidden],
+.mobile-project-data[hidden] {
+  display: none;
+}
+
+[data-has-visible-data] {
+  position: relative;
+}
+
+[data-has-visible-data] > :not(.mobile-project-data) {
+  visibility: hidden;
+}
+
+.mobile-project-data {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 12;
+  overflow: auto;
+  background: #f4f8fc;
+  color: #19334c;
+  padding: 16px;
+  padding-left: var(--dialog-left, 16px);
+  padding-right: var(--dialog-right, 16px);
+}
+
+#app[data-project-data-active] #nav-project-data,
+#app[data-project-data-active] [data-sem-action="project-data"] {
+  color: #1768c8;
+  font-weight: 650;
+}
+
+#app[data-project-data-active] .sem-nav button:not([data-sem-action="project-data"]),
+#app[data-project-data-active] .bottom-nav button:not(#nav-project-data) {
+  color: #19334c;
+  font-weight: 400;
+}

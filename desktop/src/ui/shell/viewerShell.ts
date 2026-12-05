@@ -7,6 +7,7 @@ import { btnCacheManager, btnLoadGim, btnLoadLocal, gimFileInput } from '../dom.
 import { isTauri } from '../../services/project/platformService.js';
 import { escapeHtml } from '../../shared/html.js';
 import { setSelectionStatus } from './statusBar.js';
+import { bindProjectDataWorkspace } from '../plugins/projectDataWorkspace.js';
 import {
   readRecentProjects,
   type ProjectCacheSummary,
@@ -136,6 +137,18 @@ function bindValidationCommand(state: AppState, open?: (chooseStage: boolean) =>
   refresh();
 }
 
+function bindPluginMenu(state: AppState, closeMenu: () => void): void {
+  const native = isTauri();
+  const openSettings = bindProjectDataWorkspace(state, native);
+  const item = document.getElementById('menu-plugins');
+  if (!item) return;
+  item.hidden = !native;
+  item.addEventListener('click', () => {
+    closeMenu();
+    openSettings();
+  });
+}
+
 export function setupViewerShell(
   state: AppState,
   openRecentProject: (projectId: number) => Promise<void>,
@@ -254,12 +267,7 @@ export function setupViewerShell(
       import('../settingsPanel.js').then(({ openSettingsPanel }) => openSettingsPanel()),
     ).catch(reportBackgroundError);
   });
-  document.getElementById('menu-plugins')?.addEventListener('click', () => {
-    closeMenu();
-    void Promise.resolve(
-      import('../plugins/panelDialog.js').then(({ openPluginPanel }) => openPluginPanel(state)),
-    ).catch(reportBackgroundError);
-  });
+  bindPluginMenu(state, closeMenu);
   document.getElementById('menu-previous-view')?.addEventListener('click', () => {
     closeMenu();
     const session = state.captureProjectSession();

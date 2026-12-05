@@ -25,6 +25,7 @@
 | 源读取 | 只接受数据库记录或文件对话框授权的路径；工程 root 句柄在单次校验内禁止 delete sharing；逐 entry 检查 regular-file、大小和 reparse |
 | 临时文件 | 解压/缓存先写 staging 或临时文件，校验后原子 rename；中断不发布“部分有效” |
 | 外部服务 | 底图/天地图 Key 保存在本地 SQLite `app_setting`，不写入构建产物；不后台批量下载瓦片 |
+| 签名插件 | Android 在系统隔离进程中执行，并由宿主代理 HTTPS。Windows 以当前用户权限运行独立 Node 进程，发布者须达到本机代码的信任级别。清单域名限制由 Host API 的 HTTPS 实现执行。              |
 | 页面策略 | 主文档 CSP 保留 `style-src 'unsafe-inline'`；静态类已承载属性诊断与搜索副标题，但 CSSOM `cssText`、第三方视图和独立 SLD SVG 样式仍需兼容验证，见[问题与限制 L-13](../open-issues.md) |
 
 不能以关闭安全机制、修改 ACL 或放宽路径检查替代验收失败。收紧 CSP 前需逐项迁移运行时样式并验证地图、SLD 与 Viewer；移除少数 HTML `style` 属性不等于可以删除 `unsafe-inline`。约束依据见 [MDN style-src](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/style-src)。
@@ -79,9 +80,9 @@
 
 ## 发布边界
 
-- 当前没有离线瓦片、编辑、碰撞、算量、出图、质量验评或运维工单。
+- 桌面第一人称巡视使用行走碰撞与门窗通行。工程碰撞检查、离线瓦片、模型编辑、算量、出图、质量验评及运维工单尚未提供。
 - Android 与桌面共享线路领域语义，但平台 API、缓存和性能承诺分别验收。
-- 外部业务插件契约存在，Android 与桌面都已用真实工程和账号完成安装、连接测试、单日查询和坐标详情联调。
+- 两端支持签名插件安装、连接测试及按工程查询。本地样本与第三方服务的联调证据与构建、插件版本及账号授权范围关联。
 
 ## 相关文档
 

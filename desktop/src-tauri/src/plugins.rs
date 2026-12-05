@@ -8,14 +8,17 @@ use gim_plugin_store::{
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
-use std::sync::{Arc, Mutex};
+use std::process::{Command, Stdio};
+use std::sync::Mutex;
 use tauri::Manager;
 use tauri_plugin_dialog::DialogExt;
+
+mod runs;
+use runs::{PluginRun, PluginRuns};
 
 const LIMITS: PackageLimits = PackageLimits {
     archive_bytes: 32 * 1024 * 1024,
@@ -141,13 +144,14 @@ enum Request {
     Cancel {
         request_id: u64,
     },
+    Prepare,
 }
 
 pub(crate) struct PluginHost {
     db: Option<Mutex<PluginStore>>,
     unavailable: Option<String>,
     scratch: PathBuf,
-    runs: Mutex<HashMap<u64, Arc<Mutex<Child>>>>,
+    runs: PluginRuns,
 }
 
 impl PluginHost {
@@ -160,7 +164,7 @@ impl PluginHost {
             db: Some(Mutex::new(db)),
             unavailable: None,
             scratch,
-            runs: Mutex::new(HashMap::new()),
+            runs: PluginRuns::default(),
         })
     }
 
@@ -170,7 +174,7 @@ impl PluginHost {
             db: None,
             unavailable: Some(reason),
             scratch: std::env::temp_dir(),
-            runs: Mutex::new(HashMap::new()),
+            runs: PluginRuns::default(),
         }
     }
 
@@ -189,23 +193,7 @@ impl PluginHost {
     }
 
     fn cancel_all(&self) {
-        if let Ok(mut runs) = self.runs.lock() {
-            for (_, child) in runs.drain() {
-                if let Ok(mut child) = child.lock() {
-                    let _ = child.kill();
-                }
-            }
-        }
-    }
-
-    fn cancel(&self, request_id: u64) {
-        if let Ok(mut runs) = self.runs.lock() {
-            if let Some(child) = runs.remove(&request_id) {
-                if let Ok(mut child) = child.lock() {
-                    let _ = child.kill();
-                }
-            }
-        }
+        self.runs.cancel_all();
     }
 }
 
@@ -317,7 +305,6 @@ fn read_limited(path: &Path, limit: u64) -> Result<Vec<u8>, NativeError> {
 }
 
 fn install(app: &tauri::AppHandle, host: &PluginHost) -> Result<Value, NativeError> {
-    host.cancel_all();
     let trust_path = pick_file(app, "发布者信任文件", "gimtrust")?;
     let trust =
         PublisherTrustFile::parse(&read_limited(&trust_path, TRUST_BYTES)?).map_err(error)?;
@@ -332,6 +319,7 @@ fn install(app: &tauri::AppHandle, host: &PluginHost) -> Result<Value, NativeErr
     let info = verified.info().clone();
     let mut db = host.database()?;
     db.install(verified).map_err(error)?;
+    host.cancel_all();
     Ok(json!({
         "pluginId": info.plugin_id,
         "name": info.name,
@@ -347,28 +335,28 @@ fn set_enabled(
     revision: i64,
     enabled: bool,
 ) -> Result<Value, NativeError> {
-    if !enabled {
-        host.cancel_all();
-    }
     let mut db = host.database()?;
     let installed = live(&db, id, revision)?;
     db.set_enabled(&installed, enabled).map_err(error)?;
+    if !enabled {
+        host.cancel_all();
+    }
     Ok(Value::Null)
 }
 
 fn rollback(host: &PluginHost, id: &str, revision: i64) -> Result<Value, NativeError> {
-    host.cancel_all();
     let mut db = host.database()?;
     let installed = live(&db, id, revision)?;
     db.rollback(&installed).map_err(error)?;
+    host.cancel_all();
     Ok(Value::Null)
 }
 
 fn uninstall(host: &PluginHost, id: &str, revision: i64) -> Result<Value, NativeError> {
-    host.cancel_all();
     let mut db = host.database()?;
     let installed = live(&db, id, revision)?;
     db.uninstall(&installed).map_err(error)?;
+    host.cancel_all();
     Ok(Value::Null)
 }
 
@@ -382,7 +370,6 @@ fn save_settings(
     if let Some(project) = project {
         project.validate()?;
     }
-    host.cancel_all();
     let mut db = host.database()?;
     let installed = live(&db, id, revision)?;
     let sha = project.map(Project::sha);
@@ -390,6 +377,7 @@ fn save_settings(
         dpapi::seal(binding, value).map_err(|_| StoreError::Invalid("Windows DPAPI 未能保存凭据"))
     })
     .map_err(error)?;
+    host.cancel_all();
     Ok(Value::Null)
 }
 
@@ -400,10 +388,10 @@ fn clear_binding(
     project: &Project,
 ) -> Result<Value, NativeError> {
     project.validate()?;
-    host.cancel_all();
     let mut db = host.database()?;
     let installed = live(&db, id, revision)?;
     db.clear_binding(&installed, project.sha()).map_err(error)?;
+    host.cancel_all();
     Ok(Value::Null)
 }
 
@@ -559,13 +547,18 @@ fn valid_day(value: &str) -> bool {
     day > 0 && day <= max
 }
 
-fn spawn_runner(
+fn run_command(
     app: &tauri::AppHandle,
     host: &PluginHost,
+    run: &PluginRun<'_>,
     payload: &Value,
-    request_id: u64,
     channel: Option<&tauri::ipc::Channel<Value>>,
 ) -> Result<Value, NativeError> {
+    let mut wire = serde_json::to_vec(payload).map_err(|_| invalid("插件运行输入无效"))?;
+    if wire.len() > MAX_RUNTIME_BYTES {
+        return Err(invalid("插件运行输入超过限额"));
+    }
+    wire.push(b'\n');
     let (dir, node) = runtime_node(app)?;
     let scratch = tempfile::Builder::new()
         .prefix("gim-plugin-")
@@ -581,102 +574,55 @@ fn spawn_runner(
         .env_remove("NODE_PATH")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+        .stderr(Stdio::null());
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         command.creation_flags(0x0800_0000);
     }
-    let mut child = command
-        .spawn()
-        .map_err(|e| invalid(format!("无法启动插件运行时：{e}")))?;
-    let mut stdin = child
-        .stdin
-        .take()
-        .ok_or_else(|| invalid("插件运行时输入不可用"))?;
-    let stdout = child
-        .stdout
-        .take()
-        .ok_or_else(|| invalid("插件运行时输出不可用"))?;
-    let stderr = child.stderr.take();
-    let stderr_reader = stderr.map(|mut stream| {
-        std::thread::spawn(move || {
-            let mut tail = Vec::new();
-            let mut chunk = [0u8; 4096];
-            while let Ok(read) = stream.read(&mut chunk) {
-                if read == 0 {
-                    break;
-                }
-                tail.extend_from_slice(&chunk[..read]);
-                if tail.len() > 4096 {
-                    tail.drain(..tail.len() - 4096);
-                }
-            }
-            String::from_utf8_lossy(&tail).into_owned()
-        })
-    });
-    let wire = serde_json::to_vec(payload).map_err(|_| invalid("插件运行输入无效"))?;
-    if wire.len() > MAX_RUNTIME_BYTES {
-        return Err(invalid("插件运行输入超过限额"));
+    let (mut stdin, stdout) = run.start(&mut command)?;
+    let writer = std::thread::spawn(move || stdin.write_all(&wire));
+    let result = read_terminal(BufReader::new(stdout), channel);
+    if result.is_err() {
+        // A protocol failure must release both pipes before joining the writer.
+        run.cancel();
     }
-    let shared = Arc::new(Mutex::new(child));
-    host.runs
-        .lock()
-        .map_err(|_| invalid("插件运行状态不可用"))?
-        .insert(request_id, shared.clone());
-    let write = std::thread::spawn(move || {
-        let _ = stdin.write_all(&wire);
-        let _ = stdin.write_all(b"\n");
-    });
-    let mut reader = BufReader::new(stdout);
+    let wait = run.wait();
+    let write = writer.join().map_err(|_| invalid("插件运行输入未发送"))?;
+    let terminal = result?;
+    wait?;
+    write?;
+    Ok(terminal)
+}
+
+fn read_terminal(
+    mut reader: BufReader<impl Read>,
+    channel: Option<&tauri::ipc::Channel<Value>>,
+) -> Result<Value, NativeError> {
     let mut line = String::new();
-    let mut result: Option<Value> = None;
-    while reader
-        .read_line(&mut line)
-        .map_err(|e| invalid(e.to_string()))?
-        > 0
-    {
-        let trimmed = line.trim();
-        if trimmed.is_empty() {
-            line.clear();
-            continue;
-        }
-        if let Ok(message) = serde_json::from_str::<Value>(trimmed) {
-            if message.get("pages").is_some() {
-                if let Some(channel) = channel {
-                    let _ = channel.send(message);
-                }
-            } else if message.get("ok").is_some() {
-                result = Some(message);
-                break;
-            }
-        }
+    loop {
         line.clear();
-    }
-    let _ = write.join();
-    let _ = shared
-        .lock()
-        .map(|mut child| child.wait())
-        .ok()
-        .and_then(Result::ok);
-    if let Ok(mut runs) = host.runs.lock() {
-        runs.remove(&request_id);
-    }
-    let detail = stderr_reader
-        .and_then(|reader| reader.join().ok())
-        .unwrap_or_default();
-    if let Some(message) = result {
-        if message["ok"] == true {
-            return Ok(json!({"ok": true, "rows": message["rows"]}));
+        let count = (&mut reader)
+            .take(MAX_RUNTIME_BYTES as u64 + 1)
+            .read_line(&mut line)?;
+        if count == 0 || count > MAX_RUNTIME_BYTES {
+            return Err(invalid("插件运行时未返回有效结果"));
         }
-        let code = message["code"].as_str().unwrap_or("failed");
-        return Ok(json!({"ok": false, "code": code}));
+        let Ok(message) = serde_json::from_str::<Value>(&line) else {
+            continue;
+        };
+        if message.get("pages").is_some() {
+            if let Some(channel) = channel {
+                let _ = channel.send(message);
+            }
+        } else if let Some(ok) = message["ok"].as_bool() {
+            return Ok(if ok {
+                json!({"ok": true, "rows": message["rows"]})
+            } else {
+                json!({"ok": false, "code": message["code"].as_str().unwrap_or("failed")})
+            });
+        }
     }
-    Err(invalid(if detail.trim().is_empty() {
-        "插件运行时未返回结果".to_owned()
-    } else {
-        format!("插件运行时失败：{}", detail.trim())
-    }))
 }
 
 fn query(
@@ -690,6 +636,7 @@ fn query(
     inputs: &BTreeMap<String, String>,
     channel: Option<&tauri::ipc::Channel<Value>>,
 ) -> Result<Value, NativeError> {
+    let run = host.runs.claim(request_id)?;
     project.validate()?;
     let db = host.database()?;
     let installed = live(&db, id, revision)?;
@@ -706,7 +653,7 @@ fn query(
         false,
     )?;
     drop(db);
-    spawn_runner(app, host, &payload, request_id, channel)
+    run_command(app, host, &run, &payload, channel)
 }
 
 fn test_connection(
@@ -717,6 +664,7 @@ fn test_connection(
     request_id: u64,
     channel: Option<&tauri::ipc::Channel<Value>>,
 ) -> Result<Value, NativeError> {
+    let run = host.runs.claim(request_id)?;
     let db = host.database()?;
     let installed = live(&db, id, revision)?;
     if !installed.enabled {
@@ -732,7 +680,7 @@ fn test_connection(
         true,
     )?;
     drop(db);
-    spawn_runner(app, host, &payload, request_id, channel)
+    run_command(app, host, &run, &payload, channel)
 }
 
 fn dispatch(
@@ -792,8 +740,9 @@ fn dispatch(
             revision,
             request_id,
         } => test_connection(app, host, &installation_id, revision, request_id, channel),
+        Request::Prepare => Ok(json!({"requestId": host.runs.reserve()?})),
         Request::Cancel { request_id } => {
-            host.cancel(request_id);
+            host.runs.cancel(request_id);
             Ok(Value::Null)
         }
     }

@@ -34,6 +34,8 @@ export const architectureModules = [
   '../packages/plugin-ui/results.ts',
   '../packages/plugin-ui/settings.ts',
   '../app/src/native/pluginPanel.ts',
+  '../app/src/projects/pluginWorkspace.ts',
+  'src/ui/plugins/projectDataWorkspace.ts',
   '../packages/measurement-core/src/collector.ts',
   'scripts/benchmarks/measurement-acceptance.mjs',
   'scripts/benchmarks/test-fixtures.mjs',

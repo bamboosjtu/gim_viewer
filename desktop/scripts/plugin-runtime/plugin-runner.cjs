@@ -115,27 +115,27 @@ async function main() {
     datasetError,
     https: (request) => hostHttps({ ...request, authorizedDomains: data.authorizedDomains }),
   });
+  let rows = [];
   try {
     if (typeof runtime.query !== 'function' || typeof runtime.dispose !== 'function')
       throw datasetError('unsupported');
     if (data.test) {
       if (typeof runtime.testConnection !== 'function') throw datasetError('unsupported');
       await runtime.testConnection();
-      send({ ok: true, rows: [] });
-      return;
+    } else {
+      rows = await runtime.query(
+        Object.freeze(data.request),
+        new AbortController().signal,
+        (pages) => {
+          if (Number.isSafeInteger(pages) && pages > 0) send({ pages });
+        },
+      );
+      if (!Array.isArray(rows)) throw datasetError('incomplete');
     }
-    const rows = await runtime.query(
-      Object.freeze(data.request),
-      new AbortController().signal,
-      (pages) => {
-        if (Number.isSafeInteger(pages) && pages > 0) send({ pages });
-      },
-    );
-    if (!Array.isArray(rows)) throw datasetError('incomplete');
-    send({ ok: true, rows });
   } finally {
     await runtime.dispose?.();
   }
+  send({ ok: true, rows });
 }
 
 console.log = console.info = console.warn = console.debug = console.error;
