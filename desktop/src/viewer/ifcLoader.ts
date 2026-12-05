@@ -315,27 +315,36 @@ export async function loadStandaloneIfc(
   const reportProgress = (progress: number) => {
     if (isCurrent()) onProgress?.(progress);
   };
-  const { loadBimIfc } = await import('./ifcBimLoader.js');
-  await loadBimIfc(
-    ctx,
-    state,
-    session,
-    runtimeModelId,
-    modelId,
-    identityPath || name,
-    readBytes,
-    reportProgress,
-    { standaloneSource: true },
-  );
-  if (!isCurrent()) {
-    try {
-      void Promise.resolve(ctx.fragments.core.disposeModel(runtimeModelId)).catch(
-        reportBackgroundError,
-      );
-    } catch {
-      /* 事件尚未登记时无需清理 */
-    }
-    return;
+  try {
+    const { loadBimIfc } = await import('./ifcBimLoader.js');
+    const model = await loadBimIfc(
+      ctx,
+      state,
+      session,
+      runtimeModelId,
+      modelId,
+      identityPath || name,
+      readBytes,
+      reportProgress,
+      { standaloneSource: true },
+    );
+    if (model && isCurrent()) return;
+    if (isCurrent()) throw Error('未生成 IFC 浏览模型');
+  } catch (error) {
+    await discardStandaloneModel(ctx, state, runtimeModelId);
+    throw error;
   }
-  // onItemSet 事件已更新 state.loadedModels
+  await discardStandaloneModel(ctx, state, runtimeModelId);
+}
+
+async function discardStandaloneModel(ctx: ViewerContext, state: AppState, runtimeModelId: string) {
+  takeIfcLoadDiagnostic(runtimeModelId);
+  if (ctx.fragments.list.has(runtimeModelId)) {
+    try {
+      await ctx.fragments.core.disposeModel(runtimeModelId);
+    } catch (error) {
+      reportBackgroundError(error);
+    }
+  }
+  state.ifc.remove(runtimeModelId);
 }

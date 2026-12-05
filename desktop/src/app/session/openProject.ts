@@ -196,17 +196,17 @@ async function openTauriGim(
     }
 
     showLoading('正在登记工程记录...');
-    const { upsertGimProject } = await import('@desktop/database.js');
+    const { registerOpenedProject, recordProjectRecency } =
+      await import('../../services/project/projectCacheService.js');
     const endUpsert = perfBegin('项目索引登记');
     if (!ownsOpen()) return;
-    const record = await upsertGimProject(info);
+    const record = await registerOpenedProject(info);
     if (state.projectGeneration !== requestGeneration) return;
     endUpsert(undefined, { projectId: record.id });
     // 先更新最近打开时间，再开始加载：用户可能在首屏后立刻关闭/切换工程，
     // 若等 opened 完成再 touch，代次已变化会被跳过，导致“最近工程”永远停在
     // 启动时的第一条。
-    void import('@desktop/database.js')
-      .then(({ touchGimProjectOpened }) => touchGimProjectOpened(record.id))
+    void recordProjectRecency(record.id)
       .then(() => routing.recentProjectsChanged())
       .catch(() => {
         /* recency update is best effort */

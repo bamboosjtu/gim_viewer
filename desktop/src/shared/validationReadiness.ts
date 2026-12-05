@@ -35,10 +35,7 @@ export function validationReady(state: ReadinessState) {
 export function observeValidationReady(state: ReadinessState, refresh: () => void) {
   state.viewerCommands.addEventListener('change', refresh);
   state.engineering.listeners.add(refresh);
-  const stop = state.projectSession.observeIdentity(() => {
-    state.engineering.listeners.add(refresh);
-    refresh();
-  });
+  const stop = state.projectSession.observeIdentity(refresh);
   return () => {
     stop();
     state.viewerCommands.removeEventListener('change', refresh);

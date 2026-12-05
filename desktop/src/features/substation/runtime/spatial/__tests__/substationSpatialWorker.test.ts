@@ -34,8 +34,8 @@ class SpatialWorker {
         const bytes=request.blob ? await request.blob.arrayBuffer() : request.bytes;
         this.builder.addIfcModel(request.entry,request.text??(bytes?new TextDecoder().decode(bytes):null),request.read.bytes);
       } else {const index=this.builder.finalize(),cache=request.cacheMetadata?encodeSubstationSpatialCache(index,request.cacheMetadata):undefined;
-        send(structuredClone({type:'complete',index,...(cache?{cache}:{})},{transfer:cache?.bytes?[cache.bytes.buffer]:[]}));return;}
-      send({type:'ready'});
+        send(structuredClone({type:'complete',requestId:request.requestId,index,...(cache?{cache}:{})},{transfer:cache?.bytes?[cache.bytes.buffer]:[]}));return;}
+      send({type:'ready',requestId:request.requestId});
     });
   }
 }
@@ -50,6 +50,27 @@ function owner() {
   const scope = state.sessionScope(state.activateProject(7, 'source-a'));
   return { state, scope };
 }
+
+it('ignores a duplicate ready reply after the worker has received the next command', async () => {
+  SpatialWorker.hold = true;
+  const { scope } = owner();
+  const aborted = expect(
+    buildSubstationSpatialIndexInWorker(new Map(), [entry], tree, [], {}, scope),
+  ).rejects.toMatchObject({ name: 'AbortError' });
+  const [worker] = SpatialWorker.instances;
+  const { requestId } = worker.requests[0];
+  const reply = { data: { type: 'ready', requestId } } satisfies { data: SpatialWorkerResponse };
+  try {
+    worker.onmessage?.(reply as MessageEvent<SpatialWorkerResponse>);
+    await vi.waitFor(() => expect(worker.requests).toHaveLength(2));
+    worker.onmessage?.(reply as MessageEvent<SpatialWorkerResponse>);
+    await Promise.resolve();
+    expect(worker.requests.map((command) => command.type)).toEqual(['init', 'model']);
+  } finally {
+    scope.dispose();
+    await aborted;
+  }
+});
 
 it('worker transport preserves the full spatial graph, Maps, direct links and per-file error isolation',async()=>{
   const files=new Map([['cbm/MODEL.IFC',new File([text],'model.ifc')],['CBM/broken.ifc',{arrayBuffer:async()=>{throw new Error('disk failed');},size:123} as unknown as File]]);

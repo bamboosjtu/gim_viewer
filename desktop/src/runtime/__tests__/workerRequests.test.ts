@@ -1,6 +1,16 @@
 import { expect, it, vi } from 'vitest';
 import { WorkerRequests } from '../workerRequests.js';
 
+it('rejects a duplicate without sending it or replacing the live request', async () => {
+  const requests = new WorkerRequests<number>();
+  const first = requests.request(1, () => {});
+  const duplicate = vi.fn();
+  await expect(requests.request(1, duplicate)).rejects.toThrow('Duplicate worker request');
+  expect(duplicate).not.toHaveBeenCalled();
+  requests.settle(1, 7);
+  await expect(first).resolves.toBe(7);
+});
+
 it('settles timeouts, send failures and late replies exactly once', async () => {
   vi.useFakeTimers();
   try {

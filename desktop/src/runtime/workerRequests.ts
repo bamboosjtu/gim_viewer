@@ -28,6 +28,7 @@ export class WorkerRequests<T> {
     this.onTimeout(error);
   }
   request(id: number, send: () => void, timeoutMs = this.timeoutMs): Promise<T> {
+    if (this.pending.has(id)) return Promise.reject(Error(`Duplicate worker request ${id}`));
     return new Promise((resolve, reject) => {
       const timer =
         this.serial && this.pending.size ? undefined : setTimeout(() => this.expire(id), timeoutMs);
@@ -38,6 +39,9 @@ export class WorkerRequests<T> {
         this.settle(id, undefined, error instanceof Error ? error : new Error(String(error)));
       }
     });
+  }
+  has(id: number): boolean {
+    return this.pending.has(id);
   }
   /** Extend a live request only when its Worker reports actual stage progress. */
   touch(id: number): boolean {

@@ -14,7 +14,7 @@ import {
   type EncodedSpatialCache,
 } from '../../../../infrastructure/cache/substationSpatialCodec.js';
 
-export type SpatialWorkerRequest =
+export type SpatialWorkerCommand =
   | {
       type: 'init';
       tree: CbmNode | null;
@@ -30,10 +30,16 @@ export type SpatialWorkerRequest =
       read: IfcSpatialReadProfile;
     }
   | { type: 'finish'; cacheMetadata?: SubstationSpatialSnapshotMetadata };
+export type SpatialWorkerRequest = SpatialWorkerCommand & { requestId: number };
 export type SpatialWorkerResponse =
-  | { type: 'ready' }
-  | { type: 'complete'; index: SubstationSpatialIndex; cache?: EncodedSpatialCache }
-  | { type: 'error'; message: string }
+  | { type: 'ready'; requestId: number }
+  | {
+      type: 'complete';
+      requestId: number;
+      index: SubstationSpatialIndex;
+      cache?: EncodedSpatialCache;
+    }
+  | { type: 'error'; requestId: number; message: string }
   | { type: 'diagnostic'; event: keyof SubstationSpatialIndexObserver; profile: unknown };
 
 let builder: SubstationSpatialIndexBuilder;
@@ -57,10 +63,35 @@ const observer: SubstationSpatialIndexObserver = {
       profile,
     } satisfies SpatialWorkerResponse),
 };
+
+async function readModel(request: Extract<SpatialWorkerRequest, { type: 'model' }>) {
+  let { bytes } = request,
+    { readMs, error } = request.read;
+  if (request.blob) {
+    const started = performance.now();
+    try {
+      bytes = await request.blob.arrayBuffer();
+    } catch (cause) {
+      error = String(cause);
+    }
+    readMs += performance.now() - started;
+  }
+  const started = performance.now();
+  const text = request.text ?? (bytes === null ? null : new TextDecoder().decode(bytes));
+  const profile = {
+    ...request.read,
+    bytes: bytes?.byteLength ?? request.read.bytes,
+    readMs,
+    decodeMs: performance.now() - started,
+    ...(error ? { error } : {}),
+  };
+  return { text, profile };
+}
+
 self.onmessage = createWorkerProbe().wrap(
   async (event: MessageEvent<SpatialWorkerRequest>, trace) => {
+    const request = event.data;
     try {
-      const request = event.data;
       if (request.type === 'init')
         builder = new SubstationSpatialIndexBuilder(
           request.tree,
@@ -69,35 +100,15 @@ self.onmessage = createWorkerProbe().wrap(
           request.propertyNames,
         );
       else if (request.type === 'model') {
-        let bytes = request.bytes,
-          readMs = request.read.readMs,
-          error = request.read.error;
-        if (request.blob) {
-          const started = performance.now();
-          try {
-            bytes = await request.blob.arrayBuffer();
-          } catch (cause) {
-            error = String(cause);
-          }
-          readMs += performance.now() - started;
-        }
-        const started = performance.now();
-        const text = request.text ?? (bytes === null ? null : new TextDecoder().decode(bytes));
-        const sourceBytes = bytes?.byteLength ?? request.read.bytes;
+        const { text, profile } = await readModel(request);
         self.postMessage({
           type: 'diagnostic',
           event: 'onModelRead',
-          profile: {
-            ...request.read,
-            bytes: sourceBytes,
-            readMs,
-            decodeMs: performance.now() - started,
-            ...(error ? { error } : {}),
-          },
+          profile,
         } satisfies SpatialWorkerResponse);
-        trace.record('spatial.source-read', readMs, { bytes: sourceBytes });
+        trace.record('spatial.source-read', profile.readMs, { bytes: profile.bytes });
         trace.sync('spatial.scan-and-model', () =>
-          builder.addIfcModel(request.entry, text, sourceBytes),
+          builder.addIfcModel(request.entry, text, profile.bytes),
         );
       } else {
         const index = trace.sync('spatial.finalize', () => builder.finalize());
@@ -119,17 +130,23 @@ self.onmessage = createWorkerProbe().wrap(
         }
         trace.produced();
         trace.reply(
-          { type: 'complete', index, ...(cache ? { cache } : {}) } satisfies SpatialWorkerResponse,
+          {
+            type: 'complete',
+            requestId: request.requestId,
+            index,
+            ...(cache ? { cache } : {}),
+          } satisfies SpatialWorkerResponse,
           cache?.bytes ? [cache.bytes.buffer] : undefined,
         );
         return;
       }
       trace.produced();
-      trace.reply({ type: 'ready' } satisfies SpatialWorkerResponse);
+      trace.reply({ type: 'ready', requestId: request.requestId } satisfies SpatialWorkerResponse);
     } catch (error) {
       trace.fail(error);
       self.postMessage({
         type: 'error',
+        requestId: request.requestId,
         message: error instanceof Error ? error.message : String(error),
       } satisfies SpatialWorkerResponse);
     }

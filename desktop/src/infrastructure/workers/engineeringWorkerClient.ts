@@ -56,7 +56,11 @@ export class EngineeringWorkerClient {
   private closed = false;
   private graphCache: TransportGraphCache = {};
   private decodeQueue: Promise<void> = Promise.resolve();
-  private pending = new WorkerRequests<EngineeringWorkerResponse>(120_000, undefined, true);
+  private pending = new WorkerRequests<EngineeringWorkerResponse>(
+    120_000,
+    (error) => this.close(error),
+    true,
+  );
   private abort = () => this.close();
   private port?: EngineeringWorkerPort;
   private checkpoint?: EngineeringEvidenceCheckpoint;
@@ -86,7 +90,7 @@ export class EngineeringWorkerClient {
       if (!this.usesPort(port)) return;
       const response = event.data;
       if (response.type === 'read-sources') {
-        this.pending.touch(response.requestId);
+        if (!this.pending.touch(response.requestId)) return;
         void this.replyToSourceRequest(port, response).catch((error) => {
           if (this.port === port) this.close(error instanceof Error ? error : Error(String(error)));
         });

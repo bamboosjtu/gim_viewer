@@ -323,7 +323,7 @@ catalogReady === true
 - `schemaVersion`、`commit`、`platform`、`buildMode`；
 - `sample`、`coldWarm`、`sourceSha256`；
 - `productMoments`（如 `interactive`、`devCurrentViewReady`、`devBaseRepresentationsSettled`、`fullModelReady`）；
-- `longTasks`、`memorySamples`、`ifcProfiles`、`devGeometryProfile`；
+- `longTasks`、`memorySamples`、`ifcProfiles` 和 DEV 任务阶段；
 - `fragmentsCacheProfile`、`cleanupProfile`。
 
 手工 JSON 只到产品时刻与诊断快照；`modelTreeReadyMs`、`firstGeometryMs`、`allGeometryReadyMs`、`automaticLoadMs`、`cachePublishMs`、`settledMs` 和 `writeDrainMs` 由 [Benchmark CLI](benchmark.md#报告文件与判读边界) 的私有报告生成。`automaticLoadMs` 取核心语义、导航、全部 IFC、DEV 基础表示与 DEV 几何的最晚时刻，不能当作“基础表示”单项；后者用 `devBaseRepresentationsSettled`。
@@ -378,7 +378,8 @@ globalThis.__GIM_BENCHMARK_COLD_WARM__ = 'cold';
 
 **空间筛选**：
 
-- DEV `devGeometryProfile` 中的 `viewIndex` 提供 entries/rebuilds/visitedNodes/testedBoxes/candidates，表示空间筛选规模，不等于帧耗时改善。
+- DEV 运行诊断的 `viewIndex` 记录 entries、rebuilds、visitedNodes、testedBoxes 和 candidates，可用于核对视域筛选的工作量。
+- 原生调用与批读记录整个会话的次数、总耗时和最大值。P50 和 P95 按最近 4,096 次计算，`percentileSampleCount` 给出实际样本数。
 - 使用同一固定路线比较实际帧间隔和长任务；当前调度仍逐 occurrence 检查基础任务。
 - 桌面三维采用按需绘制：静止场景不重复提交，相机、选择、显隐、窗口或渐进几何变化才刷新。比较帧间隔和长任务时须区分主动交互、渐进加载与空闲；空闲无新帧不等于渲染冻结或帧率下降。
 
@@ -480,7 +481,7 @@ commit：<sha>
 - `failedOccurrences` / `unknownBounds`；
 - `catalogReady` 和 `pending` 是否为 0；
 - 是否达到有效暖启动前提；
-- 特殊样本：`substation03` 的 452 MB IFC、`substation02` 的 1265 unique DEV/3326 实例；
+- 特殊样本的文件分布查阅[样本台账](../schema/sample-corpus.md)，模板与实例计数使用本次运行的报告。
 - 底图/网络异常只在线路工程备注，不影响工程完成口径。
 
 不要只给一张“平均启动时间”汇总表；那会隐藏长尾和失败。

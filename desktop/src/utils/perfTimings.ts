@@ -60,6 +60,7 @@ export interface PerfInvokeCommandStats {
   /** 因普通对象/未知响应而未完整测量字节数的调用次数。 */
   unmeasuredCalls: number;
   totalMs: number;
+  percentileSampleCount: number;
   p50Ms: number;
   p95Ms: number;
   maxMs: number;
@@ -223,7 +224,6 @@ export interface PerfBenchmarkSnapshot {
   taskPhases: ReturnType<typeof perfTaskPhaseSnapshot>;
   runtimeResourceSnapshots: PerfRuntimeResourceSnapshot[];
   ifcProfiles: PerfSubstationStats;
-  devGeometryProfile: Array<Record<string, unknown>>;
   cleanupProfile: PerfRuntimeResourceSnapshot[];
 }
 
@@ -307,6 +307,7 @@ export interface PerfBatchReadStats {
   totalResolveMs: number;
   totalEncodeMs: number;
   totalMs: number;
+  percentileSampleCount: number;
   p50Ms: number;
   p95Ms: number;
   maxMs: number;
@@ -335,7 +336,6 @@ const productMoments = new Map<PerfProductMoment, PerfProductMomentInfo>();
 let memorySamples: PerfMemorySample[] = [];
 let processTreePrivatePeakBytes: number | null = null;
 let runtimeResourceSnapshots: PerfRuntimeResourceSnapshot[] = [];
-let devGeometryProfiles: Array<Record<string, unknown>> = [];
 export interface PerfTaskIdentity {
   taskId: string;
   domain: 'dev' | 'ifc';
@@ -475,7 +475,6 @@ export function perfReset(identity: PerfSessionIdentity = {}): void {
   memorySamples = [];
   processTreePrivatePeakBytes = null;
   runtimeResourceSnapshots = [];
-  devGeometryProfiles = [];
   taskPhaseTotals.clear();
   slowTaskPhases = [];
   taskPhaseOverflow = 0;
@@ -665,11 +664,12 @@ export function perfRecordExternalSpan(
   durationMs: number,
   meta?: Record<string, unknown>,
   session: PerfSession | number = currentSession,
+  endAt?: number,
 ): void {
   if (!perfIsCurrentSession(session)) return;
   const sessionId = typeof session === 'number' ? session : session.id;
   const safeDuration = Number.isFinite(durationMs) && durationMs >= 0 ? durationMs : 0;
-  const completedAt = performance.now();
+  const completedAt = endAt ?? performance.now();
   const span: PerfSpan = {
     label,
     startMs: Math.max(0, completedAt - sessionStartMs - safeDuration),
@@ -906,22 +906,11 @@ export function perfCleanupSnapshot(): PerfRuntimeResourceSnapshot[] {
 }
 
 /** 记录一次已经聚合的 DEV geometry profile；不记录每个 placement 的 trace。 */
-export function perfRecordDevGeometryProfile(
-  profile: Record<string, unknown>,
-  session: PerfSession = currentSession,
-): void {
-  if (!perfIsCurrentSession(session)) return;
-  devGeometryProfiles.push({ ...profile });
-}
-
-export function perfDevGeometrySnapshot(): Array<Record<string, unknown>> {
-  return devGeometryProfiles.map((profile) => ({ ...profile }));
-}
-
 /** 记录变电 IFC 读取 profile，并单列 read/decode 阶段。 */
 export function perfRecordIfcLoadProfile(
   profile: PerfIfcLoadProfile,
   session: PerfSession = currentSession,
+  farReadyAt?: number,
 ): void {
   if (!perfIsCurrentSession(session)) return;
   substationIfcLoads.push({ ...profile });
@@ -930,6 +919,7 @@ export function perfRecordIfcLoadProfile(
     profile.loadMs,
     { ...profile },
     session,
+    farReadyAt,
   );
 }
 
@@ -1088,8 +1078,15 @@ export function perfRecordInvoke(
   current.totalMs += safeDuration;
   current.maxMs = Math.max(current.maxMs, safeDuration);
   if (failed) current.failures += 1;
-  current.durations.push(safeDuration);
+  recordDuration(current, safeDuration);
   invokeStats.set(command, current);
+}
+
+const MAX_DURATION_SAMPLES = 4096;
+
+/** Retain the latest samples for percentiles and all observations in the aggregates. */
+function recordDuration(stats: { count: number; durations: number[] }, duration: number): void {
+  stats.durations[(stats.count - 1) % MAX_DURATION_SAMPLES] = duration;
 }
 
 function percentile(values: number[], p: number): number {
@@ -1111,6 +1108,7 @@ export function perfInvokeSnapshot(): PerfInvokeCommandStats[] {
       measuredCalls: value.measuredCalls,
       unmeasuredCalls: value.unmeasuredCalls,
       totalMs: Math.round(value.totalMs * 100) / 100,
+      percentileSampleCount: value.durations.length,
       p50Ms: Math.round(percentile(value.durations, 0.5) * 100) / 100,
       p95Ms: Math.round(percentile(value.durations, 0.95) * 100) / 100,
       maxMs: Math.round(value.maxMs * 100) / 100,
@@ -1146,7 +1144,7 @@ export function perfRecordBatchRead(
   batchReadStats.totalEncodeMs += safe(profile.encodeMs);
   batchReadStats.totalMs += totalMs;
   batchReadStats.maxMs = Math.max(batchReadStats.maxMs, totalMs);
-  batchReadStats.durations.push(totalMs);
+  recordDuration(batchReadStats, totalMs);
 }
 
 /** 供诊断 JSON / 性能报告使用的 batch 内部统计。 */
@@ -1161,6 +1159,7 @@ export function perfBatchReadSnapshot(): PerfBatchReadStats {
     totalResolveMs: Math.round(batchReadStats.totalResolveMs * 100) / 100,
     totalEncodeMs: Math.round(batchReadStats.totalEncodeMs * 100) / 100,
     totalMs: Math.round(batchReadStats.totalMs * 100) / 100,
+    percentileSampleCount: batchReadStats.durations.length,
     p50Ms: Math.round(percentile(batchReadStats.durations, 0.5) * 100) / 100,
     p95Ms: Math.round(percentile(batchReadStats.durations, 0.95) * 100) / 100,
     maxMs: Math.round(batchReadStats.maxMs * 100) / 100,
@@ -1252,7 +1251,6 @@ export function perfSnapshot(): {
   processTreePrivatePeakBytes: number | null;
   taskPhases: ReturnType<typeof perfTaskPhaseSnapshot>;
   runtimeResources: PerfRuntimeResourceSnapshot[];
-  devGeometry: Array<Record<string, unknown>>;
   cleanup: PerfRuntimeResourceSnapshot[];
   substation: PerfSubstationStats;
 } {
@@ -1270,7 +1268,6 @@ export function perfSnapshot(): {
     processTreePrivatePeakBytes,
     taskPhases: perfTaskPhaseSnapshot(),
     runtimeResources: perfRuntimeResourceSnapshot(),
-    devGeometry: perfDevGeometrySnapshot(),
     cleanup: perfCleanupSnapshot(),
     substation: perfSubstationSnapshot(),
   };
@@ -1380,7 +1377,6 @@ export function perfBenchmarkSnapshot(metadata: PerfBenchmarkMetadata = {}): Per
     taskPhases: perfTaskPhaseSnapshot(),
     runtimeResourceSnapshots: perfRuntimeResourceSnapshot(),
     ifcProfiles: perfSubstationSnapshot(),
-    devGeometryProfile: perfDevGeometrySnapshot(),
     cleanupProfile: perfCleanupSnapshot(),
   };
   return sanitizeBenchmarkValue(raw) as PerfBenchmarkSnapshot;

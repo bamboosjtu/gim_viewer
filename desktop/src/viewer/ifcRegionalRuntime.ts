@@ -445,6 +445,26 @@ export class IfcRegionalRuntime {
       return [];
     }
   }
+  private async readRegionalCache(batch: RegionalObject[]) {
+    const results = new Map<number, ObjectFineResult>();
+    const missing: RegionalObject[] = [];
+    const cachedBatch = await readIfcLodArtifacts<ObjectFineResult>(
+      batch.map(
+        (object) =>
+          `${this.options.cacheKey}|${IFC_NEAR_TEMPLATE_CACHE_VERSION}|${object.expressId}`,
+      ),
+    );
+    for (let i = 0; i < batch.length; i++) {
+      const object = batch[i],
+        cached = cachedBatch[i];
+      if (cached?.globalId === object.globalId && Array.isArray(cached.parts)) {
+        results.set(object.expressId, cached);
+        this.diagnostics.cacheHits++;
+      } else missing.push(object);
+    }
+    return { results, missing };
+  }
+
   private async update() {
     if (this.busy || !this.current() || cameraPoseHub(this.options.ctx).current.source === 'patrol')
       return;
@@ -508,9 +528,9 @@ export class IfcRegionalRuntime {
       if (objects.some((o) => !this.groups.has(o.expressId)))
         cameraPoseHub(this.options.ctx).admitted('ifc');
       const policy = { objects, prepared: false, perBatch: false };
-      const now = performance.now();
       for (let start = 0; start < objects.length; start += 32) {
         if (!this.current() || epoch !== this.epoch) return;
+        const now = performance.now();
         const batch = objects
           .slice(start, start + 32)
           .filter(
@@ -519,23 +539,9 @@ export class IfcRegionalRuntime {
           );
         if (!batch.length) continue;
         this.diagnostics.pending = objects.length - start;
-        const results = new Map<number, ObjectFineResult>(),
-          missing: RegionalObject[] = [];
-        const cachedBatch = await readIfcLodArtifacts<ObjectFineResult>(
-          batch.map(
-            (object) =>
-              `${this.options.cacheKey}|${IFC_NEAR_TEMPLATE_CACHE_VERSION}|${object.expressId}`,
-          ),
-        );
-        for (let i = 0; i < batch.length; i++) {
-          const object = batch[i],
-            cached = cachedBatch[i];
-          if (cached?.globalId === object.globalId && Array.isArray(cached.parts)) {
-            results.set(object.expressId, cached);
-            this.diagnostics.cacheHits++;
-          } else missing.push(object);
-        }
-        if (missing.length && now >= this.retrySourceAt) {
+        const { results, missing } = await this.readRegionalCache(batch);
+        if (!this.current() || epoch !== this.epoch) return;
+        if (missing.length && performance.now() >= this.retrySourceAt) {
           usedSource = true;
           const computed = await this.computeRegionBatch(missing, policy, epoch);
           if (!this.current() || epoch !== this.epoch) return;
@@ -554,12 +560,13 @@ export class IfcRegionalRuntime {
             ).catch(reportBackgroundError);
         }
         if (!this.current() || epoch !== this.epoch) return;
+        const sourcePaused = performance.now() < this.retrySourceAt;
         for (const object of batch) {
           if (!this.current() || epoch !== this.epoch) return;
           if (this.groups.has(object.expressId)) continue;
           const result = results.get(object.expressId);
           if (!result?.parts.length) {
-            if (now < this.retrySourceAt) continue;
+            if (sourcePaused) continue;
             this.retryObjectAt.set(object.expressId, performance.now() + 5000);
             this.diagnostics.failed++;
             continue;

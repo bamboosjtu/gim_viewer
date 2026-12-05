@@ -21,6 +21,7 @@ vi.mock('../ifcRegionalRuntime.js', () => ({
   },
 }));
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.resetAllMocks();
 });
 const index = {
@@ -119,36 +120,59 @@ it('a cache read finishing after source switch cannot register a model', async (
 
 it('returns the far model before the derived cache write settles and records the write outcome', async () => {
   const { state, session, ctx, model } = setup();
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
   let finish!: () => void;
-  cache.write.mockReturnValue(new Promise<void>((resolve) => { finish = resolve; }));
-  const batch = {sequence:0,objects:[],chunks:[],bytes:0,final:true};
-  const complete = {objectCount:0,sequence:1};
+  cache.write.mockReturnValue(
+    new Promise<void>((resolve) => {
+      finish = resolve;
+    }),
+  );
+  const batch = { sequence: 0, objects: [], chunks: [], bytes: 0, final: true };
+  const complete = { objectCount: 0, sequence: 1 };
   cache.raw.mockImplementation(async (...args: any[]) => {
+    clock.mockReturnValue(25);
     args[8].onRegionalBatch(batch);
     args[8].onRegionalComplete(complete);
     args[8].onFarArtifact(new Uint8Array([2]), index);
     return model;
   });
-  const onRegionalBatch = vi.fn(), onRegionalComplete = vi.fn();
+  const onRegionalBatch = vi.fn(),
+    onRegionalComplete = vi.fn();
   const stages: string[] = [];
   const profiles: any[] = [];
-  const resolved = await loadBimIfc(ctx, state, session, 'runtime', 'logical', 'CBM/a.ifc',
-    vi.fn(async () => new Uint8Array([3])), undefined, {
+  const resolved = await loadBimIfc(
+    ctx,
+    state,
+    session,
+    'runtime',
+    'logical',
+    'CBM/a.ifc',
+    vi.fn(async () => new Uint8Array([3])),
+    undefined,
+    {
       onStage: (stage) => stages.push(stage),
-      onProfile: (profile) => profiles.push(profile),
-      onRegionalBatch, onRegionalComplete,
-    });
+      onProfile: (profile, endAt) => profiles.push({ ...profile, endAt }),
+      onRegionalBatch,
+      onRegionalComplete,
+    },
+  );
   expect(resolved).toBe(model);
   expect(stages).toContain('far-ready');
   expect(stages).toContain('cache-write-start');
   expect(onRegionalBatch).toHaveBeenCalledWith(batch);
   expect(onRegionalComplete).toHaveBeenCalledWith(complete);
   expect(cache.write).toHaveBeenCalledOnce();
-  expect(cache.write.mock.calls[0][1]).toEqual({bytes: new Uint8Array([2]).buffer, index});
+  expect(cache.write.mock.calls[0][1]).toEqual({ bytes: new Uint8Array([2]).buffer, index });
   expect(profiles).toHaveLength(0);
+  clock.mockReturnValue(775);
   finish();
   await vi.waitFor(() => expect(profiles).toHaveLength(1));
-  expect(profiles[0].cacheWriteOk).toBe(true);
+  expect(profiles[0]).toMatchObject({
+    cacheWriteOk: true,
+    loadMs: 25,
+    cacheWriteMs: 750,
+    endAt: 25,
+  });
   expect(stages).toContain('cache-written');
 });
 it('a corrupt artifact retries source even when no failed model can be disposed', async () => {
@@ -206,7 +230,7 @@ it('loads a cached far model without reading or constructing a duplicate connect
   expect(onRegionalBatch).not.toHaveBeenCalled();
   expect(onRegionalComplete).not.toHaveBeenCalled();
   expect(bytes.byteLength).toBe(0);
-  expect(onProfile).toHaveBeenCalledWith(expect.objectContaining({bytes:3,cacheHit:true}));
+  expect(onProfile).toHaveBeenCalledWith(expect.objectContaining({bytes:3,cacheHit:true}),expect.any(Number));
 });
 it('keeps a partial preview live without publishing completion or a far cache for an interrupted stream', async () => {
   const {state,session,ctx}=setup();

@@ -27,7 +27,7 @@ export class EngineeringSessionState {
     | null = null;
   cacheError = '';
   cleanup: (() => void) | null = null;
-  listeners = new Set<() => void>();
+  readonly listeners = new Set<() => void>();
 
   release(): void {
     const cleanup = this.cleanup;
@@ -53,6 +53,5 @@ export class EngineeringSessionState {
     this.pipelineMetrics = null;
     this.cacheError = '';
     this.cleanup = null;
-    this.listeners.clear();
   }
 }

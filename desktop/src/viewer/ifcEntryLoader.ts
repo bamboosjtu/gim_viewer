@@ -78,7 +78,7 @@ export async function loadIfcEntry(
       meta?: Record<string, unknown>,
     ) => void;
     /** Per-file size/source/conversion/cache-write profile. */
-    onProfile?: (profile: import('./ifcBimLoader.js').IfcFileProfile) => void;
+    onProfile?: (profile: import('./ifcBimLoader.js').IfcFileProfile, farReadyAt: number) => void;
     /** Transfer the one-shot raw IFC buffer to the conversion worker. */
     transferInput?: boolean;
     openingPolicy?: IfcOpeningPolicy;

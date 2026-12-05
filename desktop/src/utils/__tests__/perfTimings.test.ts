@@ -20,7 +20,6 @@ import {
   perfMeasureTaskPhase,
   perfTaskPhaseSnapshot,
   perfRecordRuntimeResourceSnapshot,
-  perfRecordDevGeometryProfile,
   perfRuntimeResourceSnapshot,
   perfBenchmarkSnapshot,
   perfRecordExternalSpan,
@@ -109,6 +108,18 @@ describe('perfTimings', () => {
     perfRecordInvoke('read_cached_entry', 30, 300, sessionId, true);
     const item = perfSnapshot().invokes.find((entry) => entry.command === 'read_cached_entry');
     expect(item).toMatchObject({ count: 3, bytes: 600, failures: 1, totalMs: 60, p50Ms: 20, p95Ms: 30, maxMs: 30 });
+  });
+
+  it('bounds percentile storage while retaining full counts, totals and maxima', () => {
+    const profile = { readMs: 1, resolveMs: 0, encodeMs: 0, totalMs: 1, bytes: 1, entryCount: 1, hitCount: 1 };
+    for (const totalMs of [9000, ...Array<number>(4096).fill(1)]) {
+      perfRecordInvoke('read_cached_entry', totalMs, 1);
+      perfRecordBatchRead({ ...profile, totalMs });
+    }
+    const { invokes, batchReads } = perfSnapshot();
+    const expected = { count: 4097, totalMs: 13096, maxMs: 9000, percentileSampleCount: 4096, p95Ms: 1 };
+    expect(invokes[0]).toMatchObject(expected);
+    expect(batchReads).toMatchObject(expected);
   });
 
   it('batch Rust 内部计时按 session 隔离并汇总命中/字节', () => {
@@ -263,10 +274,6 @@ describe('perfTimings', () => {
       stlRootPresent: false,
       meta: { entryPath: 'D:\\sensitive\\DEV\\a.ifc' },
     }, session);
-    perfRecordDevGeometryProfile({
-      path: 'DEV',
-      fallbackDevPaths: ['D:\\sensitive\\DEV\\bad.dev'],
-    }, session);
     perfRecordMemorySample('interactive', {
       rssBytes: 10,
       processTreeRssBytes: 20,
@@ -290,7 +297,6 @@ describe('perfTimings', () => {
       longTasks: { count: 0 },
     });
     expect(snapshot.cleanupProfile[0]?.meta).toMatchObject({ entryPath: 'a.ifc' });
-    expect(snapshot.devGeometryProfile[0]?.fallbackDevPaths).toEqual(['bad.dev']);
     expect(snapshot.memorySamples[0]?.meta).toMatchObject({ entryPath: 'a.ifc' });
   });
 

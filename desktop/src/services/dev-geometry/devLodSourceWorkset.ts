@@ -72,19 +72,27 @@ export class DevLodSourceWorkset {
       const row = this.roots.shift()!;
       this.rootsRunning++;
       void this.prepare(row.dev, performance.now() - row.queuedAt)
-        .catch((error) =>
+        .catch((error) => {
+          this.missedSourcePreparations.delete(row.dev.toLowerCase());
+          if (!this.current()) return;
+          this.recordFallback(row.dev, error);
           perfMark(
             'DEV missing-template source fallback',
             { dev: row.dev, reason: String(error) },
             this.options.perf,
-          ),
-        )
+          );
+        })
         .finally(() => {
           this.rootsRunning--;
           row.resolve();
           this.drainRoots();
         });
     }
+  }
+  private recordFallback(path: string, error: unknown): void {
+    const { errors } = this.options.diagnostics;
+    errors.push(`来源预取失败 ${path}：${String(error)}`);
+    if (errors.length > 32) errors.shift();
   }
   private async prepare(dev: string, queueWaitMs: number): Promise<void> {
     if (!this.current() || this.pressured() || !this.sourceFiles) return;
@@ -231,8 +239,10 @@ export class DevLodSourceWorkset {
         this.options.perf,
       );
     } catch (error) {
-      if (this.current())
+      if (this.current()) {
+        this.recordFallback(batch[0].path, error);
         perfMark('DEV source preparation fallback', { reason: String(error) }, this.options.perf);
+      }
     } finally {
       if (timer) clearTimeout(timer);
       for (const row of batch) {
@@ -245,6 +255,7 @@ export class DevLodSourceWorkset {
     this.closed = true;
     this.sourceFiles = undefined;
     this.references.clear();
+    this.missedSourcePreparations.clear();
     for (const row of this.roots) row.resolve();
     this.roots = [];
     while (this.reads.size) this.reads.take()![1].resolve(undefined);

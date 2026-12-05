@@ -122,8 +122,8 @@ export async function loadSubstationIfcModel(
               if (loading || stage === 'cache-written' || stage === 'cache-write-failed')
                 status.stage(stage, meta);
             },
-            onProfile: (profile) => {
-              if (isCurrent()) perfRecordIfcLoadProfile(profile, perfSession);
+            onProfile: (profile, farReadyAt) => {
+              if (isCurrent()) perfRecordIfcLoadProfile(profile, perfSession, farReadyAt);
             },
             onRegionalBatch: (batch) => {
               if (acceptsModelCallback()) request.onRegionalBatch(batch);

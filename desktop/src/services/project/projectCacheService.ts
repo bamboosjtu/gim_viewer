@@ -19,6 +19,12 @@ export interface CacheValidationSummary {
   text: string;
 }
 type Database = typeof import('@desktop/database.js');
+export async function registerOpenedProject(info: Parameters<Database['upsertGimProject']>[0]) {
+  return (await import('@desktop/database.js')).upsertGimProject(info);
+}
+export async function recordProjectRecency(projectId: number) {
+  return (await import('@desktop/database.js')).touchGimProjectOpened(projectId);
+}
 const fail = (message: string): CacheResult<never> => ({ ok: false, message });
 const validId = (id: number) => Number.isSafeInteger(id) && id > 0;
 

@@ -20,7 +20,6 @@ interface Navigation {
   outline?: OutlineElement;
   query: { composition: string; source: string; inventory: string };
   scroll: { composition: number; source: number; inventory: number };
-  listener: () => void;
 }
 const navigations = new WeakMap<AppState, Navigation>();
 
@@ -144,11 +143,7 @@ export function renderEngineeringTree(state: AppState): void {
       : null,
   );
   let nav = navigations.get(state);
-  if (
-    !nav ||
-    nav.generation !== state.projectGeneration ||
-    !state.engineering.listeners.has(nav.listener)
-  ) {
+  if (!nav || nav.generation !== state.projectGeneration) {
     state.viewState.releaseNavigation();
     const listener = () => renderEngineeringTree(state);
     nav = {
@@ -159,7 +154,6 @@ export function renderEngineeringTree(state: AppState): void {
       quality: document.createElement('span'),
       query: { composition: '', source: '', inventory: '' },
       scroll: { composition: 0, source: 0, inventory: 0 },
-      listener,
     };
     navigations.set(state, nav);
     state.engineering.listeners.add(listener);

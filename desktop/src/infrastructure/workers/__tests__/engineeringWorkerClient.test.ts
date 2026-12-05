@@ -20,6 +20,24 @@ function deliver(worker: EngineeringWorkerPort, data: EngineeringWorkerResponse)
   worker.onmessage?.({ data } as MessageEvent<EngineeringWorkerResponse>);
 }
 
+it('terminates a stalled engineering Worker and settles queued requests with the same cause', async () => {
+  vi.useFakeTimers();
+  const worker = port();
+  const client = new EngineeringWorkerClient(worker, () => true);
+  try {
+    const failed = [client.init('scope', []), client.extract()].map((promise) =>
+      expect(promise).rejects.toMatchObject({ code: 'WORKER_TIMEOUT' }),
+    );
+    await vi.advanceTimersByTimeAsync(120_000);
+    await Promise.all(failed);
+    expect(worker.terminate).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    client.close();
+    vi.useRealTimers();
+  }
+});
+
 it('does not construct a Worker for an already-aborted session', () => {
   const construct = vi.fn();
   vi.stubGlobal('Worker', construct);
@@ -181,7 +199,7 @@ it('ends an extraction that makes no progress for sixty seconds', async () => {
     const pending = expect(client.extract()).rejects.toThrow(/60000 ms/);
     await vi.advanceTimersByTimeAsync(60_001);
     await pending;
-    expect(worker.terminate).not.toHaveBeenCalled();
+    expect(worker.terminate).toHaveBeenCalledOnce();
   } finally {
     client.close();
     vi.useRealTimers();

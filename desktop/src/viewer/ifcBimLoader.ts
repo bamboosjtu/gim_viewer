@@ -44,7 +44,7 @@ interface BimIfcLoadOptions {
   standaloneSource?: boolean;
   signal?: AbortSignal;
   onStage?: (stage: IfcLoadStage, meta?: Record<string, unknown>) => void;
-  onProfile?: (profile: IfcFileProfile) => void;
+  onProfile?: (profile: IfcFileProfile, farReadyAt: number) => void;
   onRegionalBatch?: (batch: IfcRegionalConnectionBatch) => void;
   onRegionalComplete?: (meta: { objectCount: number; sequence: number }) => void;
 }
@@ -53,11 +53,11 @@ function scheduleFarArtifactWrite(
   key: string,
   cached: FarArtifact,
   path: string,
-  timing: { startedAt: number; cacheReadMs: number; writeStarted: number },
+  timing: { farReadyAt: number; loadMs: number; cacheReadMs: number; writeStarted: number },
   current: () => boolean,
   options: BimIfcLoadOptions,
 ): void {
-  const { startedAt, cacheReadMs, writeStarted } = timing;
+  const { farReadyAt, loadMs, cacheReadMs, writeStarted } = timing;
   let cacheWriteMs: number | null = null;
   let cacheWriteOk: boolean | null = null;
   // An admitted, source-keyed write may finish after the session changes.
@@ -88,16 +88,19 @@ function scheduleFarArtifactWrite(
     })
     .finally(() => {
       if (!current()) return;
-      options.onProfile?.({
-        path,
-        bytes: cached.bytes.byteLength,
-        source: 'ifc',
-        cacheHit: false,
-        cacheReadMs: Math.round(cacheReadMs),
-        loadMs: Math.round(performance.now() - startedAt),
-        cacheWriteMs: cacheWriteMs == null ? null : Math.round(cacheWriteMs),
-        cacheWriteOk,
-      });
+      options.onProfile?.(
+        {
+          path,
+          bytes: cached.bytes.byteLength,
+          source: 'ifc',
+          cacheHit: false,
+          cacheReadMs: Math.round(cacheReadMs),
+          loadMs,
+          cacheWriteMs: cacheWriteMs == null ? null : Math.round(cacheWriteMs),
+          cacheWriteOk,
+        },
+        farReadyAt,
+      );
     })
     .catch(reportBackgroundError);
 }
@@ -244,10 +247,12 @@ export async function loadBimIfc(
         );
       return;
     }
-    // Return the usable far model immediately. Persisting the derived far
-    // artifact is a cache concern; it must not become part of first-usable.
-    const cached = artifact as FarArtifact;
-    const writeStarted = performance.now();
+  }
+  const farReadyAt = performance.now();
+  const loadMs = Math.round(farReadyAt - startedAt);
+  if (!hit) {
+    // The file profile uses the same endpoint for a cache hit and a conversion.
+    const cached = artifact!;
     options.onStage?.('cache-write-start', { path, bytes: cached.bytes.byteLength });
     if (!current()) {
       await discardModel();
@@ -257,7 +262,7 @@ export async function loadBimIfc(
       key,
       cached,
       path,
-      { startedAt, cacheReadMs, writeStarted },
+      { farReadyAt, loadMs, cacheReadMs, writeStarted: performance.now() },
       current,
       options,
     );
@@ -272,17 +277,45 @@ export async function loadBimIfc(
   model.object.userData.ifcLodCacheHit = hit;
   options.onStage?.('far-ready', { path, source: hit ? 'lod-cache' : 'ifc' });
   if (hit) {
-    options.onProfile?.({
-      path,
-      bytes: restoredBytes,
-      source: 'lod-cache',
-      cacheHit: true,
-      cacheReadMs: Math.round(cacheReadMs),
-      loadMs: Math.round(performance.now() - startedAt),
-      cacheWriteMs: null,
-      cacheWriteOk: null,
-    });
+    options.onProfile?.(
+      {
+        path,
+        bytes: restoredBytes,
+        source: 'lod-cache',
+        cacheHit: true,
+        cacheReadMs: Math.round(cacheReadMs),
+        loadMs,
+        cacheWriteMs: null,
+        cacheWriteOk: null,
+      },
+      farReadyAt,
+    );
   }
+  return registerRegionalRuntime(ctx, state, model, current, {
+    runtimeId,
+    logicalId,
+    path,
+    readBytes,
+    key,
+    index: artifact!.index,
+  });
+}
+
+async function registerRegionalRuntime(
+  ctx: ViewerContext,
+  state: AppState,
+  model: NonNullable<Awaited<ReturnType<ViewerContext['fragments']['core']['load']>>>,
+  current: () => boolean,
+  input: {
+    runtimeId: string;
+    logicalId: string;
+    path: string;
+    readBytes: () => Promise<Uint8Array | null>;
+    key: string;
+    index: RegionalIndex;
+  },
+) {
+  const { runtimeId, logicalId, path, readBytes, key, index } = input;
   const baseModel = await waitForCoordinateBase(ctx, current);
   if (!baseModel || !current()) {
     if (!current())
@@ -296,7 +329,7 @@ export async function loadBimIfc(
     return;
   }
   state.ifc.regionalRuntimes.get(logicalId)?.release();
-  const runtime = new IfcRegionalRuntime(logicalId, path, artifact!.index, {
+  const runtime = new IfcRegionalRuntime(logicalId, path, index, {
     ctx,
     model,
     readBytes,
