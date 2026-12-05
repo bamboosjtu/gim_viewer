@@ -1,5 +1,5 @@
 /**
- * 性能埋点单测（acc-plan P0-1）。
+ * 性能埋点单测。
  */
 
 import { describe, expect, it, beforeEach, vi } from 'vitest';

@@ -25,9 +25,7 @@ mod cache_paths;
 pub(crate) use cache_paths::*;
 #[path = "db/cache_protocol.rs"]
 mod cache_protocol;
-// Preserve the existing DTO path; implementations import the protocol directly.
-#[allow(unused_imports)]
-pub use cache_protocol::BatchCacheFileResult;
+
 #[path = "db/semantic_pack.rs"]
 mod semantic_pack;
 pub use semantic_pack::*;

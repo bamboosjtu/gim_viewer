@@ -1,5 +1,5 @@
 /**
- * parseExtractionPayload 单测（acc-plan P0-2）。
+ * parseExtractionPayload 单测。
  *
  * 构造与 Rust extract_gim_archive 输出同构的二进制 payload，
  * 验证 manifest 解析、blob 切分、越界校验。

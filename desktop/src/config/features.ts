@@ -108,7 +108,7 @@ export function resetRuntimeBasemapMode(): void {
 export const ENABLE_CATENARY = true;
 
 /**
- * web-ifc 多线程是否可激活（acc-plan P1-3 检测项）。
+ * web-ifc 多线程是否可激活。
  *
  * web-ifc 在 Init 时检测 crossOriginIsolated，为 true 且未强制单线程时
  * 自动加载 web-ifc-mt.wasm 并启用 pthread。激活前提：

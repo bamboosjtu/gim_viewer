@@ -40,12 +40,12 @@
 
 ## 下载后开始
 
-页首链接指向已发布的预览包，其中 Android 0.1.6 面向输电线路。源码树的桌面与 Android 版本分别以 [desktop/package.json](desktop/package.json) 和 [app/package.json](app/package.json) 为准。
+页首链接指向已发布的 0.3.0 预览包，桌面与 Android 均支持线路、变电和独立设备工程。源码树版本以 [desktop/package.json](desktop/package.json) 和 [app/package.json](app/package.json) 为准。
 
 | 平台 | 使用方法 |
 | --- | --- |
 | Windows x64 | 下载后完整解压 Portable ZIP，保留随包的 WebView2 运行时目录，运行 <code>GIM-Reader.exe</code>，打开本地 <code>.gim</code>。 |
-| Android ARM64 | 支持 Android 10 及以上。解压发布附件并安装 APK，在应用内通过系统文件选择器导入本地线路 <code>.gim</code>。 |
+| Android ARM64 | 支持 Android 10 及以上。解压发布附件并安装 APK，在应用内通过系统文件选择器导入本地 GIM 工程（线路、变电或独立设备）。 |
 
 ## 功能
 

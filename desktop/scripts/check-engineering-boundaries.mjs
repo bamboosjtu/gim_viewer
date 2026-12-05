@@ -240,7 +240,6 @@ const sdkFacades = new Set([
   'gim/sourceDocument.ts',
   'gim/famParser.ts',
   'gim/gimValueSemantics.ts',
-  'gim/ifcOutwardProduct.ts',
   'gim/geometry/affineMatrix.ts',
   'gim/geometry/devParser.ts',
   'gim/geometry/phmParser.ts',

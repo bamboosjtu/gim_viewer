@@ -364,12 +364,10 @@ fn ifc_cache_path_accepts_trusted_lexical_and_canonical_root_names() {
 }
 #[cfg(test)]
 mod line_cache_protocol_tests {
-    #[allow(unused_imports)]
     use super::super::{
         clear_powerline_tables, insert_line_attr_chunk, invalidate_line_parser_version, now_ms,
         LineFamPropertyPayload, PARSER_VERSION,
     };
-    #[allow(unused_imports)]
     use rusqlite::Connection;
 
     /// 构建最小 schema：gim_project + 线路 6 表（仅测试涉及列）

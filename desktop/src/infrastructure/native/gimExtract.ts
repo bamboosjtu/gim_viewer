@@ -16,7 +16,7 @@ import { GIM_LIMITS } from '../../shared/gimLimits.js';
 import { GimError } from '@desktop/contracts.js';
 import type { ParseCopyReceipt } from '@desktop/substationParseCopy.js';
 /**
- * 原生解压 Tauri 桥接（acc-plan P0-2）。
+ * 原生解压 Tauri 桥接。
  *
  * 调用 Rust `extract_gim_archive` 命令，以原生速度解压 7z/ZIP 归档，
  * 返回二进制 payload：[u32 LE manifest 长度][manifest JSON][可选条目数据 blob]。

@@ -7,7 +7,7 @@ import {
 } from '../measurement/runtime.js';
 import { measurementRun, measurementContext } from '../measurement/runtime.js';
 /**
- * 性能埋点体系（acc-plan.md P0-1）。
+ * 性能埋点体系。
  *
  * 记录「打开 GIM → 可交互」各阶段耗时，供 Ctrl+Shift+D 诊断 JSON 的
  * `timings` 字段与控制台摘要输出。测量先行：所有加载优化的量化依据。

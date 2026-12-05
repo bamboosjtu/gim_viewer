@@ -371,7 +371,6 @@ export const architectureModules = [
   '../packages/gim-sdk/test-consumer.mjs',
   'src/gim/gimValueSemantics.ts',
   'src/gim/gimIndexer.ts',
-  'src/gim/ifcOutwardProduct.ts',
   'src/gim/cbmDocument.ts',
   'src/gim/ifcSpatialParser.ts',
   '../packages/gim-sdk/src/source/ifc/ifcSpatialRelationships.ts',

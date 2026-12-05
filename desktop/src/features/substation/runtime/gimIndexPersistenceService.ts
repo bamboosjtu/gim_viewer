@@ -15,7 +15,7 @@ import type {
 import { inspectSubstationCapabilities } from '../../../gim/substationEvidence.js';
 import { parseFamSectionsWithDiagnostics } from '../../../gim/famParser.js';
 
-/** 属性文件文本读取并发数（acc-plan P2-3） */
+/** 属性文件文本读取并发数 */
 const PARSE_CONCURRENCY = 32;
 import { parseKeyValue, keyValueDiagnostics } from '@gim/gim-primitives/kvParser.js';
 import { SourceConflictError } from '../../../gim/sourceDocument.js';

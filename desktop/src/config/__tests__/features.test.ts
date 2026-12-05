@@ -1,5 +1,5 @@
 /**
- * Fragments 缓存灰度开关与版本键单测（acc-plan P0-3）。
+ * 线路底图模式持久化单测。
  */
 
 import { expect, it } from 'vitest';
