@@ -10,7 +10,7 @@
 - HNum 预览、领域对象与属性范围；
 - 桌面和 Android 共用同一语义；平台只提供文件、SQLite、地图/渲染。
 
-桌面通过兼容出口使用它；Android 独立 npm/SQLite，不依赖桌面 Viewer、IFC 或 Three.js。
+两个宿主分别提供 SQLite、文件与界面适配。Android 线路地图以 Canvas 和地图适配器绘制。Android 变电与独立设备工作区按需加载 Three.js，混合站还使用 Fragments 和 web-ifc。[移动端规格](../app/spec.md)
 
 ## 桌面线路运行时
 
@@ -50,7 +50,6 @@ GIMPKGT / 裸包
 | `app/src-tauri/src/` | Android 原生命令、设置与私有存储 |
 
 Android 使用独立工程和原生生命周期。冷导入与暖缓存重建复用已存来源的读取与解析，调用方分别拥有提交和回滚。原生准备分别校验已认领的来源、恢复重复工程及发布新工程。
-
 
 - 只面向线路；SAF 导入、私有 SQLite、HNum 预览和领域投影独立。
 - 缓存身份包含源 SHA/大小和 parser 契约；缓存不能覆盖源类型或掩盖源包替换。

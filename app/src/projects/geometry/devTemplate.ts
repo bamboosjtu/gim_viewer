@@ -210,12 +210,12 @@ export class DevTemplateCompiler {
       this.deferMemory(result, path);
       return;
     }
-    if (!isAssembly(path)) {
-      await this.placeLeaf(path, assemblyPath, matrix, result, color);
-      return;
-    }
-    parents.add(path);
     try {
+      if (!isAssembly(path)) {
+        await this.placeLeaf(path, assemblyPath, matrix, result, color);
+        return;
+      }
+      parents.add(path);
       const { references, diagnostics } = await this.document(path);
       for (const issue of diagnostics) this.fail(result, path, issue.kind);
       await this.visitChildren(
@@ -228,6 +228,7 @@ export class DevTemplateCompiler {
         color,
       );
     } catch (e) {
+      if (e instanceof Error && e.name === "AbortError") throw e;
       if (e instanceof ModelMemoryError) this.deferMemory(result, path);
       else this.fail(result, path, String(e), true);
     } finally {

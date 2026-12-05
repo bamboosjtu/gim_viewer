@@ -108,6 +108,8 @@ fn database(root: &Path, id: &str) -> Result<Connection, NativeError> {
         ));
     }
     let db = Connection::open(path).map_err(sqlite_error)?;
+    db.busy_timeout(std::time::Duration::from_secs(5))
+        .map_err(sqlite_error)?;
     let version: i64 = db
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .map_err(sqlite_error)?;
@@ -296,6 +298,7 @@ fn stored_text_entries(root: &Path, id: &str) -> Result<Vec<TextEntry>, NativeEr
     }
     Ok(result)
 }
+#[cfg(test)]
 pub fn text_entries(root: &Path, id: &str) -> Result<Vec<TextEntry>, NativeError> {
     text_entries_cancellable(root, id, &AtomicBool::new(false))
 }
@@ -405,6 +408,8 @@ fn checked_cache(
     root: &Path,
     id: &str,
 ) -> Result<Option<(serde_json::Value, String)>, NativeError> {
+    let lock = source_store::owner(root, id)?;
+    let _guard = lock.lock().map_err(internal)?;
     validate_source(root, id)?;
     let meta = read_meta(root, id)?;
     if !line_project(&meta) || meta.parser_version != PARSER {
@@ -829,6 +834,8 @@ pub fn preview(
             "无效预览键",
         ));
     }
+    let lock = source_store::owner(root, id)?;
+    let _guard = lock.lock().map_err(internal)?;
     let db = database(root, id)?;
     if let Some(v) = data {
         db.execute(

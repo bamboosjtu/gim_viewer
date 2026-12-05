@@ -84,6 +84,7 @@ impl Writer {
         self.data
             .write_all(&((self.rows.len() / ROW) as u64).to_le_bytes())?;
         self.data.flush()?;
+        self.data.get_ref().sync_all()?;
         Ok(())
     }
 }

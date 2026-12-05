@@ -12,6 +12,39 @@ const entity = (id: number, body: string, visible = true) =>
 const wrap = (rows: string) =>
   "<Device><Entities>" + rows + "</Entities></Device>";
 
+it.each([0, 1])(
+  "isolates a malformed MOD in assembly slot %i",
+  async (badSlot) => {
+    const leaves = ["good.mod", "good.mod"];
+    leaves[badSlot] = "bad.mod";
+    const files = new Map([
+      ["root.dev", "SOLIDMODELS.NUM=1\nSOLIDMODEL0=body.phm"],
+      ["body.phm", `SOLIDS.NUM=2\nSOLIDS0=${leaves[0]}\nSOLIDS1=${leaves[1]}`],
+      ["good.mod", wrap(entity(1, box))],
+      ["bad.mod", "<Device>"],
+    ]);
+    const compiler = new DevTemplateCompiler(
+      Array.from(files, ([path, text], id) => ({
+        path,
+        id,
+        bytes: text.length,
+      })),
+      {
+        read: async (path) => files.get(path)!,
+        prefetch() {},
+        readBinary: async () => new Uint8Array(),
+      },
+      "sha",
+    );
+    const result = await compiler.build("root.dev", 0);
+    expect(result.parts.map((part) => part.assemblyPath)).toEqual([
+      `solid:0/solid:${1 - badSlot}`,
+    ]);
+    expect(result.missing).toBe(1);
+    expect(result.diagnostics).toEqual([expect.stringMatching(/^bad\.mod /)]);
+  },
+);
+
 it("shows the first operand in the distance and evaluates the actual Boolean difference in L2", () => {
   const xml = wrap(
     entity(1, box, false) +

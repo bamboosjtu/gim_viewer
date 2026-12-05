@@ -15,7 +15,7 @@ export type {
   Settings,
   ImportProgress,
 } from "@gim/contracts-native";
-import { nativeError } from "@gim/contracts-native/errors.js";
+import { GimError, nativeError } from "@gim/contracts-native/errors.js";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 async function invokeCommand<T>(
   command:
@@ -160,7 +160,10 @@ export async function readEntries(
   session?: MobileSourceSession,
 ): Promise<{ path: string; text: string }[]> {
   return native
-    ? invokeCommand(MOBILE_COMMANDS.read_text_entries, { id, session })
+    ? invokeCommand(MOBILE_COMMANDS.read_text_entries, {
+        id,
+        session: projectSession(id, session),
+      })
     : ((await local<{ path: string; text: string }[]>("sources", id)) ?? []);
 }
 export async function commit(
@@ -171,9 +174,17 @@ export async function commit(
     return invokeCommand(MOBILE_COMMANDS.commit_project, {
       id: project.id,
       payloadJson: JSON.stringify(project),
-      session,
+      session: projectSession(project.id, session),
     });
   await local("projects", project.id, project);
+}
+function projectSession(
+  id: string,
+  session?: MobileSourceSession,
+): MobileSourceSession {
+  if (session?.id !== id)
+    throw new GimError("SESSION_SUPERSEDED", "工程会话不匹配");
+  return session;
 }
 export async function readSource(id: string, path: string): Promise<string> {
   if (native) return invokeCommand(MOBILE_COMMANDS.read_source, { id, path });

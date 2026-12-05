@@ -124,18 +124,19 @@ async fn get_project_cache(
 async fn read_text_entries(
     store: tauri::State<'_, Store>,
     id: String,
-    session: Option<MobileSourceSession>,
+    session: MobileSourceSession,
 ) -> Result<Vec<storage::TextEntry>, NativeError> {
     let s = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || match session {
-        Some(session) if session.id == id => s.sessions.read(&session, |flag| {
+    tauri::async_runtime::spawn_blocking(move || {
+        s.sessions.read(&session, |flag| {
+            if session.id != id {
+                return Err(NativeError::new(
+                    NativeErrorCode::SessionSuperseded,
+                    "工程会话不匹配",
+                ));
+            }
             storage::text_entries_cancellable(&s.root, &id, flag)
-        }),
-        Some(_) => Err(NativeError::new(
-            NativeErrorCode::SessionSuperseded,
-            "工程会话不匹配",
-        )),
-        None => storage::text_entries(&s.root, &id),
+        })
     })
     .await
     .map_err(|e| NativeError::new(NativeErrorCode::Internal, e.to_string()))?
@@ -145,18 +146,19 @@ async fn commit_project(
     store: tauri::State<'_, Store>,
     id: String,
     payload_json: String,
-    session: Option<MobileSourceSession>,
+    session: MobileSourceSession,
 ) -> Result<(), NativeError> {
     let s = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || match session {
-        Some(session) if session.id == id => s.sessions.with_current(&session, |_| {
+    tauri::async_runtime::spawn_blocking(move || {
+        s.sessions.with_current(&session, |_| {
+            if session.id != id {
+                return Err(NativeError::new(
+                    NativeErrorCode::SessionSuperseded,
+                    "工程会话不匹配",
+                ));
+            }
             storage::commit_json(&s.root, &id, payload_json)
-        }),
-        Some(_) => Err(NativeError::new(
-            NativeErrorCode::SessionSuperseded,
-            "工程会话不匹配",
-        )),
-        None => storage::commit_json(&s.root, &id, payload_json),
+        })
     })
     .await
     .map_err(|e| NativeError::new(NativeErrorCode::Internal, e.to_string()))?
