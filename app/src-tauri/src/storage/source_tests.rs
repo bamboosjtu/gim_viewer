@@ -1,16 +1,48 @@
 use super::*;
 use std::io::Write;
+use std::sync::atomic::AtomicU64;
 
 fn test_root() -> PathBuf {
-    crate::workspace_test_temp().join(format!(
-        "source-m1-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ))
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let parent = crate::workspace_test_temp();
+    loop {
+        let seq = NEXT.fetch_add(1, Ordering::Relaxed);
+        let root = parent.join(format!("source-m1-{}-{seq}", std::process::id()));
+        match fs::create_dir(&root) {
+            Ok(()) => return root,
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
+            Err(e) => panic!(
+                "cannot create source test directory {}: {e}",
+                root.display()
+            ),
+        }
+    }
 }
+
+#[test]
+fn parallel_source_tests_reserve_separate_directories() {
+    const WORKERS: usize = 8;
+    let start = std::sync::Barrier::new(WORKERS);
+    let roots = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..WORKERS)
+            .map(|_| {
+                scope.spawn(|| {
+                    start.wait();
+                    test_root()
+                })
+            })
+            .collect();
+        workers
+            .into_iter()
+            .map(|worker| worker.join().unwrap())
+            .collect::<std::collections::HashSet<_>>()
+    });
+    assert_eq!(roots.len(), WORKERS);
+    for root in roots {
+        fs::remove_dir(root).expect("each caller must already own an empty directory");
+    }
+}
+
 fn stage(root: &Path, bytes: &[u8]) -> ImportFile {
     let dir = root.join("projects/.imports/copy");
     fs::create_dir_all(&dir).unwrap();
