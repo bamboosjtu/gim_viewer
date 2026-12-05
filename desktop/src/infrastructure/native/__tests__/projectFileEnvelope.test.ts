@@ -5,6 +5,7 @@ const invokeMock = vi.hoisted(() => vi.fn());
 vi.mock('@tauri-apps/api/core', () => ({ invoke: invokeMock }));
 
 import {
+  packBinaryCacheWrite,
   parseBatchCachePayload,
   parseLineSemanticPackFullPayload,
 } from '../projectFileEnvelope.js';
@@ -165,4 +166,13 @@ describe('read_line_semantic_pack_all GIMF v1 envelope', () => {
       expect((error as GimError).code).toBe('INDEX_INVALID');
     }
   });
+});
+
+it.each([0, 1, 2, 24575, 24576, 24577, 65537])('keeps the binary cache envelope byte-exact on postMessage (%i payload bytes)', size => {
+  const payload = Uint8Array.from({length:size}, (_, i) => i & 255);
+  const packet = packBinaryCacheWrite(7, 'cache/模型', payload, 'a'.repeat(64));
+  expect(ArrayBuffer.isView(packet)).toBe(true);
+  const encoded = JSON.parse(JSON.stringify({ payload:packet })).payload;
+  expect(typeof encoded).toBe('string');
+  expect(Buffer.from(encoded, 'base64').equals(Buffer.from(packet))).toBe(true);
 });

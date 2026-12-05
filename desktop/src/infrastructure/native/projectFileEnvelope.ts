@@ -1,5 +1,21 @@
 import { GimError } from '@desktop/contracts.js';
 
+// Tauri sends the typed array directly over the custom protocol. Its postMessage
+// fallback stringifies the request, which calls toJSON on the same payload.
+class CacheWritePacket extends Uint8Array {
+  toJSON(): string {
+    const native = (this as Uint8Array & { toBase64?: () => string }).toBase64;
+    if (native) return native.call(this);
+    // Keep the spread small and align non-final blocks to complete Base64 groups.
+    const block = 3 * 8192;
+    const parts: string[] = [];
+    for (let offset = 0; offset < this.length; offset += block) {
+      parts.push(btoa(String.fromCharCode(...this.subarray(offset, offset + block))));
+    }
+    return parts.join('');
+  }
+}
+
 /**
  * 将缓存写入请求封装为 Tauri Raw IPC envelope。
  * 头部：`GIMB` + version(u8) + metadata 长度(u32 LE) + JSON metadata + bytes。
@@ -11,20 +27,7 @@ export function packBinaryCacheWrite(
   bytes: Uint8Array,
   sourceGimSha256?: string,
 ): Uint8Array {
-  const metadata = new TextEncoder().encode(
-    JSON.stringify({
-      project_id: projectId,
-      entry_path: entryPath,
-      ...(sourceGimSha256 ? { source_gim_sha256: sourceGimSha256 } : {}),
-    }),
-  );
-  if (metadata.byteLength > 16 * 1024) throw new Error('缓存写入 metadata 过大');
-  const output = new Uint8Array(9 + metadata.byteLength + bytes.byteLength);
-  output.set([0x47, 0x49, 0x4d, 0x42, 1], 0); // GIMB + version
-  new DataView(output.buffer).setUint32(5, metadata.byteLength, true);
-  output.set(metadata, 9);
-  output.set(bytes, 9 + metadata.byteLength);
-  return output;
+  return packBinaryCacheWriteParts(projectId, entryPath, [bytes], sourceGimSha256);
 }
 
 /** Assemble a raw cache request from separate payload slices in one copy. */
@@ -44,7 +47,7 @@ export function packBinaryCacheWriteParts(
   if (metadata.byteLength > 16 * 1024) throw new Error('缓存写入 metadata 过大');
   const payloadBytes = parts.reduce((total, part) => total + part.byteLength, 0);
   if (!Number.isSafeInteger(payloadBytes)) throw new Error('缓存写入长度无效');
-  const output = new Uint8Array(9 + metadata.byteLength + payloadBytes);
+  const output = new CacheWritePacket(9 + metadata.byteLength + payloadBytes);
   output.set([0x47, 0x49, 0x4d, 0x42, 1], 0);
   new DataView(output.buffer).setUint32(5, metadata.byteLength, true);
   output.set(metadata, 9);

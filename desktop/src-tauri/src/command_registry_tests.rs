@@ -145,15 +145,15 @@ impl<'ast> Visit<'ast> for ThreadBoundary<'_> {
                 | "Instant::now"
                 | "NativeError::new"
         );
-        let binary_handoff = name == "decode_binary_cache_write_request"
+        let binary_handoff = name == "own_cache_write_request"
             && matches!(
                 self.command,
                 "write_cache_file_binary" | "write_device_lod_artifact"
             );
-        let envelope_value = self.command == "decode_binary_cache_write_request"
+        let envelope_value = self.command == "own_cache_write_request"
             && matches!(
                 name.as_str(),
-                "u32::from_le_bytes" | "serde_json::from_slice"
+                "CacheWritePacket::Raw" | "CacheWritePacket::Base64"
             );
         let start_control = (name == "reserve_start"
             && self.command == "start_substation_extraction")
@@ -187,17 +187,7 @@ impl<'ast> Visit<'ast> for ThreadBoundary<'_> {
             "registry" => method == "get_or_init",
             "cancel_all" => matches!(method.as_str(), "store" | "lock" | "values"),
             "prepare_project" | "cancel_import" => matches!(method.as_str(), "swap" | "store"),
-            "decode_binary_cache_write_request" => matches!(
-                method.as_str(),
-                "body"
-                    | "as_slice"
-                    | "len"
-                    | "checked_add"
-                    | "ok_or_else"
-                    | "trim"
-                    | "is_empty"
-                    | "to_vec"
-            ),
+            "own_cache_write_request" => method == "body",
             _ => false,
         };
         if self.depth == 0
@@ -431,12 +421,12 @@ fn binary_request_handoff_remains_value_only() {
         .items
         .iter()
         .find_map(|item| match item {
-            syn::Item::Fn(f) if f.sig.ident == "decode_binary_cache_write_request" => Some(f),
+            syn::Item::Fn(f) if f.sig.ident == "own_cache_write_request" => Some(f),
             _ => None,
         })
         .unwrap();
     let mut visitor = ThreadBoundary {
-        command: "decode_binary_cache_write_request",
+        command: "own_cache_write_request",
         depth: 0,
         boundaries: 0,
         errors: Vec::new(),

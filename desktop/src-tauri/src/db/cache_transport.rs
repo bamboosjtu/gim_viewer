@@ -5,7 +5,8 @@ use super::cache_paths::{
     BatchCachePathResolver, PreparedCacheWrite,
 };
 use super::cache_protocol::{
-    decode_binary_cache_write_request, encode_batch_cache_response, BatchCacheFileResult,
+    decode_cache_write_packet, encode_batch_cache_response, own_cache_write_request,
+    BatchCacheFileResult,
 };
 use super::projects::{ensure_project_exists, ensure_project_source_sha};
 use super::semantic_pack::{
@@ -24,11 +25,10 @@ pub async fn write_cache_file_binary(
     app_handle: tauri::AppHandle,
     request: tauri::ipc::Request<'_>,
 ) -> Result<String, NativeError> {
-    let (meta, bytes) = {
-        let ipc_request = request;
-        decode_binary_cache_write_request(&ipc_request)?
-    };
+    let packet = own_cache_write_request(request)?;
     crate::native_command::blocking("write_cache_file_binary", move || {
+        let packet = packet.into_bytes(None)?;
+        let (meta, bytes) = decode_cache_write_packet(&packet)?;
         let conn = app_handle.state::<DbState>();
         let guard = conn
             .0
@@ -39,10 +39,10 @@ pub async fn write_cache_file_binary(
         drop(guard);
         let path = cache_file_path(&app_handle, meta.project_id, &meta.entry_path)?;
         if let Some(source_sha256) = meta.source_gim_sha256.as_deref() {
-            let prepared = prepare_cache_write(&path, &bytes, "", true)?;
+            let prepared = prepare_cache_write(&path, bytes, "", true)?;
             commit_source_cache_write(&conn, meta.project_id, source_sha256, prepared)?;
         } else {
-            atomic_write(&path, &bytes, "")?;
+            atomic_write(&path, bytes, "")?;
         }
         Ok(path.to_string_lossy().to_string())
     })

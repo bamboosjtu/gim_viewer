@@ -4,8 +4,8 @@ use super::cache_paths::{
     ensure_cache_parent, ensure_cache_project_id, reject_link, BatchCachePathResolver,
 };
 use super::cache_protocol::{
-    decode_binary_cache_write_request, encode_batch_cache_response, BatchCacheFileResult,
-    BinaryCacheWriteMeta,
+    decode_cache_write_packet, encode_batch_cache_response, own_cache_write_request,
+    BatchCacheFileResult, BinaryCacheWriteMeta,
 };
 use super::projects::ensure_project_source_sha;
 use super::{DbState, GEOMETRY_CACHE_VERSION};
@@ -194,11 +194,10 @@ pub async fn write_device_lod_artifact(
     app_handle: tauri::AppHandle,
     request: tauri::ipc::Request<'_>,
 ) -> Result<DeviceLodWriteTiming, NativeError> {
-    let (meta, bytes) = {
-        let ipc_request = request;
-        decode_binary_cache_write_request(&ipc_request)?
-    };
+    let packet = own_cache_write_request(request)?;
     tauri::async_runtime::spawn_blocking(move || {
+        let packet = packet.into_bytes(Some(DEVICE_ARTIFACT_MAX_BYTES))?;
+        let (meta, bytes) = decode_cache_write_packet(&packet)?;
         write_device_lod_artifact_blocking(app_handle, meta, bytes)
     })
     .await
@@ -213,7 +212,7 @@ pub async fn write_device_lod_artifact(
 fn write_device_lod_artifact_blocking(
     app_handle: tauri::AppHandle,
     meta: BinaryCacheWriteMeta,
-    bytes: Vec<u8>,
+    bytes: &[u8],
 ) -> Result<DeviceLodWriteTiming, NativeError> {
     if bytes.len() as u64 > DEVICE_ARTIFACT_MAX_BYTES {
         return Err("设备派生缓存超过单条配额".into());
@@ -226,7 +225,7 @@ fn write_device_lod_artifact_blocking(
     let path = device_lod_artifact_path(&app_handle, meta.project_id, &meta.entry_path, source)?;
     let resolve_ms = resolve_started.elapsed().as_secs_f64() * 1000.0;
     let write_started = Instant::now();
-    super::cache_paths::atomic_write_derived(&path, &bytes, "设备派生缓存")?;
+    super::cache_paths::atomic_write_derived(&path, bytes, "设备派生缓存")?;
     Ok(DeviceLodWriteTiming {
         resolve_ms,
         write_ms: write_started.elapsed().as_secs_f64() * 1000.0,

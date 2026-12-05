@@ -17,15 +17,48 @@ const BINARY_CACHE_REQUEST_HEADER: usize = 9;
 
 const MAX_BINARY_CACHE_METADATA_BYTES: usize = 16 * 1024;
 
-pub(super) fn decode_binary_cache_write_request(
-    request: &tauri::ipc::Request<'_>,
-) -> Result<(BinaryCacheWriteMeta, Vec<u8>), NativeError> {
-    let body = match request.body() {
-        tauri::ipc::InvokeBody::Raw(bytes) => bytes.as_slice(),
-        tauri::ipc::InvokeBody::Json(_) => {
-            return Err("缓存写入必须使用二进制 IPC".to_string().into())
+pub(super) enum CacheWritePacket {
+    Raw(Vec<u8>),
+    Base64(String),
+}
+
+/// Take ownership before handoff. Decoding belongs to the blocking task.
+pub(super) fn own_cache_write_request(
+    request: tauri::ipc::Request<'_>,
+) -> Result<CacheWritePacket, NativeError> {
+    match request.body() {
+        tauri::ipc::InvokeBody::Raw(bytes) => Ok(CacheWritePacket::Raw(bytes.clone())),
+        tauri::ipc::InvokeBody::Json(serde_json::Value::String(text)) => {
+            Ok(CacheWritePacket::Base64(text.clone()))
         }
-    };
+        _ => Err("缓存写入的 IPC 格式无效".to_string().into()),
+    }
+}
+
+impl CacheWritePacket {
+    pub(super) fn into_bytes(self, max_payload: Option<u64>) -> Result<Vec<u8>, NativeError> {
+        use base64::{engine::general_purpose::STANDARD, Engine};
+        match self {
+            Self::Raw(bytes) => Ok(bytes),
+            Self::Base64(text) => {
+                if let Some(limit) = max_payload {
+                    let max_wire = limit
+                        + (BINARY_CACHE_REQUEST_HEADER + MAX_BINARY_CACHE_METADATA_BYTES) as u64;
+                    if text.len() as u64 > max_wire.div_ceil(3) * 4 {
+                        return Err("缓存写入超过单条配额".into());
+                    }
+                }
+                STANDARD
+                    .decode(text)
+                    .map_err(|_| "缓存写入 Base64 无效".into())
+            }
+        }
+    }
+}
+
+pub(super) fn decode_cache_write_packet(
+    body: &[u8],
+) -> Result<(BinaryCacheWriteMeta, &[u8]), NativeError> {
     if body.len() < BINARY_CACHE_REQUEST_HEADER
         || &body[..4] != BINARY_CACHE_REQUEST_MAGIC
         || body[4] != BINARY_CACHE_REQUEST_VERSION
@@ -48,7 +81,7 @@ pub(super) fn decode_binary_cache_write_request(
     if meta.entry_path.trim().is_empty() {
         return Err("缓存写入 entry_path 不能为空".to_string().into());
     }
-    Ok((meta, body[metadata_end..].to_vec()))
+    Ok((meta, &body[metadata_end..]))
 }
 
 /// 批量读取缓存文件的返回项
@@ -101,4 +134,56 @@ pub(super) fn encode_batch_cache_response(
     let total_ms = total_started.elapsed().as_secs_f64() * 1000.0;
     out[33..41].copy_from_slice(&total_ms.to_le_bytes());
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use base64::{engine::general_purpose::STANDARD, Engine};
+
+    #[test]
+    fn cache_transports_decode_the_same_metadata_and_binary_payload() {
+        let metadata =
+            br#"{"project_id":7,"entry_path":"cache/model","source_gim_sha256":"bound-source"}"#;
+        let payload = [0, 127, 128, 255];
+        let bytes = [
+            b"GIMB\x01".as_slice(),
+            &(metadata.len() as u32).to_le_bytes(),
+            metadata,
+            &payload,
+        ]
+        .concat();
+        for packet in [
+            CacheWritePacket::Raw(bytes.clone()),
+            CacheWritePacket::Base64(STANDARD.encode(&bytes)),
+        ] {
+            let owned = packet.into_bytes(Some(4)).unwrap();
+            let (meta, data) = decode_cache_write_packet(&owned).unwrap();
+            assert_eq!(meta.project_id, 7);
+            assert_eq!(meta.entry_path, "cache/model");
+            assert_eq!(meta.source_gim_sha256.as_deref(), Some("bound-source"));
+            assert_eq!(data, payload);
+        }
+    }
+
+    #[test]
+    fn fallback_rejects_invalid_encoding_oversize_and_malformed_envelopes() {
+        assert!(CacheWritePacket::Base64("????".into())
+            .into_bytes(None)
+            .is_err());
+        assert!(CacheWritePacket::Base64("A".repeat(32768))
+            .into_bytes(Some(1))
+            .is_err());
+        for bytes in [
+            b"wrong".as_slice(),
+            b"GIMB\x02\0\0\0\0",
+            b"GIMB\x01\xff\xff\xff\xff",
+            b"GIMB\x01\x08\0\0\0{}",
+        ] {
+            let decoded = CacheWritePacket::Base64(STANDARD.encode(bytes))
+                .into_bytes(None)
+                .unwrap();
+            assert!(decode_cache_write_packet(&decoded).is_err());
+        }
+    }
 }
