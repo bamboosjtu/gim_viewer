@@ -163,7 +163,7 @@ it('G11 rebuilds old-policy catalog entries, then restores partial bounds withou
       internal.ctx.world={scene:{three:new THREE.Scene()},camera:{three:new THREE.PerspectiveCamera(),controls:{addEventListener:vi.fn(),removeEventListener:vi.fn()}}};
       internal.update=vi.fn();internal.schedule=vi.fn();internal.requestReady=vi.fn();internal.notifyCoordinateAnchor=vi.fn();internal.prepareMissingTemplateSources=vi.fn();
       internal.persistArtifact=vi.fn(async(_domain:string,key:string,value:typeof local)=>{records.set(key,structuredClone(value));});
-      const key=internal.catalogKey('p.dev');
+      const key=internal.catalog.catalogKey('p.dev');
       if(cold){const old=key.replace('+boolean-display-bounds-v1','');expect(old).not.toBe(key);records.set(old,{...local,boundsQuality:'unknown',sourceBounds:[0,0,0,10,10,10]});}
       await runtime.start();
       const row=internal.rows.get('root');
@@ -212,7 +212,7 @@ it('owns optional instance batches across LOD placement, only-selected visibilit
     for(let i=0;i<3;i++) {
       const row={...occurrence(i),group:undefined,key:undefined,entry:{...occurrence(i).entry,devPath:'DEV/a.dev',
         rootOccurrence:`root${i}`,instanceKey:`instance${i}`,placementMatrix:new THREE.Matrix4().makeTranslation(i*10000,0,0).toArray()}};
-      internal.rows.set(`root${i}`,row);await internal.renderOnce(row,0,0);
+      internal.rows.set(`root${i}`,row);await internal.placement.renderOnce(row,0,0);
     }
     expect(internal.instances.statistics).toMatchObject({groups:3,batches:1,batchedMeshes:3});
     expect(internal.state.loadedXmlModGroups.size).toBe(3);
@@ -282,7 +282,7 @@ it('keeps a pending placement wanted without registering another continuation on
   internal.viewIndex.set(row.entry.rootOccurrence, row.box);
 
   let finish!: () => void;
-  const start = vi.spyOn(internal, 'renderOnce').mockReturnValueOnce(
+  const start = vi.spyOn(internal.placement, 'renderOnce').mockReturnValueOnce(
     new Promise<void>((resolve) => { finish = resolve; }),
   ).mockResolvedValue(undefined);
   const render = vi.spyOn(internal, 'render');
@@ -384,7 +384,7 @@ it('correlates cold/warm GLB decoding, placement and cache writes without changi
         placementMatrix:new THREE.Matrix4().toArray(),templateStatus:'unrequested'},group:undefined,key:undefined};
       const key=internal.key('DEV/a.dev',0); internal.wanted.add(key); internal.rows.set('root',row);
       try {
-        await internal.renderOnce(row,0,0);
+        await internal.placement.renderOnce(row,0,0);
         if(mode==='cold') {
           expect(internal.state.loadedXmlModGroups.has('root-instance')).toBe(true);
           expect(internal.templateStore.inputBudget.bytes).toBe(result.bytes!.byteLength);
