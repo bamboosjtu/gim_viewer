@@ -5,6 +5,7 @@ import {
 } from "../sourceGraph.js";
 import { toObjectEvidence } from "../../adapters/recognizeSource.js";
 import { normalizeEngineeringModel } from "../../semantic/normalize.js";
+import { collectEngineeringSources } from "../buildSources.js";
 
 function files(entries: Record<string, string>) {
   return {
@@ -315,4 +316,26 @@ it('admits deep and repeated references without rereading documents and enforces
  expect(new Set(out.records.map(r=>r.id)).size).toBe(352);
  await expect(extractEngineeringSourceGraph(input,{maxDepth:Infinity})).rejects.toThrow(RangeError);
  expect((await extractEngineeringSourceGraph(input,{maxOccurrences:0})).records).toEqual([]);
+});
+
+it("marks a referenced malformed KEY=VALUE source as incomplete", async () => {
+  const graph = await extractEngineeringSourceGraph(
+    files({
+      "project.cbm": "SUBSYSTEM0=broken.cbm",
+      "broken.cbm": "PK\u0003\u0004not-a-cbm\u0000",
+    }),
+  );
+  expect(graph.documents).toContainEqual(
+    expect.objectContaining({ path: "broken.cbm", malformedLineCount: 1 }),
+  );
+  expect(graph.diagnostics).toContainEqual(
+    expect.objectContaining({
+      kind: "malformed-line",
+      source: "broken.cbm",
+      lines: [1],
+    }),
+  );
+  const sources = collectEngineeringSources(graph, [], []);
+  expect(sources.complete).toBe(false);
+  expect(sources.incompleteReasons).toContain("source-graph-incomplete");
 });

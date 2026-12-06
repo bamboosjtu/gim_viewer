@@ -10,7 +10,7 @@ import {
   type SourceField,
 } from "../source/sourceDocument.js";
 import type { SourceGeometryOccurrenceCatalog } from "./geometryOccurrences.js";
-import { isUsableAffineMatrix } from "./affineMatrix.js";
+import { composePlacement, isUsableAffineMatrix } from "./affineMatrix.js";
 
 const identity = () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 interface DevTree {
@@ -244,11 +244,7 @@ export async function extractPhysicalOccurrences(
           reason: "invalid-source-matrix",
         });
     }
-    const result = new Array<number>(16).fill(0);
-    for (let c = 0; c < 4; c++)
-      for (let r = 0; r < 4; r++)
-        for (let k = 0; k < 4; k++)
-          result[c * 4 + r] += parent[k * 4 + r] * local[c * 4 + k];
+    const result = composePlacement(parent, local);
     if (isUsableAffineMatrix(result)) return result;
     catalog.diagnostics.push({
       sourceContextId: context,

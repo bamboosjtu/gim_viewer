@@ -49,6 +49,7 @@ export interface EngineeringSourceGraph {
       | "missing-object-model"
       | "read-failed"
       | "ambiguous-field"
+      | "malformed-line"
       | "depth-limit"
       | "occurrence-limit";
     source: string;
@@ -111,6 +112,16 @@ export async function extractEngineeringSourceGraph(
     throw new DOMException("Source extraction cancelled", "AbortError");
   options.onProgress?.("source-sort");
   result.documents.sort((a, b) => compareSourcePaths(a.path, b.path));
+  for (const doc of result.documents)
+    if (doc.malformedLineCount)
+      result.diagnostics.push({
+        kind: "malformed-line",
+        source: doc.path,
+        documentPath: doc.path,
+        ...(doc.firstMalformedLine === undefined
+          ? {}
+          : { lines: [doc.firstMalformedLine] }),
+      });
   result.revision = 1;
   return result;
 }

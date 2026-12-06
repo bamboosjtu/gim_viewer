@@ -19,7 +19,7 @@ use std::{
     fs,
     io::{ErrorKind, Read, Seek},
     path::{Path, PathBuf},
-    sync::atomic::{AtomicBool, Ordering},
+    sync::atomic::{AtomicBool, AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -48,7 +48,8 @@ fn source_stamp(metadata: &fs::Metadata) -> SourceStamp {
 }
 // An imported source is app-owned and immutable. Detect changes observed by
 // this process without scanning the archive on the browse path.
-static SOURCE_STAMPS: OnceLock<Mutex<HashMap<PathBuf, SourceStamp>>> = OnceLock::new();
+static SOURCE_STAMPS: OnceLock<Mutex<HashMap<PathBuf, (SourceStamp, u64)>>> = OnceLock::new();
+static STAMP_TICK: AtomicU64 = AtomicU64::new(1);
 
 pub use gim_native_core::MOBILE_PARSER_VERSION as PARSER;
 
@@ -160,20 +161,25 @@ fn open_private_source(root: &Path, id: &str) -> Result<fs::File, NativeError> {
         .get_or_init(|| Mutex::new(HashMap::new()))
         .lock()
         .map_err(internal)?;
-    if let Some(previous) = stamps.get(&path) {
+    if let Some((previous, tick)) = stamps.get_mut(&path) {
         if previous != &stamp {
             return Err(NativeError::new(
                 NativeErrorCode::SourceChanged,
                 "私有源包在当前会话中已变化，请重新导入",
             ));
         }
+        *tick = STAMP_TICK.fetch_add(1, Ordering::Relaxed);
     } else {
         if stamps.len() >= 256 {
-            if let Some(old) = stamps.keys().next().cloned() {
+            if let Some(old) = stamps
+                .iter()
+                .min_by_key(|(_, (_, tick))| *tick)
+                .map(|(path, _)| path.clone())
+            {
                 stamps.remove(&old);
             }
         }
-        stamps.insert(path, stamp);
+        stamps.insert(path, (stamp, STAMP_TICK.fetch_add(1, Ordering::Relaxed)));
     }
     Ok(file)
 }

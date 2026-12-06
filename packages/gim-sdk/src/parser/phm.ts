@@ -21,7 +21,11 @@ import { isUsableAffineMatrix } from "./affineMatrix.js";
 import { isGimEmptyValue } from "./values.js";
 
 import type { ParseResult } from "./types.js";
-import { fromSourceDiagnostic, parseStatus } from "./diagnostics.js";
+import {
+  fromSourceDiagnostic,
+  malformedLineDiagnostic,
+  parseStatus,
+} from "./diagnostics.js";
 const IDENTITY_MATRIX: number[] = [
   1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1,
 ];
@@ -72,6 +76,10 @@ export function parsePhm(text: string, phmPath: string): PhmDocument {
   return {
     phmPath,
     solidModels,
+    malformedLineCount: doc.malformedLineCount,
+    ...(doc.firstMalformedLine === undefined
+      ? {}
+      : { firstMalformedLine: doc.firstMalformedLine }),
     isEmpty: solidModels.length === 0,
     colorMaxA: solidModels.reduce(
       (max, row) => Math.max(max, row.color?.a ?? 0),
@@ -99,7 +107,19 @@ export function parsePhmResult(
   phmPath: string,
 ): ParseResult<PhmDocument> {
   const value = parsePhm(text, phmPath);
-  const diagnostics = (value.sourceDiagnostics ?? []).map(fromSourceDiagnostic);
+  const diagnostics = [
+    ...(value.sourceDiagnostics ?? []).map(fromSourceDiagnostic),
+    ...(value.malformedLineCount
+      ? [
+          malformedLineDiagnostic(
+            phmPath,
+            "phm-malformed-line",
+            value.malformedLineCount,
+            value.firstMalformedLine,
+          ),
+        ]
+      : []),
+  ];
   return {
     value,
     diagnostics,

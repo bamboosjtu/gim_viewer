@@ -334,7 +334,7 @@ export function normalizeEngineeringModel(
       complete: true,
     },
     scope,
-    evidenceBinding: { scope, sourceRevision: 0 },
+    evidenceBinding: { scope },
     rulesVersion: ENGINEERING_RULES_VERSION,
     entities: [...entities.values()].sort((a, b) => compare(a.id, b.id)),
     memberships,

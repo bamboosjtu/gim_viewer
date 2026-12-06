@@ -1,6 +1,7 @@
 import type { AppState } from '../../../app/state.js';
 import type { LineProjectProjection } from './lineProjectProjection.js';
 import type { PerfSession } from '../../../utils/perfTimings.js';
+import { createPortBinding } from '../../../shared/portBinding.js';
 /** Minimal map surface a host probe needs; services stay free of maplibre types. */
 export interface LineMapEventTarget {
   on(type: string, listener: () => void): unknown;
@@ -24,11 +25,10 @@ export interface LinePresentation {
     current: () => boolean,
   ): Promise<LineProjectViewHandle | undefined>;
 }
-let port: LinePresentation;
-export function bindLinePresentation(value: LinePresentation): void {
-  port = value;
+const binding = createPortBinding<LinePresentation>();
+export function bindLinePresentation(value: LinePresentation): () => void {
+  return binding.bind(value);
 }
 export function linePresentation(): LinePresentation {
-  if (!port) throw Error('Line presentation missing');
-  return port;
+  return binding.require('Line presentation missing');
 }

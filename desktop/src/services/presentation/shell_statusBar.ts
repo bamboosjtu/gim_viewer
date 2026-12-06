@@ -15,7 +15,19 @@ export let setConnectionStatus: StatusPresentation['setConnectionStatus'];
 export let setDeviceStatus: StatusPresentation['setDeviceStatus'];
 export let setIfcStatus: StatusPresentation['setIfcStatus'];
 export let setSelectionStatus: StatusPresentation['setSelectionStatus'];
-export function bind(port: StatusPresentation): void {
+let owner: object | undefined;
+export function bind(port: StatusPresentation): () => void {
+  const current = {};
+  const previous = {
+    popBusy,
+    pushBusy,
+    resetStatusRight,
+    setConnectionStatus,
+    setDeviceStatus,
+    setIfcStatus,
+    setSelectionStatus,
+  };
+  owner = current;
   if ('popBusy' in port) popBusy = port.popBusy;
   if ('pushBusy' in port) pushBusy = port.pushBusy;
   if ('resetStatusRight' in port) resetStatusRight = port.resetStatusRight;
@@ -23,4 +35,15 @@ export function bind(port: StatusPresentation): void {
   if ('setDeviceStatus' in port) setDeviceStatus = port.setDeviceStatus;
   if ('setIfcStatus' in port) setIfcStatus = port.setIfcStatus;
   if ('setSelectionStatus' in port) setSelectionStatus = port.setSelectionStatus;
+  return () => {
+    if (owner !== current) return;
+    owner = undefined;
+    popBusy = previous.popBusy;
+    pushBusy = previous.pushBusy;
+    resetStatusRight = previous.resetStatusRight;
+    setConnectionStatus = previous.setConnectionStatus;
+    setDeviceStatus = previous.setDeviceStatus;
+    setIfcStatus = previous.setIfcStatus;
+    setSelectionStatus = previous.setSelectionStatus;
+  };
 }

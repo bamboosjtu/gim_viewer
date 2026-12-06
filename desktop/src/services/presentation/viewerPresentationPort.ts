@@ -2,6 +2,7 @@ import type { AppState, SelectionRequest } from '../../app/state.js';
 import type { ViewerContext } from '../../viewer/viewerEngine.js';
 import type { IfcRegionalRuntime } from '../../viewer/ifcRegionalRuntime.js';
 import type { RegionalObject } from '../../viewer/ifcRegionalData.js';
+import { createPortBinding } from '../../shared/portBinding.js';
 
 /** A prepared properties/model view owns its DOM listeners and can detach them. */
 export interface ViewerPresentation {
@@ -31,11 +32,10 @@ interface ViewerBindings extends ViewerPresentation {
   >;
   loadDevPick: () => Promise<typeof import('../selection/devViewportSelection.js')>;
 }
-let prepare: () => Promise<ViewerBindings>;
-export function bindViewerPresentation(factory: () => Promise<ViewerBindings>): void {
-  prepare = factory;
+const binding = createPortBinding<() => Promise<ViewerBindings>>();
+export function bindViewerPresentation(factory: () => Promise<ViewerBindings>): () => void {
+  return binding.bind(factory);
 }
 export function prepareViewerPresentation(): Promise<ViewerBindings> {
-  if (!prepare) throw Error('Viewer presentation missing');
-  return prepare();
+  return binding.require('Viewer presentation missing')();
 }

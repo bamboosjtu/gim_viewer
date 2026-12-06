@@ -1,25 +1,26 @@
+import { createPortBinding } from '../../shared/portBinding.js';
 export interface LoadingPresentation {
   showLoading(text: string): void;
   hideLoading(): void;
   resetLoadingClock(): void;
   scheduleHideLoading(current: () => boolean, delay: number): ReturnType<typeof setTimeout>;
 }
-let port: LoadingPresentation;
-export function bindLoadingPresentation(value: LoadingPresentation): void {
-  port = value;
+const binding = createPortBinding<LoadingPresentation>();
+export function bindLoadingPresentation(value: LoadingPresentation): () => void {
+  return binding.bind(value);
 }
 export function showLoading(text: string): void {
-  port.showLoading(text);
+  binding.require('Loading presentation missing').showLoading(text);
 }
 export function hideLoading(): void {
-  port.hideLoading();
+  binding.require('Loading presentation missing').hideLoading();
 }
 export function resetLoadingClock(): void {
-  port.resetLoadingClock();
+  binding.require('Loading presentation missing').resetLoadingClock();
 }
 export function scheduleHideLoading(
   current: () => boolean,
   delay: number,
 ): ReturnType<typeof setTimeout> {
-  return port.scheduleHideLoading(current, delay);
+  return binding.require('Loading presentation missing').scheduleHideLoading(current, delay);
 }

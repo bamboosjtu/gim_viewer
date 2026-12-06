@@ -93,6 +93,18 @@
       "lines": 65,
       "functions": 65,
       "branches": 60
+    },
+    "src/measurement/**": {
+      "statements": 60,
+      "lines": 60,
+      "functions": 80,
+      "branches": 75
+    },
+    "src/ui/**": {
+      "statements": 70,
+      "lines": 70,
+      "functions": 75,
+      "branches": 70
     }
   },
   "powerlineGeometry": {

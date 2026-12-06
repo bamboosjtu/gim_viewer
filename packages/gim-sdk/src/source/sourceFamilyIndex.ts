@@ -81,7 +81,7 @@ export async function attachFamilyEvidence(
   signal?: AbortSignal,
 ) {
   const requested = new Map<string, SourceDocument | undefined>();
-  // Finish asynchronous reads before publishing. Cancellation leaves the previous revision intact.
+  // Finish asynchronous reads before publishing. Cancellation leaves the previous state intact.
   for (const { path } of graph.familyAssignments ?? []) {
     if (requested.has(path)) continue;
     if (signal?.aborted)
@@ -95,7 +95,6 @@ export async function attachFamilyEvidence(
   }
   if (signal?.aborted)
     throw new DOMException("Source extraction cancelled", "AbortError");
-  let changed = false;
   const previousFailures = new Set(
     graph.diagnostics
       .filter((d) => d.kind === "read-failed")
@@ -105,23 +104,20 @@ export async function attachFamilyEvidence(
     graph.diagnostics = graph.diagnostics.filter(
       (d) => d.kind !== "read-failed" || !requested.get(d.source),
     );
-    changed = true;
   }
   for (const [path, doc] of requested) {
     if (!doc) {
       if (!previousFailures.has(path)) {
         graph.diagnostics.push({ kind: "read-failed", source: path });
-        changed = true;
       }
       continue;
     }
-    if (publish(doc)) changed = true;
+    publish(doc);
     if (!doc.attributeStatus) {
       familyFields(
         doc,
         parseFamSectionsWithDiagnostics(doc.rawLines.join("\n"), path),
       );
-      changed = true;
     }
   }
   const familiesByOwner = new Map<string, SourceDocument[]>();
@@ -148,9 +144,7 @@ export async function attachFamilyEvidence(
       ),
     ];
     updateSourceNames(row);
-    changed = true;
   }
-  if (changed) graph.revision = (graph.revision ?? 0) + 1;
 }
 
 /** Read only referenced families. Publish new documents and owner properties after the read phase. */

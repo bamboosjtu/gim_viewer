@@ -36,4 +36,23 @@ describe("parser diagnostic envelope", () => {
     expect(parseDevResult("", "DEV/empty.dev").status).toBe("empty");
     expect(parsePhmResult("", "PHM/empty.phm").status).toBe("empty");
   });
+
+  it("distinguishes malformed KEY=VALUE input from a legal empty source", () => {
+    const garbage = "PK\u0003\u0004not-a-cbm\u0000";
+    for (const [parse, path, code] of [
+      [parseCbmResult, "CBM/broken.cbm", "cbm-malformed-line"],
+      [parseDevResult, "DEV/broken.dev", "dev-malformed-line"],
+      [parsePhmResult, "PHM/broken.phm", "phm-malformed-line"],
+    ] as const) {
+      const result = parse(garbage, path);
+      expect(result.status).toBe("failed");
+      expect(result.diagnostics).toContainEqual(
+        expect.objectContaining({ severity: "error", code, path, line: 1 }),
+      );
+    }
+    expect(parseCbmResult("", "CBM/empty.cbm").status).toBe("empty");
+    const mixed = parseCbmResult("ENTITYNAME=project\nnot-a-row", "CBM/mixed.cbm");
+    expect(mixed.status).toBe("partial");
+    expect(mixed.value?.malformedLineCount).toBe(1);
+  });
 });

@@ -764,7 +764,93 @@ for (const [layer, sourceRoot] of [
 for (const [entry, hit] of viewerBridgeImports)
   if (!hit)
     failures.push(`viewerBridgeImports contains a stale entry with no matching import: ${entry}`);
-// An implementation must not regain its facade's whole dependency graph.
+
+// Stale-whitelist validation needs the real module set; partial fixtures omit it.
+if (existsSync(resolve(sdkRoot, 'semantic/catalog/catalog.json'))) {
+  // Every other path/symbol whitelist is also a permission, so an entry that no
+  // production module reaches must fail instead of silently widening the surface.
+  const importedPaths = new Set();
+  const importedSpecs = new Set();
+  const importsByFile = new Map();
+  const canonicalPath = (path) => path.replace(/\.(?:js|ts)$/, '.ts');
+  for (const path of [...files(root), ...files(bridgeRoot)]) {
+    const base = path.startsWith(root + sep) ? root : resolve(root, '..');
+    const local = relative(base, path).replaceAll('\\', '/');
+    const text = readFileSync(path, 'utf8');
+    const edges = new Set();
+    for (const match of text.matchAll(
+      /(?:from\s+|import\s*\(\s*|^\s*import\s+)["']([^"']+)["']/gm,
+    )) {
+      const name = match[1];
+      importedSpecs.add(name);
+      edges.add(name);
+      if (name.startsWith('.')) {
+        const target = resolve(dirname(path), name.split('?')[0].replace(/\.js$/, '.ts'));
+        if (existsSync(target)) {
+          const targetPath = relative(root, target).replaceAll('\\', '/');
+          importedPaths.add(targetPath);
+          edges.add(targetPath);
+        }
+      }
+    }
+    importsByFile.set(local, edges);
+  }
+  const requireImported = (label, entry) => {
+    if (!importedPaths.has(entry))
+      failures.push(`${label} contains a stale entry with no matching import: ${entry}`);
+  };
+  const requireSpec = (label, entry) => {
+    if (
+      !importedSpecs.has(entry) &&
+      !importedSpecs.has(entry.replace(/\.js$/, '.ts')) &&
+      !importedPaths.has(entry.replace(/\.js$/, '.ts'))
+    )
+      failures.push(`${label} contains a stale entry with no matching import: ${entry}`);
+  };
+  for (const label of ['uiPresentationValues', 'viewerSourceValues', 'hostSharedValues'])
+    for (const entry of (label === 'uiPresentationValues'
+      ? uiPresentationValues
+      : label === 'viewerSourceValues'
+        ? viewerSourceValues
+        : hostSharedValues
+    ).keys())
+      requireImported(label, entry);
+  for (const entry of sdkFacades) requireImported('sdkFacades', entry);
+  for (const entry of compilerAdapters) requireSpec('compilerAdapters', entry);
+  for (const [entry, target] of infrastructurePorts) {
+    const edges = importsByFile.get(entry) ?? new Set();
+    const canonical = canonicalPath(target);
+    if (!edges.has(target) && !edges.has(canonical))
+      failures.push(`infrastructurePorts contains a stale entry: ${entry} -> ${target}`);
+  }
+  for (const [entry, targets] of bridgeHostPorts)
+    for (const target of targets) {
+      const edges = importsByFile.get(`bridge/${entry}`) ?? new Set();
+      if (!edges.has(target) && !edges.has(`src/${target}`))
+        failures.push(`bridgeHostPorts contains a stale entry: ${entry} -> ${target}`);
+    }
+  for (const [entry, targets] of benchmarkHostPorts) {
+    const edges = importsByFile.get(entry) ?? new Set();
+    for (const target of targets) {
+      const canonical = canonicalPath(target);
+      if (!edges.has(target) && !edges.has(canonical))
+        failures.push(`benchmarkHostPorts contains a stale entry: ${entry} -> ${target}`);
+    }
+  }
+  for (const entry of adapterSemanticPorts.keys())
+    if (
+      ![...files(sdkRoot)].some(
+        (path) => relative(sdkRoot, path).replaceAll('\\', '/') === `${entry}.ts`,
+      )
+    )
+      failures.push(`adapterSemanticPorts contains a stale entry: ${entry}`);
+  const adapterSource = [...files(resolve(sdkRoot, 'adapters'))]
+    .map((path) => readFileSync(path, 'utf8'))
+    .join('\n');
+  for (const entry of adapterSemanticPorts.keys())
+    if (!adapterSource.includes(`/${entry}.js`))
+      failures.push(`adapterSemanticPorts contains an unreferenced entry: ${entry}`);
+} // An implementation must not regain its facade's whole dependency graph.
 // Check each runtime family independently: calling another family's public
 // runtime entry remains legal (for example IFC starting DEV LOD).
 const substationRuntimeFiles = [

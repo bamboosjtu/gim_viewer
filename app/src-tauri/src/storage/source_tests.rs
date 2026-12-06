@@ -208,7 +208,7 @@ fn damaged_directory_recovers_on_page_range_and_batch_reads() {
 }
 
 #[test]
-fn explicit_rebuild_restores_silent_payload_damage() {
+fn checksum_detects_payload_damage_and_rebuilds_from_original_source() {
     let root = test_root();
     clean_imports(&root).unwrap();
     let flag = AtomicBool::new(false);
@@ -221,10 +221,13 @@ fn explicit_rebuild_restores_silent_payload_damage() {
     let mut damaged = healthy.clone();
     damaged["a/x.stl".len()] = 1;
     fs::write(&pack, &damaged).unwrap();
+    // A blocked entry read is an index error, so the source store rebuilds the
+    // pack from the retained original instead of returning the damaged byte.
     assert_eq!(
-        project_source_bytes(&root, id, 1, 0, 1, &flag).unwrap(),
-        [1]
+        project_source_bytes(&root, id, 1, 0, 4, &flag).unwrap(),
+        [0, 0xff, b'A', b'B']
     );
+    assert_eq!(fs::read(&pack).unwrap(), healthy);
     assert_eq!(
         project_source_bytes(&root, id, 1, 4, 1, &flag)
             .unwrap_err()
@@ -238,8 +241,6 @@ fn explicit_rebuild_restores_silent_payload_damage() {
             .code,
         NativeErrorCode::Cancelled
     );
-    assert_eq!(fs::read(&pack).unwrap(), damaged);
-    ensure_project_sources(&root, id, &flag, true).unwrap();
     assert_eq!(fs::read(&pack).unwrap(), healthy);
     assert_eq!(
         fs::read(project.join("source/original.gim")).unwrap(),

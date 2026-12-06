@@ -219,7 +219,7 @@ export function generateNativeContract({
     { ts, rust } = renderNativeContract(contract);
   for (const [file, value] of [
     ["packages/contracts-native/src/generated/nativeContracts.ts", ts],
-    ["contracts/generated/native.rs", rust],
+    ["crates/gim-native-core/src/generated/native.rs", rust],
   ]) {
     const path = resolve(workspace, file);
     if (check) {

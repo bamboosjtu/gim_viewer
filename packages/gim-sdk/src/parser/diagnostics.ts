@@ -17,6 +17,24 @@ export function parseStatus(
   diagnostics: readonly ParseDiagnostic[],
   hasValue: boolean,
 ): ParseStatus {
+  if (diagnostics.some((row) => row.severity === "error") && !hasValue)
+    return "failed";
   if (diagnostics.length) return "partial";
   return hasValue ? "ok" : "empty";
+}
+
+/** A non-empty source row that cannot produce a stable KEY=VALUE pair. */
+export function malformedLineDiagnostic(
+  path: string,
+  code: string,
+  count: number,
+  firstLine?: number,
+): ParseDiagnostic {
+  return {
+    severity: "error",
+    code,
+    message: `${count} malformed line${count === 1 ? "" : "s"}; expected KEY=VALUE`,
+    path,
+    ...(firstLine === undefined ? {} : { line: firstLine }),
+  };
 }

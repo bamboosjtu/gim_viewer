@@ -2,6 +2,7 @@ import type { AppState, SelectionRequest } from '../../app/state.js';
 import type { CbmNode } from '../../gim/types.js';
 import type { ViewerContext } from '../../viewer/viewerEngine.js';
 import type { EngineeringInspectorInput } from '../engineering/engineeringInspectorModel.js';
+import { createPortBinding } from '../../shared/portBinding.js';
 export interface SourceChoice {
   label: string;
   choose(): void;
@@ -24,11 +25,10 @@ export interface SelectionPresentation {
   engineeringInspector(model: EngineeringInspectorInput, current: () => boolean): Promise<void>;
   projectionChanged(message: string, current: () => boolean): Promise<void>;
 }
-let port: SelectionPresentation;
-export function bindSelectionPresentation(value: SelectionPresentation): void {
-  port = value;
+const binding = createPortBinding<SelectionPresentation>();
+export function bindSelectionPresentation(value: SelectionPresentation): () => void {
+  return binding.bind(value);
 }
 export function selectionPresentation(): SelectionPresentation {
-  if (!port) throw Error('Selection presentation missing');
-  return port;
+  return binding.require('Selection presentation missing');
 }

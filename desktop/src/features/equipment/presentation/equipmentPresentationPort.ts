@@ -1,5 +1,6 @@
 import type { CbmNode } from '../../../gim/types.js';
 import type { AppState } from '../../../app/state.js';
+import { createPortBinding } from '../../../shared/portBinding.js';
 
 export interface EquipmentPresentationPort {
   navigation(input: {
@@ -9,14 +10,13 @@ export interface EquipmentPresentationPort {
     signal: AbortSignal;
   }): () => void;
 }
-let create: ((state: AppState) => EquipmentPresentationPort) | undefined;
+const binding = createPortBinding<(state: AppState) => EquipmentPresentationPort>();
 /** Bound once by the application composition root; the port exposes no UI modules or DOM. */
 export function bindEquipmentPresentation(
   factory: (state: AppState) => EquipmentPresentationPort,
-): void {
-  create = factory;
+): () => void {
+  return binding.bind(factory);
 }
 export function equipmentPresentationFor(state: AppState): EquipmentPresentationPort {
-  if (!create) throw new Error('Equipment presentation port missing');
-  return create(state);
+  return binding.require('Equipment presentation port missing')(state);
 }

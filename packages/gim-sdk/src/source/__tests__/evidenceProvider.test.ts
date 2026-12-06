@@ -3,6 +3,9 @@ import {expect,it,vi} from 'vitest';
 import {ModelEvidenceProvider} from '../evidenceProvider.js';
 import {extractEngineeringSourceGraph,materializeEngineeringFamilies} from '../sourceGraph.js';
 import {collectSourceGeometryOccurrences} from '../../geometry/geometryOccurrences.js';
+import {extractPhysicalOccurrences} from '../../geometry/physicalOccurrences.js';
+import {createEntryIndex} from '../entryResolver.js';
+import {parseSourceDocument} from '../sourceDocument.js';
 
 it('enumerates metadata without reading; parses only requested documents and bounds records rather than files',async()=>{
   const raw:Record<string,string>={'a.fam':'[设计]\n额定电压=RATEDVOLTAGE=250 kV\n[产品]\n额定电压=RATEDVOLTAGE=250000 V\n厂家自定义=VENDOR=abc','unused.fam':'bad'};
@@ -143,4 +146,22 @@ it('records source-local failures without inventing attribute coverage',()=>{
  expect(snapshot.entries.find(e=>e.id==='a.fam')).toMatchObject({status:'failed',readStatus:'failed'});
  expect(snapshot.entries.find(e=>e.id==='b.fam')?.readStatus).toBe('not_requested');
  expect(provider.familyDocument('a.fam')).toBeUndefined();
+});
+
+it('derives the same physical occurrences from the file walk and the source graph',async()=>{
+  const raw:Record<string,string>={
+    'project.cbm':'OBJECTMODELPOINTER=root.dev\nSUBSYSTEM0=part.cbm',
+    'root.dev':'TYPE=GIS\nSUBDEVICE0=part.dev\nTRANSFORMMATRIX0=1,0,0,0,0,1,0,0,0,0,1,0,10,20,30,1',
+    'part.cbm':'OBJECTMODELPOINTER=part.dev',
+    'part.dev':'TYPE=Radiator\nTRANSFORMMATRIX0=1,0,0,0,0,1,0,0,0,0,1,0,1,2,3,1',
+  };
+  const paths=Object.keys(raw);
+  const physical=await extractPhysicalOccurrences({
+    entryIndex:createEntryIndex(paths),
+    readDocument:async path=>parseSourceDocument(path,raw[path]),
+  });
+  const graph=await extractEngineeringSourceGraph({paths,readText:async path=>raw[path]});
+  const fromGraph=collectSourceGeometryOccurrences(graph);
+  const rows=(catalog:typeof physical)=>catalog.occurrences.map(o=>[o.id,o.sourceId,o.devPath,o.placementMatrix]);
+  expect(rows(physical)).toEqual(rows(fromGraph));
 });

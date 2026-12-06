@@ -2,7 +2,7 @@
 
 本项目是 GIM 文件浏览器，解决 GIM、IFC、DEV 等工程数据的解析、语义归一化、几何编译和高性能展示。
 
-`desktop/` 为 Tauri 2 桌面端（变电、线路、独立设备），`app/` 为 Android 线路端。当前运行面、目录所有权和依赖方向见[架构](docs/architecture.md)与[分层](docs/architecture/layers.md)；格式事实见[Schema](docs/schema/README.md)。不要把研究材料直接当成已验证契约。
+`desktop/` 为 Tauri 2 桌面端（变电、线路、独立设备），`app/` 为 Android 端（线路地图、变电清册与独立设备装配，DEV/IFC 按 WebView 能力加载）。当前运行面、目录所有权和依赖方向见[架构](docs/architecture.md)与[分层](docs/architecture/layers.md)；格式事实见[Schema](docs/schema/README.md)。不要把研究材料直接当成已验证契约。
 
 ## 工作区和证据
 

@@ -17,9 +17,9 @@ struct LineText<'a> {
     discard: io::Sink,
 }
 impl MobileSourceWriter for LineText<'_> {
-    fn begin_entry(&mut self, path: &str, size: u64) -> Result<&mut dyn Write, NativeError> {
+    fn begin_entry(&mut self, path: &str, size: u64) -> Result<Box<dyn Write + '_>, NativeError> {
         if !super::line_text_path(path) {
-            return Ok(&mut self.discard);
+            return Ok(Box::new(&mut self.discard));
         }
         let memory_error = || {
             NativeError::new(
@@ -39,7 +39,7 @@ impl MobileSourceWriter for LineText<'_> {
                 .map_err(|_| memory_error())?;
         }
         self.path = Some(path.to_owned());
-        Ok(&mut self.bytes)
+        Ok(Box::new(&mut self.bytes))
     }
     fn end_entry(&mut self) -> Result<(), NativeError> {
         if let Some(path) = self.path.take() {

@@ -26,9 +26,7 @@ export function assertEngineeringPartition(
     "root",
   );
   requireShape(
-    snapshot.evidenceBinding?.scope === snapshot.scope &&
-      Number.isSafeInteger(snapshot.evidenceBinding.sourceRevision) &&
-      snapshot.evidenceBinding.sourceRevision >= 0,
+    snapshot.evidenceBinding?.scope === snapshot.scope,
     "evidence binding",
   );
   for (const entity of snapshot.entities) {

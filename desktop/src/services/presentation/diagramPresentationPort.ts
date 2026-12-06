@@ -1,4 +1,5 @@
 import type { AppState } from '../../app/state.js';
+import { createPortBinding } from '../../shared/portBinding.js';
 export interface DiagramPresentation {
   render(state: AppState, current: () => boolean): Promise<void>;
   onSelect(
@@ -6,11 +7,10 @@ export interface DiagramPresentation {
     current: () => boolean,
   ): Promise<() => void>;
 }
-let port: DiagramPresentation;
-export function bindDiagramPresentation(value: DiagramPresentation): void {
-  port = value;
+const binding = createPortBinding<DiagramPresentation>();
+export function bindDiagramPresentation(value: DiagramPresentation): () => void {
+  return binding.bind(value);
 }
 export function diagramPresentation(): DiagramPresentation {
-  if (!port) throw Error('Diagram presentation missing');
-  return port;
+  return binding.require('Diagram presentation missing');
 }

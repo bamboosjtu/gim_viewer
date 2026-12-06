@@ -23,54 +23,69 @@ import { bind as bind_dom } from '../../services/presentation/dom.js';
 import { bindProjectPresentation } from '../../services/presentation/projectPresentationPort.js';
 import { projectPresentation } from '../../ui/projectPresentation.js';
 
-export function configurePresentation(): void {
-  bindProjectOpenPresentation(projectOpenPresentation);
-  bindSelectionPresentation(selectionPresentation);
-  bindDiagramPresentation(diagramPresentation);
-  bindLinePresentation(linePresentation);
-  bindLineModSourceReader(async (state, node) => {
-    const scope = state.sessionScope(state.captureProjectSession());
-    const { loadLineModSourcesForNode } = await scope.read(
-      () => import('../../features/powerline/runtime/lineModRuntimeService.js'),
-    );
-    return scope.read(() => loadLineModSourcesForNode(state, node));
-  });
-  bindLoadingPresentation(loadingView);
-  bindViewerPresentation(async () => ({
-    ...(await import('../../ui/viewerPresentation.js')).viewerPresentation,
-    loadTools: () => import('../../services/presentation/viewerToolBinding.js'),
-    loadEngineeringPick: () => import('../../services/engineering/engineeringViewportSelection.js'),
-    loadDevPick: () => import('../../services/selection/devViewportSelection.js'),
-  }));
-  bindSourceInspectorPresentation({
-    async openDocument(state, path, current) {
-      const { inspectEngineeringDocument } =
-        await import('../../services/engineering/engineeringSourceInspector.js');
-      if (current()) await inspectEngineeringDocument(state, path);
-    },
-    async readDevDetails(state, source, cursor, current) {
-      const { readDevDetails } =
-        await import('../../services/engineering/engineeringSourceInspector.js');
-      return readDevDetails(state, source, cursor, current);
-    },
-    error: async (...args) =>
-      (await import('../../ui/sourceInspectorPresentation.js')).sourceInspectorPresentation.error(
-        ...args,
-      ),
-    document: async (input) =>
-      (
-        await import('../../ui/sourceInspectorPresentation.js')
-      ).sourceInspectorPresentation.document(input),
-    context: async (input) =>
-      (await import('../../ui/sourceInspectorPresentation.js')).sourceInspectorPresentation.context(
-        input,
-      ),
-  });
-  bindEquipmentPresentation(createEquipmentProjectPresentation);
-  if ('renderCachePublication' in shell_statusBar)
-    bindPublicationView(shell_statusBar.renderCachePublication);
-  bind_shell_statusBar(shell_statusBar);
-  bind_shell_projectBar(shell_projectBar);
-  bind_dom(dom);
-  bindProjectPresentation(projectPresentation);
+let disposeConfigured: (() => void) | undefined;
+
+/** Bind the process composition root once; calling again releases the prior bindings. */
+export function configurePresentation(): () => void {
+  disposeConfigured?.();
+  const releases = [
+    bindProjectOpenPresentation(projectOpenPresentation),
+    bindSelectionPresentation(selectionPresentation),
+    bindDiagramPresentation(diagramPresentation),
+    bindLinePresentation(linePresentation),
+    bindLineModSourceReader(async (state, node) => {
+      const scope = state.sessionScope(state.captureProjectSession());
+      const { loadLineModSourcesForNode } = await scope.read(
+        () => import('../../features/powerline/runtime/lineModRuntimeService.js'),
+      );
+      return scope.read(() => loadLineModSourcesForNode(state, node));
+    }),
+    bindLoadingPresentation(loadingView),
+    bindViewerPresentation(async () => ({
+      ...(await import('../../ui/viewerPresentation.js')).viewerPresentation,
+      loadTools: () => import('../../services/presentation/viewerToolBinding.js'),
+      loadEngineeringPick: () =>
+        import('../../services/engineering/engineeringViewportSelection.js'),
+      loadDevPick: () => import('../../services/selection/devViewportSelection.js'),
+    })),
+    bindSourceInspectorPresentation({
+      async openDocument(state, path, current) {
+        const { inspectEngineeringDocument } =
+          await import('../../services/engineering/engineeringSourceInspector.js');
+        if (current()) await inspectEngineeringDocument(state, path);
+      },
+      async readDevDetails(state, source, cursor, current) {
+        const { readDevDetails } =
+          await import('../../services/engineering/engineeringSourceInspector.js');
+        return readDevDetails(state, source, cursor, current);
+      },
+      error: async (...args) =>
+        (await import('../../ui/sourceInspectorPresentation.js')).sourceInspectorPresentation.error(
+          ...args,
+        ),
+      document: async (input) =>
+        (
+          await import('../../ui/sourceInspectorPresentation.js')
+        ).sourceInspectorPresentation.document(input),
+      context: async (input) =>
+        (
+          await import('../../ui/sourceInspectorPresentation.js')
+        ).sourceInspectorPresentation.context(input),
+    }),
+    bindEquipmentPresentation(createEquipmentProjectPresentation),
+    ...('renderCachePublication' in shell_statusBar
+      ? [bindPublicationView(shell_statusBar.renderCachePublication)]
+      : []),
+    bind_shell_statusBar(shell_statusBar),
+    bind_shell_projectBar(shell_projectBar),
+    bind_dom(dom),
+    bindProjectPresentation(projectPresentation),
+  ];
+  const dispose = (): void => {
+    for (const release of releases.splice(0).reverse())
+      if (typeof release === 'function') release();
+    if (disposeConfigured === dispose) disposeConfigured = undefined;
+  };
+  disposeConfigured = dispose;
+  return dispose;
 }

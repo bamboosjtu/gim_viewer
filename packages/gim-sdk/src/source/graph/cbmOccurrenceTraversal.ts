@@ -201,7 +201,11 @@ async function addAttributeOnlyRecord(
     if (options.signal?.aborted || (error as Error)?.name === "AbortError")
       throw error;
     result.diagnostics.push({ kind: "read-failed", source: target });
-    targetDoc = { path: target, rawLines: [], fields: [] };
+    targetDoc = {
+      path: target,
+      rawLines: [],
+      fields: [],
+    };
   }
   const row: SourceRecord = {
     id: attributeId,

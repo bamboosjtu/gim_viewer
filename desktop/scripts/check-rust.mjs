@@ -7,7 +7,7 @@ const rustRoots = ['desktop/src-tauri', 'app/src-tauri', 'crates'];
 export function trackedRustSources(cwd) {
   return execFileSync('git', ['ls-files', '-z', '--', ...rustRoots], { cwd, encoding: 'utf8' })
     .split('\0')
-    .filter((path) => path.endsWith('.rs'));
+    .filter((path) => path.endsWith('.rs') && !path.includes('/src/generated/'));
 }
 
 function run(command, args) {

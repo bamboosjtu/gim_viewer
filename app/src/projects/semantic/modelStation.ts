@@ -180,7 +180,7 @@ export async function buildStation(
       const s = v as EngineeringSnapshot | undefined;
       return (
         s?.scope === input.sourceSha256 &&
-        s.evidenceBinding?.sourceRevision === source.graph.revision &&
+        s.evidenceBinding?.scope === input.sourceSha256 &&
         s.rulesVersion === ENGINEERING_RECOGNITION_VERSION &&
         Array.isArray(s.entities)
       );

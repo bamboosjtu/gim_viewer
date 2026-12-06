@@ -24,11 +24,7 @@ export function getEngineeringRepresentations(
   const sources = state.engineering.sources,
     snapshot = state.engineering.snapshot;
   if (!sources || !snapshot) return null;
-  if (
-    snapshot.evidenceBinding.scope !== snapshot.scope ||
-    snapshot.evidenceBinding.sourceRevision !== (sources.graph.revision ?? 0)
-  )
-    return null;
+  if (snapshot.evidenceBinding.scope !== snapshot.scope) return null;
   const previous = cached.get(state);
   if (previous?.sources === sources && previous.snapshot === snapshot) return previous.value;
   const records = engineeringSourceRecords(sources.graph, sources.ifcRecords);

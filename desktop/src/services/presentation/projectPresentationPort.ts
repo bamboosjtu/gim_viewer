@@ -1,5 +1,6 @@
 import type { AppState } from '../../app/state.js';
 import type { CbmNode } from '../../gim/types.js';
+import { createPortBinding } from '../../shared/portBinding.js';
 
 /** Application commands describe intent; UI owns elements, markup and listeners. */
 export interface ProjectPresentation {
@@ -23,11 +24,10 @@ export interface ProjectPresentation {
     current: () => boolean,
   ): Promise<void>;
 }
-let presentation: ProjectPresentation;
-export function bindProjectPresentation(port: ProjectPresentation): void {
-  presentation = port;
+const binding = createPortBinding<ProjectPresentation>();
+export function bindProjectPresentation(port: ProjectPresentation): () => void {
+  return binding.bind(port);
 }
 export function projectPresentation(): ProjectPresentation {
-  if (!presentation) throw Error('Project presentation is not configured');
-  return presentation;
+  return binding.require('Project presentation is not configured');
 }

@@ -1,5 +1,5 @@
 import type { EngineeringSourceGraph } from "../source/sourceGraph.js";
-import { isUsableAffineMatrix } from "./affineMatrix.js";
+import { composePlacement, isUsableAffineMatrix } from "./affineMatrix.js";
 import { sourceScalar } from "../source/sourceDocument.js";
 
 /** Physical placement input. Neither an engineering entity nor a UI node. */
@@ -36,14 +36,6 @@ export interface SourceGeometryOccurrenceCatalog {
   }>;
 }
 const identity = () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-function multiply(a: readonly number[], b: readonly number[]): number[] {
-  const result = new Array<number>(16).fill(0);
-  for (let column = 0; column < 4; column++)
-    for (let row = 0; row < 4; row++)
-      for (let k = 0; k < 4; k++)
-        result[column * 4 + row] += a[k * 4 + row] * b[column * 4 + k];
-  return result;
-}
 
 /** Real DEV roots were identified by actual assembly references in the source
  * adapter. F tags, role/classification and design depth do not select seeds. */
@@ -89,7 +81,7 @@ export function collectSourceGeometryOccurrences(
           reason: "invalid-source-matrix",
         });
     }
-    let result = multiply(parent, local);
+    let result = composePlacement(parent, local);
     if (!isUsableAffineMatrix(result)) {
       diagnostics.push({
         sourceContextId: key,

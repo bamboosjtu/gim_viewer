@@ -22,7 +22,7 @@ export function normalizeEngineeringSources(
       sources.graph.aliases,
     ),
     rulesVersion: ENGINEERING_RECOGNITION_VERSION,
-    evidenceBinding: { scope, sourceRevision: sources.graph.revision ?? 0 },
+    evidenceBinding: { scope },
   };
 }
 

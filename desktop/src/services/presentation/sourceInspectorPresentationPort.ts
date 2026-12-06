@@ -2,6 +2,7 @@ import type { AppState } from '../../app/state.js';
 import type { SourceDocument } from '../../gim/sourceDocument.js';
 import type { SourceReference } from '../../gim/engineering/sourceGraph.js';
 import type { EngineeringSources } from '../../gim/engineering/buildSources.js';
+import { createPortBinding } from '../../shared/portBinding.js';
 interface Choice {
   label: string;
   choose(): void;
@@ -33,11 +34,10 @@ interface SourceInspectorActions extends SourceInspectorPresentation {
   openDocument(state: AppState, path: string, current: () => boolean): Promise<void>;
   readDevDetails: typeof import('../engineering/engineeringSourceInspector.js').readDevDetails;
 }
-let port: SourceInspectorActions;
-export function bindSourceInspectorPresentation(value: SourceInspectorActions): void {
-  port = value;
+const binding = createPortBinding<SourceInspectorActions>();
+export function bindSourceInspectorPresentation(value: SourceInspectorActions): () => void {
+  return binding.bind(value);
 }
 export function sourceInspectorPresentation(): SourceInspectorActions {
-  if (!port) throw Error('Source inspector presentation missing');
-  return port;
+  return binding.require('Source inspector presentation missing');
 }

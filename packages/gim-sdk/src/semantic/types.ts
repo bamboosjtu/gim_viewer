@@ -183,8 +183,8 @@ export interface WholeAlias {
 }
 
 export interface EngineeringSnapshot {
-  /** Source-fact revision, separate from query pagination/residency cursors. */
-  evidenceBinding: { scope: string; sourceRevision: number };
+  /** Source scope consumed by this snapshot; source identity is the SHA/scope, not a counter. */
+  evidenceBinding: { scope: string };
   recognitionCoverage?: {
     inputSourceIds: readonly string[];
     processed: number;

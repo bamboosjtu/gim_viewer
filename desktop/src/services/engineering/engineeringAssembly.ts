@@ -52,11 +52,8 @@ export function assembleStoredEngineeringView(
   let snapshot: EngineeringSnapshot;
   try {
     snapshot = normalize(scope, sources);
-    if (
-      snapshot.evidenceBinding.scope !== scope ||
-      snapshot.evidenceBinding.sourceRevision !== (graph.revision ?? 0)
-    )
-      throw Error('Engineering evidence revision mismatch');
+    if (snapshot.evidenceBinding.scope !== scope)
+      throw Error('Engineering evidence scope mismatch');
   } catch (error) {
     stageErrors.recognition = String(error);
     const ids = engineeringSourceRecords(graph, sources.ifcRecords).map((r) => r.id);
@@ -81,7 +78,7 @@ export function assembleStoredEngineeringView(
           categoryStatus: 'unresolved',
         },
       })),
-      evidenceBinding: { scope, sourceRevision: graph.revision ?? 0 },
+      evidenceBinding: { scope },
       diagnostics: [{ kind: 'recognition-failed', identity: scope, name: String(error) }],
       recognitionCoverage: { inputSourceIds: ids, processed: 0, confirmed: 0, complete: false },
     };

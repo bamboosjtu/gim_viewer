@@ -1,6 +1,7 @@
 import type { AppState } from '../../../app/state.js';
 import type { GimGraphNode } from '@gim/powerline-core/gimGraphTypes.js';
 import type { LineTextModGeometrySource } from '../../../gim/geometry/ir.js';
+import { createPortBinding } from '../../../shared/portBinding.js';
 
 export interface LineModRuntimeEntry {
   path: string;
@@ -10,16 +11,15 @@ export interface LineModRuntimeEntry {
 }
 
 type LoadSources = (state: AppState, node: GimGraphNode) => Promise<LineModRuntimeEntry[]>;
-let load: LoadSources | undefined;
+const binding = createPortBinding<LoadSources>();
 
-export function bindLineModSourceReader(reader: LoadSources): void {
-  load = reader;
+export function bindLineModSourceReader(reader: LoadSources): () => void {
+  return binding.bind(reader);
 }
 
 export async function loadLineModSourcesForNode(
   state: AppState,
   node: GimGraphNode,
 ): Promise<LineModRuntimeEntry[]> {
-  if (!load) throw Error('Line MOD source reader has not been bound');
-  return load(state, node);
+  return binding.require('Line MOD source reader has not been bound')(state, node);
 }

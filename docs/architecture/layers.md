@@ -50,7 +50,7 @@
 | `desktop/src/infrastructure/workers/` | 工程 Worker 入口、协议、传输与请求释放；各客户端使用 runtime 请求表 | Worker 安全的编解码、工程计算处理器和测量端口 | Feature、应用组合或渲染 |
 | `desktop/src/infrastructure/cache/` | 工程来源、实体、导航与物理目录的 v1 编解码及会话持久化 | 领域投影契约、原生缓存端口 | Worker 客户端、Feature、应用组合或渲染 |
 | `desktop/src/infrastructure/native/` | 工程路径授权、源文件与缓存条目读写、原生解压载体、v1 错误映射及会话守卫 | 生成契约、Tauri invoke、宿主路径解析和测量 | UI、Viewer、Worker 客户端、业务 Feature |
-| `desktop/src/services/` | 按 `engineering/`、`dev-geometry/`、`selection/`、`presentation/`、`project/` 划分的宿主服务 | gim、viewer、bridge、注入的展示端口 | Feature 运行模块、在根目录平铺实现、复制领域识别规则 |
+| `desktop/src/services/` | 按 `engineering/`、`dev-geometry/`、`selection/`、`presentation/`、`project/`、`plugins/` 划分的宿主服务 | gim、viewer、bridge、注入的展示端口 | Feature 运行模块、在根目录平铺实现、复制领域识别规则 |
 | `desktop/src/shared/` | 宿主共享类型、状态槽与格式化接口 | 类型、共享纯函数、已登记的 GIM 格式化选择器 | Viewer、Feature 或应用运行时值依赖 |
 | `desktop/src/utils/` | 日志、异步、调度与产品计时工具 | 宿主纯工具；产品计时的测量订阅适配 | 通过通用工具引入其他测量运行时 |
 | `desktop/src/config/` | 功能与调试开关 | 无 | 业务状态 |

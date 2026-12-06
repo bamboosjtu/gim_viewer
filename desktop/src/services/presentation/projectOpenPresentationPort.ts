@@ -1,3 +1,4 @@
+import { createPortBinding } from '../../shared/portBinding.js';
 export type ProjectInputKind = 'gim' | 'ifc';
 export interface ProjectOpenPresentation {
   chooseGim(): Promise<File | null>;
@@ -5,11 +6,10 @@ export interface ProjectOpenPresentation {
   setBusy(kind: ProjectInputKind, busy: boolean): void;
   resetInput(kind: ProjectInputKind): void;
 }
-let port: ProjectOpenPresentation;
-export function bindProjectOpenPresentation(value: ProjectOpenPresentation): void {
-  port = value;
+const binding = createPortBinding<ProjectOpenPresentation>();
+export function bindProjectOpenPresentation(value: ProjectOpenPresentation): () => void {
+  return binding.bind(value);
 }
 export function projectOpenPresentation(): ProjectOpenPresentation {
-  if (!port) throw Error('Project open presentation missing');
-  return port;
+  return binding.require('Project open presentation missing');
 }

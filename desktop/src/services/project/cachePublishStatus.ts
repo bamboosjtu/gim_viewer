@@ -4,8 +4,12 @@ export interface PublicationView {
   detail: string;
 }
 let renderPublication: (view: PublicationView) => void = () => {};
-export function bindPublicationView(render: typeof renderPublication): void {
+export function bindPublicationView(render: (view: PublicationView) => void): () => void {
+  const previous = renderPublication;
   renderPublication = render;
+  return () => {
+    if (renderPublication === render) renderPublication = previous;
+  };
 }
 /**
  * 状态栏“索引发布”状态。

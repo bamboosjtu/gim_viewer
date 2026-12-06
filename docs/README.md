@@ -135,7 +135,7 @@
 7. **链接用相对路径。** 仓库内链接相对当前文件；外部资料用完整 URL 并注明用途。
 8. **同一事实只维护一处。** 架构变化更新对应 `architecture/` 页；目录变化更新 `engineering/catalogs/`；格式变化更新 `schema/`；性能口径更新 `performance/`。
 
-CI 检查已登记文档的链接，行为与验收结论由对应模块用例与运行记录验证。机器目录索引在 `desktop/` 下执行：
+CI 在代码或配置变更触发的工作流中检查已登记文档的链接；纯文档变更不触发工作流，请在本地运行 `node .github/scripts/check-docs.mjs`。行为与验收结论由对应模块用例与运行记录验证。机器目录索引在 `desktop/` 下执行：
 
 ```powershell
 npm run check:engineering-catalog

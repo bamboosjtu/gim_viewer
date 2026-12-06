@@ -93,7 +93,7 @@ Viewer 对规范不符合采用 Best-Effort。未知 MOD 标签及原始字段�
 
 | 测试归属 | 位置与入口 |
 |---|---|
-| 桌面 TS 模块 | `desktop/src/<模块>/__tests__/*.test.ts`；子模块有自己的 `__tests__`，例如 `services/projections/`、`ui/shell/` |
+| 桌面 TS 模块 | `desktop/src/<模块>/__tests__/*.test.ts`；子模块有自己的 `__tests__`，例如 `services/engineering/`、`ui/shell/` |
 | GIM SDK | `packages/gim-sdk/src/<模块>/__tests__/` 持有 DTO 与纯能力测试，桌面仅保留真实消费者测试 |
 | 平台桥接 | `desktop/bridge/__tests__/`；SQLite 仍使用独立配置，不进入默认单测 |
 | 共享线路核心及基础包 | `packages/powerline-core/`、`packages/gim-primitives/`、`packages/contracts-native/` 的模块邻近 `__tests__/`，由 Desktop 和 Android 的 Vitest 发现 |
@@ -104,7 +104,7 @@ Viewer 对规范不符合采用 Best-Effort。未知 MOD 标签及原始字段�
 | 手动浏览器检查 | `tools/gim_device/tests/manual/`，显式启动 Playwright，不由 unittest 或 CI 自动发现 |
 | Rust | 模块内 `#[cfg(test)]` 和各 crate 的集成测试，保持原生模块归属 |
 
-跨模块测试归实际编排入口或适配模块；例如组成投影服务的集成测试留在 services，空间投影算法测试归 `services/projections/`。测试覆盖多个模块时，不复制测试到每个模块。
+跨模块测试归实际编排入口或适配模块；例如组成投影服务的集成测试留在 services，空间投影算法测试归 `services/engineering/`。测试覆盖多个模块时，不复制测试到每个模块。
 
 只用于测试拼装来源与识别结果的组合器放模块 `__tests__/fixtures.ts`，调用实际的来源收集与归一化接口。产品代码分别编排这两个阶段，不为旧测试保留同步组合入口或重复解码实现。
 
@@ -295,12 +295,14 @@ cargo test --manifest-path app/src-tauri/Cargo.toml six_native_imports -- --igno
 | `services/presentation/viewerUIBinding.ts` | 80% | 50% | 70% |
 | `ui/lineProjectView.ts` | 70% | 60% | 65% |
 | `ui/{lineMapView,lineMapPainter,lineMapPointer,lineMapRenderer}.ts`（合并计算） | 65% | 65% | 60% |
+| `measurement/**` | 60% | 80% | 75% |
+| `ui/**` | 70% | 75% | 70% |
 
 `test:coverage` 先用 Vitest 的阈值匹配器检查变电应用层四个模块是否受同一门禁约束，并用低覆盖夹具验证门禁会失败。随后采集 SDK 自有用例和桌面消费者，合并同一源码的 Istanbul 覆盖数据后检查上表八个 SDK 目录。Geometry 与 Engineering 在合并覆盖率中采用与 SDK 独立运行一致的阈值。桌面热点门槛由 Vitest 读取[桌面覆盖率策略](../desktop/coverage-policy.json)执行，线路几何在合并报告中复用同一组数值。SDK 与桌面报告分别在 `output/coverage/sdk` 和 `output/coverage/desktop`，合并摘要在 `output/coverage/coverage-summary.json`。两个采集范围必须非空，SDK 用例在同一命令中只执行一次。
 
 `output/coverage/summary.json` 的 `largestModules` 按可执行行数列出前 20 个模块的行、函数与分支覆盖，供评审比较。现有覆盖率下限仍独立执行。
 
-热点门禁覆盖打开/取消/失败、变电冷开与暖恢复、后台发布、Viewer 重试、线路导航/地图/检查器联动及资源释放。其余层报告覆盖率。`npm run test:presentation-boundaries` 验证边界检查器，`check:engineering-boundaries` 在本地与 CI 检查实际源码。schema 回归验证拒绝不匹配库且保留原表，属性补写回归覆盖显式空、保留、无效属性、混合源及来源读取失败。Android 源详情回归验证有界读取和已观测文件状态变化时的拒绝。
+热点门禁覆盖打开/取消/失败、变电冷开与暖恢复、后台发布、Viewer 重试、线路导航/地图/检查器联动及资源释放。其余层报告覆盖率。Android 的 `npm run test:coverage` 只生成报告、不设硬门槛，Android CI 运行该报告步骤。`npm run test:presentation-boundaries` 验证边界检查器，`check:engineering-boundaries` 在本地与 CI 检查实际源码。schema 回归验证拒绝不匹配库且保留原表，属性补写回归覆盖显式空、保留、无效属性、混合源及来源读取失败。Android 源详情回归验证有界读取和已观测文件状态变化时的拒绝。
 
 ### Python 纯逻辑测试
 

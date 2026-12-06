@@ -160,8 +160,8 @@ jobs:
       - name: Check Android and package boundaries
         run: node ../scripts/check-workspace-boundaries.mjs app
 
-      - name: Run frontend unit tests
-        run: npm test
+      - name: Run frontend unit tests with coverage report
+        run: npm run test:coverage
 
       - name: Test isolated plugin runner protocol
         working-directory: .

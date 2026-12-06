@@ -11,7 +11,7 @@ SDK 将 CBM、DEV、FAM 和 IFC 中的对象证据归一化为工程整体、成
 | `EngineeringSourceGraph` | 原始文档、CBM 引用实例、来源记录、别名、引用解析结果和诊断 |
 | `SourceRecord` | 对象自身字段、名称证据和原始父级。DEV 保存根来源、CBM occurrence 和装配路径。IFC 保存模型 ID、expressId 和 globalId |
 | `ObjectEvidence` | 用于归一化的类别、角色、用途、宿主声明和组成候选，附原始证据位置 |
-| `EngineeringSnapshot` | 工程整体、成员、待归集合、独立整体之间的关系和诊断。以 `evidenceBinding` 记录所消费的 scope 与来源图修订 |
+| `EngineeringSnapshot` | 工程整体、成员、待归集合、独立整体之间的关系和诊断。以 `evidenceBinding` 记录所消费的 source scope |
 
 路径解析依次查找引用方相对路径、包内路径和唯一文件名，分别记录解析成功、缺失和歧义。CBM 与 DEV 的真实引用决定 FAM 字段适用的对象。未匹配物理部件的 PARTINDEX 可保留为属性来源，沿已确认的 CBM 组成边参与归属。它没有 DEV occurrence 地址。
 

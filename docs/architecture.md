@@ -27,7 +27,7 @@ Browser 与 Validate 共享实体识别和相应的来源定位地址。Browser 
 | `scripts/` | 仓库级边界、独立工具检查与工作区临时目录。TS 边界检查由调用的桌面或 Android 工具链提供编译器。 |
 | `desktop/scripts/benchmarks/` | 本地 Benchmark CLI、报告、Trace/Profile 与系统诊断、无样本协议测试；浏览器功能夹具在 `desktop/tests/` |
 | `desktop/local-tests/`、`benchmarks/l0/`、`benchmarks/l1/`、`benchmarks/l2/` | 开发者基础功能注册表与分级性能注册表；不存放 GIM 字节或运行报告 |
-| `app/` | Android 线路应用、SAF 导入与移动端界面 |
+| `app/` | Android 线路、变电与独立设备应用、SAF 导入与移动端界面；DEV/IFC 按 WebView 能力加载 |
 | `packages/gim-sdk/` | GIM 格式 Parser、来源、领域语义、独立物理目录、表示绑定与只读投影；自有测试和目录配置 |
 | `packages/powerline-core/`、`packages/measurement-core/`、`packages/plugin-api/`、`packages/plugin-ui/` | 跨端线路核心、无平台依赖的测量协议、Host API v1 和共享插件界面。宿主从签名 `.zip` 安装插件，管理配置、显式查询、取消和工程会话内的只读快照。两端执行环境见[平台权限边界](architecture/platform.md#安全边界)。                                                                                                                           |
 | `packages/contracts-native/`、`packages/gim-primitives/` | 原生 v1 TypeScript 契约、结构化错误和通用格式原语 |

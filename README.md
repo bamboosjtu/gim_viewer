@@ -72,6 +72,8 @@
 | L1 变电，4 个工程 | 8 | 6 PASS、2 PARTIAL |
 | L0 变电通用设计，48 个输入 | 96 | 78 PASS、8 PARTIAL、5 INPUT_ERROR、5 SKIPPED |
 
+L0 的 66/330/750 kV 输入来自开发者本机补充样本，不在 `benchmarks/l0/` 登记；仓库登记的 35/110/220/500 kV 共 34 个路径见[样本登记](benchmarks/README.md)。
+
 ### L1 线路
 
 | 启动 | 有效/总数 | 首次响应 | 完全结算 | 完全结算合计 |

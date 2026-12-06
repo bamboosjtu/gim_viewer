@@ -58,11 +58,11 @@ describe('source-to-physical representation adapter and filters', () => {
     expect(state.engineering.navigation.composition.rowsByEntity.has(whole.id)).toBe(true);
     expect(whole.sourceIds.every(id=>state.engineering.navigation!.sourceRows.has(id))).toBe(true);
   });
-  it('rejects binding a semantic snapshot to a different source revision',async()=>{
+  it('rejects binding a semantic snapshot to a different source scope',async()=>{
     const f=await fixture();
     expect(getEngineeringRepresentations(f.state)).not.toBeNull();
     const next=structuredClone(f.state.engineering.snapshot!);
-    next.evidenceBinding.sourceRevision++;
+    next.evidenceBinding={scope:'other-source'};
     f.state.engineering.snapshot=next;
     expect(getEngineeringRepresentations(f.state)).toBeNull();
   });

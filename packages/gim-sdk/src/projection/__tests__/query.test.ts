@@ -16,7 +16,7 @@ it('derives a member forest with direct parents without crossing an independent 
  expect(query.tree(whole).nodes.has('other')).toBe(false);
  expect(query.tree('missing')).toEqual({roots:[],nodes:new Map()});
  expect(engineeringQuery(snapshot)).toBe(query);expect(query.tree(whole)).toBe(query.tree(whole));
- const next=structuredClone(snapshot);next.evidenceBinding.sourceRevision++;
+ const next=structuredClone(snapshot);
  expect(engineeringQuery(next)).not.toBe(query);
 });
 

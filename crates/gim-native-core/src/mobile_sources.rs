@@ -11,7 +11,7 @@ use std::{
 
 /// Writes a private, unpublished pack. The caller publishes it only after the entire archive succeeds.
 pub trait MobileSourceWriter {
-    fn begin_entry(&mut self, path: &str, size: u64) -> Result<&mut dyn Write, NativeError>;
+    fn begin_entry(&mut self, path: &str, size: u64) -> Result<Box<dyn Write + '_>, NativeError>;
     fn check_payload_space(&self, _bytes: u128) -> Result<(), NativeError> {
         Ok(())
     }
@@ -142,17 +142,18 @@ fn write_sources<W: MobileSourceWriter>(
             }
             let path = unique_entry_path(name, directory, &mut paths)?;
             if !directory {
-                let dest = output.begin_entry(&path, size)?;
+                let mut dest = output.begin_entry(&path, size)?;
                 copy_entry(
                     &mut CancelAwareReader {
                         inner: input,
                         cancelled,
                     },
-                    dest,
+                    &mut *dest,
                     &path,
                     size,
                     &mut buffer,
                 )?;
+                drop(dest);
                 output.end_entry()?;
                 entries += 1;
                 progress(entries);
@@ -201,9 +202,9 @@ mod tests {
     #[derive(Default)]
     struct Sink(Vec<(String, Vec<u8>)>);
     impl MobileSourceWriter for Sink {
-        fn begin_entry(&mut self, path: &str, _: u64) -> Result<&mut dyn Write, NativeError> {
+        fn begin_entry(&mut self, path: &str, _: u64) -> Result<Box<dyn Write + '_>, NativeError> {
             self.0.push((path.to_owned(), vec![]));
-            Ok(&mut self.0.last_mut().unwrap().1)
+            Ok(Box::new(&mut self.0.last_mut().unwrap().1))
         }
     }
 

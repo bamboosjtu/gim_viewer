@@ -163,11 +163,8 @@ export async function decodeEngineeringWorkerResult(
       }
     }
   }
-  if (
-    data.snapshot.evidenceBinding?.scope !== data.snapshot.scope ||
-    data.snapshot.evidenceBinding.sourceRevision !== (data.sources.graph.revision ?? 0)
-  )
-    throw Error('Engineering evidence revision mismatch');
+  if (data.snapshot.evidenceBinding?.scope !== data.snapshot.scope)
+    throw Error('Engineering evidence scope mismatch');
   const navigation = engineeringNavigationFromWire(
     data.navigation,
     data.sources,

@@ -98,11 +98,10 @@ async fn discard_import(store: tauri::State<'_, Store>, path: String) -> Result<
         .map_err(|error| NativeError::new(NativeErrorCode::Internal, error.to_string()))?
 }
 #[tauri::command]
-async fn cancel_import(store: tauri::State<'_, Store>) -> Result<(), NativeError> {
+fn cancel_import(store: tauri::State<'_, Store>) -> Result<(), NativeError> {
     let flag = store.cancelled.clone();
-    tauri::async_runtime::spawn_blocking(move || storage::cancel_task(&flag))
-        .await
-        .map_err(|e| NativeError::new(NativeErrorCode::Internal, e.to_string()))
+    storage::cancel_task(&flag);
+    Ok(())
 }
 #[tauri::command]
 async fn get_project_cache(

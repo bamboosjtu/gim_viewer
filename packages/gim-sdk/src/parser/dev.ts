@@ -16,13 +16,25 @@ import {
 } from "@gim/gim-primitives/sourceDocument.js";
 import { isUsableAffineMatrix } from "./affineMatrix.js";
 import type { ParseResult } from "./types.js";
-import { fromSourceDiagnostic, parseStatus } from "./diagnostics.js";
+import {
+  fromSourceDiagnostic,
+  malformedLineDiagnostic,
+  parseStatus,
+} from "./diagnostics.js";
 import { isGimEmptyValue } from "./values.js";
 
 const identity = () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
 export function parseDev(text: string, devPath: string): DevDocument {
-  return parseDevDocument(parseSourceDocument(devPath, text));
+  const doc = parseSourceDocument(devPath, text),
+    value = parseDevDocument(doc);
+  return {
+    ...value,
+    malformedLineCount: doc.malformedLineCount,
+    ...(doc.firstMalformedLine === undefined
+      ? {}
+      : { firstMalformedLine: doc.firstMalformedLine }),
+  };
 }
 
 /** Project DEV slots from the lossless document; block spelling stays on its fields. */
@@ -115,7 +127,19 @@ export function parseDevResult(
   devPath: string,
 ): ParseResult<DevDocument> {
   const value = parseDev(text, devPath);
-  const diagnostics = (value.sourceDiagnostics ?? []).map(fromSourceDiagnostic);
+  const diagnostics = [
+    ...(value.sourceDiagnostics ?? []).map(fromSourceDiagnostic),
+    ...(value.malformedLineCount
+      ? [
+          malformedLineDiagnostic(
+            devPath,
+            "dev-malformed-line",
+            value.malformedLineCount,
+            value.firstMalformedLine,
+          ),
+        ]
+      : []),
+  ];
   return {
     value,
     diagnostics,

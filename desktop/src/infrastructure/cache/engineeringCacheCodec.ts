@@ -562,11 +562,7 @@ export async function encodeEngineeringEntities(
   sources: EngineeringSourceArtifact,
   id: EngineeringCacheIdentity,
 ): Promise<Uint8Array> {
-  requireValid(
-    snapshot.evidenceBinding?.scope === id.sourceSha256 &&
-      snapshot.evidenceBinding.sourceRevision === (sources.sources.graph.revision ?? 0),
-    'entity evidence revision',
-  );
+  requireValid(snapshot.evidenceBinding?.scope === id.sourceSha256, 'entity evidence scope');
   requireValid(
     snapshot.scope === id.sourceSha256 && snapshot.rulesVersion === ENGINEERING_RULES_VERSION,
     'entity scope / rules',
@@ -596,11 +592,7 @@ export async function decodeEngineeringEntities(
     'entity snapshot',
   );
   const snapshot = value as EngineeringSnapshot;
-  requireValid(
-    snapshot.evidenceBinding?.scope === id.sourceSha256 &&
-      snapshot.evidenceBinding.sourceRevision === (sources.sources.graph.revision ?? 0),
-    'entity evidence revision',
-  );
+  requireValid(snapshot.evidenceBinding?.scope === id.sourceSha256, 'entity evidence scope');
   assertEngineeringPartition(
     snapshot,
     engineeringSourceRecords(sources.sources.graph, sources.sources.ifcRecords).map((r) => r.id),

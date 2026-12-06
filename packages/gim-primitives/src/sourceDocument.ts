@@ -16,6 +16,10 @@ export interface SourceDocument {
   path: string;
   rawLines: string[];
   fields: SourceField[];
+  /** Non-empty physical lines that cannot form a KEY=VALUE pair. */
+  malformedLineCount?: number;
+  /** One-based first malformed physical line, when any. */
+  firstMalformedLine?: number;
   attributeStatus?: "complete" | "partial";
 }
 export function parseSourceDocument(
@@ -24,11 +28,22 @@ export function parseSourceDocument(
 ): SourceDocument {
   const rawLines = text.split(/\r?\n/),
     fields: SourceField[] = [];
-  let block: SourceField["block"];
+  // FAM has its own section parser and is also read through this lossless
+  // document for fallback properties; section headers are not malformed rows.
+  const countsMalformed = !path || /\.(?:cbm|dev|phm)$/i.test(path);
+  let block: SourceField["block"],
+    malformedLineCount = 0,
+    firstMalformedLine: number | undefined;
   for (const [index, rawLine] of rawLines.entries()) {
     const line = rawLine.replace(/^\uFEFF/, "").trim(),
       at = line.indexOf("=");
-    if (at <= 0) continue;
+    if (at <= 0 || !line.slice(0, at).trim()) {
+      if (countsMalformed && line) {
+        malformedLineCount++;
+        firstMalformedLine ??= index + 1;
+      }
+      continue;
+    }
     const key = line.slice(0, at).trim(),
       upper = key.toUpperCase();
     if (/\.dev$/i.test(path)) {
@@ -55,7 +70,13 @@ export function parseSourceDocument(
         : {}),
     });
   }
-  return { path, rawLines, fields };
+  return {
+    path,
+    rawLines,
+    fields,
+    malformedLineCount,
+    ...(firstMalformedLine === undefined ? {} : { firstMalformedLine }),
+  };
 }
 
 const indexes = new WeakMap<

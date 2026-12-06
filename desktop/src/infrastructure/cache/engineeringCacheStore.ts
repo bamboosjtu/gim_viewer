@@ -44,11 +44,17 @@ export class EngineeringCacheStore {
     const cancelled = new Promise<never>((_, reject) => {
       cancel = () => reject(new StaleSessionError());
     });
+    let rejectHandoff!: () => void;
+    const timeout = new Promise<never>((_, reject) => {
+      rejectHandoff = () => reject(Error('Cache write handoff timed out'));
+    });
+    const timer = setTimeout(() => rejectHandoff(), 120_000);
     signal.addEventListener('abort', cancel, { once: true });
     try {
-      await Promise.race([pending, cancelled]);
+      await Promise.race([pending, cancelled, timeout]);
       this.requireCurrent(current);
     } finally {
+      clearTimeout(timer);
       signal.removeEventListener('abort', cancel);
     }
   }

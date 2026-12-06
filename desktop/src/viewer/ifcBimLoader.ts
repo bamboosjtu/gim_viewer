@@ -320,7 +320,14 @@ async function registerRegionalRuntime(
   if (!baseModel || !current()) {
     if (!current())
       void Promise.resolve(ctx.fragments.core.disposeModel(runtimeId)).catch(reportBackgroundError);
-    else throw Error('IFC coordinate anchor unavailable');
+    else {
+      // Release the far model before surfacing the retryable anchor failure;
+      // otherwise a queued retry sees the still-loaded id and short-circuits.
+      await Promise.resolve(ctx.fragments.core.disposeModel(runtimeId)).catch(
+        reportBackgroundError,
+      );
+      throw Error('IFC coordinate anchor unavailable');
+    }
     return;
   }
   const base = await readIfcCoordinateAnchor(baseModel);

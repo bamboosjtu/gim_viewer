@@ -1,6 +1,11 @@
 import { type RawIfcEntity } from "../../parser/ifcStep.js";
 import { meaningfulIfcEnum, parseRef } from "./ifcStepValues.js";
 import { type IfcPlacementSummary } from "../ifcSpatialTypes.js";
+import { composePlacement } from "../../shared/matrix.js";
+
+function identityMatrix(): number[] {
+  return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+}
 
 interface IfcLengthUnit {
   name?: string;
@@ -78,7 +83,7 @@ export function createIfcPlacementResolver(
         parent?.matrix ?? resolveAxisPlacement(detailById, parentRef);
       if (relative) {
         const matrix = parentMatrix
-          ? multiplyMatrix(parentMatrix, relative)
+          ? composePlacement(parentMatrix, relative)
           : relative;
         result = {
           placementRef: `#${id}`,
@@ -180,21 +185,6 @@ function matrixFromBasis(x: Vec3, y: Vec3, z: Vec3, origin: Vec3): number[] {
     origin[2],
     1,
   ];
-}
-
-function identityMatrix(): number[] {
-  return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-}
-
-export function multiplyMatrix(a: number[], b: number[]): number[] {
-  const out = new Array<number>(16).fill(0);
-  for (let col = 0; col < 4; col++) {
-    for (let row = 0; row < 4; row++) {
-      for (let k = 0; k < 4; k++)
-        out[col * 4 + row] += a[k * 4 + row] * b[col * 4 + k];
-    }
-  }
-  return out;
 }
 
 function dot(a: Vec3, b: Vec3): number {

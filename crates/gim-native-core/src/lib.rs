@@ -17,7 +17,7 @@ use std::time::Instant;
 mod error;
 mod mobile_sources;
 pub use mobile_sources::{available_mobile_memory, write_mobile_sources, MobileSourceWriter};
-#[path = "../../../contracts/generated/native.rs"]
+#[path = "generated/native.rs"]
 mod native_contracts;
 pub use native_contracts::*;
 #[cfg(test)]

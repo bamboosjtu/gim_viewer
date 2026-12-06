@@ -550,6 +550,9 @@ export interface PhmSolidModelEntry {
  */
 export interface PhmDocument {
   sourceDiagnostics?: SourceDiagnostic[];
+  /** Non-empty rows that could not form KEY=VALUE. */
+  malformedLineCount?: number;
+  firstMalformedLine?: number;
   /** PHM 文件路径（如 "PHM/abc.phm"） */
   phmPath: string;
   /** SOLIDMODEL 引用列表 */
@@ -605,6 +608,9 @@ export interface SourceDiagnostic {
 
 export interface DevDocument {
   sourceDiagnostics?: SourceDiagnostic[];
+  /** Non-empty rows that could not form KEY=VALUE. */
+  malformedLineCount?: number;
+  firstMalformedLine?: number;
   /** DEV 文件路径（如 "DEV/abc.dev"） */
   devPath: string;
   /** BASEFAMILY 字段（.fam 文件名） */

@@ -8,7 +8,11 @@
  */
 import { normalizeEntityName } from "@gim/gim-primitives/entityName.js";
 import type { ParseResult } from "./types.js";
-import { fromSourceDiagnostic, parseStatus } from "./diagnostics.js";
+import {
+  fromSourceDiagnostic,
+  malformedLineDiagnostic,
+  parseStatus,
+} from "./diagnostics.js";
 import {
   parseSourceDocument,
   sourceConflicts,
@@ -26,6 +30,9 @@ export interface CbmDocumentRecord {
   entityName: string;
   /** Raw OBJECTMODELPOINTER reference (possibly empty). */
   objectModelPointer: string;
+  /** Non-empty lines that could not form KEY=VALUE. */
+  malformedLineCount: number;
+  firstMalformedLine?: number;
   diagnostics: readonly SourceDiagnostic[];
 }
 
@@ -46,6 +53,10 @@ export function parseCbmDocument(document: SourceDocument): CbmDocumentRecord {
     properties,
     entityName: normalizeEntityName(first("ENTITYNAME")),
     objectModelPointer: first("OBJECTMODELPOINTER"),
+    malformedLineCount: document.malformedLineCount ?? 0,
+    ...(document.firstMalformedLine === undefined
+      ? {}
+      : { firstMalformedLine: document.firstMalformedLine }),
     diagnostics: sourceConflicts(document),
   };
 }
@@ -60,7 +71,19 @@ export function parseCbmResult(
   path = "",
 ): ParseResult<CbmDocumentRecord> {
   const value = parseCbmText(text, path);
-  const diagnostics = value.diagnostics.map(fromSourceDiagnostic);
+  const diagnostics = [
+    ...value.diagnostics.map(fromSourceDiagnostic),
+    ...(value.malformedLineCount
+      ? [
+          malformedLineDiagnostic(
+            path,
+            "cbm-malformed-line",
+            value.malformedLineCount,
+            value.firstMalformedLine,
+          ),
+        ]
+      : []),
+  ];
   return {
     value,
     diagnostics,

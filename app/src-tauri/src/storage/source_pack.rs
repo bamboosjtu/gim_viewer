@@ -1,4 +1,4 @@
-//! The data, fixed-width directory and source identity are published by a single rename.
+//! The data, fixed-width directory, block checksums and source identity are published by one rename.
 use gim_native_core::{
     write_mobile_sources, ExtractionMetadata, MobileSourceEntry, MobileSourceWriter, NativeError,
     NativeErrorCode,
@@ -10,12 +10,49 @@ use std::{
     sync::atomic::AtomicBool,
 };
 
-const MAGIC: &[u8; 8] = b"GIMSRC01";
-const ROW: usize = 16;
-const FOOTER: usize = 88;
+const MAGIC: &[u8; 8] = b"GIMSRC02";
+const ROW: usize = 20;
+const FOOTER: usize = 96;
 const MAX_PAGE: u32 = 512;
 const PAGE_PATH_BYTES: usize = 512 * 1024;
 const MAX_RANGE: u32 = 4 * 1024 * 1024;
+/// Verify at block granularity so a partial read still proves the bytes it returns.
+const BLOCK: u64 = 64 * 1024;
+
+const fn crc_table() -> [u32; 256] {
+    let mut table = [0u32; 256];
+    let mut i = 0;
+    while i < 256 {
+        let mut value = i as u32;
+        let mut bit = 0;
+        while bit < 8 {
+            value = if value & 1 != 0 {
+                0xEDB8_8320 ^ (value >> 1)
+            } else {
+                value >> 1
+            };
+            bit += 1;
+        }
+        table[i] = value;
+        i += 1;
+    }
+    table
+}
+static CRC_TABLE: [u32; 256] = crc_table();
+
+fn crc32_update(crc: u32, data: &[u8]) -> u32 {
+    let mut value = crc;
+    for byte in data {
+        value = CRC_TABLE[((value ^ u32::from(*byte)) & 0xFF) as usize] ^ (value >> 8);
+    }
+    value
+}
+fn crc32(data: &[u8]) -> u32 {
+    !crc32_update(u32::MAX, data)
+}
+fn block_count(bytes: u64) -> u64 {
+    bytes.div_ceil(BLOCK)
+}
 
 #[cfg(test)]
 #[test]
@@ -23,14 +60,19 @@ fn wide_entry_sizes_use_the_checked_span_and_keep_ordinary_v1_rows_strict() {
     let mut row = [0; ROW];
     row[8..12].copy_from_slice(&5u32.to_le_bytes());
     row[12..16].copy_from_slice(&u32::MAX.to_le_bytes());
+    let crc_count = block_count(5u64 << 30);
     assert_eq!(
-        Reader::record(&row, true, 5 + (5u64 << 30)).unwrap().2,
+        Reader::record(&row, true, 5 + (5u64 << 30), crc_count)
+            .unwrap()
+            .2,
         5u64 << 30
     );
-    assert!(Reader::record(&row, true, 100).is_err());
+    assert!(Reader::record(&row, true, 100, crc_count).is_err());
     row[12..16].copy_from_slice(&95u32.to_le_bytes());
-    assert_eq!(Reader::record(&row, true, 100).unwrap().2, 95);
-    assert!(Reader::record(&row, true, 101).is_err());
+    assert_eq!(Reader::record(&row, true, 100, 2).unwrap().2, 95);
+    assert!(Reader::record(&row, true, 101, 2).is_err());
+    row[16..20].copy_from_slice(&1u32.to_le_bytes());
+    assert!(Reader::record(&row, true, 100, 1).is_err());
 }
 
 fn invalid() -> NativeError {
@@ -51,7 +93,42 @@ struct Writer {
     rows: Vec<u8>,
     position: u64,
     disk_bytes: u64,
+    block_crcs: Vec<u32>,
+    entry_crc: u32,
+    entry_written: u64,
+    entry_block_bytes: u64,
+    entry_offset: u64,
+    entry_path_len: u32,
+    entry_size: u64,
+    entry_crc_start: u32,
 }
+struct EntryWriter<'a> {
+    writer: &'a mut Writer,
+}
+impl Write for EntryWriter<'_> {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        let writer = &mut *self.writer;
+        let take = usize::try_from(block_remaining(writer.entry_block_bytes).min(buf.len() as u64))
+            .map_err(|_| std::io::Error::other("source block exceeds address space"))?;
+        let written = writer.data.write(&buf[..take])?;
+        writer.entry_crc = crc32_update(writer.entry_crc, &buf[..written]);
+        writer.entry_written += written as u64;
+        writer.entry_block_bytes += written as u64;
+        if writer.entry_block_bytes == BLOCK {
+            writer.block_crcs.push(!writer.entry_crc);
+            writer.entry_crc = u32::MAX;
+            writer.entry_block_bytes = 0;
+        }
+        Ok(written)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.writer.data.flush()
+    }
+}
+fn block_remaining(written: u64) -> u64 {
+    BLOCK - written
+}
+
 pub(super) fn build(
     target: &Path,
     source: &Path,
@@ -73,16 +150,31 @@ impl Writer {
             rows: vec![],
             position: 0,
             disk_bytes: fs2::available_space(path)?,
+            block_crcs: vec![],
+            entry_crc: u32::MAX,
+            entry_written: 0,
+            entry_block_bytes: 0,
+            entry_offset: 0,
+            entry_path_len: 0,
+            entry_size: 0,
+            entry_crc_start: 0,
         })
     }
     fn finish(mut self, id: &str) -> Result<(), NativeError> {
         super::validate_id(id)?;
+        let crc_bytes = self.block_crcs.len() as u64 * 4;
+        let directory = self.position + crc_bytes;
+        for crc in &self.block_crcs {
+            self.data.write_all(&crc.to_le_bytes())?;
+        }
         self.data.write_all(&self.rows)?;
         self.data.write_all(MAGIC)?;
         self.data.write_all(id.as_bytes())?;
-        self.data.write_all(&self.position.to_le_bytes())?;
+        self.data.write_all(&directory.to_le_bytes())?;
         self.data
             .write_all(&((self.rows.len() / ROW) as u64).to_le_bytes())?;
+        self.data
+            .write_all(&(self.block_crcs.len() as u64).to_le_bytes())?;
         self.data.flush()?;
         self.data.get_ref().sync_all()?;
         Ok(())
@@ -100,7 +192,7 @@ impl MobileSourceWriter for Writer {
         }
         Ok(())
     }
-    fn begin_entry(&mut self, path: &str, size: u64) -> Result<&mut dyn Write, NativeError> {
+    fn begin_entry(&mut self, path: &str, size: u64) -> Result<Box<dyn Write + '_>, NativeError> {
         let path_len = u32::try_from(path.len()).map_err(|_| invalid())?;
         let next = self
             .position
@@ -109,6 +201,7 @@ impl MobileSourceWriter for Writer {
             .ok_or_else(invalid)?;
         let required = next
             .checked_add(self.rows.len() as u64 + ROW as u64 + FOOTER as u64)
+            .and_then(|n| n.checked_add((self.block_crcs.len() as u64 + block_count(size)) * 4))
             .ok_or_else(invalid)?;
         self.check_payload_space(u128::from(required))?;
         self.rows.try_reserve(ROW).map_err(|_| {
@@ -116,20 +209,41 @@ impl MobileSourceWriter for Writer {
         })?;
         // Existing v1 rows use the exact u32 length. Spans at or above u32::MAX use
         // that sentinel and the existing 64-bit next offset (or directory offset).
-        let length = u32::try_from(size).unwrap_or(u32::MAX);
-        self.rows.extend(self.position.to_le_bytes());
-        self.rows.extend(path_len.to_le_bytes());
-        self.rows.extend(length.to_le_bytes());
+        self.entry_offset = self.position;
+        self.entry_path_len = path_len;
+        self.entry_size = size;
+        self.entry_crc_start = u32::try_from(self.block_crcs.len()).map_err(|_| invalid())?;
+        self.entry_crc = u32::MAX;
+        self.entry_written = 0;
+        self.entry_block_bytes = 0;
         self.data.write_all(path.as_bytes())?;
         self.position = next;
-        Ok(&mut self.data)
+        Ok(Box::new(EntryWriter { writer: self }))
+    }
+    fn end_entry(&mut self) -> Result<(), NativeError> {
+        if self.entry_written != self.entry_size {
+            return Err(invalid());
+        }
+        if self.entry_block_bytes > 0 {
+            self.block_crcs.push(!self.entry_crc);
+            self.entry_crc = u32::MAX;
+            self.entry_block_bytes = 0;
+        }
+        let stored = u32::try_from(self.entry_size).unwrap_or(u32::MAX);
+        self.rows.extend(self.entry_offset.to_le_bytes());
+        self.rows.extend(self.entry_path_len.to_le_bytes());
+        self.rows.extend(stored.to_le_bytes());
+        self.rows.extend(self.entry_crc_start.to_le_bytes());
+        Ok(())
     }
 }
 
 pub(super) struct Reader {
     file: File,
+    crc_table: u64,
     directory: u64,
     count: u64,
+    crc_count: u64,
 }
 impl Reader {
     pub(super) fn open(path: &Path, id: &str) -> Result<Self, NativeError> {
@@ -142,19 +256,25 @@ impl Reader {
         file.read_exact(&mut row).map_err(cache_io)?;
         let directory = u64::from_le_bytes(row[72..80].try_into().unwrap());
         let count = u64::from_le_bytes(row[80..88].try_into().unwrap());
+        let crc_count = u64::from_le_bytes(row[88..96].try_into().unwrap());
+        let crc_bytes = crc_count.checked_mul(4).ok_or_else(invalid)?;
+        let crc_table = directory.checked_sub(crc_bytes).ok_or_else(invalid)?;
         if &row[..8] != MAGIC
             || &row[8..72] != id.as_bytes()
             || count
                 .checked_mul(ROW as u64)
                 .and_then(|n| directory.checked_add(n))
                 != Some(footer)
+            || crc_table > directory
         {
             return Err(invalid());
         }
         Ok(Self {
             file,
+            crc_table,
             directory,
             count,
+            crc_count,
         })
     }
 
@@ -170,11 +290,17 @@ impl Reader {
         Ok(rows)
     }
 
-    fn record(rows: &[u8], first: bool, directory: u64) -> Result<(u64, u32, u64), NativeError> {
+    fn record(
+        rows: &[u8],
+        first: bool,
+        directory: u64,
+        crc_count: u64,
+    ) -> Result<(u64, u32, u64, u32), NativeError> {
         let row = &rows[..ROW];
         let offset = u64::from_le_bytes(row[..8].try_into().unwrap());
         let name = u32::from_le_bytes(row[8..12].try_into().unwrap());
         let stored = u32::from_le_bytes(row[12..16].try_into().unwrap());
+        let crc_start = u32::from_le_bytes(row[16..20].try_into().unwrap());
         let end = rows
             .get(ROW..ROW + 8)
             .map(|n| u64::from_le_bytes(n.try_into().unwrap()))
@@ -188,10 +314,24 @@ impl Reader {
             || name > 4096
             || end > directory
             || u32::try_from(bytes).unwrap_or(u32::MAX) != stored
+            || u64::from(crc_start)
+                .checked_add(block_count(bytes))
+                .is_none_or(|end| end > crc_count)
         {
             return Err(invalid());
         }
-        Ok((offset, name, bytes))
+        Ok((offset, name, bytes, crc_start))
+    }
+
+    fn block_crcs(&mut self, start: u32, count: u64) -> Result<Vec<u32>, NativeError> {
+        let mut bytes = vec![0; usize::try_from(count * 4).map_err(|_| invalid())?];
+        self.file
+            .seek(SeekFrom::Start(self.crc_table + u64::from(start) * 4))?;
+        self.file.read_exact(&mut bytes).map_err(cache_io)?;
+        Ok(bytes
+            .chunks_exact(4)
+            .map(|row| u32::from_le_bytes(row.try_into().unwrap()))
+            .collect())
     }
 
     pub(super) fn page(
@@ -207,8 +347,12 @@ impl Reader {
         let mut out = Vec::with_capacity(count);
         let mut path_bytes = 0;
         for i in 0..count {
-            let (offset, name, bytes) =
-                Self::record(&rows[i * ROW..], after == 0 && i == 0, self.directory)?;
+            let (offset, name, bytes, _) = Self::record(
+                &rows[i * ROW..],
+                after == 0 && i == 0,
+                self.crc_table,
+                self.crc_count,
+            )?;
             path_bytes += name as usize;
             if path_bytes > PAGE_PATH_BYTES {
                 break;
@@ -245,13 +389,45 @@ impl Reader {
             return Err(bad_range());
         }
         let row = self.records(id - 1, 1)?;
-        let (offset, name, bytes) = Self::record(&row, id == 1, self.directory)?;
-        if start > bytes || output.len() as u64 > bytes - start {
+        let (offset, name, bytes, crc_start) =
+            Self::record(&row, id == 1, self.crc_table, self.crc_count)?;
+        let end = start
+            .checked_add(output.len() as u64)
+            .ok_or_else(bad_range)?;
+        if start > bytes || end > bytes {
             return Err(bad_range());
         }
+        if output.is_empty() {
+            return Ok(());
+        }
+        let first = start / BLOCK;
+        let last = (end - 1) / BLOCK;
+        let blocks = last - first + 1;
+        let crcs = self.block_crcs(
+            crc_start
+                .checked_add(u32::try_from(first).map_err(|_| bad_range())?)
+                .ok_or_else(invalid)?,
+            blocks,
+        )?;
+        let read_start = first * BLOCK;
+        let read_end = ((last + 1) * BLOCK).min(bytes);
+        let mut data = vec![0; usize::try_from(read_end - read_start).map_err(|_| invalid())?];
         self.file
-            .seek(SeekFrom::Start(offset + u64::from(name) + start))?;
-        self.file.read_exact(output).map_err(cache_io)
+            .seek(SeekFrom::Start(offset + u64::from(name) + read_start))?;
+        self.file.read_exact(&mut data).map_err(cache_io)?;
+        for (index, crc) in crcs.iter().enumerate() {
+            let block_index = first + index as u64;
+            let block_start = block_index * BLOCK;
+            let block_end = (block_start + BLOCK).min(bytes);
+            let local_start = usize::try_from(block_start - read_start).map_err(|_| invalid())?;
+            let local_end = usize::try_from(block_end - read_start).map_err(|_| invalid())?;
+            if crc32(&data[local_start..local_end]) != *crc {
+                return Err(invalid());
+            }
+        }
+        let output_start = usize::try_from(start - read_start).map_err(|_| invalid())?;
+        output.copy_from_slice(&data[output_start..output_start + output.len()]);
+        Ok(())
     }
 
     pub(super) fn batch(
