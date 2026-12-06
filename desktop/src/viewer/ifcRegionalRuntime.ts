@@ -1,13 +1,10 @@
-import { doorTransform, type DoorMotionDescriptor } from '@gim/patrol-core/doors';
+import type { DoorMotionDescriptor } from '@gim/patrol-core/doors';
 import type { InspectorIfcProperties as RegionalProperties } from '../shared/inspectorIfcProperties.js';
-import { WorkerRequests } from '../runtime/workerRequests.js';
 import { ifcProductAddress } from '../gim/geometry/ifcObject.js';
 import { logger } from '../utils/logger.js';
 import type { IfcVisibilityModel } from './ifcModelVisibility.js';
-import type { RegionalCommand, WorkerReplies, RegionalMessage } from './ifcRegionalProtocol.js';
-import { setRenderVisibility, requestObjectRender } from './demandRendering.js';
-import measuredWorkerAsset from './ifcRegionalWorker.ts?worker&url';
-import { createMeasuredWorker, measurementWorkerUrl } from '../measurement/hostWorker.js';
+import type { WorkerReplies } from './ifcRegionalProtocol.js';
+import { setRenderVisibility } from './demandRendering.js';
 import { reportBackgroundError } from '../utils/backgroundErrors.js';
 import { beginIfcGeometryWork } from '../runtime/geometryWorkGate.js';
 import { cameraPoseHub } from './cameraPoseHub.js';
@@ -32,20 +29,8 @@ import type { SubstationFineQueue } from '../shared/selectionContracts.js';
 import { perfMarkProductMoment } from '../utils/perfTimings.js';
 import type { MemoryPressure } from '../utils/memoryPressure.js';
 import type { IfcModelVisibility } from './ifcModelVisibility.js';
-
-// A source model can consume hundreds of MB. Serialize regional source work
-// across IFCs. Keep one source resident for nearby requests, with idle eviction.
-let residentSource: IfcRegionalRuntime | null = null;
-let regionalQueue = Promise.resolve();
-async function acquireRegionalSource(): Promise<() => void> {
-  const previous = regionalQueue;
-  let release!: () => void;
-  regionalQueue = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await previous;
-  return release;
-}
+import { acquireRegionalSource, IfcRegionalWorkerClient } from './ifcRegionalWorkerClient.js';
+import { IfcRegionalPatrolRuntime } from './ifcRegionalPatrolRuntime.js';
 
 export class IfcRegionalRuntime {
   readonly root = new THREE.Group();
@@ -77,31 +62,9 @@ export class IfcRegionalRuntime {
     memoryPressure: 'unknown' as MemoryPressure,
     memoryReclaims: 0,
   };
-  private worker: Worker | null = null;
   private fineRuntime: IfcObjectFineRuntime | null = null;
-  private opening: Promise<void> | null = null;
-  private idleTimer: ReturnType<typeof setTimeout> | null = null;
-  private static useSource(source: IfcRegionalRuntime) {
-    if (residentSource === source) return;
-    residentSource?.closeSource();
-    residentSource = source;
-  }
-  private retainSource() {
-    if (this.idleTimer) clearTimeout(this.idleTimer);
-    if (this.current() && this.worker)
-      this.idleTimer = setTimeout(() => {
-        if (!this.pending.size) this.closeSource();
-      }, 30_000);
-  }
-  private sequence = 0;
-  private pending = new WorkerRequests<unknown>(120_000, (error) => {
-    this.failSource(error);
-  });
   private groups = new Map<number, THREE.Group>();
-  /** Explicit L2 objects remain visible until the user returns to browsing. */
-  private patrolObjects?: Map<number, RegionalObject>;
   private fineOwners = new Map<number, Set<'selection' | symbol>>();
-  private patrolMeshRequests = new Map<number, AbortController>();
   /** Deduplicate concurrent clicks on the same IFC object. */
   private finePending = new Map<number, Promise<THREE.Group | undefined>>();
   private fineQueueCancels = new Map<number, () => boolean>();
@@ -127,7 +90,6 @@ export class IfcRegionalRuntime {
   private guidIds: Promise<Map<string, number[]>> | null = null;
   private epoch = 0;
   private released = false;
-  private sourceGeneration = 0;
   private memoryPressure: MemoryPressure = 'unknown';
   private busy = false;
   private pendingView = false;
@@ -135,6 +97,8 @@ export class IfcRegionalRuntime {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private interval: ReturnType<typeof setInterval>;
   private transform: THREE.Matrix4;
+  private readonly client: IfcRegionalWorkerClient;
+  private readonly patrol: IfcRegionalPatrolRuntime;
   private disposed = ({ value }: { value: { modelId: string } }) => {
     if (value.modelId === this.options.model.modelId) this.release();
   };
@@ -166,6 +130,38 @@ export class IfcRegionalRuntime {
   ) {
     const base = options.ctx.fragments.baseCoordinationMatrix?.clone() ?? new THREE.Matrix4();
     this.transform = options.sourceToViewer ?? base;
+    this.client = new IfcRegionalWorkerClient({
+      diagnostics: this.diagnostics,
+      index: this.index,
+      sourcePath: this.sourcePath,
+      wasm: () => options.ctx.ifcLoader.settings.wasm,
+      readSourceBytes: () => options.readBytes(),
+      isCurrent: () => this.current(),
+    });
+    this.patrol = new IfcRegionalPatrolRuntime({
+      index: this.index,
+      root: this.root,
+      transform: this.transform,
+      cacheKey: options.cacheKey,
+      worker: this.client,
+      current: () => this.current(),
+      permits: (expressId) => this.permits(expressId),
+      group: (expressId) => this.groups.get(expressId),
+      setGroup: (expressId, group) => {
+        this.groups.set(expressId, group);
+      },
+      localId: (expressId) => this.localIds.get(expressId),
+      finePending: (expressId) => this.finePending.get(expressId),
+      isFineOwner: (expressId, owner) => this.fineOwners.get(expressId)?.has(owner) ?? false,
+      acquireFine: (object, owner, prepared) => this.acquireFine(object, owner, prepared),
+      releaseOwner: (expressId, owner) => this.releaseOwner(expressId, owner),
+      releaseRepresentation: (expressId) => this.releaseRepresentation(expressId),
+      refine: (object) => this.refine(object),
+      fineIdentity: (object) => this.fineIdentity(object),
+      disposeGroup: (group) => this.disposeGroup(group),
+      representationChanged: (object, group, localId) =>
+        this.representationChanged(object, group, localId),
+    });
     this.root.name = 'IFC regional detail';
     this.root.add(this.instances.root);
     options.ctx.world.scene.three.add(this.root);
@@ -181,100 +177,7 @@ export class IfcRegionalRuntime {
     this.schedule();
   }
   private current = () => !this.released && this.options.isCurrent();
-  private send<T extends RegionalCommand>(
-    message: T,
-    transfer: Transferable[] = [],
-  ): Promise<WorkerReplies[T['type']]> {
-    const worker = this.worker;
-    if (!worker) return Promise.reject(Error('Regional worker unavailable'));
-    const id = ++this.sequence;
-    return this.pending.request(id, () =>
-      worker.postMessage({ ...message, id }, transfer),
-    ) as Promise<WorkerReplies[T['type']]>;
-  }
-  private recordStage(data: Extract<RegionalMessage, { stage: string }>) {
-    this.diagnostics.stage = data.stage;
-    if (data.stage === 'source-check') this.diagnostics.sourceChecks++;
-    if (data.stage === 'source-open' || data.stage === 'source-reopen')
-      this.diagnostics.sourceOpenCount++;
-    if (data.stage === 'source-open-complete')
-      this.diagnostics.sourceOpenWallMs += Number(data.elapsedMs) || 0;
-    if (data.stage === 'subset-index')
-      this.diagnostics.subsetIndexWallMs += Number(data.elapsedMs) || 0;
-    if (data.stage === 'subset-built') {
-      this.diagnostics.subsetBuilds++;
-      this.diagnostics.subsetBuildWallMs += Number(data.elapsedMs) || 0;
-      this.diagnostics.subsetRecords = Number(data.records) || 0;
-    }
-    if (data.stage === 'subset-fallback') {
-      this.diagnostics.subsetFallbacks++;
-      this.diagnostics.subsetFallbackReason = String(data.reason);
-    }
-  }
-  private retrySourceAt = 0;
   private readonly retryObjectAt = new Map<number, number>();
-  private async open() {
-    if (this.idleTimer) clearTimeout(this.idleTimer);
-    if (this.opening) return this.opening;
-    IfcRegionalRuntime.useSource(this);
-    const generation = this.sourceGeneration;
-    this.opening = (async () => {
-      const bytes = await this.options.readBytes();
-      if (!this.current() || generation !== this.sourceGeneration || !bytes?.byteLength)
-        throw Error('Regional source unavailable');
-      this.diagnostics.sourceReads++;
-      this.diagnostics.sourceBytes += bytes.byteLength;
-      this.worker = createMeasuredWorker(
-        'ifc-regional',
-        (identity) =>
-          new Worker(measurementWorkerUrl(measuredWorkerAsset, identity), {
-            type: 'module',
-            ...(identity ? { name: identity } : {}),
-          }),
-        this.sourcePath,
-      );
-      const opened = this.worker;
-      this.worker.onmessage = ({ data }: MessageEvent<RegionalMessage>) => {
-        if (this.worker !== opened) return;
-        if ('stage' in data) {
-          this.recordStage(data);
-          return;
-        }
-        const error = data.error ? Error(data.error) : undefined;
-        this.pending.settle(data.id, data.data, error);
-        if (data.sourceUnavailable && error) this.failSource(error);
-      };
-      this.worker.onerror = (e) => {
-        if (this.worker !== opened) return;
-        const error = Error(e.message || `Regional worker failed at ${e.filename}:${e.lineno}`);
-        this.failSource(error);
-      };
-      this.worker.onmessageerror = () => {
-        if (this.worker === opened) this.failSource(Error('Could not decode IFC worker reply'));
-      };
-      const owned =
-        bytes.buffer instanceof ArrayBuffer &&
-        bytes.byteOffset === 0 &&
-        bytes.byteLength === bytes.buffer.byteLength
-          ? new Uint8Array(bytes.buffer)
-          : new Uint8Array(bytes);
-      await this.send(
-        {
-          type: 'open',
-          bytes: owned,
-          index: this.index,
-          wasm: { ...this.options.ctx.ifcLoader.settings.wasm },
-        },
-        [owned.buffer],
-      );
-      this.retrySourceAt = 0;
-    })().catch((error: unknown) => {
-      if (this.sourceGeneration === generation)
-        this.failSource(error instanceof Error ? error : Error(String(error)));
-      throw error;
-    });
-    return this.opening;
-  }
   private schedule = () => {
     if (!this.current()) return;
     this.epoch++;
@@ -306,38 +209,12 @@ export class IfcRegionalRuntime {
     signal: AbortSignal,
     object: { expressId: number; globalId: string },
   ): Promise<ObjectFineResult>;
-  async patrolSource(
+  patrolSource(
     type: 'patrol-catalog' | 'patrol-mesh',
     signal: AbortSignal,
     object?: { expressId: number; globalId: string },
-  ) {
-    const unlock = await acquireRegionalSource();
-    try {
-      signal.throwIfAborted();
-      if (!this.current()) throw Error('旧 IFC 工程');
-      const release = await beginIfcGeometryWork();
-      try {
-        signal.throwIfAborted();
-        if (!this.current()) throw Error('旧 IFC 工程');
-        if (this.idleTimer) clearTimeout(this.idleTimer);
-        await this.open();
-        signal.throwIfAborted();
-        const cancel = () => this.closeSource();
-        signal.addEventListener('abort', cancel, { once: true });
-        try {
-          if (type === 'patrol-catalog') return await this.send({ type });
-          if (!object) throw Error('Patrol mesh requires an object identity');
-          return await this.send({ type, expressId: object.expressId, globalId: object.globalId });
-        } finally {
-          signal.removeEventListener('abort', cancel);
-        }
-      } finally {
-        this.retainSource();
-        release();
-      }
-    } finally {
-      unlock();
-    }
+  ): Promise<WorkerReplies['patrol-catalog'] | ObjectFineResult> {
+    return this.patrol.patrolSource(type, signal, object);
   }
   private async farIds() {
     if (!this.guidIds)
@@ -387,26 +264,8 @@ export class IfcRegionalRuntime {
         if (group?.userData.lod === 1) this.instances.highlight(object.expressId, group, true);
       });
   }
-  private failSource(error: Error) {
-    this.diagnostics.error = error.message;
-    this.retrySourceAt = performance.now() + 5000;
-    this.closeSource(error);
-  }
-  private closeSource(error = Error('Regional source released')) {
-    this.sourceGeneration++;
-    if (this.idleTimer) clearTimeout(this.idleTimer);
-    this.idleTimer = null;
-    if (residentSource === this) residentSource = null;
-    this.pending.rejectAll(error);
-    if (this.worker) {
-      this.worker.onmessage = this.worker.onerror = this.worker.onmessageerror = null;
-      this.worker.terminate();
-    }
-    this.worker = null;
-    this.opening = null;
-  }
   private async prepareRegion(objects: RegionalObject[]) {
-    const policy = await this.send({
+    const policy = await this.client.send({
       type: 'prepare-region',
       objects: objects.map((o) => o.expressId),
     });
@@ -419,7 +278,7 @@ export class IfcRegionalRuntime {
     policy: { objects: RegionalObject[]; prepared: boolean; perBatch: boolean },
     epoch: number,
   ) {
-    await this.open();
+    await this.client.open();
     if (!this.current() || epoch !== this.epoch) return [];
     try {
       if (!policy.prepared && !policy.perBatch) {
@@ -428,18 +287,18 @@ export class IfcRegionalRuntime {
           policy.prepared = true;
         } catch (error) {
           policy.perBatch = true;
-          if (!this.worker || policy.objects.length === missing.length) throw error;
+          if (!this.client.isOpen || policy.objects.length === missing.length) throw error;
         }
       }
       if (policy.perBatch) await this.prepareRegion(missing);
       if (!this.current() || epoch !== this.epoch) return [];
-      return await this.send({
+      return await this.client.send({
         type: 'region',
         objects: missing.map(({ expressId, globalId }) => ({ expressId, globalId })),
       });
     } catch (error) {
       if (!this.current() || epoch !== this.epoch) return [];
-      if (!this.worker) throw error;
+      if (!this.client.isOpen) throw error;
       this.diagnostics.error = String(error);
       logger.warn('[IFC regional] batch unavailable', error);
       return [];
@@ -541,7 +400,7 @@ export class IfcRegionalRuntime {
         this.diagnostics.pending = objects.length - start;
         const { results, missing } = await this.readRegionalCache(batch);
         if (!this.current() || epoch !== this.epoch) return;
-        if (missing.length && performance.now() >= this.retrySourceAt) {
+        if (missing.length && performance.now() >= this.client.retryAt) {
           usedSource = true;
           const computed = await this.computeRegionBatch(missing, policy, epoch);
           if (!this.current() || epoch !== this.epoch) return;
@@ -560,7 +419,7 @@ export class IfcRegionalRuntime {
             ).catch(reportBackgroundError);
         }
         if (!this.current() || epoch !== this.epoch) return;
-        const sourcePaused = performance.now() < this.retrySourceAt;
+        const sourcePaused = performance.now() < this.client.retryAt;
         for (const object of batch) {
           if (!this.current() || epoch !== this.epoch) return;
           if (this.groups.has(object.expressId)) continue;
@@ -637,7 +496,7 @@ export class IfcRegionalRuntime {
       }
       throw error;
     } finally {
-      if (usedSource) this.retainSource();
+      if (usedSource) this.client.retain();
       unlock();
       releaseGeometry();
       this.busy = false;
@@ -768,8 +627,8 @@ export class IfcRegionalRuntime {
     if (pressure === 'critical') {
       // Idle WASM can be discarded without touching any shared in-flight
       // property request or the source needed by an active region task.
-      if (!this.busy && !this.pending.size && this.worker) {
-        this.closeSource();
+      if (!this.busy && !this.client.hasPending && this.client.isOpen) {
+        this.client.close();
         this.diagnostics.memoryReclaims++;
       }
       if (!this.finePending.size && this.fineRuntime?.hasModel()) {
@@ -802,8 +661,8 @@ export class IfcRegionalRuntime {
     let result: THREE.Group | undefined;
     const generation = (this.fineGeneration.get(object.expressId) ?? 0) + 1;
     this.fineGeneration.set(object.expressId, generation);
-    const meshRequest = owner === 'selection' || prepared ? undefined : new AbortController();
-    if (meshRequest) this.patrolMeshRequests.set(id, meshRequest);
+    const meshRequest =
+      owner === 'selection' || prepared ? undefined : this.patrol.beginMeshRequest(id);
     const run = async (): Promise<void> => {
       const mesh = meshRequest
         ? await this.patrolSource('patrol-mesh', meshRequest.signal, object)
@@ -830,8 +689,7 @@ export class IfcRegionalRuntime {
         this.releaseRepresentation(object.expressId);
       throw error;
     } finally {
-      if (meshRequest && this.patrolMeshRequests.get(id) === meshRequest)
-        this.patrolMeshRequests.delete(id);
+      if (meshRequest) this.patrol.endMeshRequest(id, meshRequest);
       if (this.finePending.get(object.expressId) === pending) {
         this.finePending.delete(object.expressId);
         this.fineQueueCancels.delete(object.expressId);
@@ -940,96 +798,12 @@ export class IfcRegionalRuntime {
       provider: 'ifc-object-fine',
     };
   }
-  private patrolObject(id: number) {
-    this.patrolObjects ??= new Map(this.index.objects.map((o) => [o.expressId, o]));
-    return this.patrolObjects.get(id);
-  }
   async preparePatrolRepresentation(
     mesh: ObjectFineResult,
     signal: AbortSignal,
     kind: 'door' | 'window' | 'window-host',
   ) {
-    signal.throwIfAborted();
-    const object = this.patrolObject(mesh.expressId);
-    if (!object || object.globalId !== mesh.globalId) throw Error('巡视表示与当前 IFC 来源不匹配');
-    if (kind === 'window-host') return this.retainPatrolOpening(mesh.expressId, signal, mesh);
-    const id = object.expressId,
-      owner = Symbol('patrol representation');
-    const existing = this.groups.get(id)?.userData.lod === 2 || this.finePending.has(id);
-    const release = () => this.releaseOwner(id, owner);
-    let restore = release;
-    try {
-      const group = await this.acquireFine(object, owner, mesh);
-      signal.throwIfAborted();
-      if (!group || !this.current() || this.groups.get(id) !== group) throw Error('门扇表示已变更');
-      if (existing) {
-        const preview = objectFineGroup(
-          mesh,
-          this.fineIdentity(object),
-          this.transform,
-          this.index.sourceSha256 ?? this.options.cacheKey,
-          2,
-        );
-        group.removeFromParent();
-        this.root.add(preview);
-        this.groups.set(id, preview);
-        preview.userData.approximate = kind === 'door';
-        preview.visible = group.visible;
-        restore = () => {
-          if (this.groups.get(id) === preview) {
-            this.disposeGroup(preview);
-            this.groups.set(id, group);
-            this.root.add(group);
-            void this.representationChanged(object, group, this.localIds.get(id)).catch(() => {});
-          } else this.disposeGroup(group);
-          release();
-        };
-        await this.representationChanged(object, preview, this.localIds.get(id));
-      } else {
-        group.userData.approximate = kind === 'door';
-        restore = () => {
-          release();
-          // Selection made during the walk returns to the source representation.
-          if (this.groups.get(id) === group && this.fineOwners.get(id)?.has('selection')) {
-            this.releaseRepresentation(id);
-            void this.refine(object).catch(() => {});
-          }
-        };
-      }
-      if (kind === 'window') enableWindowTransparency(this.groups.get(id));
-      signal.throwIfAborted();
-      return restore;
-    } catch (error) {
-      restore();
-      throw error;
-    }
-  }
-
-  /** Keep the original IFC void visible while its door opens, including on a coarse browse scene. */
-  private async retainPatrolOpening(
-    hostId: number,
-    signal: AbortSignal,
-    prepared?: ObjectFineResult,
-  ) {
-    const host = this.patrolObject(hostId);
-    if (!host) throw Error('门洞所属构件不在当前 IFC 目录中');
-    const owner = Symbol('patrol opening');
-    const release = () => {
-      signal.removeEventListener('abort', release);
-      this.releaseOwner(hostId, owner);
-    };
-    signal.throwIfAborted();
-    signal.addEventListener('abort', release, { once: true });
-    try {
-      const group = await this.acquireFine(host, owner, prepared);
-      signal.throwIfAborted();
-      if (!group || !this.current()) throw Error('门洞的原始几何暂不可用');
-      signal.removeEventListener('abort', release);
-      return release;
-    } catch (error) {
-      release();
-      throw error;
-    }
+    return this.patrol.preparePatrolRepresentation(mesh, signal, kind);
   }
 
   /** Bind only the current patrol representation. Every frame starts at the original closed pose. */
@@ -1040,55 +814,9 @@ export class IfcRegionalRuntime {
     signal: AbortSignal,
     openingHost?: number,
   ) {
-    if (this.finePending.has(id)) await this.finePending.get(id);
-    const group = this.groups.get(id);
-    signal.throwIfAborted();
-    if (!group || !this.permits(id) || !this.root.visible) throw Error('门扇表示不可用');
-    group.updateWorldMatrix(true, false);
-    const parent = (group.parent?.matrixWorld ?? new THREE.Matrix4()).clone();
-    const poses = leaves.flatMap(({ door, parts }) => {
-      const nodes = parts
-        ? group.children.filter((n) =>
-            parts.includes(
-              Number(
-                (n.userData.geometrySourceAddress as GeometrySourceAddress | undefined)?.partIndex,
-              ),
-            ),
-          )
-        : [group];
-      if (!nodes.length || (parts && nodes.length !== parts.length))
-        throw Error('门扇部件表示不完整');
-      const local = (parts ? group.matrixWorld : parent).clone().invert().multiply(frame);
-      const inverse = local.clone().invert();
-      return nodes.map((node) => ({ node, door, local, inverse, original: node.matrix.clone() }));
-    });
-    const pose = (eased: number) => {
-      if (this.groups.get(id) !== group) return;
-      for (const { node, door, local, inverse, original } of poses) {
-        node.matrix
-          .copy(local)
-          .multiply(doorTransform(door, door.openAngle * eased))
-          .multiply(inverse)
-          .multiply(original);
-        node.matrixWorldNeedsUpdate = true;
-      }
-      group.updateMatrixWorld(true);
-      requestObjectRender(group);
-    };
-    const release =
-      openingHost === undefined ? undefined : await this.retainPatrolOpening(openingHost, signal);
-    if (this.groups.get(id) !== group || signal.aborted) {
-      release?.();
-      throw Error('门扇表示已变更');
-    }
-    return {
-      pose,
-      close: () => {
-        pose(0);
-        release?.();
-      },
-    };
+    return this.patrol.bindPatrolDoor(id, leaves, frame, signal, openingHost);
   }
+
   releaseFine(expressId: number): void {
     this.releaseOwner(expressId, 'selection');
   }
@@ -1097,8 +825,7 @@ export class IfcRegionalRuntime {
     if (owners?.delete(owner) && !owners.size) this.releaseRepresentation(expressId);
   }
   private releaseRepresentation(expressId: number) {
-    this.patrolMeshRequests.get(expressId)?.abort();
-    this.patrolMeshRequests.delete(expressId);
+    this.patrol.cancelMeshRequest(expressId);
     this.fineGeneration.set(expressId, (this.fineGeneration.get(expressId) ?? 0) + 1);
     this.finePending.delete(expressId);
     this.fineOwners.delete(expressId);
@@ -1138,16 +865,16 @@ export class IfcRegionalRuntime {
     if (cached?.attributes) return cached;
     const unlock = await acquireRegionalSource();
     const releaseGeometry = await beginIfcGeometryWork();
-    if (this.idleTimer) clearTimeout(this.idleTimer);
+    this.client.clearIdle();
     try {
       if (!this.current()) throw Error('Regional model released');
-      await this.open();
-      const data = await this.send({ type: 'properties', expressId });
+      await this.client.open();
+      const data = await this.client.send({ type: 'properties', expressId });
       if (this.current())
         void Promise.resolve(writeIfcLodArtifact(key, data)).catch(reportBackgroundError);
       return data;
     } finally {
-      this.retainSource();
+      this.client.retain();
       unlock();
       releaseGeometry();
     }
@@ -1161,13 +888,12 @@ export class IfcRegionalRuntime {
     this.unsubscribeCamera();
     window.removeEventListener('gim-ifc-detail-mode', this.schedule);
     this.options.ctx.fragments.list.onBeforeDelete.remove(this.disposed);
-    this.closeSource();
+    this.client.close();
     this.fineRuntime?.release();
     this.fineRuntime = null;
     this.retryObjectAt.clear();
     this.fineOwners.clear();
-    for (const request of this.patrolMeshRequests.values()) request.abort();
-    this.patrolMeshRequests.clear();
+    this.patrol.cancelMeshRequests();
     this.finePending.clear();
     this.fineGeneration.clear();
     for (const cancel of this.fineQueueCancels.values()) cancel();
@@ -1189,14 +915,4 @@ export class IfcRegionalRuntime {
     this.instances.release();
     this.root.removeFromParent();
   }
-}
-
-function enableWindowTransparency(group: THREE.Group | undefined) {
-  if (!group) return;
-  for (const child of group.children) {
-    if (!(child instanceof THREE.Mesh)) continue;
-    const materials = Array.isArray(child.material) ? child.material : [child.material];
-    for (const mat of materials as THREE.Material[]) if (mat.transparent) mat.depthWrite = false;
-  }
-  requestObjectRender(group);
 }

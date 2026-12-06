@@ -17,7 +17,7 @@ it('memory pressure retains visible/selected detail, restores the far representa
   const groups=[1,2,3].map(id=>{const group=new THREE.Group();group.userData={expressId:id,lod:id===3?2:1};return group;});
   groups.forEach((group,i)=>{internal.groups.set(i+1,group);runtime.root.add(group);internal.localIds.set(i+1,100+i);});
   internal.selectedExpressId=3;
-  const worker={terminate:vi.fn()};internal.worker=worker;
+  const worker={terminate:vi.fn()};internal.client.worker=worker;
   const fineSource={hasModel:()=>true,cancel:vi.fn(),release:vi.fn()}; internal.fineRuntime=fineSource;
   try {
     runtime.setMemoryPressure('critical');expect(worker.terminate).toHaveBeenCalledOnce();

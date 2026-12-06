@@ -27,12 +27,13 @@ it('dispatches the navigation operation for a product that carries its own IFC t
       sourceToViewer: new THREE.Matrix4(),
     },
   );
-  const transport = runtime as unknown as {
-    open: () => Promise<void>;
-    send: (value: unknown) => Promise<unknown>;
-  };
-  const send = vi.spyOn(transport, 'send').mockResolvedValue({ parts: [] });
-  vi.spyOn(transport, 'open').mockResolvedValue();
+  const client = (
+    runtime as unknown as {
+      client: { open: () => Promise<void>; send: (value: unknown) => Promise<unknown> };
+    }
+  ).client;
+  const send = vi.spyOn(client, 'send').mockResolvedValue({ parts: [] });
+  vi.spyOn(client, 'open').mockResolvedValue();
   const product = { type: 'IFCSLAB', expressId: 17, globalId: 'floor', bounds: [0, 0, 0, 2, 2, 1] };
   try {
     await runtime.patrolSource('patrol-mesh', new AbortController().signal, product);

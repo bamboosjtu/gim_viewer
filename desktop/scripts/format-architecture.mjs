@@ -221,6 +221,8 @@ export const architectureModules = [
   'src/viewer/ifcLoader.ts',
   'src/viewer/ifcModelVisibility.ts',
   'src/viewer/ifcRegionalRuntime.ts',
+  'src/viewer/ifcRegionalWorkerClient.ts',
+  'src/viewer/ifcRegionalPatrolRuntime.ts',
   'src/viewer/ifcRegionalData.ts',
   'src/viewer/ifcConnectionBatches.ts',
   'src/viewer/ifcRegionalInstances.ts',
