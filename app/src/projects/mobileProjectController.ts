@@ -1,0 +1,251 @@
+import type { MobileSourceSession } from "@gim/contracts-native";
+import { hasErrorCode } from "@gim/contracts-native/errors.js";
+import type { PowerlineProject } from "@gim/powerline-core";
+import type { MobileSessionTokens } from "../app/mobileSessionTokens";
+import type { ParserWorker } from "../core/parser";
+import * as bridge from "../native/bridge";
+import { esc, icon } from "../ui/icons";
+import { projectList } from "../ui/projectList";
+import type { MobileImportFlow } from "./mobileImportController";
+import { ProjectHost } from "./projectHost";
+
+/** Shell capabilities the project flow borrows; ownership stays in the app. */
+export interface MobileProjectHost {
+  readonly tokens: MobileSessionTokens;
+  readonly parser: ParserWorker;
+  readonly imports: MobileImportFlow;
+  notify(message: string): void;
+  runUiTask(task: Promise<unknown>): void;
+  openModal(title: string, content: string, actions?: string): void;
+  closeModal(): void;
+  bind(id: string, action: () => void): void;
+  showPluginManagement(): Promise<void>;
+  persist(): void;
+  activate(project: PowerlineProject): void;
+  clearProjectView(): void;
+  currentProjectId(): string | undefined;
+  afterNativeSourceOpen(): void;
+}
+
+/** Owns the source lease and the project list/open/delete flows. */
+export class MobileProjectController {
+  private readonly sourceHost = new ProjectHost();
+
+  constructor(private readonly host: MobileProjectHost) {}
+
+  get visible() {
+    return this.sourceHost.visible;
+  }
+
+  get pluginProject() {
+    return this.sourceHost.pluginProject;
+  }
+
+  get sourceSession(): MobileSourceSession | undefined {
+    return this.sourceHost.session;
+  }
+
+  handleBack(): boolean {
+    return this.sourceHost.handleBack();
+  }
+
+  obscure(obscured: boolean): void {
+    this.sourceHost.setObscured(obscured);
+  }
+
+  closeSource(): Promise<void> {
+    return this.sourceHost.close();
+  }
+
+  closeSourceSilently(): void {
+    void this.sourceHost.close().catch(() => {});
+  }
+
+  async showProjects(): Promise<void> {
+    if (this.host.imports.isImporting) return;
+    const session = this.host.tokens.session.current;
+    const projects = await bridge.listProjects();
+    if (
+      !this.host.tokens.session.isCurrent(session) ||
+      this.host.imports.isImporting
+    )
+      return;
+    this.host.openModal(
+      "我的工程",
+      projectList(projects),
+      `${bridge.native ? '<button class="secondary" id="project-plugins">插件管理</button>' : ""}<button class="primary" id="import-project">${icon("plus", 18)}导入工程</button>`,
+    );
+    if (bridge.native)
+      this.host.bind("project-plugins", () =>
+        this.host.runUiTask(this.host.showPluginManagement()),
+      );
+    this.host.bind("import-project", () =>
+      this.host.runUiTask(this.host.imports.showImport()),
+    );
+    document.querySelectorAll<HTMLButtonElement>("[data-open]").forEach(
+      (b) =>
+        (b.onclick = () => {
+          this.host.closeModal();
+          this.host.runUiTask(
+            this.openProject(
+              projects[Number(b.dataset.open)],
+              b.hasAttribute("data-rebuild"),
+            ),
+          );
+        }),
+    );
+    document
+      .querySelectorAll<HTMLButtonElement>("[data-delete]")
+      .forEach(
+        (b) =>
+          (b.onclick = () =>
+            this.confirmDelete(projects[Number(b.dataset.delete)])),
+      );
+  }
+
+  private confirmDelete(meta: bridge.ProjectMeta): void {
+    this.host.openModal(
+      "删除本地工程",
+      `<p>删除「${esc(meta.name)}」的源包、派生缓存与视图设置。再次查看时需要重新导入。</p>`,
+      '<button class="secondary" id="delete-cancel">保留工程</button><button class="danger" id="delete-confirm">删除工程</button>',
+    );
+    this.host.bind("delete-cancel", () =>
+      this.host.runUiTask(this.showProjects()),
+    );
+    this.host.bind("delete-confirm", () =>
+      this.host.runUiTask(
+        (async () => {
+          try {
+            await this.deleteProject(meta);
+          } catch (error) {
+            this.host.notify(`删除失败：${String(error)}`);
+          }
+        })(),
+      ),
+    );
+  }
+
+  private async deleteProject(meta: bridge.ProjectMeta): Promise<void> {
+    if (this.sourceHost.session?.id === meta.id) {
+      await this.sourceHost.close();
+      localStorage.removeItem("gim-mobile-last-project");
+    }
+    if (meta.projectType && meta.projectType !== "transmission_line") {
+      const { clearSemanticCache } = await import("./semantic/cache");
+      await clearSemanticCache(meta.id);
+    }
+    await bridge.deleteProject(meta.id);
+    localStorage.removeItem(`gim-mobile-ui:${meta.id}`);
+    localStorage.removeItem(`gim-mobile-semantic-ui:${meta.id}`);
+    localStorage.removeItem(`gim-mobile-camera:${meta.id}`);
+    if (this.host.currentProjectId() === meta.id) {
+      this.host.clearProjectView();
+      localStorage.removeItem(`gim-mobile-ui:${meta.id}`);
+      localStorage.removeItem("gim-mobile-last-project");
+    }
+    await this.showProjects();
+  }
+
+  async openProject(meta: bridge.ProjectMeta, rebuild = false): Promise<void> {
+    if (this.host.imports.isImporting) return;
+    this.host.persist();
+    const token = this.host.imports.beginImport(),
+      start = performance.now();
+    try {
+      this.host.imports.progress({
+        stage: rebuild ? "从原包重建来源缓存" : "恢复本地缓存",
+      });
+      if (bridge.native && (await this.routeNative(meta, token, rebuild)))
+        return;
+      let project = await bridge.loadCache(meta.id);
+      if (!this.host.tokens.session.isCurrent(token)) return;
+      if (!project) {
+        this.host.imports.progress({ stage: "更新工程索引" });
+        const rebuilt = await this.parseStoredProject(meta, token, (value) =>
+          bridge.commit(value, this.sourceHost.session),
+        );
+        if (!rebuilt) return;
+        project = rebuilt;
+      }
+      if (!this.host.tokens.session.isCurrent(token)) return;
+      this.host.activate(project);
+      this.host.imports.pushTiming({
+        kind: "warm-open",
+        durationMs: performance.now() - start,
+      });
+      this.host.imports.finishImport();
+      this.host.closeModal();
+    } catch (error) {
+      if (this.host.tokens.session.isCurrent(token)) {
+        this.host.imports.finishImport();
+        this.host.closeModal();
+        this.host.notify(`打开失败：${String(error)}`);
+      }
+    }
+  }
+
+  async routeNative(
+    meta: bridge.ProjectMeta,
+    token: number,
+    rebuild = false,
+    fallback?: string,
+  ): Promise<boolean> {
+    const opened = await this.sourceHost.open(
+      meta,
+      () => this.host.tokens.session.isCurrent(token),
+      () => this.host.runUiTask(this.showProjects()),
+      rebuild,
+      fallback,
+    );
+    if (!opened) return false;
+    if (this.host.tokens.session.isCurrent(token)) {
+      this.host.afterNativeSourceOpen();
+      this.host.imports.finishNativeImport();
+      this.host.closeModal();
+    }
+    return true;
+  }
+
+  async parseStoredProject(
+    meta: bridge.ProjectMeta,
+    token: number,
+    save: (project: PowerlineProject) => Promise<void>,
+  ): Promise<PowerlineProject | undefined> {
+    try {
+      return await this.readLineProject(meta, token, save);
+    } catch (error) {
+      if (
+        !hasErrorCode(error, "RESOURCE_LIMIT") ||
+        !this.host.tokens.session.isCurrent(token)
+      )
+        throw error;
+      await this.routeNative(
+        meta,
+        token,
+        false,
+        "线路模型内存不足，可在原始目录浏览。",
+      );
+    }
+  }
+
+  private async readLineProject(
+    meta: bridge.ProjectMeta,
+    token: number,
+    save: (project: PowerlineProject) => Promise<void>,
+  ): Promise<PowerlineProject | undefined> {
+    const files = await bridge.readEntries(meta.id, this.sourceHost.session);
+    if (!this.host.tokens.session.isCurrent(token)) return;
+    const { id, name, sha256, size } = meta;
+    const project = await this.host.parser.project(
+      files,
+      { id, name, sha256, size },
+      (value) => {
+        if (this.host.tokens.session.isCurrent(token))
+          this.host.imports.progress(value);
+      },
+    );
+    if (!this.host.tokens.session.isCurrent(token)) return;
+    await save(project);
+    return project;
+  }
+}

@@ -1,19 +1,18 @@
-import { hasErrorCode } from "@gim/contracts-native/errors.js";
 import { drawTowerPreview } from "./ui/drawTowerPreview";
 import { overviewFields } from "./ui/overviewFields";
 import "./style.css";
 import "maplibre-gl/dist/maplibre-gl.css";
 import {
-  horizontalDistance,
   PREVIEW_VERSION,
   type PowerlineProject,
   type BusinessObject,
 } from "@gim/powerline-core";
+import { MobileSessionTokens } from "./app/mobileSessionTokens";
 import * as bridge from "./native/bridge";
-import { NativeImportSession } from "./native/importSession";
-import { ProjectHost } from "./projects/projectHost";
+import { MobileImportController } from "./projects/mobileImportController";
+import { MobileProjectController } from "./projects/mobileProjectController";
 import { MobilePluginWorkspace } from "./projects/pluginWorkspace";
-import { projectList } from "./ui/projectList";
+import { MobileMapToolsController } from "./ui/mobileMapToolsController";
 import { parseProjectHeader, type ProjectHeader } from "./core/header";
 import { ParserWorker } from "./core/parser";
 import { MapWorkspace, type Camera } from "./map/workspace";
@@ -61,7 +60,11 @@ host.innerHTML = `
   </main><nav class="bottom-nav" aria-label="主导航"><button id="nav-map" class="active">${icon("map", 22)}<span>地图</span></button><button id="nav-tree" aria-controls="tree-panel" aria-expanded="false">${icon("tree", 22)}<span>工程树</span></button><button id="nav-details" aria-controls="inspector" aria-expanded="false">${icon("info", 22)}<span>详情</span></button><button id="nav-project-data" aria-pressed="false">${icon("layers", 22)}<span>数据</span></button><button id="nav-projects">${icon("folder", 22)}<span>我的工程</span></button></nav><div id="toast" class="toast" role="status" hidden></div><div id="modal-root"></div>`;
 
 class MobileApp {
-  private sourceHost = new ProjectHost();
+  private readonly tokens = new MobileSessionTokens();
+  private readonly parser = new ParserWorker();
+  private readonly imports: MobileImportController;
+  private readonly projects: MobileProjectController;
+  private readonly mapTools: MobileMapToolsController;
   private pluginWorkspace = new MobilePluginWorkspace(
     host,
     () => this.runUiTask(this.showPluginManagement()),
@@ -83,32 +86,63 @@ class MobileApp {
   private inspectorOpen = false;
   private tab: InspectorTab = "overview";
   private settings: bridge.Settings = { tiandituKey: "", baseLayer: "osm" };
-  private parser = new ParserWorker();
   private previewParser = new ParserWorker();
   private map: MapWorkspace;
   private tree: VirtualTree;
   private disposePluginPanel?: () => void;
-  private session = 0;
-  private previewSession = 0;
-  private nativeImport?: NativeImportSession;
-  private importing = false;
-  private cancellingImport = false;
-  private gpsBusy = false;
-  private gpsPosition?: {
-    lon: number;
-    lat: number;
-    accuracy: number;
-    timestamp: number;
-  };
   private toastTimer?: ReturnType<typeof setTimeout>;
-  private timings: {
-    kind: string;
-    durationMs: number;
-    phases?: { stage: string; durationMs: number }[];
-  }[] = [];
-  private phase?: { stage: string; started: number };
-  private phases: { stage: string; durationMs: number }[] = [];
   constructor() {
+    this.imports = new MobileImportController({
+      tokens: this.tokens,
+      parser: this.parser,
+      el: (id) => this.el(id),
+      notify: (message) => this.notify(message),
+      runUiTask: (task) => this.runUiTask(task),
+      openModal: (title, content, actions) =>
+        this.modal(title, content, actions),
+      closeModal: () => this.closeModal(),
+      bind: (id, action) => this.bind(id, action),
+      closeSource: () => this.projects.closeSource(),
+      sourceSession: () => this.projects.sourceSession,
+      parseStoredProject: (meta, token, save) =>
+        this.projects.parseStoredProject(meta, token, save),
+      routeNative: (meta, token) => this.projects.routeNative(meta, token),
+      activate: (project) => this.activate(project),
+    });
+    this.projects = new MobileProjectController({
+      tokens: this.tokens,
+      parser: this.parser,
+      imports: this.imports,
+      notify: (message) => this.notify(message),
+      runUiTask: (task) => this.runUiTask(task),
+      openModal: (title, content, actions) =>
+        this.modal(title, content, actions),
+      closeModal: () => this.closeModal(),
+      bind: (id, action) => this.bind(id, action),
+      showPluginManagement: () => this.showPluginManagement(),
+      persist: () => this.persist(),
+      activate: (project) => this.activate(project),
+      clearProjectView: () => this.clearLineView(),
+      currentProjectId: () => this.project?.id,
+      afterNativeSourceOpen: () => this.afterNativeSourceOpen(),
+    });
+    this.mapTools = new MobileMapToolsController({
+      getSettings: () => this.settings,
+      setSettings: (settings) => {
+        this.settings = settings;
+      },
+      map: () => this.map,
+      project: () => this.project,
+      timings: () => this.imports.timings,
+      selectedObject: () =>
+        this.selected ? this.objects.get(this.selected) : undefined,
+      el: (id) => this.el(id),
+      modal: (title, content, actions) => this.modal(title, content, actions),
+      closeModal: () => this.closeModal(),
+      bind: (id, action) => this.bind(id, action),
+      notify: (message) => this.notify(message),
+      runUiTask: (task) => this.runUiTask(task),
+    });
     this.map = new MapWorkspace(
       this.el("map-host"),
       (id) => this.select(id),
@@ -127,10 +161,18 @@ class MobileApp {
     this.runUiTask(this.initialize());
   }
   private bindWorkspaceControls() {
-    this.bind("projects-top", () => this.runUiTask(this.showProjects()));
-    this.bind("nav-projects", () => this.runUiTask(this.showProjects()));
-    this.bind("welcome-projects", () => this.runUiTask(this.showProjects()));
-    this.bind("welcome-import", () => this.runUiTask(this.showImport()));
+    this.bind("projects-top", () =>
+      this.runUiTask(this.projects.showProjects()),
+    );
+    this.bind("nav-projects", () =>
+      this.runUiTask(this.projects.showProjects()),
+    );
+    this.bind("welcome-projects", () =>
+      this.runUiTask(this.projects.showProjects()),
+    );
+    this.bind("welcome-import", () =>
+      this.runUiTask(this.imports.showImport()),
+    );
     this.bind("nav-tree", () => this.setTreeOpen(!this.treeOpen));
     this.bind("nav-details", () => this.setInspectorOpen(!this.inspectorOpen));
     this.bind("nav-map", () => {
@@ -147,9 +189,9 @@ class MobileApp {
     this.el("tree-search").addEventListener("input", (e) =>
       this.tree.search((e.target as HTMLInputElement).value),
     );
-    this.bind("settings-open", () => this.showSettings());
-    this.bind("layers", () => this.showSettings());
-    this.bind("gps", () => this.runUiTask(this.locate()));
+    this.bind("settings-open", () => this.mapTools.showSettings());
+    this.bind("layers", () => this.mapTools.showSettings());
+    this.bind("gps", () => this.runUiTask(this.mapTools.locate()));
     this.bind("map-fullscreen", () =>
       this.runUiTask(this.setImmersive(!this.immersive)),
     );
@@ -180,8 +222,8 @@ class MobileApp {
     window.addEventListener("beforeunload", () => this.persist());
     window.addEventListener("pagehide", () => {
       this.closePluginPanel();
-      ++this.session;
-      void this.sourceHost.close().catch(() => {});
+      this.tokens.session.invalidate();
+      this.projects.closeSourceSilently();
     });
     (window as Window & { gimHandleBack?: () => boolean }).gimHandleBack = () =>
       this.handleBack();
@@ -196,8 +238,8 @@ class MobileApp {
     });
   }
   private handleBack(): boolean {
-    if (this.importing) {
-      this.runUiTask(this.abortImport());
+    if (this.imports.isImporting) {
+      this.runUiTask(this.imports.abortImport());
       return true;
     }
     if (this.el("modal-root").querySelector(".modal")) {
@@ -205,9 +247,9 @@ class MobileApp {
       return true;
     }
     if (this.pluginWorkspace.back()) return true;
-    if (this.sourceHost.visible) {
-      if (this.sourceHost.handleBack()) return true;
-      this.runUiTask(this.showProjects());
+    if (this.projects.visible) {
+      if (this.projects.handleBack()) return true;
+      this.runUiTask(this.projects.showProjects());
       return true;
     }
     if (this.immersive) {
@@ -232,9 +274,9 @@ class MobileApp {
     return false;
   }
   private runUiTask(task: Promise<unknown>): void {
-    const token = this.session;
+    const token = this.tokens.session.current;
     task.catch((error) => {
-      if (token === this.session) this.notify(String(error));
+      if (this.tokens.session.isCurrent(token)) this.notify(String(error));
     });
   }
   private el(id: string) {
@@ -257,7 +299,7 @@ class MobileApp {
       const projects = await bridge.listProjects();
       const last = localStorage.getItem("gim-mobile-last-project");
       const meta = projects.find((p) => p.id === last);
-      if (meta) await this.openProject(meta);
+      if (meta) await this.projects.openProject(meta);
     } catch (error) {
       this.notify(`初始化失败：${String(error)}`);
     }
@@ -299,7 +341,7 @@ class MobileApp {
     this.immersive = enabled && Boolean(this.project);
     if (this.immersive && !wasImmersive) {
       this.immersiveDismissed = undefined;
-      this.previewSession++;
+      this.tokens.preview.begin();
       this.previewParser.cancel();
     }
     host.classList.toggle("immersive-map", this.immersive);
@@ -393,7 +435,7 @@ class MobileApp {
     this.inspectorOpen = open;
     if (!open) {
       this.el("inspector").classList.remove("expanded");
-      this.previewSession++;
+      this.tokens.preview.begin();
       this.previewParser.cancel();
     }
     this.applyPanels();
@@ -404,13 +446,14 @@ class MobileApp {
     if (this.immersive) this.runUiTask(this.setImmersive(false));
     const root = this.el("modal-root");
     root.innerHTML = `<div class="modal-scrim"><section class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="modal-heading"><h2>${esc(title)}</h2><button class="icon-button" id="modal-close" aria-label="关闭">${icon("close")}</button></div><div class="modal-body">${content}</div>${actions ? `<div class="modal-actions">${actions}</div>` : ""}</section></div>`;
-    this.sourceHost.setObscured(true);
+    this.projects.obscure(true);
     this.bind("modal-close", () => {
-      if (this.importing) this.runUiTask(this.abortImport());
+      if (this.imports.isImporting) this.runUiTask(this.imports.abortImport());
       else this.closeModal();
     });
     root.querySelector(".modal-scrim")!.addEventListener("click", (e) => {
-      if (e.target === e.currentTarget && !this.importing) this.closeModal();
+      if (e.target === e.currentTarget && !this.imports.isImporting)
+        this.closeModal();
     });
     const dialog = root.querySelector<HTMLElement>(".modal")!;
     dialog.addEventListener("keydown", (e) => {
@@ -435,13 +478,13 @@ class MobileApp {
     dialog.querySelector<HTMLElement>("button,input,select")?.focus();
   }
   private closeModal() {
-    if (this.importing) {
-      this.runUiTask(this.abortImport());
+    if (this.imports.isImporting) {
+      this.runUiTask(this.imports.abortImport());
       return;
     }
     this.closePluginPanel();
     this.el("modal-root").innerHTML = "";
-    this.sourceHost.setObscured(false);
+    this.projects.obscure(false);
   }
   private closePluginPanel() {
     this.disposePluginPanel?.();
@@ -452,7 +495,7 @@ class MobileApp {
     this.modal("插件管理", '<div id="plugin-manager"></div>');
     const container = this.el("plugin-manager");
     container.closest(".modal")?.classList.add("plugin-settings-modal");
-    const scope = this.sourceHost.pluginProject;
+    const scope = this.projects.pluginProject;
     const [
       { mountPluginPanel },
       { DatasetHost },
@@ -462,10 +505,9 @@ class MobileApp {
       import("@gim/plugin-api"),
       import("./native/pluginPanel"),
     ]);
-    if (!container.isConnected || scope !== this.sourceHost.pluginProject)
-      return;
+    if (!container.isConnected || scope !== this.projects.pluginProject) return;
     const adapter = createMobilePluginPanelAdapter(
-      () => this.sourceHost.pluginProject,
+      () => this.projects.pluginProject,
       new DatasetHost(),
     );
     const panel = mountPluginPanel(container, adapter, "manage", {
@@ -478,330 +520,6 @@ class MobileApp {
       panel.dispose();
     };
   }
-  private async showProjects() {
-    if (this.importing) return;
-    const session = this.session;
-    const projects = await bridge.listProjects();
-    if (session !== this.session || this.importing) return;
-    this.modal(
-      "我的工程",
-      projectList(projects),
-      `${bridge.native ? '<button class="secondary" id="project-plugins">插件管理</button>' : ""}<button class="primary" id="import-project">${icon("plus", 18)}导入工程</button>`,
-    );
-    if (bridge.native)
-      this.bind("project-plugins", () =>
-        this.runUiTask(this.showPluginManagement()),
-      );
-    this.bind("import-project", () => this.runUiTask(this.showImport()));
-    document.querySelectorAll<HTMLButtonElement>("[data-open]").forEach(
-      (b) =>
-        (b.onclick = () => {
-          this.closeModal();
-          this.runUiTask(
-            this.openProject(
-              projects[Number(b.dataset.open)],
-              b.hasAttribute("data-rebuild"),
-            ),
-          );
-        }),
-    );
-    document
-      .querySelectorAll<HTMLButtonElement>("[data-delete]")
-      .forEach(
-        (b) =>
-          (b.onclick = () =>
-            this.confirmDelete(projects[Number(b.dataset.delete)])),
-      );
-  }
-  private confirmDelete(meta: bridge.ProjectMeta) {
-    this.modal(
-      "删除本地工程",
-      `<p>删除「${esc(meta.name)}」的源包、派生缓存与视图设置。再次查看时需要重新导入。</p>`,
-      '<button class="secondary" id="delete-cancel">保留工程</button><button class="danger" id="delete-confirm">删除工程</button>',
-    );
-    this.bind("delete-cancel", () => this.runUiTask(this.showProjects()));
-    this.bind("delete-confirm", () =>
-      this.runUiTask(
-        (async () => {
-          try {
-            if (this.sourceHost.session?.id === meta.id) {
-              await this.sourceHost.close();
-              localStorage.removeItem("gim-mobile-last-project");
-            }
-            if (meta.projectType && meta.projectType !== "transmission_line") {
-              const { clearSemanticCache } =
-                await import("./projects/semantic/cache");
-              await clearSemanticCache(meta.id);
-            }
-            await bridge.deleteProject(meta.id);
-            localStorage.removeItem(`gim-mobile-ui:${meta.id}`);
-            localStorage.removeItem(`gim-mobile-semantic-ui:${meta.id}`);
-            localStorage.removeItem(`gim-mobile-camera:${meta.id}`);
-            if (this.project?.id === meta.id) {
-              this.clearLineView();
-              localStorage.removeItem(`gim-mobile-ui:${meta.id}`);
-              localStorage.removeItem("gim-mobile-last-project");
-            }
-            await this.showProjects();
-          } catch (error) {
-            this.notify(`删除失败：${String(error)}`);
-          }
-        })(),
-      ),
-    );
-  }
-  private async showImport() {
-    if (this.importing) return;
-    if (bridge.native) {
-      await this.importNative();
-      return;
-    }
-    const samples = await bridge.sampleNames();
-    this.modal(
-      "导入线路工程",
-      `<p>Android 应用通过系统文件选择器导入 .gim，文件仅保存在应用私有目录。</p>${bridge.previewMode ? `<label class="field">本地浏览器开发预览<select id="sample-select">${samples.map((s) => `<option>${esc(s)}</option>`).join("")}</select></label><p class="muted">这些输入由本机 demo 源包读取，正式应用中没有样本入口。</p>` : ""}`,
-      bridge.previewMode
-        ? '<button class="primary" id="sample-import">打开本地样本</button>'
-        : "",
-    );
-    if (bridge.previewMode)
-      this.bind("sample-import", () =>
-        this.runUiTask(
-          this.importSample(
-            (this.el("sample-select") as HTMLSelectElement).value,
-          ),
-        ),
-      );
-  }
-  private progress(p: bridge.ImportProgress) {
-    if (this.phase?.stage !== p.stage) {
-      if (this.phase)
-        this.phases.push({
-          stage: this.phase.stage,
-          durationMs: performance.now() - this.phase.started,
-        });
-      this.phase = { stage: p.stage, started: performance.now() };
-    }
-    const label = this.el("progress-label");
-    if (!label) return;
-    label.textContent = p.stage;
-    const progress = this.el("import-progress") as HTMLProgressElement;
-    if (p.total != null && p.total > 0 && p.done != null) {
-      progress.max = p.total;
-      progress.value = p.done;
-      this.el("progress-detail").textContent =
-        p.total > 100000
-          ? `${(p.done / 1048576).toFixed(1)} / ${(p.total / 1048576).toFixed(1)} MiB`
-          : `${p.done.toLocaleString()} / ${p.total.toLocaleString()}`;
-    } else {
-      progress.removeAttribute("value");
-      this.el("progress-detail").textContent = p.done
-        ? `${p.done.toLocaleString()} 个条目`
-        : "正在处理";
-    }
-  }
-  private beginImport() {
-    this.phase = undefined;
-    this.phases = [];
-    this.importing = true;
-    const token = ++this.session;
-    this.modal(
-      "打开 GIM 工程",
-      '<div class="import-status"><span class="import-mark">' +
-        icon("folder", 36) +
-        '</span><strong id="progress-label">选择文件</strong><progress id="import-progress"></progress><span id="progress-detail">正在处理</span><p class="muted">正在准备本机工程来源。</p></div>',
-      '<button class="secondary" id="import-cancel">取消导入</button>',
-    );
-    this.bind("import-cancel", () => this.runUiTask(this.abortImport()));
-    return token;
-  }
-  private async abortImport() {
-    if (!this.importing || this.cancellingImport) return;
-    this.cancellingImport = true;
-    const cancelledSession = ++this.session;
-    const attempt = this.nativeImport;
-    this.parser.cancel();
-    this.progress({ stage: "正在取消导入" });
-    try {
-      await bridge.cancelImport();
-      await this.sourceHost.close();
-      await attempt?.rollback();
-    } finally {
-      this.cancellingImport = false;
-    }
-    if (cancelledSession !== this.session) return;
-    this.nativeImport = undefined;
-    this.importing = false;
-    this.closeModal();
-    this.notify("导入已取消");
-  }
-  private async importNative() {
-    if (this.importing) return;
-    const token = this.beginImport();
-    let remove = () => {};
-    let started = performance.now();
-    const attempt = (this.nativeImport = new NativeImportSession());
-    try {
-      remove = await bridge.importProgress((p) => {
-        if (token === this.session) this.progress(p);
-      });
-      if (token !== this.session) return;
-      const input = await bridge.chooseNativeFile((p) => {
-        if (token === this.session) this.progress(p);
-      });
-      if (token !== this.session) {
-        await bridge.discardImport(input.path);
-        return;
-      }
-      started = performance.now() - input.copyMs;
-      const prepared = await attempt.prepare(input);
-      if (token !== this.session) return;
-      if (await this.routeNative(prepared.meta, token)) return;
-      const p =
-        prepared.cache ??
-        (await this.parseStoredProject(prepared.meta, token, (project) => {
-          this.progress({ stage: "保存本地缓存" });
-          return attempt.commit(project, this.sourceHost.session);
-        }));
-      if (!p || token !== this.session) return;
-      this.activate(p);
-      this.timings.push({
-        kind: prepared.cache ? "duplicate-warm-open" : "cold-import",
-        durationMs: performance.now() - started,
-        phases: [
-          ...this.phases,
-          ...(this.phase
-            ? [
-                {
-                  stage: this.phase.stage,
-                  durationMs: performance.now() - this.phase.started,
-                },
-              ]
-            : []),
-        ].map((p) =>
-          p.stage === "复制文件与 SHA 校验"
-            ? { ...p, durationMs: input.copyMs }
-            : p,
-        ),
-      });
-      this.nativeImport = undefined;
-      this.importing = false;
-      this.closeModal();
-      if (prepared.duplicate) this.notify("已存在相同源包，打开本地工程");
-    } catch (error) {
-      if (token !== this.session) return;
-      await attempt.rollback();
-      if (token !== this.session) return;
-      this.nativeImport = undefined;
-      this.importing = false;
-      this.closeModal();
-      this.notify(String(error));
-    } finally {
-      remove();
-    }
-  }
-  private async importSample(name: string) {
-    if (this.importing) return;
-    const token = this.beginImport(),
-      started = performance.now();
-    try {
-      this.progress({ stage: "读取本地预览输入" });
-      const data = await bridge.prepareSample(name);
-      if (token !== this.session) return;
-      const cached = await bridge.loadCache(data.identity.id);
-      if (token !== this.session) return;
-      const project =
-        cached ??
-        (await this.parser.project(data.files, data.identity, (p) => {
-          if (token === this.session) this.progress(p);
-        }));
-      if (token !== this.session) return;
-      if (!cached) {
-        this.progress({ stage: "保存预览缓存" });
-        await bridge.commit(project);
-      }
-      if (token !== this.session) return;
-      this.activate(project);
-      this.timings.push({
-        kind: cached ? "browser-warm-preview" : "browser-cold-preview",
-        durationMs: performance.now() - started,
-      });
-      this.importing = false;
-      this.closeModal();
-    } catch (error) {
-      if (token === this.session) {
-        this.importing = false;
-        this.closeModal();
-        this.notify(String(error));
-      }
-    }
-  }
-  private async openProject(meta: bridge.ProjectMeta, rebuild = false) {
-    if (this.importing) return;
-    this.persist();
-    const token = this.beginImport(),
-      start = performance.now();
-    try {
-      this.progress({ stage: rebuild ? "从原包重建来源缓存" : "恢复本地缓存" });
-      if (bridge.native && (await this.routeNative(meta, token, rebuild)))
-        return;
-      let project = await bridge.loadCache(meta.id);
-      if (token !== this.session) return;
-      if (!project) {
-        this.progress({ stage: "更新工程索引" });
-        const rebuilt = await this.parseStoredProject(meta, token, (value) =>
-          bridge.commit(value, this.sourceHost.session),
-        );
-        if (!rebuilt) return;
-        project = rebuilt;
-      }
-      if (token !== this.session) return;
-      this.activate(project);
-      this.timings.push({
-        kind: "warm-open",
-        durationMs: performance.now() - start,
-      });
-      this.importing = false;
-      this.closeModal();
-    } catch (error) {
-      if (token === this.session) {
-        this.importing = false;
-        this.closeModal();
-        this.notify(`打开失败：${String(error)}`);
-      }
-    }
-  }
-
-  private async routeNative(
-    meta: bridge.ProjectMeta,
-    token: number,
-    rebuild = false,
-    fallback?: string,
-  ): Promise<boolean> {
-    const opened = await this.sourceHost.open(
-      meta,
-      () => this.session === token,
-      () => this.runUiTask(this.showProjects()),
-      rebuild,
-      fallback,
-    );
-    if (!opened) return false;
-    if (token === this.session) {
-      this.pluginWorkspace.setProject(this.sourceHost.pluginProject);
-      this.clearLineView();
-      if (!this.mapPaused) {
-        this.mapPaused = true;
-        this.runUiTask(
-          this.map.setBase({ ...this.settings, baseLayer: "canvas" }),
-        );
-      }
-      this.nativeImport = undefined;
-      this.importing = false;
-      this.closeModal();
-    }
-    return true;
-  }
-
   private clearLineView() {
     if (!this.project) return;
     this.persist();
@@ -820,46 +538,20 @@ class MobileApp {
     this.renderInspector();
   }
 
-  private async parseStoredProject(
-    meta: bridge.ProjectMeta,
-    token: number,
-    save: (project: PowerlineProject) => Promise<void>,
-  ): Promise<PowerlineProject | undefined> {
-    try {
-      return await this.readLineProject(meta, token, save);
-    } catch (error) {
-      if (!hasErrorCode(error, "RESOURCE_LIMIT") || token !== this.session)
-        throw error;
-      await this.routeNative(
-        meta,
-        token,
-        false,
-        "线路模型内存不足，可在原始目录浏览。",
+  private afterNativeSourceOpen() {
+    this.pluginWorkspace.setProject(this.projects.pluginProject);
+    this.clearLineView();
+    if (!this.mapPaused) {
+      this.mapPaused = true;
+      this.runUiTask(
+        this.map.setBase({ ...this.settings, baseLayer: "canvas" }),
       );
     }
   }
-  private async readLineProject(
-    meta: bridge.ProjectMeta,
-    token: number,
-    save: (project: PowerlineProject) => Promise<void>,
-  ): Promise<PowerlineProject | undefined> {
-    const files = await bridge.readEntries(meta.id, this.sourceHost.session);
-    if (token !== this.session) return;
-    const { id, name, sha256, size } = meta;
-    const project = await this.parser.project(
-      files,
-      { id, name, sha256, size },
-      (value) => {
-        if (token === this.session) this.progress(value);
-      },
-    );
-    if (token !== this.session) return;
-    await save(project);
-    return project;
-  }
+
   private activate(project: PowerlineProject) {
     this.persist();
-    this.pluginWorkspace.setProject(this.sourceHost.pluginProject);
+    this.pluginWorkspace.setProject(this.projects.pluginProject);
 
     this.project = project;
     this.immersiveRendered = undefined;
@@ -984,7 +676,7 @@ class MobileApp {
       b.classList.toggle("active", b.dataset.tab === this.tab);
       b.setAttribute("aria-selected", String(b.dataset.tab === this.tab));
     });
-    this.previewSession++;
+    this.tokens.preview.begin();
     this.previewParser.cancel();
     if (!this.inspectorOpen) return;
     if (this.tab === "overview") this.renderOverview(object, content);
@@ -1028,8 +720,10 @@ class MobileApp {
     ).slice(0, 5);
     content.innerHTML = `${o.kind === "project" ? this.headerContent() : ""}<div class="overview-grid"><div>${this.values(fields)}${o.kind === "tower" ? '<div id="tower-distance" class="distance-box"></div><button class="text-button" id="distance-refresh">' + icon("locate", 16) + " 当前位置与该塔距离</button>" : ""}</div>${o.kind === "tower" ? '<section class="tower-preview"><div class="preview-title">塔形 · X/Z</div><div id="preview-host" class="preview-host"><span class="muted">' + (o.previewRef ? "读取塔形…" : "未提供 HNum 塔形") + '</span></div><button class="text-button" id="preview-reset">重置视图</button></section>' : ""}</div>${warnings.length ? `<button class="finding-strip" id="show-findings">${icon("info", 16)} ${this.project!.findings.filter((f) => f.objectId === o.id || o.kind === "project").length} 条工程诊断 · 查看详情</button>` : ""}`;
     if (o.kind === "tower") {
-      this.bind("distance-refresh", () => this.runUiTask(this.locate(false)));
-      this.updateDistance(o);
+      this.bind("distance-refresh", () =>
+        this.runUiTask(this.mapTools.locate(false)),
+      );
+      this.mapTools.updateDistance(o);
       if (o.previewRef) this.runUiTask(this.loadPreview(o));
     }
     if (warnings.length) this.bind("show-findings", () => this.showFindings(o));
@@ -1087,7 +781,7 @@ class MobileApp {
           `<details class="source-entry" data-source="${i}"><summary><span>${esc(path)}</span><small>${path.split(".").pop()!.toUpperCase()}</small></summary><pre>展开后读取</pre></details>`,
       )
       .join("")}`;
-    const token = this.previewSession,
+    const token = this.tokens.preview.current,
       projectId = this.project!.id;
     content.querySelectorAll<HTMLDetailsElement>("[data-source]").forEach(
       (d) =>
@@ -1101,7 +795,7 @@ class MobileApp {
           void bridge
             .readSource(projectId, path)
             .then((text) => {
-              if (token === this.previewSession)
+              if (this.tokens.preview.isCurrent(token))
                 d.querySelector("pre")!.textContent = text;
             })
             .catch(() => {
@@ -1121,152 +815,24 @@ class MobileApp {
     );
   }
   private async loadPreview(object: BusinessObject) {
-    const token = this.previewSession,
+    const token = this.tokens.preview.current,
       project = this.project!;
     try {
       const key = `${project.sourceSha256}:${object.previewRef}:${PREVIEW_VERSION}`;
       let preview = await bridge.previewCache(project.id, key);
       if (!preview) {
         const text = await bridge.readSource(project.id, object.previewRef!);
-        if (token !== this.previewSession) return;
+        if (!this.tokens.preview.isCurrent(token)) return;
         preview = await this.previewParser.preview(text, object.previewRef!);
         await bridge.previewCache(project.id, key, preview);
       }
-      if (token !== this.previewSession) return;
+      if (!this.tokens.preview.isCurrent(token)) return;
       drawTowerPreview(this.el("preview-host"), preview);
     } catch {
-      if (token === this.previewSession)
+      if (this.tokens.preview.isCurrent(token))
         this.el("preview-host").innerHTML =
           '<span class="muted">塔形暂不可用<br>可在来源页查看原始 MOD</span>';
     }
-  }
-  private showSettings() {
-    this.modal(
-      "地图设置",
-      `<label class="field">底图<select id="base-layer">${[
-        ["imagery", "天地图 · 影像"],
-        ["vector", "天地图 · 矢量"],
-        ["terrain", "天地图 · 地形"],
-        ["osm", "OpenStreetMap"],
-        ["canvas", "无底图工程图"],
-      ]
-        .map(
-          ([v, n]) =>
-            `<option value="${v}" ${v === this.settings.baseLayer ? "selected" : ""}>${n}</option>`,
-        )
-        .join(
-          "",
-        )}</select></label><label class="field">天地图密钥<input type="password" id="tdt-key" autocomplete="off" spellcheck="false" placeholder="输入天地图访问密钥" value="${esc(this.settings.tiandituKey)}"></label><p class="muted">密钥保存在本机。在线底图请求发送至相应地图服务，工程文件不上传。</p><button class="text-button" id="show-diagnostics">查看本机运行信息</button>`,
-      '<button class="primary" id="settings-save">保存设置</button>',
-    );
-    this.bind("settings-save", () =>
-      this.runUiTask(
-        (async () => {
-          const settings = {
-            baseLayer: (this.el("base-layer") as HTMLSelectElement)
-              .value as bridge.Settings["baseLayer"],
-            tiandituKey: (this.el("tdt-key") as HTMLInputElement).value.trim(),
-          };
-          try {
-            await bridge.saveSettings(settings);
-            this.settings = settings;
-            this.closeModal();
-            await this.map.setBase(settings);
-          } catch {
-            this.notify("设置保存失败，请检查密钥格式");
-          }
-        })(),
-      ),
-    );
-    this.bind("show-diagnostics", () => {
-      const data = {
-        parserVersion: this.project?.parserVersion,
-        counts: this.project?.counts,
-        findingCount: this.project?.findings.length ?? 0,
-        timings: this.timings.map((t) => ({
-          kind: t.kind,
-          durationMs: Math.round(t.durationMs),
-          phases: t.phases?.map((p) => ({
-            stage: p.stage,
-            durationMs: Math.round(p.durationMs),
-          })),
-        })),
-      };
-      this.modal(
-        "本机运行信息",
-        "<pre>" +
-          esc(JSON.stringify(data, null, 2)) +
-          '</pre><p class="muted">这些记录不包含地图密钥、当前位置或源文件正文，不会自动上传。</p>',
-      );
-    });
-  }
-  private async locate(center = true) {
-    if (this.gpsBusy) return;
-    if (localStorage.getItem("gim-mobile-location-consent") !== "yes") {
-      this.modal(
-        "使用当前位置",
-        "<p>仅在你点击定位时读取一次当前位置，用于地图标记与到杆塔的水平直线距离。</p><p>不持续跟踪，不在后台定位，不上传或保存位置。距离仅用于现场查看。</p>",
-        '<button class="secondary" id="location-cancel">暂不使用</button><button class="primary" id="location-confirm">继续定位</button>',
-      );
-      this.bind("location-cancel", () => this.closeModal());
-      this.bind("location-confirm", () => {
-        localStorage.setItem("gim-mobile-location-consent", "yes");
-        this.closeModal();
-        this.runUiTask(this.locate(center));
-      });
-      return;
-    }
-    this.gpsBusy = true;
-    this.el("gps").classList.add("busy");
-    try {
-      if (!bridge.native) throw new Error("定位需在 Android 应用中使用");
-      let permission = await bridge.checkLocationPermissions();
-      if (
-        permission.coarseLocation !== "granted" &&
-        (permission.location === "prompt" ||
-          permission.location === "prompt-with-rationale")
-      )
-        permission = await bridge.requestLocationPermissions();
-      if (
-        permission.location !== "granted" &&
-        permission.coarseLocation !== "granted"
-      )
-        throw new Error("未授予前台定位权限，可在 Android 设置中开启");
-      const position = await bridge.getPosition();
-      const p = { coords: position, timestamp: position.timestamp };
-      this.gpsPosition = {
-        lon: p.coords.longitude,
-        lat: p.coords.latitude,
-        accuracy: p.coords.accuracy,
-        timestamp: p.timestamp,
-      };
-      this.map.setGps(
-        [p.coords.longitude, p.coords.latitude],
-        p.coords.accuracy,
-      );
-      if (center) this.map.locateGps();
-      const tower = this.selected ? this.objects.get(this.selected) : undefined;
-      if (tower?.kind === "tower") this.updateDistance(tower);
-      this.notify(`已定位 · 精度约 ${Math.round(p.coords.accuracy)} m`);
-    } catch (error) {
-      this.notify(String(error));
-    } finally {
-      this.gpsBusy = false;
-      this.el("gps").classList.remove("busy");
-    }
-  }
-  private updateDistance(tower: BusinessObject) {
-    const el = document.getElementById("tower-distance");
-    if (!el) return;
-    if (!this.gpsPosition || !tower.coordinate) {
-      el.textContent = tower.coordinate
-        ? "尚未读取当前位置"
-        : "杆塔缺少坐标，无法计算距离";
-      return;
-    }
-    const p = this.gpsPosition,
-      meters = horizontalDistance([p.lon, p.lat], tower.coordinate);
-    el.innerHTML = `<strong>${meters >= 1000 ? (meters / 1000).toFixed(2) + " km" : meters.toFixed(0) + " m"}</strong><span>水平直线距离 · 精度约 ${Math.round(p.accuracy)} m<br>${new Date(p.timestamp).toLocaleTimeString("zh-CN")}</span>`;
   }
 }
 new MobileApp();
