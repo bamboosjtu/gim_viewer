@@ -83,8 +83,37 @@ export function regressions(file, before, after) {
   });
 }
 
+const DEBT_BUDGET = 321;
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const roots = ['desktop/src', 'app/src', 'packages'];
+  if (process.argv.includes('--check-debt')) {
+    const tracked = git(
+      'ls-files',
+      '--cached',
+      '--others',
+      '--exclude-standard',
+      '-z',
+      '--',
+      ...roots,
+    )
+      .split('\0')
+      .filter(
+        (file) => /\.[jt]s$/.test(file) && !file.includes('/__tests__/') && !file.endsWith('.d.ts'),
+      );
+    let count = 0;
+    for (const file of tracked) {
+      if (!existsSync(resolve(root, file))) continue;
+      for (const fn of functions(file, readFileSync(resolve(root, file), 'utf8')))
+        if (fn.lines > 80 || fn.branches > 12) count++;
+    }
+    if (count > DEBT_BUDGET) {
+      console.error(
+        `Function size debt grew to ${count}; the ratchet budget is ${DEBT_BUDGET} (only down).`,
+      );
+      process.exitCode = 1;
+    } else console.log(`Function size debt: ${count}/${DEBT_BUDGET}`);
+    process.exit();
+  }
   if (process.argv.includes('--list-debt')) {
     const tracked = git(
       'ls-files',

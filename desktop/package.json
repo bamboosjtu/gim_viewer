@@ -10,7 +10,7 @@
     "predev": "node scripts/copy-web-ifc-wasm.mjs",
     "dev": "vite",
     "check:version": "node scripts/check-desktop-version.mjs",
-    "check:complexity": "node --test scripts/check-function-size.test.mjs && node scripts/check-function-size.mjs",
+    "check:complexity": "node --test scripts/check-function-size.test.mjs && node scripts/check-function-size.mjs && node scripts/check-function-size.mjs --check-debt",
     "check:types": "node ../scripts/with-workspace-temp.mjs node_modules/typescript/bin/tsc",
     "check:engineering-boundaries": "node scripts/check-engineering-boundaries.mjs && node ../scripts/check-workspace-boundaries.mjs desktop",
     "check:engineering-catalog": "node ../packages/gim-sdk/policy-fingerprints.mjs && node scripts/check-engineering-catalog.mjs",
