@@ -6,6 +6,8 @@ export interface DevPlacement {
   matrix: THREE.Matrix4;
 }
 export interface DevCluster {
+  /** Original template mesh for a reflected drawing variant. */
+  reflectedSource?: string;
   opacity?: number;
   meshKey: string;
   color: number;

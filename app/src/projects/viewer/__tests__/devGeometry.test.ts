@@ -4,7 +4,7 @@ import type { SourceGeometryOccurrence } from "@gim/gim-sdk/geometry";
 import type { DevTemplate } from "../../geometry/devTemplate";
 import { DevDrawGroup } from "../devDrawGroups";
 import { SceneBinding, sameFineTarget } from "../sceneBinding";
-import { BatchedMesh, Box3 } from "three";
+import { BatchedMesh, Box3, Mesh } from "three";
 
 const identity = new Matrix4().toArray();
 const mesh = {
@@ -96,7 +96,8 @@ it("picks a visible instance by occurrence, including a reflected placement", ()
   scene.updateMatrixWorld(true);
   const ray = (x: number) =>
     new Raycaster(new Vector3(x, 0.35, 4), new Vector3(0, 0, -1));
-  expect(group.meshCount).toBe(2);
+  expect(group.meshCount).toBe(1);
+  expect(group.object.children[0]).toBeInstanceOf(BatchedMesh);
   expect(group.pick(ray(4.35))?.identity.root).toBe("b");
   expect(group.pick(ray(9.65))?.identity).toEqual({
     root: "c",
@@ -108,6 +109,56 @@ it("picks a visible instance by occurrence, including a reflected placement", ()
   group.dispose();
   expect(scene.children).toHaveLength(0);
 });
+it.each([false, true])(
+  "preserves winding, corner normals and cache arrays for mirrored geometry (indexed=%s)",
+  (indexed) => {
+    const positions = new Float32Array([0, 0, 0, 1, 0, 1, 0, 2, 0]);
+    const normals = new Float32Array([-1, 0, 1, -1, 0, 1, -1, 0, 1]);
+    const original = {
+      positions,
+      normals,
+      indices: indexed ? new Uint32Array([0, 1, 2]) : undefined,
+    };
+    const placement = new Matrix4().makeScale(-2, 3, 4).setPosition(5, 1, 2);
+    const group = new DevDrawGroup(
+      {
+        path: "x.dev",
+        lod: 0,
+        parts: [{ meshKey: "p", assemblyPath: "leaf", matrix: identity }],
+        meshes: new Map([["p", original]]),
+        bytes: 72,
+        retryable: false,
+        visited: 1,
+        diagnostics: [],
+        missing: 0,
+      },
+      [root("r", placement)],
+    );
+    const draw = group.object.children[0] as Mesh;
+    expect(draw.matrix.determinant()).toBeGreaterThan(0);
+    const corners = [0, 1, 2].map((i) => {
+      const j = draw.geometry.index?.getX(i) ?? i;
+      expect(
+        new Vector3()
+          .fromBufferAttribute(draw.geometry.getAttribute("normal"), j)
+          .toArray(),
+      ).toEqual([1, 0, 1]);
+      return new Vector3()
+        .fromBufferAttribute(draw.geometry.getAttribute("position"), j)
+        .applyMatrix4(draw.matrix)
+        .toArray();
+    });
+    expect(corners).toEqual([
+      [5, 1, 2],
+      [5, 7, 2],
+      [3, 1, 6],
+    ]);
+    expect(positions[3]).toBe(1);
+    expect(normals[0]).toBe(-1);
+    if (original.indices) expect([...original.indices]).toEqual([0, 1, 2]);
+    group.dispose();
+  },
+);
 it("resolves a child against the exact assembly address with no sibling aliasing", () => {
   const plan = new SceneBinding({
     kind: "equipment",

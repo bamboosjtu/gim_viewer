@@ -86,6 +86,14 @@ export class ViewerHost {
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
     }
+    if (import.meta.env.VITE_GIM_GPU_DIAGNOSTICS === "1") {
+      this.canvas.dispatchEvent(
+        new CustomEvent("gim-before-gpu-frame", {
+          bubbles: true,
+          detail: { scene: this.scene, renderer: this.renderer },
+        }),
+      );
+    }
     this.renderer.render(this.scene, this.camera);
     const allocated =
       this.renderer.info.memory.geometries + this.renderer.info.memory.textures;

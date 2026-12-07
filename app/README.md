@@ -73,6 +73,10 @@ npm run tauri -- android build --config src-tauri/tauri.probe.conf.json --target
 
 每次实测在工作区 `output/log/` 记录构建及 APK SHA、设备型号、物理真机或模拟器、Android/WebView 版本、源包 SHA、选用的 CBM／IFC 条目及 IFC 字节 SHA。保存视口截图与页面报告。对 DEV 核对 `parts`、`templates`、`diagnostics` 及拾取的 `sourceId/address`；对 IFC 核对模式、`fragmentBytes` 或单对象 `expressId`，以及实际点击得到的 `picked.expressId`。两条链都要看到真实模型、`status: drawn`、正数 `triangles`，并记录 `drawCalls` 和 `firstDrawMs`。点击“释放”后保存 `status: released`、`resources.before/after` 和 `contextLost`，再重开同一来源核对。Three 的资源计数用于观察本次视口释放；进程内存及跨次保留量另行测量。原始 GIM 的手机端导入、内容路由及整站完整覆盖分别按后续阶段验证。
 
+### 真机 GPU 上传取证
+
+用 `VITE_GIM_GPU_DIAGNOSTICS=1` 构建可调试的真机测试包，在 WebView DevTools 中执行[上传计数脚本](tests/local/gpuUploadTrace.js)，再打开工程。读取 `window.gimGpuUploads` 可查看 DEV、IFC 各显示层级的缓冲与批绘制纹理上传次数、传入数组字节数和上一帧绘制计数。未识别的数组单列为 `unassigned`。字节数描述 JS 传入的视图长度，GPU 驱动分配失败及发生线程需结合相同 PID 的设备日志确认。页面重载结束本次采集。
+
 ## 密钥与存储
 
 Android 安装包不读取或内嵌 `.env` 密钥。首次安装的天地图密钥为空，用户在“地图设置”

@@ -399,6 +399,8 @@ export class IfcLayer {
       this.progress.matrix = frame.toArray();
     }
     model.object.matrixAutoUpdate = false;
+    if (import.meta.env.VITE_GIM_GPU_DIAGNOSTICS === "1")
+      model.object.userData.gpuSource = "ifc-l0";
     model.object.matrix.copy(alignIfcFrame(this.anchor, frame));
     model.object.matrixWorldNeedsUpdate = true;
     this.models.set(id, model);

@@ -8,6 +8,8 @@ import { DevBatch, type DevCluster, type DevPlacement } from "./devBatch";
 const defaultColor = 0x8c9eaa;
 const highlight = new THREE.Color(0xffae33);
 const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+const reflectX = new THREE.Matrix4().makeScale(-1, 1, 1);
+const reversedCornerOffset = [0, 3, -3] as const;
 type DrawMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
 interface DrawRow {
   mesh: DrawMesh;
@@ -16,20 +18,47 @@ interface DrawRow {
   visible: boolean[];
 }
 
-function localGeometry(data: MeshData) {
+function reflectedVectors(input: Float32Array, indexed: boolean) {
+  const output = new Float32Array(input.length);
+  for (let i = 0; i < input.length; i += 3) {
+    // For triangle soup reverse the winding together with the corner normals.
+    const offset = indexed ? i : i + reversedCornerOffset[(i / 3) % 3];
+    output[i] = -input[offset];
+    output[i + 1] = input[offset + 1];
+    output[i + 2] = input[offset + 2];
+  }
+  return output;
+}
+function localGeometry(data: MeshData, reflected: boolean) {
   const geometry = new THREE.BufferGeometry();
+  const vectors = (array: Float32Array) =>
+    reflected ? reflectedVectors(array, !!data.indices) : array;
   geometry.setAttribute(
     "position",
-    new THREE.BufferAttribute(data.positions, 3),
+    new THREE.BufferAttribute(vectors(data.positions), 3),
   );
-  geometry.setAttribute("normal", new THREE.BufferAttribute(data.normals, 3));
-  if (data.indices)
-    geometry.setIndex(new THREE.BufferAttribute(data.indices, 1));
+  geometry.setAttribute(
+    "normal",
+    new THREE.BufferAttribute(vectors(data.normals), 3),
+  );
+  if (data.indices) {
+    const indices = reflected ? data.indices.slice() : data.indices;
+    if (reflected) {
+      for (let i = 0; i < indices.length; i += 3) {
+        const second = indices[i + 1];
+        indices[i + 1] = indices[i + 2];
+        indices[i + 2] = second;
+      }
+    }
+    geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+  }
   geometry.computeBoundingBox();
   return geometry;
 }
 export function canInstance(m: THREE.Matrix4) {
-  if (m.determinant() <= 0) return false;
+  return m.determinant() > 0 && orthogonalBasis(m);
+}
+function orthogonalBasis(m: THREE.Matrix4) {
   const x = new THREE.Vector3(),
     y = new THREE.Vector3(),
     z = new THREE.Vector3();
@@ -52,15 +81,21 @@ function prepareClusters(
       const matrix = new THREE.Matrix4()
         .fromArray(part.matrix)
         .premultiply(transform);
-      const instance = canInstance(matrix),
+      const determinant = matrix.determinant();
+      const instance = determinant !== 0 && orthogonalBasis(matrix),
         color = part.color ?? defaultColor;
+      const reflected = instance && determinant < 0;
+      // M p = (M R)(R p). Three's batching supports the positive placement M R.
+      if (reflected) matrix.multiply(reflectX);
+      const meshKey = reflected ? "\0mirror\0" + part.meshKey : part.meshKey;
       const key = JSON.stringify([
-        part.meshKey,
+        meshKey,
         color,
         instance ? null : clusters.size,
       ]);
       const bucket = clusters.get(key) ?? {
-        meshKey: part.meshKey,
+        meshKey,
+        ...(reflected ? { reflectedSource: part.meshKey } : {}),
         color,
         instance,
         placements: [],
@@ -117,7 +152,10 @@ export class DevDrawGroup {
       if (!this.resources.has(row.meshKey))
         this.resources.set(
           row.meshKey,
-          localGeometry(template.meshes.get(row.meshKey)!),
+          localGeometry(
+            template.meshes.get(row.reflectedSource ?? row.meshKey)!,
+            row.reflectedSource !== undefined,
+          ),
         );
       if (!row.instance) this.add(row);
       else {
@@ -146,7 +184,7 @@ export class DevDrawGroup {
       }
     }
     // BatchedMesh owns its packed attributes. Only conventional draws still need
-    // their original arrays (including reflected and sheared placements).
+    // their original arrays (including general affine placements).
     const retained = new Set(
       Array.from(this.rows.values(), (r) => r.mesh.geometry),
     );

@@ -333,6 +333,8 @@ export class DevLayer {
       return;
     }
     const draw = new DevDrawGroup(template, roots, this.maxTextureSize);
+    if (import.meta.env.VITE_GIM_GPU_DIAGNOSTICS === "1")
+      draw.object.userData.gpuSource = "dev-l" + lod;
     draw.freezePlacement();
     if (lod !== 0) {
       this.lods.install(set, lod, draw);

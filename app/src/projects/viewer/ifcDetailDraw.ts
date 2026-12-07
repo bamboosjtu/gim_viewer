@@ -76,6 +76,8 @@ export function drawIfcDetails(
     textureSize,
   );
   draw.object.matrixAutoUpdate = false;
+  if (import.meta.env.VITE_GIM_GPU_DIAGNOSTICS === "1")
+    draw.object.userData.gpuSource = "ifc-l" + lod;
   draw.object.matrix
     .copy(anchor)
     .multiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2))
