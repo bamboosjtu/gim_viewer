@@ -41,7 +41,9 @@ describe("independent engineering source graph", () => {
     expect(
       lazy.documents.every((document) => !document.path.endsWith(".fam")),
     ).toBe(true);
+    const initialRevision = lazy.revision ?? 0;
     await materializeEngineeringFamilies(lazy, readText);
+    expect(lazy.revision).toBe(initialRevision + 1);
     expect(
       readText.mock.calls.flat().filter((path) => path.endsWith(".fam")),
     ).toEqual(["root.fam", "part.fam"]);

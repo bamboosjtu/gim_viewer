@@ -302,7 +302,7 @@ cargo test --manifest-path app/src-tauri/Cargo.toml six_native_imports -- --igno
 
 `output/coverage/summary.json` 的 `largestModules` 按可执行行数列出前 20 个模块的行、函数与分支覆盖，供评审比较。现有覆盖率下限仍独立执行。
 
-热点门禁覆盖打开/取消/失败、变电冷开与暖恢复、后台发布、Viewer 重试、线路导航/地图/检查器联动及资源释放。其余层报告覆盖率。Android 的 `npm run test:coverage` 只生成报告、不设硬门槛，Android CI 运行该报告步骤。`npm run test:presentation-boundaries` 验证边界检查器，`check:engineering-boundaries` 在本地与 CI 检查实际源码。schema 回归验证拒绝不匹配库且保留原表，属性补写回归覆盖显式空、保留、无效属性、混合源及来源读取失败。Android 源详情回归验证有界读取和已观测文件状态变化时的拒绝。
+热点门禁覆盖打开/取消/失败、变电冷开与暖恢复、后台发布、Viewer 重试、线路导航/地图/检查器联动及资源释放。其余层报告覆盖率。Android 的 `npm run test:coverage` 生成 `output/coverage/app/coverage-summary.json`，Android CI 运行该报告步骤，覆盖率仅供查看。`npm run test:presentation-boundaries` 验证边界检查器，`check:engineering-boundaries` 在本地与 CI 检查实际源码。schema 回归验证拒绝不匹配库且保留原表，属性补写回归覆盖显式空、保留、无效属性、混合源及来源读取失败。Android 源详情回归验证有界读取和已观测文件状态变化时的拒绝。
 
 ### Python 纯逻辑测试
 

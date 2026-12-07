@@ -10,9 +10,9 @@ use std::{
     sync::atomic::AtomicBool,
 };
 
-const MAGIC: &[u8; 8] = b"GIMSRC02";
-const ROW: usize = 20;
-const FOOTER: usize = 96;
+const MAGIC: &[u8; 8] = b"GIMSRC01";
+pub(super) const ROW: usize = 20;
+pub(super) const FOOTER: usize = 96;
 const MAX_PAGE: u32 = 512;
 const PAGE_PATH_BYTES: usize = 512 * 1024;
 const MAX_RANGE: u32 = 4 * 1024 * 1024;
@@ -52,6 +52,57 @@ fn crc32(data: &[u8]) -> u32 {
 }
 fn block_count(bytes: u64) -> u64 {
     bytes.div_ceil(BLOCK)
+}
+
+fn read_verified_blocks(
+    input: &mut impl Read,
+    output: &mut [u8],
+    crcs: &[u32],
+) -> Result<(), NativeError> {
+    input.read_exact(output).map_err(cache_io)?;
+    if !output
+        .chunks(BLOCK as usize)
+        .map(crc32)
+        .eq(crcs.iter().copied())
+    {
+        return Err(invalid());
+    }
+    Ok(())
+}
+
+/// Read complete checksum blocks together into the result. Partial edge blocks share one buffer.
+fn read_verified_range(
+    input: &mut impl Read,
+    mut output: &mut [u8],
+    mut crcs: &[u32],
+    leading: usize,
+    trailing: usize,
+) -> Result<(), NativeError> {
+    let mut edge = Vec::new();
+    if leading != 0 {
+        let block_len = (BLOCK as usize).min(leading + output.len() + trailing);
+        let (crc, remaining_crcs) = crcs.split_first().ok_or_else(invalid)?;
+        edge.resize(block_len, 0);
+        read_verified_blocks(input, &mut edge, std::slice::from_ref(crc))?;
+        let head_len = output.len().min(block_len - leading);
+        let (head, remaining_output) = output.split_at_mut(head_len);
+        head.copy_from_slice(&edge[leading..leading + head_len]);
+        output = remaining_output;
+        crcs = remaining_crcs;
+    }
+    if trailing == 0 || output.is_empty() {
+        return read_verified_blocks(input, output, crcs);
+    }
+
+    // The output now begins on a block boundary and ends inside its last block.
+    let tail_len = output.len() % BLOCK as usize;
+    let (blocks, tail) = output.split_at_mut(output.len() - tail_len);
+    let (crc, block_crcs) = crcs.split_last().ok_or_else(invalid)?;
+    read_verified_blocks(input, blocks, block_crcs)?;
+    edge.resize(tail_len + trailing, 0);
+    read_verified_blocks(input, &mut edge, std::slice::from_ref(crc))?;
+    tail.copy_from_slice(&edge[..tail_len]);
+    Ok(())
 }
 
 #[cfg(test)]
@@ -410,24 +461,16 @@ impl Reader {
             blocks,
         )?;
         let read_start = first * BLOCK;
-        let read_end = ((last + 1) * BLOCK).min(bytes);
-        let mut data = vec![0; usize::try_from(read_end - read_start).map_err(|_| invalid())?];
+        let read_end = (last * BLOCK).saturating_add(BLOCK).min(bytes);
         self.file
             .seek(SeekFrom::Start(offset + u64::from(name) + read_start))?;
-        self.file.read_exact(&mut data).map_err(cache_io)?;
-        for (index, crc) in crcs.iter().enumerate() {
-            let block_index = first + index as u64;
-            let block_start = block_index * BLOCK;
-            let block_end = (block_start + BLOCK).min(bytes);
-            let local_start = usize::try_from(block_start - read_start).map_err(|_| invalid())?;
-            let local_end = usize::try_from(block_end - read_start).map_err(|_| invalid())?;
-            if crc32(&data[local_start..local_end]) != *crc {
-                return Err(invalid());
-            }
-        }
-        let output_start = usize::try_from(start - read_start).map_err(|_| invalid())?;
-        output.copy_from_slice(&data[output_start..output_start + output.len()]);
-        Ok(())
+        read_verified_range(
+            &mut self.file,
+            output,
+            &crcs,
+            (start - read_start) as usize,
+            (read_end - end) as usize,
+        )
     }
 
     pub(super) fn batch(
@@ -449,5 +492,73 @@ impl Reader {
             cursor = end;
         }
         Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod range_tests {
+    use super::*;
+
+    struct ReadTrace<'a> {
+        bytes: &'a [u8],
+        calls: Vec<(usize, usize)>,
+    }
+
+    impl Read for ReadTrace<'_> {
+        fn read(&mut self, output: &mut [u8]) -> std::io::Result<usize> {
+            self.calls.push((output.as_ptr() as usize, output.len()));
+            self.bytes.read(output)
+        }
+    }
+
+    #[test]
+    fn aligned_range_reads_all_blocks_into_the_result_in_one_call() {
+        let data = vec![42; MAX_RANGE as usize];
+        let mut output = vec![0; data.len()];
+        let crcs: Vec<_> = data.chunks(BLOCK as usize).map(crc32).collect();
+        let mut input = ReadTrace {
+            bytes: &data,
+            calls: Vec::new(),
+        };
+        read_verified_range(&mut input, &mut output, &crcs, 0, 0).unwrap();
+        assert_eq!(input.calls, [(output.as_ptr() as usize, output.len())]);
+        assert_eq!(output, data);
+    }
+
+    #[test]
+    fn unaligned_range_reuses_one_edge_buffer_and_reads_middle_directly() {
+        let block = BLOCK as usize;
+        let data: Vec<u8> = (0..3 * block + 17).map(|n| (n % 251) as u8).collect();
+        let crcs: Vec<_> = data.chunks(block).map(crc32).collect();
+        let start = 11;
+        let end = data.len() - 4;
+        let mut output = vec![0; end - start];
+        let mut input = ReadTrace {
+            bytes: &data,
+            calls: Vec::new(),
+        };
+        read_verified_range(&mut input, &mut output, &crcs, start, data.len() - end).unwrap();
+        assert_eq!(output, data[start..end]);
+        assert_eq!(input.calls.len(), 3);
+        assert_eq!(input.calls[0].1, block);
+        assert_eq!(
+            input.calls[1],
+            (output[block - start..].as_ptr() as usize, 2 * block)
+        );
+        assert_eq!(input.calls[2], (input.calls[0].0, 17));
+    }
+
+    #[test]
+    fn partial_range_rejects_corruption_outside_requested_bytes() {
+        let original = b"source";
+        let crcs = [crc32(original)];
+        for corrupt in [0, original.len() - 1] {
+            let mut data = *original;
+            data[corrupt] ^= 1;
+            let mut output = [0; 2];
+            let error =
+                read_verified_range(&mut data.as_slice(), &mut output, &crcs, 1, 3).unwrap_err();
+            assert_eq!(error.code, NativeErrorCode::IndexInvalid);
+        }
     }
 }

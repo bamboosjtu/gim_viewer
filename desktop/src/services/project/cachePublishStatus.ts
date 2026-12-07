@@ -4,11 +4,17 @@ export interface PublicationView {
   detail: string;
 }
 let renderPublication: (view: PublicationView) => void = () => {};
+let owner: object | undefined;
 export function bindPublicationView(render: (view: PublicationView) => void): () => void {
+  const current = {};
+  const previousOwner = owner;
   const previous = renderPublication;
+  owner = current;
   renderPublication = render;
   return () => {
-    if (renderPublication === render) renderPublication = previous;
+    if (owner !== current) return;
+    owner = previousOwner;
+    renderPublication = previous;
   };
 }
 /**

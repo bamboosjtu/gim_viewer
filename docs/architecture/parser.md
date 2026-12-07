@@ -47,7 +47,7 @@ interface ParseResult<T> {
 
 - `parser/fam.ts`：FAM 物理分节、原始属性行和 malformed 诊断。
 - `parser/cbm.ts`：CBM 无损文档、原始属性、ENTITYNAME/OBJECTMODELPOINTER 记录；显示名和 Tree Builder 仍归 Source/Desktop。
-- `parser/dev.ts`：DEV 的 SOLIDMODEL/SUBDEVICE 槽位、块内矩阵与来源诊断。
+- `parser/dev.ts` 读取 DEV 的 SOLIDMODEL/SUBDEVICE 槽位、块内矩阵和设备字段。`isEmpty` 描述几何槽位。可读的设备类型、基族或符号名也计入 `ParseResult.status`，与坏行共存时报告 `partial`。
 - `parser/phm.ts`：PHM 的 SOLIDS/SOLIDMODELS 槽位、矩阵和颜色。
 - `parser/substationMod.ts`：变电 XML MOD 的 Device/Entities/Entity 语法；primitive 标签/属性由 Parser 读取，别名/几何近似映射由宿主 `xmlModPrimitiveAdapter` 提供；缺失矩阵与无效矩阵分开记录，无效矩阵保留原始值并给出 `invalid-source-matrix` 诊断。
 - `parser/mod.ts` 区分变电 XML 与线路文本 MOD。线路文本实现由 `gim-primitives` 的共享格式入口提供。

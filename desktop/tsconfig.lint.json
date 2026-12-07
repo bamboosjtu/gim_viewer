@@ -4,6 +4,7 @@
   "include": [
     "scripts",
     "../app/scripts",
+    "../app/vitest.config.ts",
     "../scripts/*.mjs",
     "../.github/scripts",
     "../contracts",

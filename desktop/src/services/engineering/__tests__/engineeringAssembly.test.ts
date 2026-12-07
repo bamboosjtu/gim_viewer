@@ -73,20 +73,57 @@ it('isolates composition failure without altering semantics, source view or phys
   const other=assembleEngineeringView('scope',g,[],[],[],(scope,sources)=>{const s=normalizeEngineeringSources(scope,sources);s.entities[0].category='E06';return s;});
   expect('geometryOccurrences' in other).toBe(false);expect(g.records[0].source_type).toBe('GIS');
 });
-it('revises identification from explicitly recovered family evidence without rebuilding physical occurrences',async()=>{
-  const handle=createEngineeringWorkerHandler();await handle({type:'init',scope:'scope',paths:['project.cbm','a.dev','a.fam']});
-  await handle({type:'files',files:[{path:'project.cbm',blob:new Blob(['OBJECTMODELPOINTER=a.dev'])},{path:'a.dev',blob:new Blob(['BASEFAMILY=a.fam'])}]});
-  const initial=await handle({type:'extract'});expect(initial.type).toBe('graph');
-  const partial=await handle({type:'assemble',objects:[],models:[]});if(partial.type!=='model')throw Error('model expected');
-  expect((await decodeEngineeringWorkerResult(partial.result,()=>true)).sources.complete).toBe(false);
-  const failed=await handle({type:'evidence-snapshot',entryIds:['a.fam']});
-  expect(failed.type==='evidence'&&failed.snapshot?.coverage[0].status).toBe('failed');
-  await handle({type:'files',files:[{path:'a.fam',blob:new Blob(['[设计]\n设备类型=EQUIPMENTTYPE=CircuitBreaker'])}]});
-  await handle({type:'evidence-ensure',range:{entryIds:['a.fam'],kinds:['attributes']}});
-  const recovered=await handle({type:'recognize-evidence'});if(recovered.type!=='model')throw Error('model expected');
-  const result=await decodeEngineeringWorkerResult(recovered.result,()=>true);
-  expect(result.sources.complete).toBe(true);expect(result.snapshot.entities[0].category).toBe('E06');
+it('publishes the recovered FAM source graph and recognition together across the Worker boundary', async () => {
+  const handle = createEngineeringWorkerHandler();
+  const receiver: TransportGraphCache = {};
+  await handle({
+    type: 'init',
+    scope: 'scope',
+    paths: ['project.cbm', 'a.dev', 'a.fam'],
+    graphReferences: true,
+  });
+  await handle({
+    type: 'files',
+    files: [
+      { path: 'project.cbm', blob: new Blob(['OBJECTMODELPOINTER=a.dev']) },
+      { path: 'a.dev', blob: new Blob(['BASEFAMILY=a.fam']) },
+    ],
+  });
+  expect((await handle({ type: 'extract' })).type).toBe('graph');
+  const partial = await handle({ type: 'assemble', objects: [], models: [] });
+  if (partial.type !== 'model') throw Error('model expected');
+  const before = await decodeEngineeringWorkerResult(partial.result, () => true, receiver, true);
+  expect(before.sources.complete).toBe(false);
+  expect(before.sources.graph.diagnostics).toContainEqual({ kind: 'read-failed', source: 'a.fam' });
+  const failed = await handle({ type: 'evidence-snapshot', entryIds: ['a.fam'] });
+  expect(failed.type === 'evidence' && failed.snapshot?.coverage[0].status).toBe('failed');
+
+  await handle({
+    type: 'files',
+    files: [{ path: 'a.fam', blob: new Blob(['[设计]\n设备类型=EQUIPMENTTYPE=CircuitBreaker']) }],
+  });
+  await handle({ type: 'evidence-ensure', range: { entryIds: ['a.fam'], kinds: ['attributes'] } });
+  const recovered = await handle({ type: 'recognize-evidence' });
+  if (recovered.type !== 'model') throw Error('model expected');
+  const result = await decodeEngineeringWorkerResult(recovered.result, () => true, receiver, true);
+  expect(recovered.result.graphFrame).toMatchObject({
+    revision: (before.sources.graph.revision ?? 0) + 1,
+    reference: false,
+  });
+  expect(result.sources.complete).toBe(true);
+  expect(result.sources.graph.diagnostics).toEqual([]);
+  expect(result.sources.graph.documents).toContainEqual(expect.objectContaining({ path: 'a.fam' }));
+  expect(result.sources.graph.records[0].properties).toContainEqual(expect.objectContaining({
+    path: 'a.fam', value: 'CircuitBreaker',
+  }));
+  expect(result.snapshot.entities[0].category).toBe('E06');
   expect('geometryOccurrences' in result).toBe(false);
+
+  const unchanged = await handle({ type: 'recognize-evidence' });
+  if (unchanged.type !== 'model') throw Error('model expected');
+  expect(unchanged.result.graphFrame).toEqual({ ...recovered.result.graphFrame, reference: true });
+  const repeated = await decodeEngineeringWorkerResult(unchanged.result, () => true, receiver, true);
+  expect(repeated.sources.graph).toBe(result.sources.graph);
 });
 it('keeps evidence indexing off first geometry and parks reconstructible source facts after cache publication',async()=>{
   const attach=vi.spyOn(ModelEvidenceProvider.prototype,'attachGraph'),handle=createEngineeringWorkerHandler();

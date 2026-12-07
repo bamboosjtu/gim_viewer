@@ -4,16 +4,18 @@ export interface PortBinding<T> {
   require(label: string): T;
 }
 export function createPortBinding<T>(): PortBinding<T> {
-  let value: T | undefined;
+  let owner: { value: T } | undefined;
   return {
     bind(next) {
-      const previous = value;
-      value = next;
+      const previous = owner;
+      const current = { value: next };
+      owner = current;
       return () => {
-        if (value === next) value = previous;
+        if (owner === current) owner = previous;
       };
     },
     require(label) {
+      const value = owner?.value;
       if (value === undefined) throw Error(label);
       return value;
     },

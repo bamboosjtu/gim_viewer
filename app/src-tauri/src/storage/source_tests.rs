@@ -165,10 +165,11 @@ fn damaged_directory_recovers_on_page_range_and_batch_reads() {
     let mut damaged = healthy.clone();
     // Change only the recorded offset of the second entry. It still points
     // inside the payload, but no longer agrees with its contiguous neighbors.
-    let footer = damaged.len() - 88;
+    let footer = damaged.len() - source_pack::FOOTER;
+    assert_eq!(&damaged[footer..footer + 8], b"GIMSRC01");
     let directory =
         u64::from_le_bytes(damaged[footer + 72..footer + 80].try_into().unwrap()) as usize;
-    damaged[directory + 16] += 1;
+    damaged[directory + source_pack::ROW] += 1;
     let ranges = [gim_native_core::MobileEntryRange {
         entry_id: 2,
         offset: 0,
@@ -181,11 +182,13 @@ fn damaged_directory_recovers_on_page_range_and_batch_reads() {
         project_source_page(&root, id, 1, 1, &flag).unwrap()[0].path,
         "b/x.stl"
     );
+    assert_eq!(fs::read(&pack).unwrap(), healthy);
     fs::write(&pack, &damaged).unwrap();
     assert_eq!(
         project_source_bytes(&root, id, 2, 0, 6, &flag).unwrap(),
         b"second"
     );
+    assert_eq!(fs::read(&pack).unwrap(), healthy);
     fs::write(&pack, &damaged).unwrap();
     let barrier = std::sync::Barrier::new(4);
     std::thread::scope(|scope| {

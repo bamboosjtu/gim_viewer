@@ -51,8 +51,31 @@ describe("parser diagnostic envelope", () => {
       );
     }
     expect(parseCbmResult("", "CBM/empty.cbm").status).toBe("empty");
-    const mixed = parseCbmResult("ENTITYNAME=project\nnot-a-row", "CBM/mixed.cbm");
+    const mixed = parseCbmResult(
+      "ENTITYNAME=project\nnot-a-row",
+      "CBM/mixed.cbm",
+    );
     expect(mixed.status).toBe("partial");
     expect(mixed.value?.malformedLineCount).toBe(1);
   });
+
+  it.each([
+    ["TYPE=GIS", "type", "GIS"],
+    ["BASEFAMILY=unit.fam", "baseFamily", "unit.fam"],
+    ["SYMBOLNAME=断路器", "symbolName", "断路器"],
+  ])(
+    "keeps usable DEV metadata from %s without geometry",
+    (line, field, value) => {
+      const path = "DEV/metadata.dev";
+      expect(parseDevResult(line, path)).toMatchObject({
+        status: "ok",
+        value: { isEmpty: true, [field]: value },
+      });
+      expect(parseDevResult(`${line}\nbad row`, path)).toMatchObject({
+        status: "partial",
+        value: { isEmpty: true, [field]: value },
+        diagnostics: [{ code: "dev-malformed-line", path, line: 2 }],
+      });
+    },
+  );
 });

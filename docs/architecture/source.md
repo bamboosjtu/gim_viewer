@@ -13,7 +13,7 @@ Source Core 在 Parser 的无损字段之上建立来源文档、引用、组成
 
 同一会话的文档请求按解析后的路径共享 Promise。读取拒绝保留在本次提取的缓存中，新会话可以重新读取。FAM 引用路径和聚合结果按拥有引用的文档路径缓存。多个 Owner 引用同一个 FAM 时，底层读取和解析按实际 FAM 路径共享，各 Owner 按自身引用顺序聚合属性。
 
-开启 `deferFamilies` 时，遍历仅记录 FAM 分配。识别请求到达后，`materializeEngineeringFamilies` 按路径复用已经获得的 FAM 文档和字段，并向各 occurrence 补充属性。再次物化已取得的文档时，读取数、属性和图修订保持稳定。
+开启 `deferFamilies` 时，遍历仅记录 FAM 分配。识别请求到达后，`materializeEngineeringFamilies` 按路径复用已经获得的 FAM 文档和字段，并向各 occurrence 补充属性。文档、属性或读取诊断发生变化时，同步递增来源图修订，Worker 随新识别结果发布完整来源图。再次物化已取得的文档时，读取数、属性和图修订保持稳定。
 
 缓存单元测试验证并发请求、失败和会话重试。来源图测试验证跨遍历的读取次数、延迟物化、引用顺序、歧义、物理 occurrence 身份及共享预算。验证入口及消费者测试范围见[测试组织](../validation.md#测试组织)。
 

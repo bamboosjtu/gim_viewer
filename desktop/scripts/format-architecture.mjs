@@ -35,6 +35,7 @@ export const architectureModules = [
   '../packages/plugin-ui/recordDetails.ts',
   '../packages/plugin-ui/settings.ts',
   '../app/vite.config.ts',
+  '../app/vitest.config.ts',
   '../app/src/native/pluginPanel.ts',
   '../app/src/projects/pluginWorkspace.ts',
   'src/ui/plugins/projectDataWorkspace.ts',

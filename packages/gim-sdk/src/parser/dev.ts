@@ -127,6 +127,9 @@ export function parseDevResult(
   devPath: string,
 ): ParseResult<DevDocument> {
   const value = parseDev(text, devPath);
+  const hasValue =
+    !value.isEmpty ||
+    Boolean(value.type || value.baseFamily || value.symbolName);
   const diagnostics = [
     ...(value.sourceDiagnostics ?? []).map(fromSourceDiagnostic),
     ...(value.malformedLineCount
@@ -143,6 +146,6 @@ export function parseDevResult(
   return {
     value,
     diagnostics,
-    status: parseStatus(diagnostics, !value.isEmpty),
+    status: parseStatus(diagnostics, hasValue),
   };
 }

@@ -1,6 +1,6 @@
 import { describe,it,expect,vi } from 'vitest';
 import { AppState } from '../../../app/state.js';
-import { createCachePublishStatus } from '../cachePublishStatus.js';
+import { bindPublicationView, createCachePublishStatus } from '../cachePublishStatus.js';
 describe('session ownership and background requests',()=>{
   it.each(['activate','reset','invalidate'])('%s releases runtimes even when another disposer throws',entry=>{
     const state=new AppState(),release=vi.fn(),session=state.captureProjectSession();
@@ -17,5 +17,22 @@ describe('session ownership and background requests',()=>{
     const old=createCachePublishStatus(()=>current);old.beginCachePublish('core');current=false;
     const next=createCachePublishStatus(()=>true);next.beginCachePublish('rest');old.failCachePublish('late');old.resetCachePublishStatus();
     expect(document.querySelector('#status-publish')?.getAttribute('data-phase')).toBe('rest');next.resetCachePublishStatus();
+  });
+  it('keeps the latest binding of a reused cache publication renderer', () => {
+    const renderer = vi.fn();
+    const first = bindPublicationView(renderer);
+    const second = bindPublicationView(renderer);
+    const status = createCachePublishStatus(() => true);
+    try {
+      first();
+      status.setCachePublishPhase('ready');
+      expect(renderer).toHaveBeenCalledWith(expect.objectContaining({ phase: 'ready' }));
+    } finally {
+      second();
+      first();
+    }
+    renderer.mockClear();
+    status.resetCachePublishStatus();
+    expect(renderer).not.toHaveBeenCalled();
   });
 });

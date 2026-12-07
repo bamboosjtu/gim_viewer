@@ -33,6 +33,7 @@ export interface CbmOccurrence {
   entityName?: string;
 }
 export interface EngineeringSourceGraph {
+  /** Content revision of this graph, used by consumers that retain a copy. */
   revision?: number;
   familyAssignments?: Array<{ sourceId: string; path: string }>;
   documents: SourceDocument[];

@@ -186,7 +186,7 @@ impl<'ast> Visit<'ast> for ThreadBoundary<'_> {
             }
             "registry" => method == "get_or_init",
             "cancel_all" => matches!(method.as_str(), "store" | "lock" | "values"),
-            "prepare_project" | "cancel_import" => matches!(method.as_str(), "swap" | "store"),
+            "prepare_project" => matches!(method.as_str(), "swap" | "store"),
             "own_cache_write_request" => method == "body",
             _ => false,
         };
@@ -235,10 +235,7 @@ impl<'ast> Visit<'ast> for ThreadBoundary<'_> {
 }
 fn check(function: &ItemFn) -> Vec<String> {
     let name = function.sig.ident.to_string();
-    let control = matches!(
-        name.as_str(),
-        "cancel_substation_extraction" | "cancel_import"
-    );
+    let control = name == "cancel_substation_extraction";
     let mut visitor = ThreadBoundary {
         command: &name,
         depth: 0,
@@ -316,9 +313,6 @@ fn check_error_contract(sources: &[(&str, &str)]) {
         registry.visit_file(&syn::parse_file(source).unwrap());
     }
     for (name, function) in registry.commands {
-        if name == "cancel_import" {
-            continue;
-        }
         let syn::ReturnType::Type(_, ty) = &function.sig.output else {
             panic!("{name}: error contract missing")
         };
@@ -438,6 +432,8 @@ fn binary_request_handoff_remains_value_only() {
 fn rejects_sync_async_io_helper_and_macro_bypasses() {
     for source in [
         "fn work() { std::fs::read(\"x\"); }",
+        "fn cancel_import() { storage::cancel_task(&flag); }",
+        "async fn cancel_import() { storage::cancel_task(&flag); }",
         "async fn work() { std::fs::read(\"x\"); }",
         "async fn work() { helper(); tauri::async_runtime::spawn_blocking(move || Ok(())).await; }",
         "async fn work() { tauri::async_runtime::spawn_blocking(move || async { std::fs::read(\"x\"); }).await; }",

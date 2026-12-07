@@ -18,6 +18,7 @@ export let setSelectionStatus: StatusPresentation['setSelectionStatus'];
 let owner: object | undefined;
 export function bind(port: StatusPresentation): () => void {
   const current = {};
+  const previousOwner = owner;
   const previous = {
     popBusy,
     pushBusy,
@@ -37,7 +38,7 @@ export function bind(port: StatusPresentation): () => void {
   if ('setSelectionStatus' in port) setSelectionStatus = port.setSelectionStatus;
   return () => {
     if (owner !== current) return;
-    owner = undefined;
+    owner = previousOwner;
     popBusy = previous.popBusy;
     pushBusy = previous.pushBusy;
     resetStatusRight = previous.resetStatusRight;
