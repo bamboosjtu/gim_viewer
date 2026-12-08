@@ -20,4 +20,5 @@ export * from "./towerAssembly.js";
 export * from "./wireGeometry.js";
 export * from "./foundationSelection.js";
 export * from "./crossingClassification.js";
+export { corridorFeatureType } from "./corridorFeatureCodes.js";
 export { identifyLineSources } from "./entityIdentity.js";

@@ -754,6 +754,7 @@ export const architectureModules = [
   '../packages/powerline-core/src/domain.ts',
   '../packages/powerline-core/src/projectCoordinates.ts',
   '../packages/powerline-core/src/projectObjects.ts',
+  '../packages/powerline-core/src/corridorFeatureCodes.ts',
   '../packages/powerline-core/src/projectSources.ts',
   '../packages/powerline-core/src/projectSpans.ts',
   '../packages/powerline-core/src/projectTree.ts',

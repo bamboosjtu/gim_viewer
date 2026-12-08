@@ -39,6 +39,25 @@ const hnum: HNumModFile = {
   hLegs: [],
 };
 
+it.each([
+  ['523', '地下通信线'],
+  ['2001', '电缆隧道'],
+  ['97531', '未收录'],
+])('shows the D.1 label beside raw MOD code %s', (code, label) => {
+  const html = renderLineModSource({
+    path: 'Mod/cross.mod',
+    source: {
+      kind: 'line-text-mod',
+      format: 'text-point-line',
+      modPath: 'Mod/cross.mod',
+      records: { code, pointNum: 0, lineNum: 0, points: [], lines: [] },
+    },
+  });
+  expect(html).toContain(code);
+  expect(html).toContain('通道地物类型（表 D.1）');
+  expect(html).toContain(label);
+});
+
 describe('线路塔位来源形状预览', () => {
   it('把 HNum 杆塔骨架放在来源页并提供可读来源按钮', () => {
     const html = renderLineTowerShapeSource(node(), [{

@@ -8,6 +8,7 @@
     "./towerTopology.js": "./src/towerTopology.ts",
     "./attributeRecords.js": "./src/attributeRecords.ts",
     "./crossingClassification.js": "./src/crossingClassification.ts",
+    "./corridorFeatureCodes.js": "./src/corridorFeatureCodes.ts",
     "./gimGraphTypes.js": "./src/gimGraphTypes.ts",
     "./lineAttributeTypes.js": "./src/lineAttributeTypes.ts",
     "./lineAttrParserCore.js": "./src/lineAttrParserCore.ts",

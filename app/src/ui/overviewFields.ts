@@ -1,4 +1,14 @@
 import type { BusinessObject, PowerlineProject } from "@gim/powerline-core";
+import { corridorFeatureType } from "@gim/powerline-core/corridorFeatureCodes.js";
+
+function crossingCodeFields(code?: string): [string, unknown][] {
+  if (!code) return [];
+  return [
+    ["原始业务码", code],
+    ["业务码对照（表 D.1）", corridorFeatureType(code) ?? "未收录"],
+  ];
+}
+
 export function overviewFields(
   o: BusinessObject,
   objects: ReadonlyMap<string, BusinessObject>,
@@ -54,9 +64,7 @@ export function overviewFields(
       ...(o.crossing?.details ?? []).map(
         (a) => [a.label, a.value || "未提供"] as [string, unknown],
       ),
-      ...(o.businessCode
-        ? [["原始业务码", o.businessCode] as [string, unknown]]
-        : []),
+      ...crossingCodeFields(o.businessCode),
       ...location,
       ["几何点数", o.geometry?.length ?? 0],
       ["所属线路", o.lineIds.map((id) => objects.get(id)?.name).join(" / ")],

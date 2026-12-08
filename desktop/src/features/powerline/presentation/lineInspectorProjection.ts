@@ -1,4 +1,5 @@
 import { nodeAttributeFiles } from '@gim/powerline-core/lineSourceBindings.js';
+import { corridorFeatureType } from '@gim/powerline-core/corridorFeatureCodes.js';
 import { towerMemberSlots } from '@gim/powerline-core/lineSourceRelations.js';
 /** Pure line inspector projection: no DOM, AppState or platform IO. */
 import type { GimGraphNode } from '@gim/powerline-core/gimGraphTypes.js';
@@ -18,7 +19,7 @@ import {
   type PropertyRow,
 } from '../../../services/presentation/propertyPresentation.js';
 import type { LineModRuntimeEntry } from './lineModSourcePort.js';
-import type { LineTextModGeometrySource } from '../../../gim/geometry/ir.js';
+import type { LineTextModGeometrySource, PointLineModFile } from '../../../gim/geometry/ir.js';
 import type { LineAttributeIndex } from '@gim/powerline-core/lineAttributeTypes.js';
 import type {
   LineFamPropertyRecord,
@@ -318,6 +319,15 @@ function appendLineModSource(
         ]);
 }
 
+function renderCorridorSummary(pointLine: PointLineModFile): string {
+  return renderPropertySection('跨越物点线摘要', 'line-point-line', [
+    { key: 'code', value: pointLine.code },
+    { key: '通道地物类型（表 D.1）', value: corridorFeatureType(pointLine.code) ?? '未收录' },
+    { key: 'pointNum', value: pointLine.pointNum },
+    { key: 'lineNum', value: pointLine.lineNum },
+  ]);
+}
+
 export function renderLineModSource(
   entry: LineModRuntimeEntry,
   options: LineModRenderOptions = {},
@@ -394,11 +404,7 @@ export function renderLineModSource(
   }
   if ('pointNum' in records) {
     const pointLine = records;
-    let html = renderPropertySection('跨越物点线摘要', 'line-point-line', [
-      { key: 'code', value: pointLine.code },
-      { key: 'pointNum', value: pointLine.pointNum },
-      { key: 'lineNum', value: pointLine.lineNum },
-    ]);
+    let html = renderCorridorSummary(pointLine);
     const pointSections = pointLine.points
       .slice(0, 64)
       .map((point) =>
