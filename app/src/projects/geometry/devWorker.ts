@@ -8,7 +8,7 @@ import type { DevTemplate } from "./devTemplate";
 import type { DevInput, DevOutput } from "./devWorkerProtocol";
 import { ModelMemoryError } from "../modelMemory";
 
-/** One worker consumes DEV requests in queue order and has at most one source batch in flight. */
+/** One worker interleaves DEV assembly work with at most one native source batch in flight. */
 export class DevWorker {
   private readonly worker = import.meta.env.DEV
     ? new Worker(new URL("./dev.worker.ts", import.meta.url), {

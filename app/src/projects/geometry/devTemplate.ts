@@ -54,6 +54,12 @@ type Assembly = {
   references: Reference[];
   diagnostics: ReturnType<typeof readAssemblyEdges>["diagnostics"];
 };
+type BuildState = {
+  result: DevTemplate;
+  headroom: () => number;
+  parents: Set<string>;
+  fallback?: { part: DevPart; mesh: MeshData; extent: number };
+};
 
 function meshBytes(mesh: MeshData) {
   return (
@@ -64,12 +70,27 @@ function meshBytes(mesh: MeshData) {
   );
 }
 
+function meshViews(mesh: MeshData) {
+  return [mesh.positions, mesh.normals, mesh.indices, mesh.uvs];
+}
+
+/** Transfer only exclusive stores. The Worker keeps borrowed leaf buffers. */
+export function devTemplateTransfers(
+  template: DevTemplate,
+  retained?: WeakSet<ArrayBuffer>,
+) {
+  const transfers = new Set<ArrayBuffer>();
+  for (const mesh of template.meshes.values())
+    for (const view of meshViews(mesh)) {
+      const buffer = view?.buffer;
+      if (buffer instanceof ArrayBuffer && !retained?.has(buffer))
+        transfers.add(buffer);
+    }
+  return [...transfers];
+}
+
 export class DevTemplateCompiler {
-  private outlineFallback = new WeakMap<
-    DevTemplate,
-    { part: DevPart; mesh: MeshData; extent: number }
-  >();
-  private memory?: number | null;
+  readonly retainedLeafBuffers = new WeakSet<ArrayBuffer>();
   private readonly index;
   private documents = new Map<string, Assembly>();
   private readonly smallAssemblies = new Set<string>();
@@ -95,10 +116,13 @@ export class DevTemplateCompiler {
     this.leafBytes = 0;
   }
   async build(path: string, lod: GeometryLod, availableMemory?: number | null) {
-    this.memory = Math.min(
-      availableMemory ?? Infinity,
-      heapHeadroom() ?? Infinity,
-    );
+    const { steps } = this.start(path, lod, () => availableMemory ?? Infinity);
+    let next = await steps.next();
+    while (!next.done) next = await steps.next();
+    return next.value;
+  }
+  start(path: string, lod: GeometryLod, available: () => number) {
+    const heap = heapHeadroom() ?? Infinity;
     const result: DevTemplate = {
       path,
       lod,
@@ -110,19 +134,37 @@ export class DevTemplateCompiler {
       retryable: false,
       visited: 0,
     };
-    await this.visit(path, "", identityPlacement, new Set(), result);
-    const fallback = this.outlineFallback.get(result);
+    const state: BuildState = {
+      result,
+      headroom: () => Math.min(heap, available()),
+      parents: new Set(),
+    };
+    return {
+      steps: this.assemble(state),
+      retainedBytes: () =>
+        result.bytes +
+        (result.parts.length + state.parents.size) * 96 +
+        (state.fallback ? meshBytes(state.fallback.mesh) : 0),
+    };
+  }
+  private async *assemble(
+    state: BuildState,
+  ): AsyncGenerator<void, DevTemplate, void> {
+    const { result } = state;
+    yield* this.visit(result.path, "", identityPlacement, state);
+    const { fallback } = state;
     if (!result.parts.length && fallback) {
-      this.appendPart(result, fallback.part, fallback.mesh);
+      this.appendPart(state, fallback.part, fallback.mesh);
       result.omittedSmall = (result.omittedSmall ?? 1) - 1;
     }
-    this.outlineFallback.delete(result);
+    state.fallback = undefined;
     return result;
   }
-  private appendPart(result: DevTemplate, part: DevPart, mesh: MeshData) {
+  private appendPart(state: BuildState, part: DevPart, mesh: MeshData) {
+    const { result } = state;
     if (!result.meshes.has(part.meshKey)) {
       const bytes = result.bytes + meshBytes(mesh);
-      if (this.memory != null && bytes > this.memory) {
+      if (bytes > state.headroom()) {
         this.deferMemory(result, result.path);
         return;
       }
@@ -169,7 +211,9 @@ export class DevTemplateCompiler {
     this.reads.prefetch(paths);
     return paths;
   }
-  private async prepareSiblings(paths: string[]) {
+  private async *prepareSiblings(
+    paths: string[],
+  ): AsyncGenerator<void, string[], void> {
     const small = paths.filter((path) => this.smallAssemblies.has(path));
     const children = new Set<string>();
     for (let start = 0; start < small.length; start += siblingBatchSize) {
@@ -181,6 +225,7 @@ export class DevTemplateCompiler {
         rows.flatMap((row) => row?.references ?? []),
       ))
         children.add(path);
+      yield;
     }
     return [...children];
   }
@@ -190,41 +235,40 @@ export class DevTemplateCompiler {
     result.memoryDeferred = true;
     result.retryable = true;
   }
-  private async visit(
+  private async *visit(
     path: string,
     assemblyPath: string,
     matrix: readonly number[],
-    parents: Set<string>,
-    result: DevTemplate,
+    state: BuildState,
     color?: number,
-  ) {
+  ): AsyncGenerator<void, void, void> {
+    const { parents, result } = state;
     result.visited++;
     if (parents.has(path)) {
       this.fail(result, path, "装配引用成环");
       return;
     }
     if (
-      this.memory != null &&
-      result.bytes + (parents.size + result.parts.length) * 96 > this.memory
+      result.bytes + (parents.size + result.parts.length) * 96 >
+      state.headroom()
     ) {
       this.deferMemory(result, path);
       return;
     }
     try {
       if (!isAssembly(path)) {
-        await this.placeLeaf(path, assemblyPath, matrix, result, color);
+        await this.placeLeaf(path, assemblyPath, matrix, state, color);
         return;
       }
       parents.add(path);
       const { references, diagnostics } = await this.document(path);
       for (const issue of diagnostics) this.fail(result, path, issue.kind);
-      await this.visitChildren(
+      yield* this.visitChildren(
         path,
         references,
         assemblyPath,
         matrix,
-        parents,
-        result,
+        state,
         color,
       );
     } catch (e) {
@@ -235,44 +279,42 @@ export class DevTemplateCompiler {
       parents.delete(path);
     }
   }
-  private async visitChildren(
+  private async *visitChildren(
     path: string,
     references: Reference[],
     assemblyPath: string,
     matrix: readonly number[],
-    parents: Set<string>,
-    result: DevTemplate,
+    state: BuildState,
     color?: number,
-  ) {
+  ): AsyncGenerator<void, void, void> {
+    const { result } = state;
     for (let start = 0; start < references.length; start += siblingBatchSize) {
       const batch = references.slice(start, start + siblingBatchSize);
       const paths = this.prefetchReferences(batch);
       // Gather across siblings before descending through DEV → PHM → MOD.
       // Placement still walks every edge in the original order.
       if (paths.length > 1) {
-        const children = await this.prepareSiblings(paths);
-        await this.prepareSiblings(
+        const children = yield* this.prepareSiblings(paths);
+        yield* this.prepareSiblings(
           children.filter((child) => /\.phm$/i.test(child)),
         );
       }
       for (const { edge, target } of batch) {
-        if (
-          this.memory != null &&
-          result.bytes + result.parts.length * 96 > this.memory
-        ) {
+        if (result.bytes + result.parts.length * 96 > state.headroom()) {
           this.deferMemory(result, path);
           return;
         }
         const child = assemblyPath ? assemblyPath + "/" + edge.slot : edge.slot;
+        // Pause at a real edge, including when traversing a deep chain of declarations.
+        yield;
         if (!target)
           this.fail(result, path, "缺失或歧义引用 " + edge.reference);
         else
-          await this.visit(
+          yield* this.visit(
             target,
             child,
             composePlacement(matrix, edge.matrix),
-            parents,
-            result,
+            state,
             edge.color ?? color,
           );
       }
@@ -305,6 +347,13 @@ export class DevTemplateCompiler {
         this.leaves.delete(first);
       }
       this.leafBytes += bytes;
+      for (const row of source.templates.values())
+        if (row.kind === "mesh")
+          for (const view of meshViews(row.mesh)) {
+            const buffer = view?.buffer;
+            if (buffer instanceof ArrayBuffer)
+              this.retainedLeafBuffers.add(buffer);
+          }
       this.leaves.set(key, { source, bytes });
     }
     return source;
@@ -313,9 +362,10 @@ export class DevTemplateCompiler {
     path: string,
     assemblyPath: string,
     matrix: readonly number[],
-    result: DevTemplate,
+    state: BuildState,
     color?: number,
   ) {
+    const { result } = state;
     if (!/\.(mod|stl)$/i.test(path)) {
       this.fail(result, path, "当前几何类型不可绘制");
       return;
@@ -372,19 +422,17 @@ export class DevTemplateCompiler {
               );
             if (extent <= cutoff) {
               result.omittedSmall = (result.omittedSmall ?? 0) + 1;
-              if (
-                extent > (this.outlineFallback.get(result)?.extent ?? -Infinity)
-              )
-                this.outlineFallback.set(result, {
+              if (extent > (state.fallback?.extent ?? -Infinity))
+                state.fallback = {
                   extent,
                   mesh: template.mesh,
                   part: devicePart,
-                });
+                };
               continue;
             }
           }
         }
-        this.appendPart(result, devicePart, template.mesh);
+        this.appendPart(state, devicePart, template.mesh);
       }
     }
   }

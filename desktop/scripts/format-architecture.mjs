@@ -287,6 +287,8 @@ export const architectureModules = [
   '../app/src/projects/sourceWorkspace.ts',
   '../app/scripts/devTemplateFingerprint.ts',
   '../app/src/projects/geometry/dev.worker.ts',
+  '../app/src/projects/geometry/devTemplateCache.ts',
+  '../app/src/projects/semantic/cache.ts',
   '../app/src/projects/semantic/ifcSources.ts',
   '../app/src/projects/semantic/ifcTextSegments.ts',
   '../app/src/projects/semantic/modelStation.ts',

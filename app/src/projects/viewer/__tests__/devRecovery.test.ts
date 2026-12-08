@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { Matrix4 } from "three";
+import { Matrix4, PerspectiveCamera, Raycaster, Vector3 } from "three";
 import { DevLayer } from "../devLayer";
+import { MobileLodView } from "../devLod";
 import { WorkActivity } from "../workActivity";
 import { ModelMemoryError } from "../../modelMemory";
 import type { DevTemplate } from "../../geometry/devTemplate";
@@ -9,6 +10,7 @@ const mocks = vi.hoisted(() => ({ compile: vi.fn(), memory: vi.fn() }));
 vi.mock("../../geometry/devWorker", () => ({
   DevWorker: class {
     compile = mocks.compile;
+    trimCache() {}
     dispose() {}
   },
 }));
@@ -121,6 +123,45 @@ it("reopens a rejected draw only when memory recovers and settles the same root 
   dev.dispose();
 });
 
+it("admits two roots and publishes a completed small root while the first compiler is still working", async () => {
+  let finish!: (result: { template: DevTemplate; cached: boolean }) => void;
+  mocks.memory.mockResolvedValue(64 * 1024 * 1024);
+  mocks.compile
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    )
+    .mockImplementation(async (path: string) => ({
+      template: { ...template(), path },
+      cached: false,
+    }));
+  const dev = layer(new WorkActivity(), ["root.dev", "small.dev", "tail.dev"]);
+  dev.start();
+  await vi.waitFor(() =>
+    expect(dev.progress).toMatchObject({
+      processed: 2,
+      visible: 2,
+    }),
+  );
+  expect(dev.progress.current?.path).toBe("root.dev");
+  expect(mocks.compile.mock.calls.map(([path]) => path)).toEqual([
+    "root.dev",
+    "small.dev",
+    "tail.dev",
+  ]);
+  finish({ template: template(), cached: false });
+  await vi.waitFor(() =>
+    expect(dev.progress).toMatchObject({
+      processed: 3,
+      visible: 3,
+      templates: 3,
+    }),
+  );
+  dev.dispose();
+});
+
 it("keeps a partial representation while another attempt lacks memory, then replaces it", async () => {
   mocks.memory.mockResolvedValue(64 * 1024 * 1024);
   mocks.compile
@@ -188,3 +229,75 @@ it("retains usable partial geometry when a retry encounters a transient source f
   expect(dev.object.children[0]).toBe(partial);
   dev.dispose();
 });
+
+it.each([1, 2] as const)(
+  "keeps both base parts until L%s recovers from a read failure and memory pressure",
+  async (lod) => {
+    const full = template();
+    full.parts.push({
+      meshKey: "body",
+      assemblyPath: "solid:1",
+      matrix: new Matrix4().makeTranslation(4, 0, 0).toArray(),
+    });
+    const partial = { ...template(), lod };
+    mocks.memory.mockResolvedValue(64 * 1024 * 1024);
+    mocks.compile
+      .mockResolvedValueOnce({ template: full, cached: true })
+      .mockResolvedValueOnce({
+        template: {
+          ...partial,
+          missing: 1,
+          retryable: true,
+          diagnostics: ["b.mod · read failed"],
+        },
+        cached: false,
+      })
+      .mockResolvedValueOnce({
+        template: {
+          ...partial,
+          memoryDeferred: true,
+          retryable: true,
+          diagnostics: ["memory deferred"],
+        },
+        cached: false,
+      })
+      .mockResolvedValueOnce({ template: { ...full, lod }, cached: false });
+    const dev = layer();
+    const camera = new PerspectiveCamera(60, 1, 0.00001, 1);
+    camera.position.y = 0.004;
+    camera.lookAt(0, 0, 0);
+    const near = new MobileLodView(camera, 400, 400);
+    const request = () =>
+      lod === 1 ? dev.camera(near) : dev.requestFine(new Set(["root.dev"]));
+    const attachment = new Raycaster(
+      new Vector3(0.0042, 0.01, -0.0002),
+      new Vector3(0, -1, 0),
+    );
+    dev.start();
+    await vi.waitFor(() => expect(dev.progress.visible).toBe(1));
+    const base = dev.object.children[0];
+    for (const [i, diagnostic] of [
+      "b.mod · read failed",
+      "memory deferred",
+    ].entries()) {
+      request();
+      await vi.waitFor(() =>
+        expect(dev.progress.diagnostics).toContain(diagnostic),
+      );
+      expect(mocks.compile).toHaveBeenCalledTimes(i + 2);
+      expect(dev.progress.detailed).toBe(0);
+      expect(dev.object.children).toEqual([base]);
+      dev.object.updateMatrixWorld(true);
+      expect(dev.pick(attachment)?.identity.assembly).toBe("solid:1");
+      dev.setMemoryPressure(true);
+      dev.setMemoryPressure(false);
+    }
+    await vi.waitFor(() => expect(dev.progress.detailed).toBe(1));
+    expect(mocks.compile).toHaveBeenCalledTimes(4);
+    expect(dev.progress[lod === 1 ? "lod1" : "lod2"]).toBe(1);
+    expect(dev.object.children).toHaveLength(2);
+    dev.object.updateMatrixWorld(true);
+    expect(dev.pick(attachment)?.identity.assembly).toBe("solid:1");
+    dev.dispose();
+  },
+);

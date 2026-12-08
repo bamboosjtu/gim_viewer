@@ -68,6 +68,52 @@ it("shows the first operand in the distance and evaluates the actual Boolean dif
   expect(fine?.geometry).toBeUndefined();
 });
 
+it.each([1, 2] as const)(
+  "reports partial MOD reads and memory deferrals during L%s compilation",
+  async (lod) => {
+    const files = new Map([
+      ["root.dev", "SOLIDMODELS.NUM=2\nSOLIDMODEL0=a.mod\nSOLIDMODEL1=b.mod"],
+      ["a.mod", wrap(entity(1, box))],
+      ["b.mod", wrap(entity(2, box))],
+    ]);
+    let failedRead = true;
+    const compiler = new DevTemplateCompiler(
+      Array.from(files, ([path, text], id) => ({
+        path,
+        id,
+        bytes: text.length,
+      })),
+      {
+        read: async (path) => {
+          if (path === "b.mod" && failedRead) throw Error("source read failed");
+          return files.get(path)!;
+        },
+        prefetch() {},
+        readBinary: async () => new Uint8Array(),
+      },
+      "sha",
+    );
+    const failed = await compiler.build("root.dev", lod);
+    expect(failed.parts.map((part) => part.assemblyPath)).toEqual(["solid:0"]);
+    expect(failed).toMatchObject({ missing: 1, retryable: true });
+    failedRead = false;
+    const limited = await compiler.build(
+      "root.dev",
+      lod,
+      failed.bytes + 3 * 96,
+    );
+    expect(limited.parts.map((part) => part.assemblyPath)).toEqual(["solid:0"]);
+    expect(limited).toMatchObject({ memoryDeferred: true, retryable: true });
+    const complete = await compiler.build("root.dev", lod);
+    expect(complete.parts.map((part) => part.assemblyPath)).toEqual([
+      "solid:0",
+      "solid:1",
+    ]);
+    expect(complete).toMatchObject({ missing: 0, retryable: false });
+    expect(complete.memoryDeferred).toBeUndefined();
+  },
+);
+
 it("keeps the largest available part in an all-small assembly and recovers all source parts in L2", async () => {
   async function compile(rows: string) {
     const files = new Map([

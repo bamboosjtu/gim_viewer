@@ -9,6 +9,7 @@ import type {
   MobileSourceSession,
 } from "../../native/projectSource";
 import { DevWorker } from "../geometry/devWorker";
+import { DEV_BUILD_WINDOW } from "../geometry/devWorkerProtocol";
 import { systemMemoryBytes } from "../../native/projectSource";
 import { heapHeadroom, ModelMemoryError } from "../modelMemory";
 import type { DevTemplate } from "../geometry/devTemplate";
@@ -19,6 +20,7 @@ import { DevLodState, type MobileLodView, type RootSet } from "./devLod";
 
 type ActiveGroup = { draw: DevDrawGroup; lod: GeometryLod };
 type BaseCoverage = Pick<DevProgress, "incomplete" | "empty" | "approximated">;
+type DevJob = { set: RootSet; lod: GeometryLod; initial: boolean };
 export interface DevProgress {
   expected: number;
   processed: number;
@@ -49,11 +51,12 @@ export class DevLayer {
   private readonly lods = new DevLodState(this.object);
   private active = true;
   private started = false;
-  private busy = false;
+  private readonly inFlight = new Set<DevJob>();
+  private lastWasBase = false;
   private placementReady?: Promise<void>;
   private releasePlacement?: () => void;
-  private tailReady?: Promise<void>;
-  private releaseTail?: () => void;
+  private deferBaseTail = false;
+  private baseStarted = false;
   private readonly translation = new THREE.Box3();
   private match: (identity: GeometryIdentity) => boolean = () => false;
   private isolated = false;
@@ -111,10 +114,7 @@ export class DevLayer {
       this.placementReady = new Promise<void>((release) => {
         this.releasePlacement = release;
       });
-    if (deferTail)
-      this.tailReady = new Promise<void>((release) => {
-        this.releaseTail = release;
-      });
+    this.deferBaseTail = deferTail;
     this.resume();
   }
   allowPlacement() {
@@ -123,9 +123,8 @@ export class DevLayer {
     this.placementReady = undefined;
   }
   continueLoading() {
-    this.releaseTail?.();
-    this.releaseTail = undefined;
-    this.tailReady = undefined;
+    this.deferBaseTail = false;
+    if (this.started) this.resume();
   }
   retryDeferred(available?: number) {
     if (!this.active || !this.started || !this.deferred.size) return;
@@ -134,8 +133,7 @@ export class DevLayer {
         ? Infinity
         : Math.min(available, heapHeadroom() ?? Infinity);
     for (const [set, retryAt] of this.deferred)
-      if (this.progress.current?.path !== set.path && offered >= retryAt)
-        this.retries.add(set);
+      if (!this.isRunning(set, 0) && offered >= retryAt) this.retries.add(set);
     this.resume();
   }
   setMemoryPressure(pressure: boolean) {
@@ -184,52 +182,61 @@ export class DevLayer {
     this.progress.lod2 = l2;
     this.progress.detailed = l1 + l2;
   }
-  private resume() {
-    if (!this.queue.length && !this.retries.size && !this.lods.pending) return;
-    this.run().catch((error) => {
-      if (!this.active) return;
-      this.progress.diagnostics.push(String(error));
-      this.changed("status");
-    });
+  private isRunning(set: RootSet, lod: GeometryLod) {
+    for (const job of this.inFlight)
+      if (job.set === set && job.lod === lod) return true;
+    return false;
   }
-  private async run() {
-    if (this.busy || !this.active) return;
-    this.busy = true;
-    let lastYield = performance.now();
-    let lastWasBase = false;
-    try {
-      while (this.active) {
-        const pendingBase = this.queue.length || this.retries.size;
-        const upper =
-          this.lods.take(true) ??
-          (lastWasBase || !pendingBase ? this.lods.take(false) : undefined);
-        if (upper) {
-          lastWasBase = false;
-          await this.schedule(upper.set, upper.lod, false);
-        } else {
-          const initial = this.queue.shift();
-          const task = initial ?? this.retries.values().next().value;
-          if (!task) break;
-          this.retries.delete(task);
-          lastWasBase = true;
-          await this.schedule(task, 0, initial !== undefined);
-          await this.tailReady;
+  private takeJob(): DevJob | undefined {
+    const baseAllowed = !this.deferBaseTail || !this.baseStarted;
+    const pendingBase = baseAllowed && (this.queue.length || this.retries.size);
+    const upper =
+      this.lods.take(true) ??
+      (this.lastWasBase || !pendingBase ? this.lods.take(false) : undefined);
+    if (upper) {
+      this.lastWasBase = false;
+      return { ...upper, initial: false };
+    }
+    if (!pendingBase) return;
+    const initial = this.queue.shift();
+    const set = initial ?? this.retries.values().next().value;
+    if (!set) return;
+    this.retries.delete(set);
+    this.baseStarted = true;
+    this.lastWasBase = true;
+    return { set, lod: 0, initial: initial !== undefined };
+  }
+  private resume() {
+    const window = this.deferBaseTail ? 1 : DEV_BUILD_WINDOW;
+    while (this.active && this.inFlight.size < window) {
+      const job = this.takeJob();
+      if (!job) break;
+      if (this.isRunning(job.set, job.lod)) continue;
+      this.inFlight.add(job);
+      this.schedule(job).catch((error: unknown) => {
+        if (this.active) {
+          this.progress.diagnostics.push(String(error));
+          this.changed("status");
         }
-        if (performance.now() - lastYield > 12) {
-          await new Promise<void>((resolve) => setTimeout(resolve, 0));
-          lastYield = performance.now();
-        }
-      }
-    } finally {
-      this.busy = false;
-      if (this.active) this.changed("settled");
+      });
     }
   }
-  private async schedule(set: RootSet, lod: GeometryLod, initial: boolean) {
+  private async schedule(job: DevJob) {
     await this.activity.wait();
-    if (this.active) await this.publish(set, lod, initial);
+    try {
+      if (this.active) await this.publish(job);
+    } finally {
+      this.inFlight.delete(job);
+      const next = this.inFlight.values().next().value;
+      this.progress.current = next && { path: next.set.path, lod: next.lod };
+      if (this.active) {
+        this.changed("status");
+        this.resume();
+        if (!this.inFlight.size) this.changed("settled");
+      }
+    }
   }
-  private async publish(set: RootSet, lod: GeometryLod, initial: boolean) {
+  private async publish({ set, lod, initial }: DevJob) {
     let available: number | null = null;
     try {
       this.progress.current = { path: set.path, lod };
@@ -265,10 +272,8 @@ export class DevLayer {
           this.progress.diagnostics.push(set.path + " · " + String(error));
       }
     } finally {
-      this.progress.current = undefined;
       if (this.active) {
         if (initial) this.progress.processed += set.roots.length;
-        this.changed("status");
       }
     }
   }
@@ -299,6 +304,15 @@ export class DevLayer {
     const roots = lod === 0 ? set.roots : this.lods.targets(set, lod);
     const count = roots.length;
     if (!count) return;
+    // A template is shared by these occurrences. Its bounds only describe
+    // the parts it produced and cannot prove a complete root replacement.
+    if (
+      lod !== 0 &&
+      (template.missing || template.retryable || template.memoryDeferred)
+    ) {
+      this.recordDiagnostics(template);
+      return;
+    }
     const instances = template.parts.length * count * 96;
     const heap = heapHeadroom();
     if (
@@ -319,7 +333,7 @@ export class DevLayer {
     }
     if (!template.parts.length) {
       if (lod === 0) this.publishBase(set, template);
-      else if (!template.missing && !template.memoryDeferred) {
+      else {
         const empty = new DevDrawGroup(template, [], this.maxTextureSize);
         this.lods.install(
           set,

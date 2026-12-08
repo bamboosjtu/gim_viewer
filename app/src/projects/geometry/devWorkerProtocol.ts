@@ -3,6 +3,8 @@ import type { GeometryLod } from "@gim/gim-sdk/geometry";
 import type { SourceEntry } from "../../native/projectSource";
 import type { DevTemplate } from "./devTemplate";
 
+export const DEV_BUILD_WINDOW = 2;
+
 export type DevInput =
   | { type: "open"; entries: SourceEntry[]; sha: string }
   | { type: "trim" }
