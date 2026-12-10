@@ -284,6 +284,7 @@ export const architectureModules = [
   '../app/src/projects/semantic/client.ts',
   '../app/src/projects/semantic/protocol.ts',
   '../app/src/projects/semanticWorkspace.ts',
+  '../app/src/projects/semanticTree.ts',
   '../app/src/projects/sourceWorkspace.ts',
   '../app/scripts/devTemplateFingerprint.ts',
   '../app/src/projects/geometry/dev.worker.ts',

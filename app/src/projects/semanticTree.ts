@@ -2,7 +2,7 @@ import { icon } from "../ui/icons";
 import type { Row, View } from "./semantic/modelTypes";
 import type { openSemanticModel } from "./semantic/client";
 
-type Client = Awaited<ReturnType<typeof openSemanticModel>>;
+type Client = Awaited<ReturnType<typeof openSemanticModel>["ready"]>;
 export type Expansion = Partial<Record<View, string[]>>;
 export interface TreeRow {
   row: Row;
@@ -47,6 +47,7 @@ export class SemanticTree {
     private expansions: Expansion,
     private onPick: (view: View, row: Row) => void,
     private onChange: () => void,
+    private onError: (error: unknown) => void,
   ) {
     this.view = view;
     this.opened = new Set(expansions[view] ?? []);
@@ -58,7 +59,7 @@ export class SemanticTree {
   }
   connect(model: Client) {
     this.model = model;
-    void this.reload();
+    this.reload().catch(this.onError);
   }
   show(view: View) {
     this.expansions[this.view] = [...this.opened].slice(0, 200);
@@ -70,7 +71,7 @@ export class SemanticTree {
     this.rows = [];
     this.list.scrollTop = 0;
     this.message("正在读取导航…");
-    void this.reload();
+    this.reload().catch(this.onError);
   }
   search(value: string) {
     this.query = value.trim();
@@ -78,7 +79,7 @@ export class SemanticTree {
     clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       this.list.scrollTop = 0;
-      void this.reload();
+      this.reload().catch(this.onError);
     }, 120);
   }
   private current(id: number) {
@@ -154,7 +155,7 @@ export class SemanticTree {
     else this.opened.add(key);
     this.expansions[this.view] = [...this.opened].slice(0, 200);
     this.onChange();
-    void this.reload();
+    this.reload().catch(this.onError);
   }
   private paint() {
     if (this.closed || !this.rows.length) return;

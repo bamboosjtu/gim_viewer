@@ -166,7 +166,8 @@ export async function buildStation(
   if (!published) publishPhysical(input, source.graph.ifcPaths, catalog);
   // A later read may repair a temporarily incomplete source. Never pair it with
   // downstream snapshots produced for a different coverage of that source.
-  const downstream = reusable(source) ? input : { ...input, cache: undefined };
+  const reusableSource = reusable(source);
+  const downstream = reusableSource ? input : { ...input, cache: undefined };
   const entityKey = [
     sourceKey,
     ENGINEERING_RECOGNITION_VERSION,
@@ -196,6 +197,7 @@ export async function buildStation(
   );
   return {
     ...model,
+    reusablePhysical: reusableSource && !catalog.truncated,
     scene() {
       return stationScenePlan(
         source,

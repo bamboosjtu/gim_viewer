@@ -60,14 +60,18 @@ async function readIfc(
   session: MobileSourceSession,
   signal: AbortSignal,
 ) {
-  requireMemory(entry.bytes, await systemMemoryBytes(), "IFC 转换缓冲区");
+  const available = await systemMemoryBytes();
+  requireMemory(entry.bytes, available, "IFC 转换缓冲区");
   if (signal.aborted) throw new DOMException("工程已关闭", "AbortError");
   let out: Uint8Array<ArrayBuffer>;
   try {
     out = new Uint8Array(entry.bytes);
   } catch (error) {
     if (error instanceof RangeError)
-      throw new ModelMemoryError("IFC 转换缓冲区");
+      throw new ModelMemoryError(
+        "IFC 转换缓冲区",
+        Math.max(entry.bytes, (available ?? 0) + 8 * 1024 * 1024),
+      );
     throw error;
   }
   for (let offset = 0; offset < entry.bytes; offset += ranges) {
@@ -137,8 +141,8 @@ export class IfcLayer {
   private current?: IfcSourceTask;
   private writes = Promise.resolve();
   private task?: Promise<void>;
-  private tailReady?: Promise<void>;
-  private releaseTail?: () => void;
+  private readonly memoryDeferred = new Map<string, number>();
+  private idle = false;
   private updates?: Promise<void>;
   private selection = Promise.resolve();
   private selectionId = 0;
@@ -213,79 +217,65 @@ export class IfcLayer {
   get active() {
     return !this.controller.signal.aborted;
   }
-  start(allowDev: () => void, deferTail = false) {
-    if (this.task) return this.task;
-    if (deferTail)
-      this.tailReady = new Promise<void>((release) => {
-        this.releaseTail = release;
-      });
-    return (this.task = this.loadAll(allowDev));
+  start(allowDev: () => void) {
+    return (this.task ??= this.loadAll(this.paths, allowDev));
   }
-  continueLoading() {
-    this.releaseTail?.();
-    this.releaseTail = undefined;
-    this.tailReady = undefined;
+  retryDeferred(available: number) {
+    if (!this.active || !this.idle || !this.memoryDeferred.size) return;
+    const paths = Array.from(this.memoryDeferred)
+      .filter(([, required]) => available >= required)
+      .map(([path]) => path);
+    if (paths.length) return (this.task = this.loadAll(paths));
   }
-  private async loadAll(allowDev: (() => void) | undefined) {
-    for (const path of this.paths) {
+  private async loadAll(paths: string[], allowDev?: () => void) {
+    this.idle = false;
+    for (const path of paths) {
       await this.activity.wait();
       if (!this.active) break;
       await this.loadSource(path);
       if (this.active && this.anchor && allowDev) {
         allowDev();
         allowDev = undefined;
-        // Keep trying sources until a usable anchor exists. After that, let
-        // semantic scanning finish while the first geometry and DEV can draw.
-        await this.tailReady;
       }
     }
     if (this.active) allowDev?.();
+    this.idle = true;
   }
   skipCurrent() {
     this.current?.stop("用户跳过");
   }
-  private async loadSource(
-    path: string,
-    retryAfterSemantics = true,
-  ): Promise<void> {
+  private async loadSource(path: string) {
     if (!this.active) return;
-    let waitToRetry: Promise<void> | undefined;
+    const retry = this.memoryDeferred.has(path);
     const source = new IfcSourceTask(path);
     this.current = source;
     this.progress.current = path;
     this.changed();
     try {
       await source.wait(this.load(source));
+      if (this.memoryDeferred.delete(path)) this.progress.deferred--;
     } catch (error) {
       if (!this.active) return;
-      if (
-        !source.reason &&
-        error instanceof ModelMemoryError &&
-        retryAfterSemantics &&
-        this.tailReady
-      ) {
-        waitToRetry = this.tailReady;
-      } else if (source.reason || error instanceof ModelMemoryError) {
-        this.progress.deferred++;
+      if (!source.reason && error instanceof ModelMemoryError) {
+        this.memoryDeferred.set(path, error.retryBytes ?? Infinity);
+        if (!retry) {
+          this.progress.deferred++;
+          this.progress.diagnostics.push(path + " · " + String(error));
+        }
+      } else {
+        if (this.memoryDeferred.delete(path)) this.progress.deferred--;
+        if (source.reason) this.progress.deferred++;
+        else this.progress.failed++;
         this.progress.diagnostics.push(
           path + " · " + (source.reason ?? String(error)),
         );
-      } else {
-        this.progress.failed++;
-        this.progress.diagnostics.push(path + " · " + String(error));
       }
     } finally {
       this.current = undefined;
       this.progress.current = undefined;
     }
-    if (waitToRetry) {
-      this.changed();
-      await waitToRetry;
-      await this.loadSource(path, false);
-      return;
-    }
     if (this.active) {
-      this.progress.processed++;
+      if (!retry) this.progress.processed++;
       this.changed();
     }
   }
@@ -593,7 +583,6 @@ export class IfcLayer {
   }
   async dispose(graphicsLost = false) {
     this.controller.abort();
-    this.continueLoading();
     for (const release of this.visualListeners.values()) release();
     this.visualListeners.clear();
     this.tiers.dispose();

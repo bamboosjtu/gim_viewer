@@ -42,10 +42,8 @@ export const sourceBatch = (
 ) => request<ArrayBuffer>("project_source_batch", { session, ranges });
 export const closeSourceSession = (session: MobileSourceSession) =>
   request<void>("close_source_session", { session });
-export const prepareSourceCatalog = (
-  session: MobileSourceSession,
-  rebuild = false,
-) => request<void>("prepare_source_catalog", { session, rebuild });
+export const prepareSourceCatalog = (session: MobileSourceSession) =>
+  request<void>("prepare_source_catalog", { session });
 export const sourcePage = (
   session: MobileSourceSession,
   after: number,

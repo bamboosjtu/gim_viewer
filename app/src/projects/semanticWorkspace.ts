@@ -16,7 +16,7 @@ import {
 } from "./sourceWorkspace";
 import "./semanticWorkspace.css";
 
-type SemanticModel = Awaited<ReturnType<typeof openSemanticModel>>;
+type SemanticModel = Awaited<ReturnType<typeof openSemanticModel>["ready"]>;
 const viewLabels: Record<View, string> = {
   inventory: "清册",
   composition: "工程",
@@ -60,6 +60,7 @@ class SemanticWorkspace {
   private readonly byPath;
   private readonly device;
   private model?: SemanticModel;
+  private closeSemantic?: () => Promise<void>;
   private geometry?: MobileScene;
   private recovery: SceneRecovery;
   private detail?: Detail;
@@ -94,6 +95,7 @@ class SemanticWorkspace {
         this.select({ view, ...row }, true).catch(this.reportError);
       },
       () => this.persist(),
+      this.reportError,
     );
     const search = this.find<HTMLInputElement>("input[type=search]");
     search.oninput = () => this.tree.search(search.value);
@@ -274,13 +276,15 @@ class SemanticWorkspace {
   async start() {
     const recovery = this.recovery.notice();
     let geometryOpening: Promise<void> | undefined;
+    let physical = this.inspection.physical;
     try {
-      const model = await openSemanticModel(
-        this.meta,
+      if (!recovery && physical) geometryOpening = this.mountGeometry(physical);
+      const connection = openSemanticModel(
         this.session,
         this.inspection,
         this.signal,
         (plan) => {
+          physical = plan;
           if (
             !this.closed &&
             !recovery &&
@@ -288,11 +292,18 @@ class SemanticWorkspace {
           )
             geometryOpening ??= this.mountGeometry(plan);
         },
+        () => {
+          if (
+            !this.closed &&
+            physical &&
+            physical.roots.length + physical.ifcPaths.length <= 8192
+          )
+            this.inspection.physical = physical;
+        },
       );
-      if (this.closed) {
-        model.dispose();
-        return;
-      }
+      this.closeSemantic = connection.dispose;
+      const model = await connection.ready;
+      if (this.closed) return;
       this.model = model;
       this.tree.connect(model);
       this.showSummary(model);
@@ -495,9 +506,9 @@ class SemanticWorkspace {
     this.closeCatalog?.();
     this.tree.dispose();
     this.closing = this.geometry?.dispose() ?? this.closing;
-    this.model?.dispose();
+    const drain = this.closeSemantic?.();
     this.root.remove();
-    return this.closing;
+    return (this.closing = Promise.all([this.closing, drain]).then(() => {}));
   };
 }
 

@@ -34,7 +34,7 @@ export class SceneRecovery {
     try {
       localStorage.removeItem(this.key);
     } catch {
-      /* Explicit rebuild can proceed without local preferences. */
+      /* Storage can be unavailable when a project is deleted. */
     }
   }
 }

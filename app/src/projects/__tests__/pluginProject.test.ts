@@ -20,7 +20,6 @@ vi.mock("../sourceWorkspace", () => ({
   mountSourceWorkspace: vi.fn(),
   mountSourceDirectory: vi.fn(() => ({ dispose: vi.fn() })),
 }));
-vi.mock("../sceneRecovery", () => ({ SceneRecovery: vi.fn() }));
 
 const sha = "c".repeat(64);
 const meta = {

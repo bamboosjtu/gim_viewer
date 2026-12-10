@@ -308,10 +308,12 @@ it("mounts the real anchor early and registers IFC object addresses when semanti
     "b.ifc",
   ]);
   const anchor = deferred<void>();
-  const loading = layer.start(() => anchor.resolve(), true);
+  const loading = layer.start(() => anchor.resolve());
   await anchor.promise;
   expect(mount).toHaveBeenCalledTimes(1);
-  expect(fakes.convert).toHaveBeenCalledTimes(2);
+  await loading;
+  expect(fakes.convert).toHaveBeenCalledTimes(3);
+  expect(mount).toHaveBeenCalledTimes(2);
   expect(indexed).not.toHaveBeenCalled();
   const firstModelId = fakes.load.mock.calls[1][1].modelId as string;
   layer.bindSources([
@@ -324,28 +326,32 @@ it("mounts the real anchor early and registers IFC object addresses when semanti
     },
   ]);
   await vi.waitFor(() => expect(indexed).toHaveBeenCalledOnce());
-  layer.continueLoading();
-  await loading;
   expect(mount).toHaveBeenCalledTimes(2);
   await layer.dispose();
 });
 
-it("reconsiders an early IFC rejected under memory pressure once semantics settles", async () => {
+it("loads an affordable sibling and retries the deferred IFC when memory recovers without waiting for semantics", async () => {
   fakes.memory.mockResolvedValueOnce(0).mockResolvedValue(1024);
   const mount = vi.fn();
-  const layer = site(new WorkActivity(), mount, ["a.ifc"]);
-  const loading = layer.start(() => {}, true);
-  await vi.waitFor(() => expect(fakes.memory).toHaveBeenCalledOnce());
-  expect(fakes.convert).not.toHaveBeenCalled();
-  expect(layer.progress).toMatchObject({ processed: 0, deferred: 0 });
-  layer.continueLoading();
-  await loading;
+  const layer = site(new WorkActivity(), mount, ["a.ifc", "b.ifc"]);
+  await layer.start(() => {});
   expect(layer.progress).toMatchObject({
-    processed: 1,
+    processed: 2,
     loaded: 1,
-    deferred: 0,
+    deferred: 1,
+    anchor: "b.ifc",
   });
-  expect(mount).toHaveBeenCalledOnce();
+  expect(layer.retryDeferred(0)).toBeUndefined();
+  const retry = layer.retryDeferred(1024);
+  expect(layer.retryDeferred(1024)).toBeUndefined();
+  await retry;
+  expect(layer.progress).toMatchObject({
+    processed: 2,
+    loaded: 2,
+    deferred: 0,
+    anchor: "b.ifc",
+  });
+  expect(mount).toHaveBeenCalledTimes(2);
   await layer.dispose();
 });
 

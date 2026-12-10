@@ -161,7 +161,7 @@ export class MobileScene {
     entries: SourceEntry[],
     session: MobileSourceSession,
   ) {
-    this.layer.start(this.plan.ifcPaths.length > 0, this.semanticPending);
+    this.layer.start(this.plan.ifcPaths.length > 0);
     if (this.plan.ifcPaths.length) await this.startIfc(entries, session);
     if (!this.disposed) {
       this.layer.allowPlacement();
@@ -185,11 +185,13 @@ export class MobileScene {
         this.activity,
         (model, anchor) => {
           if (this.disposed) return;
+          const wasLocal = !this.anchorSet && this.visible;
           if (!this.anchorSet) {
             this.layer.setAnchor(anchor);
             this.anchorSet = true;
           }
           this.viewer.scene.add(model.object);
+          if (wasLocal) this.restoreView();
           if (this.binding) this.select(this.selected);
           this.changed("geometry");
         },
@@ -198,10 +200,7 @@ export class MobileScene {
         this.viewer.renderer.capabilities.maxTextureSize,
       );
       this.ifc.setMemoryPressure(this.memoryPressure);
-      await this.ifc.start(
-        () => this.layer.allowPlacement(),
-        this.semanticPending,
-      );
+      await this.ifc.start(() => this.layer.allowPlacement());
       if (!this.disposed && this.visible && this.automaticLodWaiting)
         this.extendSceneDepth(this.bounds());
     } catch (error) {
@@ -235,8 +234,6 @@ export class MobileScene {
   semanticSettled() {
     if (this.disposed) return;
     this.semanticPending = false;
-    this.layer.continueLoading();
-    this.ifc?.continueLoading();
     this.renderProgress();
   }
   private frameKey() {
@@ -305,8 +302,12 @@ export class MobileScene {
     if (this.disposed || this.memoryRevision !== revision) return;
     if (status.lowMemory !== undefined)
       this.setMemoryPressure(status.lowMemory);
-    if (!this.memoryPressure && status.availableBytes !== undefined)
+    if (!this.memoryPressure && status.availableBytes !== undefined) {
       this.layer.retryDeferred(status.availableBytes);
+      this.ifc
+        ?.retryDeferred(status.availableBytes)
+        ?.catch((error: unknown) => this.reportError("loadError", error));
+    }
     this.memoryTimer = setTimeout(
       () => this.requestMemorySample(revision),
       3000,
@@ -575,7 +576,7 @@ export class MobileScene {
       `DEV L0 ${p.processed}/${p.expected} · 已显示 ${p.visible}` +
       (p.incomplete ? ` · 来源缺口 ${p.incomplete}` : "") +
       (p.deferred ? ` · 容量暂缓 ${p.deferred}` : "") +
-      (p.current && p.processed < p.expected ? " · 编译中" : "") +
+      (p.current && p.processed < p.expected ? " · 装载中" : "") +
       tierCounts("DEV", p) +
       (ifc
         ? ` · IFC L0 ${ifc.loaded}/${ifc.expected}`

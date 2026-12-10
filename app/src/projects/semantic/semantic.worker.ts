@@ -13,13 +13,37 @@ const reads = new Map<
 const send = (message: Output) => self.postMessage(message);
 const memoryRequests = new Map<number, (available: number | null) => void>();
 function memory() {
+  if (controller.signal.aborted) return Promise.resolve(null);
   const id = ++nextRead;
   return new Promise<number | null>((resolve) => {
     memoryRequests.set(id, resolve);
     send({ type: "memory", id });
   });
 }
+const controller = new AbortController();
+let cache: ReturnType<typeof createSemanticCache> | undefined;
+let draining: Promise<void> | undefined;
+function finishCache() {
+  if (!cache) return Promise.resolve();
+  const owned = cache;
+  return (draining ??= owned.flush().finally(() => owned.close()));
+}
+async function close() {
+  controller.abort();
+  for (const read of reads.values())
+    read.reject(new DOMException("工程已关闭", "AbortError"));
+  reads.clear();
+  for (const resolve of memoryRequests.values()) resolve(null);
+  memoryRequests.clear();
+  try {
+    await finishCache();
+  } finally {
+    send({ type: "closed" });
+  }
+}
 function transfer(ranges: MobileEntryRange[]): Promise<ArrayBuffer> {
+  if (controller.signal.aborted)
+    return Promise.reject(new DOMException("工程已关闭", "AbortError"));
   return new Promise((resolve, reject) => {
     const id = ++nextRead;
     reads.set(id, { resolve, reject });
@@ -27,14 +51,14 @@ function transfer(ranges: MobileEntryRange[]): Promise<ArrayBuffer> {
   });
 }
 async function open(input: Init) {
-  const signal = new AbortController().signal;
+  const signal = controller.signal;
   const reader = new SemanticSourceReader(
     input.entries,
     transfer,
     signal,
     memory,
   );
-  const cache = createSemanticCache(input.sourceSha256);
+  cache = createSemanticCache(input.sourceSha256);
   model = await buildMobileModel({
     ...input,
     signal,
@@ -45,8 +69,10 @@ async function open(input: Init) {
     publishPhysical: (plan) =>
       send({ type: "physical", sourceSha256: input.sourceSha256, plan }),
   });
+  if (signal.aborted) return;
   send({
     type: "ready",
+    reusablePhysical: model.reusablePhysical,
     summary: {
       ...model.summary,
       io: reader.counts,
@@ -57,7 +83,8 @@ async function open(input: Init) {
       },
     },
   });
-  await cache.flush();
+  await finishCache();
+  if (signal.aborted) return;
   send({
     type: "cache-settled",
     cache: {
@@ -66,7 +93,6 @@ async function open(input: Init) {
       failures: cache.failures,
     },
   });
-  await cache.close();
 }
 function query(q: Query) {
   if (!model) throw Error("模型尚未就绪");
@@ -94,7 +120,9 @@ function query(q: Query) {
 }
 self.onmessage = async ({ data }: MessageEvent<Input>) => {
   try {
-    if (data.type === "memory") {
+    if (data.type === "close") await close();
+    else if (controller.signal.aborted) return;
+    else if (data.type === "memory") {
       memoryRequests.get(data.id)?.(data.available);
       memoryRequests.delete(data.id);
     } else if (data.type === "bytes") {
@@ -105,6 +133,7 @@ self.onmessage = async ({ data }: MessageEvent<Input>) => {
     } else if (data.type === "open") await open(data);
     else send({ type: "result", id: data.id, value: await query(data.query) });
   } catch (error) {
+    if (controller.signal.aborted) return;
     send({
       type: "error",
       id: data.type === "query" ? data.id : undefined,

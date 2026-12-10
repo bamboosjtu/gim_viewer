@@ -8,6 +8,7 @@ import { esc, icon } from "../ui/icons";
 import { projectList } from "../ui/projectList";
 import type { MobileImportFlow } from "./mobileImportController";
 import { ProjectHost } from "./projectHost";
+import { SceneRecovery } from "./sceneRecovery";
 
 /** Shell capabilities the project flow borrows; ownership stays in the app. */
 export interface MobileProjectHost {
@@ -60,6 +61,9 @@ export class MobileProjectController {
   closeSourceSilently(): void {
     void this.sourceHost.close().catch(() => {});
   }
+  clearRecent() {
+    this.sourceHost.clearRecent();
+  }
 
   async showProjects(): Promise<void> {
     if (this.host.imports.isImporting) return;
@@ -87,10 +91,7 @@ export class MobileProjectController {
         (b.onclick = () => {
           this.host.closeModal();
           this.host.runUiTask(
-            this.openProject(
-              projects[Number(b.dataset.open)],
-              b.hasAttribute("data-rebuild"),
-            ),
+            this.openProject(projects[Number(b.dataset.open)]),
           );
         }),
     );
@@ -126,18 +127,23 @@ export class MobileProjectController {
   }
 
   private async deleteProject(meta: bridge.ProjectMeta): Promise<void> {
+    this.sourceHost.forget(meta.sha256);
     if (this.sourceHost.session?.id === meta.id) {
       await this.sourceHost.close();
       localStorage.removeItem("gim-mobile-last-project");
     }
-    if (meta.projectType && meta.projectType !== "transmission_line") {
+    if (
+      (meta.projectType && meta.projectType !== "transmission_line") ||
+      (meta.sourceMagic && meta.sourceMagic !== "GIMPKGT")
+    ) {
       const { clearSemanticCache } = await import("./semantic/cache");
-      await clearSemanticCache(meta.id);
+      await clearSemanticCache(meta.sha256);
     }
     await bridge.deleteProject(meta.id);
+    new SceneRecovery(meta.sha256).reset();
     localStorage.removeItem(`gim-mobile-ui:${meta.id}`);
-    localStorage.removeItem(`gim-mobile-semantic-ui:${meta.id}`);
-    localStorage.removeItem(`gim-mobile-camera:${meta.id}`);
+    localStorage.removeItem(`gim-mobile-semantic-ui:${meta.sha256}`);
+    localStorage.removeItem(`gim-mobile-camera:${meta.sha256}`);
     if (this.host.currentProjectId() === meta.id) {
       this.host.clearProjectView();
       localStorage.removeItem(`gim-mobile-ui:${meta.id}`);
@@ -146,17 +152,14 @@ export class MobileProjectController {
     await this.showProjects();
   }
 
-  async openProject(meta: bridge.ProjectMeta, rebuild = false): Promise<void> {
+  async openProject(meta: bridge.ProjectMeta): Promise<void> {
     if (this.host.imports.isImporting) return;
     this.host.persist();
     const token = this.host.imports.beginImport(),
       start = performance.now();
     try {
-      this.host.imports.progress({
-        stage: rebuild ? "从原包重建来源缓存" : "恢复本地缓存",
-      });
-      if (bridge.native && (await this.routeNative(meta, token, rebuild)))
-        return;
+      this.host.imports.progress({ stage: "打开本地工程" });
+      if (bridge.native && (await this.routeNative(meta, token))) return;
       let project = await bridge.loadCache(meta.id);
       if (!this.host.tokens.session.isCurrent(token)) return;
       if (!project) {
@@ -187,14 +190,12 @@ export class MobileProjectController {
   async routeNative(
     meta: bridge.ProjectMeta,
     token: number,
-    rebuild = false,
     fallback?: string,
   ): Promise<boolean> {
     const opened = await this.sourceHost.open(
       meta,
       () => this.host.tokens.session.isCurrent(token),
       () => this.host.runUiTask(this.showProjects()),
-      rebuild,
       fallback,
     );
     if (!opened) return false;
@@ -222,7 +223,6 @@ export class MobileProjectController {
       await this.routeNative(
         meta,
         token,
-        false,
         "线路模型内存不足，可在原始目录浏览。",
       );
     }

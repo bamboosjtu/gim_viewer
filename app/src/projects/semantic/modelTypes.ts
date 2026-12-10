@@ -41,6 +41,7 @@ export interface MobileModelInput {
 }
 export interface MobileModel {
   summary: MobileSummary;
+  reusablePhysical?: boolean;
   roots(view: View): Row[];
   children(view: View, key: string): Row[];
   ancestors(view: View, key: string): string[];

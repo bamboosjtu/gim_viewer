@@ -1,4 +1,4 @@
-import type { MobileEntryRange, ProjectMeta } from "@gim/contracts-native";
+import type { MobileEntryRange } from "@gim/contracts-native";
 import {
   sourceBatch,
   systemMemoryBytes,
@@ -38,13 +38,29 @@ class SemanticConnection {
   private readonly ready = deferred<Ready>();
   private nextRequest = 0;
   private current?: Ready;
+  private cacheSettled = false;
+  private readonly drained = deferred<void>();
   private closed = false;
-  readonly abort = () => this.dispose(cancelled());
+  readonly abort = () => {
+    if (!this.closed) {
+      this.invalidate(cancelled());
+      if (this.cacheSettled) this.stop();
+      else {
+        try {
+          this.worker.postMessage({ type: "close" } satisfies Input);
+        } catch {
+          this.stop();
+        }
+      }
+    }
+    return this.drained.promise;
+  };
 
   constructor(
     private session: MobileSourceSession,
     private signal: AbortSignal,
     private publishPhysical?: (plan: MobilePhysicalPlan) => void,
+    private sourceReusable?: () => void,
   ) {
     signal.addEventListener("abort", this.abort, { once: true });
     this.worker.onerror = (e) =>
@@ -62,17 +78,26 @@ class SemanticConnection {
     }
     return this.ready.promise;
   }
-  private dispose(reason: Error) {
-    if (this.closed) return;
+  private invalidate(reason: Error) {
     this.closed = true;
     this.signal.removeEventListener("abort", this.abort);
-    this.worker.terminate();
     this.ready.reject(reason);
     for (const request of this.pending.values()) request.reject(reason);
     this.pending.clear();
   }
+  private dispose(reason: Error) {
+    if (!this.closed) this.invalidate(reason);
+    this.stop();
+  }
+  private stop() {
+    this.worker.terminate();
+    this.drained.resolve();
+  }
   private receive(message: Output) {
-    if (this.closed) return;
+    if (this.closed) {
+      if (message.type === "closed") this.stop();
+      return;
+    }
     switch (message.type) {
       case "physical":
         if (message.sourceSha256 === this.session.sourceSha256)
@@ -92,10 +117,11 @@ class SemanticConnection {
         break;
       case "ready":
         this.current = message.summary;
+        if (message.reusablePhysical) this.sourceReusable?.();
         this.ready.resolve(message.summary);
         break;
       case "cache-settled":
-        if (this.current) this.current.cache = message.cache;
+        this.settleCache(message.cache);
         break;
       case "read":
         this.read(message.id, message.ranges).catch((error: Error) =>
@@ -113,6 +139,10 @@ class SemanticConnection {
           this.pending.delete(message.id);
         }
     }
+  }
+  private settleCache(cache: Ready["cache"]) {
+    this.cacheSettled = true;
+    if (this.current) this.current.cache = cache;
   }
   private async read(id: number, ranges: MobileEntryRange[]) {
     try {
@@ -148,28 +178,32 @@ class SemanticConnection {
   }
 }
 
-export async function openSemanticModel(
-  meta: ProjectMeta,
+export function openSemanticModel(
   session: MobileSourceSession,
   inspection: SourceInspection,
   signal: AbortSignal,
   publishPhysical?: (plan: MobilePhysicalPlan) => void,
+  sourceReusable?: () => void,
 ) {
   if (signal.aborted) throw cancelled();
-  const connection = new SemanticConnection(session, signal, publishPhysical);
-  const summary = await connection.initialize({
+  const connection = new SemanticConnection(
+    session,
+    signal,
+    publishPhysical,
+    sourceReusable,
+  );
+  const initialized = connection.initialize({
     type: "open",
     kind: inspection.kind,
     rootEntry: inspection.rootEntry,
-    sourceSha256: meta.sha256,
+    sourceSha256: session.sourceSha256,
     entries: inspection.entries,
   });
-  return {
+  const ready = initialized.then((summary) => ({
     summary,
     scene: () => connection.call<MobileScenePlan>({ method: "scene" }),
     sceneBindings: () =>
       connection.call<MobileSceneBindings>({ method: "scene-bindings" }),
-    dispose: connection.abort,
     roots: (view: View) => connection.call<Row[]>({ method: "roots", view }),
     children: (view: View, key: string) =>
       connection.call<Row[]>({ method: "children", view, key }),
@@ -179,5 +213,6 @@ export async function openSemanticModel(
       connection.call<Row[]>({ method: "search", view, text, limit }),
     detail: (view: View, key: string) =>
       connection.call<Detail>({ method: "detail", view, key }),
-  };
+  }));
+  return { ready, dispose: connection.abort };
 }

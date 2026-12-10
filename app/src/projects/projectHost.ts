@@ -8,7 +8,6 @@ import {
   publishProjectRoute,
   type MobileSourceSession,
 } from "../native/projectSource";
-import { SceneRecovery } from "./sceneRecovery";
 import type { SourceInspection } from "./sourceWorkspace";
 
 export const projectKinds: Record<string, string> = {
@@ -20,30 +19,29 @@ export const projectKinds: Record<string, string> = {
   source_only: "原始来源",
 };
 
-async function prepareCatalog(
-  session: MobileSourceSession,
-  current: () => boolean,
-  rebuild: boolean,
-) {
-  if (rebuild) {
-    // Explicit repair also invalidates derivatives of silently damaged bytes.
-    const { clearSemanticCache } = await import("./semantic/cache");
-    if (!current()) return;
-    await clearSemanticCache(session.sourceSha256);
-    if (!current()) return;
-  }
-  await prepareSourceCatalog(session, rebuild);
-}
-
 async function inspectRoute(
   meta: ProjectMeta,
   session: MobileSourceSession,
   signal: AbortSignal,
   current: () => boolean,
+  recent: Map<string, SourceInspection>,
   directoryReason?: string,
 ) {
+  const sha = session.sourceSha256;
   const { inspectSourceProject } = await import("./sourceWorkspace");
-  const inspection = await inspectSourceProject(meta, session, signal);
+  const inspection =
+    recent.get(sha) ?? (await inspectSourceProject(meta, session, signal));
+  if (!current()) return inspection;
+  if (
+    inspection.kind === "substation" &&
+    !inspection.diagnostic &&
+    !inspection.directoryOnly &&
+    (inspection.directoryBytes ?? Infinity) <= 8 * 1024 * 1024
+  ) {
+    recent.delete(sha);
+    recent.set(sha, inspection);
+    if (recent.size > 2) recent.delete(recent.keys().next().value!);
+  }
   if (inspection.directoryOnly) return inspection;
   if (directoryReason)
     return { ...inspection, diagnostic: directoryReason, directoryOnly: true };
@@ -62,13 +60,13 @@ async function prepareInspection(
   session: MobileSourceSession,
   signal: AbortSignal,
   current: () => boolean,
-  rebuild: boolean,
+  recent: Map<string, SourceInspection>,
   reason?: string,
 ): Promise<SourceInspection | undefined> {
   try {
-    await prepareCatalog(session, current, rebuild);
+    await prepareSourceCatalog(session);
     if (!current()) return;
-    return await inspectRoute(meta, session, signal, current, reason);
+    return await inspectRoute(meta, session, signal, current, recent, reason);
   } catch (error) {
     if (
       !hasErrorCode(error, "RESOURCE_LIMIT") &&
@@ -105,12 +103,20 @@ function storedProjectType(meta: ProjectMeta): PluginProjectType {
 
 /** Owns the source lease, its plugin context, and any non-line workspace. */
 export class ProjectHost {
+  private readonly recent = new Map<string, SourceInspection>();
+  clearRecent() {
+    this.recent.clear();
+  }
+  forget(id: string) {
+    this.recent.delete(id);
+  }
   private controller?: AbortController;
   private lease?: MobileSourceSession;
   private pluginScope: HostedPluginProject | null = null;
   private container?: HTMLElement;
   private disposeView?: () => void | Promise<void>;
   private opening: Promise<unknown> = Promise.resolve();
+  private closing?: Promise<void>;
   private obscured = false;
 
   get session() {
@@ -177,17 +183,24 @@ export class ProjectHost {
     this.container?.remove();
     this.container = undefined;
     document.getElementById("app")?.classList.remove("source-open");
-    await Promise.all([
+    if (!release && !previous) return this.closing;
+    const closing = Promise.all([
+      this.closing,
       release,
       previous ? closeSourceSession(previous) : undefined,
-    ]);
+    ]).then(() => {});
+    this.closing = closing;
+    try {
+      await closing;
+    } finally {
+      if (this.closing === closing) this.closing = undefined;
+    }
   }
 
   async open(
     meta: ProjectMeta,
     isCurrent: () => boolean,
     projects: () => void,
-    rebuild = false,
     fallback?: string,
   ) {
     await this.close();
@@ -209,8 +222,8 @@ export class ProjectHost {
     this.lease = session;
     const directoryReason =
       fallback ??
-      (meta.projectType === "source_only" && !rebuild
-        ? "上次未能展开完整模型，可先查看来源，或在我的工程中重建。"
+      (meta.projectType === "source_only"
+        ? "上次未能展开完整模型，可先查看原始来源。"
         : undefined);
     if (!directoryReason && (meta.sourceMagic ?? "GIMPKGT") === "GIMPKGT") {
       this.publishPluginProject(
@@ -226,7 +239,7 @@ export class ProjectHost {
       session,
       control.signal,
       current,
-      rebuild,
+      this.recent,
       directoryReason,
     );
     if (!inspection || !current()) return true;
@@ -234,8 +247,6 @@ export class ProjectHost {
       this.publishPluginProject(meta, session, inspection.kind, control.signal);
       return false;
     }
-    if (rebuild && !inspection.directoryOnly)
-      new SceneRecovery(session.sourceSha256).reset();
     await this.mountInspection(
       meta,
       session,
@@ -278,7 +289,7 @@ export class ProjectHost {
             inspection,
           );
       if (!current()) {
-        view.dispose();
+        await view.dispose();
         return;
       }
       this.disposeView = view.dispose;

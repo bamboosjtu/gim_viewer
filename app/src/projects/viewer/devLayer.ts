@@ -55,8 +55,7 @@ export class DevLayer {
   private lastWasBase = false;
   private placementReady?: Promise<void>;
   private releasePlacement?: () => void;
-  private deferBaseTail = false;
-  private baseStarted = false;
+  private memoryPressure = false;
   private readonly translation = new THREE.Box3();
   private match: (identity: GeometryIdentity) => boolean = () => false;
   private isolated = false;
@@ -107,23 +106,19 @@ export class DevLayer {
     this.object.scale.setScalar(0.001);
     freezeContainerLocalMatrix(this.object);
   }
-  start(waitForAnchor = false, deferTail = false) {
+  start(waitForAnchor = false) {
     if (this.started) return;
     this.started = true;
     if (waitForAnchor)
       this.placementReady = new Promise<void>((release) => {
         this.releasePlacement = release;
       });
-    this.deferBaseTail = deferTail;
     this.resume();
   }
   allowPlacement() {
     this.releasePlacement?.();
     this.releasePlacement = undefined;
     this.placementReady = undefined;
-  }
-  continueLoading() {
-    this.deferBaseTail = false;
     if (this.started) this.resume();
   }
   retryDeferred(available?: number) {
@@ -137,6 +132,7 @@ export class DevLayer {
     this.resume();
   }
   setMemoryPressure(pressure: boolean) {
+    this.memoryPressure = pressure;
     const changed = this.lods.setRefining(!pressure);
     this.refreshLevels();
     if (pressure) this.worker.trimCache();
@@ -188,8 +184,7 @@ export class DevLayer {
     return false;
   }
   private takeJob(): DevJob | undefined {
-    const baseAllowed = !this.deferBaseTail || !this.baseStarted;
-    const pendingBase = baseAllowed && (this.queue.length || this.retries.size);
+    const pendingBase = this.queue.length || this.retries.size;
     const upper =
       this.lods.take(true) ??
       (this.lastWasBase || !pendingBase ? this.lods.take(false) : undefined);
@@ -202,12 +197,12 @@ export class DevLayer {
     const set = initial ?? this.retries.values().next().value;
     if (!set) return;
     this.retries.delete(set);
-    this.baseStarted = true;
     this.lastWasBase = true;
     return { set, lod: 0, initial: initial !== undefined };
   }
   private resume() {
-    const window = this.deferBaseTail ? 1 : DEV_BUILD_WINDOW;
+    const window =
+      this.placementReady || this.memoryPressure ? 1 : DEV_BUILD_WINDOW;
     while (this.active && this.inFlight.size < window) {
       const job = this.takeJob();
       if (!job) break;
@@ -452,7 +447,6 @@ export class DevLayer {
   dispose() {
     this.active = false;
     this.allowPlacement();
-    this.continueLoading();
     this.queue = [];
     this.deferred.clear();
     this.retries.clear();

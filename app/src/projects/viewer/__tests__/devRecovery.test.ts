@@ -69,7 +69,7 @@ beforeEach(() => {
   vi.resetAllMocks();
 });
 
-it("prepares one DEV before the anchor and waits for semantics before compiling the tail", async () => {
+it("prepares one DEV before the anchor and draws all L0 roots in its frame without semantic bindings", async () => {
   mocks.memory.mockResolvedValue(64 * 1024 * 1024);
   mocks.compile.mockImplementation(async (path: string) => ({
     template: { ...template(), path },
@@ -77,7 +77,7 @@ it("prepares one DEV before the anchor and waits for semantics before compiling 
   }));
   const activity = new WorkActivity();
   const dev = layer(activity, ["root.dev", "tail.dev"]);
-  dev.start(true, true);
+  dev.start(true);
   await vi.waitFor(() => expect(mocks.compile).toHaveBeenCalledOnce());
   expect(dev.object.children).toHaveLength(0);
   expect(dev.progress.processed).toBe(0);
@@ -85,11 +85,9 @@ it("prepares one DEV before the anchor and waits for semantics before compiling 
     dev.setAnchor(new Matrix4().makeTranslation(7, 0, 0));
     dev.allowPlacement();
   });
-  await vi.waitFor(() => expect(dev.progress.visible).toBe(1));
-  expect(dev.bounds().min.x).toBe(7);
-  expect(mocks.compile).toHaveBeenCalledOnce();
-  dev.continueLoading();
   await vi.waitFor(() => expect(dev.progress.visible).toBe(2));
+  expect(dev.bounds().min.x).toBe(7);
+  expect(mocks.compile).toHaveBeenCalledTimes(2);
   dev.dispose();
 });
 it("reopens a rejected draw only when memory recovers and settles the same root once", async () => {
@@ -120,6 +118,28 @@ it("reopens a rejected draw only when memory recovers and settles the same root 
     }),
   );
   expect(mocks.compile).toHaveBeenCalledTimes(2);
+  dev.dispose();
+});
+
+it("keeps one base job in flight under pressure and admits a sibling when memory recovers", async () => {
+  let finish!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  mocks.memory.mockResolvedValue(64 * 1024 * 1024);
+  mocks.compile.mockImplementation(async (path: string) => {
+    if (path === "root.dev") await pending;
+    return { template: { ...template(), path }, cached: false };
+  });
+  const dev = layer(new WorkActivity(), ["root.dev", "small.dev"]);
+  dev.setMemoryPressure(true);
+  dev.start();
+  await vi.waitFor(() => expect(mocks.compile).toHaveBeenCalledOnce());
+  expect(dev.progress.visible).toBe(0);
+  dev.setMemoryPressure(false);
+  await vi.waitFor(() => expect(dev.progress.visible).toBe(1));
+  finish();
+  await vi.waitFor(() => expect(dev.progress.visible).toBe(2));
   dev.dispose();
 });
 

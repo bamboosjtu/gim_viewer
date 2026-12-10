@@ -13,7 +13,10 @@ export function heapHeadroom(): number | undefined {
 }
 
 export class ModelMemoryError extends Error {
-  constructor(action: string) {
+  constructor(
+    action: string,
+    readonly retryBytes?: number,
+  ) {
     super(action + "的可用内存不足，已暂缓，原始来源可读");
     this.name = "ModelMemoryError";
   }
@@ -25,5 +28,5 @@ export function requireMemory(
   action: string,
 ) {
   if (available != null && bytes > available)
-    throw new ModelMemoryError(action);
+    throw new ModelMemoryError(action, bytes);
 }

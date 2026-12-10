@@ -46,7 +46,7 @@ export function createDevCoverage(
     retry.hidden = !progress.deferred;
     if (!element.open) return;
     const job = progress.current;
-    const source = job ? "正在编译 L" + job.lod + " · " + job.path : "";
+    const source = job ? "正在装载 L" + job.lod + " · " + job.path : "";
     current.hidden = !job;
     if (current.textContent !== source) current.textContent = source;
     devCoverageRows(progress).forEach(([, number], i) => {

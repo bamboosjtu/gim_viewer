@@ -18,17 +18,15 @@ function projectRow(meta: ProjectMeta, i: number) {
   const imported = meta.importedAt
     ? `导入 ${new Date(meta.importedAt * 1000).toLocaleDateString("zh-CN")}`
     : "本地预览缓存";
-  const rebuild =
-    (meta.sourceMagic && meta.sourceMagic !== "GIMPKGT") ||
-    meta.projectType === "source_only"
-      ? `<button class="icon-button" data-open="${i}" data-rebuild aria-label="从原包重建 ${name} 的来源缓存" title="从原包重建来源缓存">重建</button>`
-      : "";
+  const pendingLine =
+    !meta.parserVersion &&
+    (meta.projectType === "transmission_line" ||
+      meta.sourceMagic === "GIMPKGT");
   return `<div class="project-entry">
     <button data-open="${i}" class="project-open">
       <span class="project-symbol">${icon("tower", 24)}</span>
-      <span><strong>${name}</strong><small>${esc(projectSummary(meta))} · ${(meta.size / 1048576).toFixed(1)} MiB</small><small>${imported}${meta.parserVersion ? "" : " · 待完成解析"}</small></span>
+      <span><strong>${name}</strong><small>${esc(projectSummary(meta))} · ${(meta.size / 1048576).toFixed(1)} MiB</small><small>${imported}${pendingLine ? " · 待完成解析" : ""}</small></span>
     </button>
-    ${rebuild}
     <button class="icon-button" data-delete="${i}" aria-label="删除 ${name}">${icon("trash", 18)}</button>
   </div>`;
 }

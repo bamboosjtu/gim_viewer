@@ -15,12 +15,15 @@ import {
 import "./sourceWorkspace.css";
 import { heapHeadroom } from "./modelMemory";
 import { SemanticSourceReader } from "./semantic/sourceReader";
+import type { MobilePhysicalPlan } from "./semantic/scenePlan";
 
 export interface SourceInspection extends ProjectClassification {
   entries: SourceEntry[];
   directoryOnly?: boolean;
   catalogUnavailable?: boolean;
   paged?: boolean;
+  physical?: MobilePhysicalPlan;
+  directoryBytes?: number;
 }
 
 const labels: Record<ProjectKind, string> = {
@@ -116,7 +119,7 @@ export async function inspectSourceProject(
     ]
       .filter(Boolean)
       .join("。");
-  return { ...classification, entries };
+  return { ...classification, entries, directoryBytes: retained * 2 };
 }
 
 function pagedDirectory(
@@ -264,7 +267,11 @@ export async function mountSourceWorkspace(
   signal: AbortSignal,
   onProjects: () => void,
   inspection?: SourceInspection,
-) {
+): Promise<{
+  kind: ProjectKind;
+  rootEntry?: string;
+  dispose: () => void | Promise<void>;
+}> {
   checkActive(signal);
   const model =
     inspection ?? (await inspectSourceProject(meta, session, signal));

@@ -97,6 +97,7 @@ describe("Android semantic queries", () => {
       ),
       { cache, rows } = memoryCache();
     const model = await buildMobileModel(input, cache);
+    expect(model.reusablePhysical).toBe(true);
     const views = ["inventory", "composition", "source"] as const;
     for (const view of views) expect(model.roots(view)).toHaveLength(1);
     expect(Array.from(rows.keys())).toEqual([
@@ -107,12 +108,37 @@ describe("Android semantic queries", () => {
     const calls = vi.mocked(input.readText).mock.calls.length;
     rows.delete("navigation");
     const warm = await buildMobileModel(input, cache);
+    expect(warm.reusablePhysical).toBe(true);
     expect(warm.summary).toEqual(model.summary);
     expect(input.readText).toHaveBeenCalledTimes(calls);
     for (const view of views)
       expect(warm.children(view, warm.roots(view)[0].key)).toEqual(
         model.children(view, model.roots(view)[0].key),
       );
+  });
+  it("retries a station's unreadable DEV before reusing its physical plan", async () => {
+    const input = reader(
+      {
+        "project.cbm": "ENTITYNAME=F4System\nOBJECTMODELPOINTER=unit.dev",
+        "unit.dev": "SYMBOLNAME=设备",
+      },
+      "substation",
+      "project.cbm",
+    );
+    const read = input.readText;
+    const { cache } = memoryCache();
+    const partial = await buildMobileModel(
+      {
+        ...input,
+        readText: async (path) => {
+          if (path === "unit.dev") throw Error("read temporarily unavailable");
+          return read(path);
+        },
+      },
+      cache,
+    );
+    expect(partial.reusablePhysical).toBe(false);
+    expect((await buildMobileModel(input, cache)).reusablePhysical).toBe(true);
   });
   it("publishes stable physical roots before FAM reads and before warm recognition restores", async () => {
     const input = reader(

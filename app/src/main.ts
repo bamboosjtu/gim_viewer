@@ -219,12 +219,7 @@ class MobileApp {
           this.persist();
         }),
     );
-    window.addEventListener("beforeunload", () => this.persist());
-    window.addEventListener("pagehide", () => {
-      this.closePluginPanel();
-      this.tokens.session.invalidate();
-      this.projects.closeSourceSilently();
-    });
+    this.bindLifecycle();
     (window as Window & { gimHandleBack?: () => boolean }).gimHandleBack = () =>
       this.handleBack();
     document.addEventListener("keydown", (e) => {
@@ -235,6 +230,20 @@ class MobileApp {
           this.hideTree();
         }
       }
+    });
+  }
+  private bindLifecycle() {
+    window.addEventListener("beforeunload", () => this.persist());
+    window.addEventListener("gim-critical-memory", () =>
+      this.projects.clearRecent(),
+    );
+    window.addEventListener("gim-trim-render-memory", () =>
+      this.projects.clearRecent(),
+    );
+    window.addEventListener("pagehide", () => {
+      this.closePluginPanel();
+      this.tokens.session.invalidate();
+      this.projects.closeSourceSilently();
     });
   }
   private handleBack(): boolean {

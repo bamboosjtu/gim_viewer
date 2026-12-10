@@ -22,6 +22,7 @@ export type Init = {
 };
 export type Input =
   | Init
+  | { type: "close" }
   | { type: "memory"; id: number; available: number | null }
   | { type: "query"; id: number; query: Query }
   | { type: "bytes"; id: number; bytes?: ArrayBuffer; error?: string };
@@ -32,10 +33,11 @@ export type Ready = MobileSummary & {
 export type Result =
   Row[] | string[] | Detail | MobileScenePlan | MobileSceneBindings;
 export type Output =
+  | { type: "closed" }
   | { type: "physical"; sourceSha256: string; plan: MobilePhysicalPlan }
   | { type: "memory"; id: number }
   | { type: "read"; id: number; ranges: MobileEntryRange[] }
-  | { type: "ready"; summary: Ready }
+  | { type: "ready"; summary: Ready; reusablePhysical?: boolean }
   | { type: "cache-settled"; cache: Ready["cache"] }
   | { type: "result"; id: number; value: Result }
   | { type: "error"; id?: number; message: string };
