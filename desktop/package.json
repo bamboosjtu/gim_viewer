@@ -32,6 +32,7 @@
     "test:local": "node ../scripts/with-workspace-temp.mjs scripts/local-tests/cli.mjs run",
     "test:local-contract": "node ../scripts/with-workspace-temp.mjs --test scripts/local-tests/registry.test.mjs",
     "test:ifc-connections-local": "node ../scripts/with-workspace-temp.mjs scripts/local-tests/ifc-connections.mjs",
+    "pretest:engineering:worker": "node ../scripts/with-workspace-temp.mjs --test scripts/engineering/devtools-port.test.mjs",
     "test:engineering:worker": "node ../scripts/with-workspace-temp.mjs scripts/engineering/check-worker-browser.mjs",
     "test:watch": "vitest",
     "acceptance:build": "node scripts/benchmarks/acceptance-build.mjs",

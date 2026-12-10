@@ -1,7 +1,9 @@
 /** Own headless Edge/profile and loopback Vite only; never attaches to user tabs. */
 import { spawn, execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
+import { waitForDevToolsPort } from './devtools-port.mjs';
 
 const edge = process.argv[2] ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const port = Number(process.argv[3] ?? 14357),
@@ -50,15 +52,8 @@ try {
     ],
     { windowsHide: true, stdio: 'ignore' },
   );
-  let debugPort;
-  for (let i = 0; i < 100; i++) {
-    if (existsSync(join(profile, 'DevToolsActivePort'))) {
-      debugPort = Number(readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]);
-      break;
-    }
-    await delay(100);
-  }
-  if (!debugPort) throw Error('Owned Edge did not become ready');
+  const portFile = join(profile, 'DevToolsActivePort');
+  const debugPort = await waitForDevToolsPort(() => readFile(portFile, 'utf8'));
   const targets = await (await fetch(`http://127.0.0.1:${debugPort}/json/list`)).json();
   socket = new WebSocket(targets.find((row) => row.type === 'page').webSocketDebuggerUrl);
   await new Promise((resolve, reject) => {

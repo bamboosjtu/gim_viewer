@@ -785,6 +785,7 @@ export const architectureModules = [
   'scripts/prepare-validation-cli.mjs',
   'scripts/lint.mjs',
   'scripts/engineering/check-worker-browser.mjs',
+  'scripts/engineering/devtools-port.mjs',
   'scripts/check-rust.mjs',
   'scripts/check-engineering-boundaries.mjs',
   'scripts/app-state-boundaries.mjs',
