@@ -1,5 +1,5 @@
 /** Q/GDW 11810.2—2023 表 D.1（含续表）。 */
-const corridorFeatureTypes = new Map([
+const corridorFeatureTypes: ReadonlyMap<string, string> = new Map([
   ["30", "220 V 电力线"],
   ["31", "380 V 电力线"],
   ["32", "10 kV 电力线"],
