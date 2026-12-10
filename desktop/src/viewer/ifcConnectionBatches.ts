@@ -1,3 +1,4 @@
+import { stationIfcMesh } from '@gim/gim-primitives/geometry/ifcStationPalette.js';
 import { releaseIfcVector, releaseIfcFlatMesh } from './ifcWasmHandles.js';
 /** Shared limits for the incremental IFC connection preview protocol. */
 export const IFC_CONNECTION_BATCH_MAX_OBJECTS = 128;
@@ -47,6 +48,21 @@ export function connectionChunkBytes(chunk: ConnectionMeshChunk): number {
 }
 export const CONNECTION_GEOMETRY_VERSION = 'connection-mesh-v1';
 
+function connectionRow(api: IfcAPI, model: number, id: number) {
+  const entity = api.GetLine(model, id, false) as {
+    GlobalId?: { value: string };
+    Name?: { value: string };
+    type: number;
+  };
+  const object: RegionalObject = {
+    expressId: id,
+    globalId: String(entity.GlobalId?.value ?? ''),
+    ifcType: api.GetNameFromTypeCode(entity.type).toUpperCase(),
+    name: String(entity.Name?.value ?? ''),
+    bounds: [],
+  };
+  return { entity, object };
+}
 /** OpenModel is still a prerequisite. Read source entity evidence first, then
  * extract conductors before the ordinary Fragments importer starts. Each
  * transferred chunk owns at most 256 KiB. Send the first chunk immediately,
@@ -114,23 +130,13 @@ export async function streamConnectionGeometry(
   for (const id of [...ids].sort((a, b) => a - b)) {
     if ((options.onlyIds && !options.onlyIds.has(id)) || options.skipIds?.has(id)) continue;
     try {
-      const entity = api.GetLine(model, id, false) as {
-        GlobalId?: { value: string };
-        Name?: { value: string };
-        type: number;
-      };
-      const object: RegionalObject = {
-        expressId: id,
-        globalId: String(entity.GlobalId?.value ?? ''),
-        ifcType: api.GetNameFromTypeCode(entity.type).toUpperCase(),
-        name: String(entity.Name?.value ?? ''),
-        bounds: [],
-      };
+      const { entity, object } = connectionRow(api, model, id);
       if (!object.globalId || !isRegionalConnectionObject(object)) continue;
       if (options.connectionEndpoints?.has(id))
         object.connectionEndpoints = options.connectionEndpoints.get(id);
       const flat = api.GetFlatMesh(model, id);
       try {
+        const view = stationIfcMesh(api, model, flat, true, entity);
         inverse ??= ifcSourceRestoration(
           normalized
             ? { kind: 'coordination-applied', coordinationMatrix: api.GetCoordinationMatrix(model) }
@@ -139,7 +145,7 @@ export async function streamConnectionGeometry(
         if (!inverse) throw Error('Invalid IFC coordination matrix');
         let emitted = false;
         for (let part = 0; part < flat.geometries.size(); part++) {
-          const placed = flat.geometries.get(part);
+          const placed = view.geometries.get(part);
           const geometry = api.GetGeometry(model, placed.geometryExpressID);
           try {
             // Public web-ifc accessors copy from byte pointers. Read this chunk's

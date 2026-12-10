@@ -1,3 +1,4 @@
+import { stationColorMode } from '@gim/gim-primitives/geometry/stationPalette.js';
 import { createMeasuredWorker, measurementWorkerUrl } from '../measurement/hostWorker.js';
 import { WorkerRequests } from '../runtime/workerRequests.js';
 import type { RegionalIndex } from './ifcRegionalData.js';
@@ -131,6 +132,7 @@ export class IfcRegionalWorkerClient {
       await this.send(
         {
           type: 'open',
+          colorMode: stationColorMode(),
           bytes: owned,
           index: this.host.index,
           wasm: { ...this.host.wasm() },

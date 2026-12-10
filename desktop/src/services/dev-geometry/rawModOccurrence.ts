@@ -1,4 +1,5 @@
 import type { Group } from 'three';
+import { stationModAppearance } from '../../geometry-compiler/stationModAppearance.js';
 import {
   compileGeometrySource,
   placeGeometrySource,
@@ -40,10 +41,15 @@ export async function readStandardMod(file: File, path: string, sourceVersion: s
     return { doc, fallback: String(error) };
   }
   if (source.objects.some((o) => o.availability !== 'available')) return { doc };
-  const colors = new Map(doc.entities.map((e) => [e.id, e.color]));
+  const sourceColors = new Map(doc.entities.map((e) => [e.id, e.color]));
   return {
     doc,
     place(geo: DiscoveredModGeometry, rootPath: string) {
+      const display = stationModAppearance(doc, geo.phmColor, geo.phmColorMaxA, geo.standardPaint);
+      const colors =
+        display.doc === doc
+          ? sourceColors
+          : new Map(display.doc.entities.map((e) => [e.id, e.color]));
       const batch = placeGeometrySource(source, [
         {
           rootOccurrence: geo.rootOccurrence ?? rootPath,
@@ -53,7 +59,7 @@ export async function readStandardMod(file: File, path: string, sourceVersion: s
         },
       ]);
       const group = geometryBatchToGroup(batch, (p) =>
-        colorToMaterial(colors.get(p.address.entityId!), doc.colorMaxA),
+        colorToMaterial(colors.get(p.address.entityId!), display.doc.colorMaxA),
       );
       group.name = 'xml-mod:' + path;
       group.userData.modPath = path;
@@ -79,7 +85,7 @@ export async function readStandardMod(file: File, path: string, sourceVersion: s
         unsupportedEntityCount: 0,
         unsupportedPrimitiveTypeCounts: {},
       };
-      applyPhmColorOverride(group, geo.phmColor, geo.phmColorMaxA);
+      applyPhmColorOverride(group, display.phm, geo.phmColorMaxA);
       return group;
     },
   };
@@ -124,13 +130,10 @@ export async function placeBrowserMod(
 ): Promise<{ group: Group | null; failure?: string }> {
   if (prepared?.failure) return { group: null, failure: prepared.failure };
   if (prepared?.place) return { group: prepared.place(geo, rootPath) };
-  const group = await loadXmlModFromFiles(
-    geo.modPath,
-    files,
-    geo.phmColor,
-    geo.phmColorMaxA,
-    prepared?.doc ? { document: prepared.doc } : undefined,
-  );
+  const group = await loadXmlModFromFiles(geo.modPath, files, geo.phmColor, geo.phmColorMaxA, {
+    document: prepared?.doc,
+    standardPaint: geo.standardPaint,
+  });
   if (prepared?.fallback) {
     const detail = `${geo.modPath}：G0 失败（${prepared.fallback}）`;
     if (!group) return { group: null, failure: detail + '，宿主无法生成几何。' };

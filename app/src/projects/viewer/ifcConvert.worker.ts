@@ -1,4 +1,9 @@
 import { IfcImporter } from "@thatopen/fragments";
+import {
+  beginStationColors,
+  type StationColorMode,
+} from "@gim/gim-primitives/geometry/stationPalette.js";
+import { stationIfcMesh } from "@gim/gim-primitives/geometry/ifcStationPalette.js";
 import { IfcAPI, IFCFASTENER, IFCMECHANICALFASTENER } from "web-ifc";
 import { omitIfcOpeningRelations } from "@gim/gim-primitives/ifcOpeningPolicy.js";
 
@@ -6,7 +11,12 @@ import { omitIfcOpeningRelations } from "@gim/gim-primitives/ifcOpeningPolicy.js
 // instances; route them to the exact single-thread WASM bundled by Vite.
 self.onmessage = async ({
   data,
-}: MessageEvent<{ bytes: ArrayBuffer; wasmUrl: string }>) => {
+}: MessageEvent<{
+  bytes: ArrayBuffer;
+  wasmUrl: string;
+  colorMode?: StationColorMode;
+}>) => {
+  beginStationColors(data.colorMode ?? "original");
   const init = Object.getOwnPropertyDescriptor(IfcAPI.prototype, "Init")!
     .value as IfcAPI["Init"];
   const stream = Object.getOwnPropertyDescriptor(
@@ -17,14 +27,16 @@ self.onmessage = async ({
     return init.call(this, () => data.wasmUrl, true);
   };
   IfcAPI.prototype.StreamMeshes = function (model, ids, consume, scale = true) {
+    const callback: typeof consume = (mesh, i, n) =>
+      consume(stationIfcMesh(this, model, mesh), i, n);
     // web-ifc 0.0.78's browser WASM accepts three arguments on some builds.
     const wasm = this.wasmModule as {
       StreamMeshes: IfcAPI["StreamMeshes"] & { argCount?: number };
     };
     if (wasm.StreamMeshes.argCount === 3 && scale) {
-      wasm.StreamMeshes(model, ids, consume);
+      wasm.StreamMeshes(model, ids, callback);
     } else {
-      stream.call(this, model, ids, consume, scale);
+      stream.call(this, model, ids, callback, scale);
     }
   };
   try {

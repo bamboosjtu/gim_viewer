@@ -1,3 +1,4 @@
+import { stationColorMode } from '@gim/gim-primitives/geometry/stationPalette.js';
 import measuredWorkerAsset from './ifcConversionWorker.ts?worker&url';
 import { createMeasuredWorker, measurementWorkerUrl } from '../measurement/hostWorker.js';
 import { reserveIfcGeometryWork } from '../runtime/geometryWorkGate.js';
@@ -33,6 +34,14 @@ export function cancelIfcConversions(): void {
   for (const cancel of [...activeConversions]) cancel();
 }
 
+function conversionSettings(ctx: ViewerContext, policy?: IfcOpeningPolicy) {
+  return {
+    wasm: { ...ctx.ifcLoader.settings.wasm },
+    webIfcSettings: { ...ctx.ifcLoader.settings.webIfc },
+    openingPolicy: policy ?? 'full',
+    colorMode: stationColorMode(),
+  };
+}
 /** Preserve the used OBC IfcLoader settings and main-thread model registration;
  * isolate only its IfcImporter.process step. A deferred source read can overlap
  * booting the Worker reserved by the single IFC gate. */
@@ -252,9 +261,7 @@ export async function loadRawIfc(
           ) as Uint8Array<ArrayBuffer>;
           const input: IfcConversionInput = {
             bytes: owned,
-            wasm: { ...ctx.ifcLoader.settings.wasm },
-            webIfcSettings: { ...ctx.ifcLoader.settings.webIfc },
-            openingPolicy: options.openingPolicy ?? 'full',
+            ...conversionSettings(ctx, options.openingPolicy),
             sourceSha256: options.sourceSha256,
             ...(timingSession ? { reportConversionStart: true } : {}),
           };

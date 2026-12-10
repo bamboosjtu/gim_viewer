@@ -4,6 +4,7 @@ import type { ObjectFineResult } from './ifcObjectFineData.js';
 export type RegionalCommand =
   | {
       type: 'open';
+      colorMode?: import('@gim/gim-primitives/geometry/stationPalette.js').StationColorMode;
       bytes: Uint8Array<ArrayBuffer>;
       index: RegionalIndex;
       wasm: { path: string; absolute: boolean };

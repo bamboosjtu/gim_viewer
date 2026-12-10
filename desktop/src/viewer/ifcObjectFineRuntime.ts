@@ -1,3 +1,4 @@
+import { stationColorMode } from '@gim/gim-primitives/geometry/stationPalette.js';
 import measuredWorkerAsset from './ifcObjectFineWorker.ts?worker&url';
 import { createMeasuredWorker, measurementWorkerUrl } from '../measurement/hostWorker.js';
 import type { IfcObjectIdentity } from './ifcObjectIdentity.js';
@@ -86,6 +87,7 @@ export class IfcObjectFineRuntime {
     const info = await this.send<Record<string, unknown>>(
       {
         type: 'open',
+        colorMode: stationColorMode(),
         bytes: owned,
         wasm: this.options.wasm,
         webIfcSettings: this.options.webIfcSettings,

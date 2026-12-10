@@ -1,3 +1,4 @@
+import { stationModAppearance } from './stationModAppearance.js';
 /**
  * 变电 XML MOD 文件加载入口。
  *
@@ -101,7 +102,12 @@ function addElectricalConnectionLines(
     }
     if (points.length < 2) continue;
     const color = entity.color
-      ? new THREE.Color(entity.color.r / 255, entity.color.g / 255, entity.color.b / 255)
+      ? new THREE.Color().setRGB(
+          entity.color.r / 255,
+          entity.color.g / 255,
+          entity.color.b / 255,
+          entity.standardColor ? THREE.SRGBColorSpace : THREE.LinearSRGBColorSpace,
+        )
       : new THREE.Color(0x4ade80);
     // 与 Mesh 完全复用同一 A=0 不透明哨兵与百分制/字节制规则。
     const { opacity, transparent } = resolveOpacity(entity.color?.a ?? 100, doc.colorMaxA);
@@ -311,6 +317,21 @@ export function loadXmlModFromText(
   return group;
 }
 
+function emptyXmlGroup(modPath: string) {
+  const group = new THREE.Group();
+  group.name = `xml-mod:${modPath}`;
+  group.userData[XML_MOD_GEOMETRY_DIAGNOSTICS_KEY] = {
+    status: 'empty',
+    entityCount: 0,
+    renderableEntityCount: 0,
+    malformedEntityCount: 0,
+    unsupportedEntityCount: 0,
+    unsupportedPrimitiveTypeCounts: {},
+  } satisfies XmlModGeometryDiagnostics;
+
+  return group;
+}
+
 /**
  * 从 GIM 解压文件集合加载 MOD 文件。
  *
@@ -325,6 +346,7 @@ export async function loadXmlModFromFiles(
   phmColorMaxA?: number,
   options?: {
     strict?: boolean;
+    standardPaint?: import('@gim/gim-primitives/geometry/stationPalette.js').StationPaint;
     document?: XmlModDocument;
     parseXml?: typeof parseXmlMod;
     lod?: import('./xmlModGeometry.js').DeviceLod;
@@ -350,20 +372,15 @@ export async function loadXmlModFromFiles(
     if (
       /^\s*(?:<\?xml[^?]*\?>\s*)?<Device\b[^>]*>\s*<Entities\s*\/\s*>\s*<\/Device>\s*$/i.test(text)
     ) {
-      const group = new THREE.Group();
-      group.name = `xml-mod:${modPath}`;
-      group.userData[XML_MOD_GEOMETRY_DIAGNOSTICS_KEY] = {
-        status: 'empty',
-        entityCount: 0,
-        renderableEntityCount: 0,
-        malformedEntityCount: 0,
-        unsupportedEntityCount: 0,
-        unsupportedPrimitiveTypeCounts: {},
-      } satisfies XmlModGeometryDiagnostics;
-      applyPhmColorOverride(group, phmColor, phmColorMaxA);
-      return group;
+      return emptyXmlGroup(modPath);
     }
-    const doc = options?.document ?? (options?.parseXml ?? parseXmlMod)(text, modPath);
+    const parsed = options?.document ?? (options?.parseXml ?? parseXmlMod)(text, modPath);
+    const { doc, phm } = stationModAppearance(
+      parsed,
+      phmColor,
+      phmColorMaxA,
+      options?.standardPaint,
+    );
     const baked = await collectBakedGeometriesByMaterialAsync(
       doc,
       options?.lod,
@@ -375,7 +392,7 @@ export async function loadXmlModFromFiles(
     const group = flattenDocumentToGroup(doc, baked);
     if (options?.timings)
       options.timings.mergeMs = (options.timings.mergeMs ?? 0) + performance.now() - mergeStarted;
-    applyPhmColorOverride(group, phmColor, phmColorMaxA);
+    applyPhmColorOverride(group, phm, phmColorMaxA);
     return group;
   } catch (err) {
     const kind = /\.gl$/i.test(modPath) ? 'GL' : 'MOD';

@@ -1,6 +1,6 @@
 # GIM Viewer
 
-在本地浏览变电站、输电线路和独立设备 GIM 模型。Windows 支持第一人称巡视和工程校验，Windows 与 Android 均支持签名插件。仓库中的两端开发版均为 0.3.0。
+在本地浏览变电站、输电线路和独立设备 GIM 模型。Windows 支持第一人称巡视和工程校验，Windows 与 Android 均支持签名插件。仓库中的两端开发版均为 0.3.1。
 
 [下载 Windows 0.3.0 预览版](https://github.com/bamboosjtu/gim_viewer/releases/tag/desktop-v0.3.0-preview) · [下载 Android 0.3.0 预览版](https://github.com/bamboosjtu/gim_viewer/releases/tag/android-v0.3.0-preview) · [全部发布](https://github.com/bamboosjtu/gim_viewer/releases)
 

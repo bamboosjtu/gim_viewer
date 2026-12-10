@@ -1,6 +1,6 @@
 {
   "name": "gim-reader",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "GIM 浏览器",
   "type": "module",
   "scripts": {

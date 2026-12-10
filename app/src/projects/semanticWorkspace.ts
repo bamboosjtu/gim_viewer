@@ -1,5 +1,9 @@
 import type { ProjectMeta } from "@gim/contracts-native";
 import { SceneRecovery } from "./sceneRecovery";
+import {
+  beginStationColors,
+  savedStationColorMode,
+} from "@gim/gim-primitives/geometry/stationPalette.js";
 import type { MobileSourceSession } from "../native/projectSource";
 import { icon } from "../ui/icons";
 import { openSemanticModel } from "./semantic/client";
@@ -41,7 +45,7 @@ function action(name: string, label: string, glyph?: string, compact = false) {
 function shell(device: boolean, views: View[]) {
   const el = document.createElement("section");
   el.className = "semantic-workspace";
-  el.innerHTML = `<header class="sem-header">${action("projects", "我的工程", "folder", true)}<div><h1></h1><small>${device ? "独立设备" : "变电工程"}</small></div>${action("search", "搜索对象", "search", true)}${action("files", "原始目录", "layers", true)}</header>
+  el.innerHTML = `<header class="sem-header">${action("projects", "我的工程", "folder", true)}<div><h1></h1><small>${device ? "独立设备" : "变电工程"}</small></div>${action("search", "搜索对象", "search", true)}${action("files", "原始目录", "layers", true)}${action("settings", "地图与模型设置", "settings", true)}</header>
   <main class="sem-body"><aside class="sem-tree"><div class="sem-heading"><strong>${device ? "装配树" : "工程树"}</strong>${action("close-tree", "收起工程树", "close", true)}</div>
     <div class="sem-views">${views.length > 1 ? views.map((view) => `<button type="button" data-sem-view="${view}">${viewLabels[view]}</button>`).join("") : ""}</div>
     <input type="search" aria-label="搜索对象" placeholder="搜索名称或对象"><div class="sem-tree-list" role="tree" aria-label="工程对象"></div></aside>
@@ -86,6 +90,7 @@ class SemanticWorkspace {
       inspection.entries.map((entry) => [entry.path, entry]),
     );
     this.root = shell(this.device, views);
+    beginStationColors(savedStationColorMode());
     this.find("h1").textContent = meta.name;
     this.tree = new SemanticTree(
       this.find(".sem-tree-list"),
@@ -172,6 +177,11 @@ class SemanticWorkspace {
   }
   private performAction(action: string | undefined) {
     switch (action) {
+      case "settings":
+        this.root.dispatchEvent(
+          new Event("gim-workspace-settings", { bubbles: true }),
+        );
+        return;
       case "projects":
         this.projects();
         return;

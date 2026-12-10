@@ -1,5 +1,9 @@
 import { reportBackgroundError } from '../utils/backgroundErrors.js';
 import { LARGE_IFC_BYTES } from '../config/features.js';
+import {
+  savedStationColorMode,
+  saveStationColorMode,
+} from '@gim/gim-primitives/geometry/stationPalette.js';
 /**
  * 应用设置面板。
  *
@@ -21,21 +25,13 @@ function close(): void {
   modal = null;
 }
 
-export function openSettingsPanel(): void {
-  if (modal) return;
-  const key = getSetting(SETTING_TIANDITU_KEY);
-  const skipLarge = isSettingEnabled(SETTING_SKIP_LARGE_IFC);
-  const largeMb = Math.round(LARGE_IFC_BYTES / (1024 * 1024));
-
-  modal = document.createElement('div');
-  modal.id = 'settings-modal';
-  modal.className = 'cache-modal';
-  modal.innerHTML = `
+function settingsMarkup(skipLarge: boolean, largeMb: number) {
+  return `
     <div class="cache-dialog" role="dialog" aria-modal="true" aria-label="设置">
       <div class="cache-head">
         <div>
           <h2>设置</h2>
-          <div class="cache-sub">保存在本机数据库，不写入构建产物</div>
+          <div class="cache-sub">设置保存在本机</div>
         </div>
         <button id="settings-close" class="cache-close" aria-label="关闭">×</button>
       </div>
@@ -51,6 +47,11 @@ export function openSettingsPanel(): void {
           </label>
           <div class="settings-note">修改天地图 Key 后，重新打开线路工程生效；跳过开关在下一次打开工程时生效。</div>
         </section>
+        <label class="settings-section">变电模型配色
+          <select class="settings-input" id="settings-station-colors">
+            <option value="standard">标准色（表 A.1）</option><option value="original">模型原色</option>
+          </select><span class="settings-note">重新打开工程后生效。</span>
+        </label>
         <div id="settings-status" class="settings-status" role="status"></div>
       </div>
       <div class="cache-foot">
@@ -60,9 +61,22 @@ export function openSettingsPanel(): void {
       </div>
     </div>
   `;
+}
+export function openSettingsPanel(): void {
+  if (modal) return;
+  const key = getSetting(SETTING_TIANDITU_KEY);
+  const skipLarge = isSettingEnabled(SETTING_SKIP_LARGE_IFC);
+  const largeMb = Math.round(LARGE_IFC_BYTES / (1024 * 1024));
+
+  modal = document.createElement('div');
+  modal.id = 'settings-modal';
+  modal.className = 'cache-modal';
+  modal.innerHTML = settingsMarkup(skipLarge, largeMb);
   document.body.appendChild(modal);
 
   const keyInput = modal.querySelector<HTMLInputElement>('#settings-tianditu-key')!;
+  const colors = modal.querySelector<HTMLSelectElement>('#settings-station-colors')!;
+  colors.value = savedStationColorMode();
   keyInput.value = key;
   const skipInput = modal.querySelector<HTMLInputElement>('#settings-skip-large')!;
   const status = modal.querySelector<HTMLElement>('#settings-status')!;
@@ -84,6 +98,7 @@ export function openSettingsPanel(): void {
     try {
       await updateSetting(SETTING_TIANDITU_KEY, keyInput.value.trim());
       await updateSetting(SETTING_SKIP_LARGE_IFC, skipInput.checked ? '1' : '0');
+      saveStationColorMode(colors.value === 'original' ? 'original' : 'standard');
       setStatus('已保存');
       setTimeout(() => {
         if (modal) close();

@@ -3,6 +3,11 @@ import { fileURLToPath } from 'node:url';
 
 // The same bounded adoption scope drives Prettier and type-checked ESLint.
 export const architectureModules = [
+  '../packages/gim-primitives/src/imageTextureReference.ts',
+  '../app/src/projects/viewer/ifcWorkerPort.ts',
+  '../packages/gim-primitives/src/geometry/ifcStationPalette.ts',
+  '../packages/gim-primitives/src/geometry/stationPalette.ts',
+  'src/geometry-compiler/stationModAppearance.ts',
   '../app/src/projects/semantic/scenePlan.ts',
   'src/viewer/staticContainer.ts',
   '../packages/gim-primitives/src/geometry/renderDemand.ts',

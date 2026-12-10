@@ -16,6 +16,11 @@ import {
 import type { RawXmlModDocument } from "@gim/gim-sdk/parser";
 
 export type DevCompiledSource = CompiledGeometrySource & {
+  colorMaxA?: number;
+  paints?: ReadonlyMap<
+    number,
+    import("@gim/gim-primitives/geometry/stationPalette.js").StationPaint | null
+  >;
   thresholds?: ReadonlyMap<string, number>;
 };
 function finish<T>(steps: Generator<void, T, void>): T {

@@ -1,3 +1,7 @@
+import {
+  beginStationColors,
+  type StationColorMode,
+} from '@gim/gim-primitives/geometry/stationPalette.js';
 import { IfcAPI, type LoaderSettings } from 'web-ifc';
 import { createWorkerProbe, sampleWasmCapacity } from '../measurement/workerProbe.js';
 import { extractIfcObjectFine, fineTransferList } from './ifcObjectFineData.js';
@@ -7,6 +11,7 @@ let model: number | null = null;
 type Request = { id: number } & (
   | {
       type: 'open';
+      colorMode?: StationColorMode;
       wasm: { path: string; absolute: boolean };
       bytes: Uint8Array;
       webIfcSettings?: LoaderSettings;
@@ -17,6 +22,7 @@ type Request = { id: number } & (
 self.onmessage = createWorkerProbe().wrap<Request>(async ({ data }, trace) => {
   try {
     if (data.type === 'open') {
+      beginStationColors(data.colorMode ?? 'original');
       if (model !== null) throw new Error('Object worker already open');
       const init = performance.now();
       api.SetWasmPath(data.wasm.path, data.wasm.absolute);

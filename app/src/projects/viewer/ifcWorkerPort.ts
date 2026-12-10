@@ -1,3 +1,4 @@
+import { stationColorMode } from "@gim/gim-primitives/geometry/stationPalette.js";
 import wasmAsset from "web-ifc/web-ifc.wasm?url";
 import converter from "./ifcConvert.worker.ts?worker&url";
 
@@ -42,12 +43,16 @@ export function runIfcWorker<T>(
     };
     try {
       worker.postMessage(
-        { bytes, wasmUrl: new URL(wasmAsset, document.baseURI).href },
+        {
+          bytes,
+          wasmUrl: new URL(wasmAsset, document.baseURI).href,
+          colorMode: stationColorMode(),
+        },
         [bytes],
       );
     } catch (error) {
       close();
-      reject(error);
+      reject(error instanceof Error ? error : new Error(String(error)));
     }
   });
 }

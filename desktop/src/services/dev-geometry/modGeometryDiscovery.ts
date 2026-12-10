@@ -27,6 +27,11 @@ import type { GeometryDiagnosticReason } from '../../gim/geometry/geometryDiagno
 import type { XmlModColor } from '../../gim/geometry/ir.js';
 import * as THREE from 'three';
 import { parseDev } from '../../gim/geometry/devParser.js';
+import {
+  stationPaint,
+  stationColorMode,
+  type StationPaint,
+} from '@gim/gim-primitives/geometry/stationPalette.js';
 import { parsePhm } from '../../gim/geometry/phmParser.js';
 import { PARSER_LIMITS } from '@gim/gim-primitives/parserLimits.js';
 import { getFileByPath } from '../../gim/fileLookup.js';
@@ -41,6 +46,7 @@ const IDENTITY_MATRIX = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
 /** 发现的 MOD 几何来源 */
 export interface DiscoveredModGeometry {
+  standardPaint?: StationPaint;
   rootOccurrence?: string;
   assemblyPath?: string;
   referencePath?: string;
@@ -66,6 +72,7 @@ export interface DiscoveredModGeometry {
 
 /** 发现的 STL 几何来源 */
 export interface DiscoveredStlGeometry {
+  standardPaint?: StationPaint;
   rootOccurrence?: string;
   assemblyPath?: string;
   referencePath?: string;
@@ -156,6 +163,48 @@ export async function discoverGeometriesFromNode(
   );
 }
 
+async function readDevOccurrence(
+  files: Map<string, File>,
+  normalizedDevPath: string,
+  strictDependencies: boolean,
+  options: GeometryDiscoveryOptions,
+) {
+  const devFile = getFileByPath(files, normalizedDevPath);
+  if (!devFile) {
+    if (strictDependencies) {
+      throw MissingDevDependencyError.forPath(normalizedDevPath, normalizedDevPath, 'DEV');
+    }
+    logger.warn(`[modDiscovery] DEV 文件不存在: ${normalizedDevPath}`);
+    return;
+  }
+  // 使用 arrayBuffer + TextDecoder 而非 file.text()，确保跨运行时（浏览器/jsdom）兼容
+  const devDoc = (options.parseDev ?? parseDev)(await devFile.text(), normalizedDevPath);
+  const standardPaint =
+    stationColorMode() === 'standard' ? stationPaint([devDoc.symbolName, devDoc.type]) : undefined;
+
+  return { devDoc, standardPaint };
+}
+
+async function readPhmOccurrence(
+  files: Map<string, File>,
+  phmFilePath: string,
+  normalizedDevPath: string,
+  strictDependencies: boolean,
+  options: GeometryDiscoveryOptions,
+) {
+  const phmFile = getFileByPath(files, phmFilePath);
+  if (!phmFile) {
+    if (strictDependencies) {
+      throw MissingDevDependencyError.forPath(normalizedDevPath, phmFilePath, 'PHM');
+    }
+    logger.warn(`[modDiscovery] PHM 文件不存在: ${phmFilePath}`);
+    return;
+  }
+  // 使用 arrayBuffer + TextDecoder 而非 file.text()，确保跨运行时（浏览器/jsdom）兼容
+  const phmText = await phmFile.text();
+  return (options.parsePhm ?? parsePhm)(phmText, phmFilePath);
+}
+
 export async function discoverGeometriesFromDevPath(
   devFilePath: string,
   files: Map<string, File>,
@@ -175,18 +224,9 @@ export async function discoverGeometriesFromDevPath(
   if (visited.has(devVisitKey)) return empty;
   visited.add(devVisitKey);
 
-  const devFile = getFileByPath(files, normalizedDevPath);
-  if (!devFile) {
-    if (strictDependencies) {
-      throw MissingDevDependencyError.forPath(normalizedDevPath, normalizedDevPath, 'DEV');
-    }
-    logger.warn(`[modDiscovery] DEV 文件不存在: ${normalizedDevPath}`);
-    return empty;
-  }
-  // 使用 arrayBuffer + TextDecoder 而非 file.text()，确保跨运行时（浏览器/jsdom）兼容
-  const devText = await devFile.text();
-  const devDoc = (options.parseDev ?? parseDev)(devText, normalizedDevPath);
-
+  const source = await readDevOccurrence(files, normalizedDevPath, strictDependencies, options);
+  if (!source) return empty;
+  const { devDoc, standardPaint } = source;
   const sourceDiagnostics = [...(devDoc.sourceDiagnostics ?? [])];
   if (devDoc.isEmpty)
     return {
@@ -222,18 +262,14 @@ export async function discoverGeometriesFromDevPath(
     if (visited.has(phmVisitKey)) return;
     visited.add(phmVisitKey);
 
-    const phmFile = getFileByPath(files, phmFilePath);
-    if (!phmFile) {
-      if (strictDependencies) {
-        throw MissingDevDependencyError.forPath(normalizedDevPath, phmFilePath, 'PHM');
-      }
-      logger.warn(`[modDiscovery] PHM 文件不存在: ${phmFilePath}`);
-      return;
-    }
-    // 使用 arrayBuffer + TextDecoder 而非 file.text()，确保跨运行时（浏览器/jsdom）兼容
-    const phmText = await phmFile.text();
-    const phmDoc = (options.parsePhm ?? parsePhm)(phmText, phmFilePath);
-
+    const phmDoc = await readPhmOccurrence(
+      files,
+      phmFilePath,
+      normalizedDevPath,
+      strictDependencies,
+      options,
+    );
+    if (!phmDoc) return;
     sourceDiagnostics.push(...(phmDoc.sourceDiagnostics ?? []));
     if (phmDoc.isEmpty) {
       emptyReason ??= 'phm-no-solidmodel';
@@ -269,6 +305,7 @@ export async function discoverGeometriesFromDevPath(
           throw new Error(`几何实例数超过安全上限 ${PARSER_LIMITS.maxGeometryInstances}`);
         }
         mods.push({
+          standardPaint,
           modPath,
           instanceKey: occurrenceGeometryKey(options.rootOccurrence ?? '', leafReference),
           rootOccurrence: options.rootOccurrence,
@@ -292,6 +329,7 @@ export async function discoverGeometriesFromDevPath(
           throw new Error(`几何实例数超过安全上限 ${PARSER_LIMITS.maxGeometryInstances}`);
         }
         stls.push({
+          standardPaint,
           stlPath,
           instanceKey: occurrenceGeometryKey(options.rootOccurrence ?? '', leafReference),
           rootOccurrence: options.rootOccurrence,

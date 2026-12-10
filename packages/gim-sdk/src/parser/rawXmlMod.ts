@@ -1,3 +1,4 @@
+import { isImageTextureDeclaration } from "@gim/gim-primitives/imageTextureReference.js";
 import type { XmlModNode } from "./substationMod.js";
 import type { ParseDiagnostic, ParseStatus } from "./types.js";
 import {
@@ -74,6 +75,53 @@ function attributeConflicts(node: XmlModNode): XmlModDiagnostic[] {
   return conflicts;
 }
 
+function entityFields(
+  raw: XmlModNode,
+  report: (issue: XmlModDiagnostic, sourceTag: string) => void,
+) {
+  let matrixNode: XmlModNode | undefined,
+    colorNode: XmlModNode | undefined,
+    primitiveNode: XmlModNode | undefined;
+  let ambiguousPrimitive = false;
+  let ambiguousMatrix = false;
+  for (const child of raw.children) {
+    if (isImageTextureDeclaration(child)) continue;
+    if (named(child, "TransformMatrix")) {
+      if (matrixNode) {
+        ambiguousMatrix = true;
+        report(
+          {
+            severity: "warning",
+            code: "conflicting-field",
+            message: "Repeated TransformMatrix",
+          },
+          child.tagName,
+        );
+      }
+      matrixNode = child;
+    } else if (named(child, "Color")) {
+      if (colorNode)
+        report(
+          {
+            severity: "warning",
+            code: "conflicting-field",
+            message: "Repeated Color",
+          },
+          child.tagName,
+        );
+      colorNode = child;
+    } else if (!primitiveNode) primitiveNode = child;
+    else ambiguousPrimitive = true;
+  }
+  return {
+    matrixNode,
+    colorNode,
+    primitiveNode,
+    ambiguousPrimitive,
+    ambiguousMatrix,
+  };
+}
+
 function readEntity(
   raw: XmlModNode,
   ordinal: number,
@@ -116,39 +164,9 @@ function readEntity(
       },
       raw.tagName,
     );
-  let matrixNode: XmlModNode | undefined,
-    colorNode: XmlModNode | undefined,
-    primitiveNode: XmlModNode | undefined;
-  let ambiguousPrimitive = false;
-  let ambiguousMatrix = false;
-  for (const child of raw.children) {
-    if (named(child, "TransformMatrix")) {
-      if (matrixNode) {
-        ambiguousMatrix = true;
-        report(
-          {
-            severity: "warning",
-            code: "conflicting-field",
-            message: "Repeated TransformMatrix",
-          },
-          child.tagName,
-        );
-      }
-      matrixNode = child;
-    } else if (named(child, "Color")) {
-      if (colorNode)
-        report(
-          {
-            severity: "warning",
-            code: "conflicting-field",
-            message: "Repeated Color",
-          },
-          child.tagName,
-        );
-      colorNode = child;
-    } else if (!primitiveNode) primitiveNode = child;
-    else ambiguousPrimitive = true;
-  }
+  const fields = entityFields(raw, report);
+  const { matrixNode, colorNode, primitiveNode, ambiguousPrimitive } = fields;
+  let ambiguousMatrix = fields.ambiguousMatrix;
   if (matrixNode) {
     for (const issue of attributeConflicts(matrixNode)) {
       report(issue, matrixNode.tagName);

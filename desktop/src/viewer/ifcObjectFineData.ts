@@ -1,4 +1,5 @@
 import { releaseIfcFlatMesh } from './ifcWasmHandles.js';
+import { stationIfcMesh } from '@gim/gim-primitives/geometry/ifcStationPalette.js';
 import type { PatrolMeshPart as ObjectFinePart } from '@gim/patrol-core/doors';
 import type { IfcCoordinateFrame, IfcObjectInput } from '@gim/gim-sdk/geometry';
 import type { IfcAPI } from 'web-ifc';
@@ -32,6 +33,7 @@ export function extractIfcObjectFine(
   globalId: string,
   templates = new Map<number, { vertices: Float32Array; indices: Uint32Array }>(),
   placementSpace: IfcCoordinateFrame['kind'] = 'source',
+  appearanceModel = model,
 ): ObjectFineResult {
   const entity = api.GetLine(model, expressId, false) as
     { GlobalId?: { value?: string }; type: number; Representation?: unknown } | undefined;
@@ -39,10 +41,17 @@ export function extractIfcObjectFine(
     throw new Error('IFC object identity mismatch');
   const started = performance.now(),
     flat = api.GetFlatMesh(model, expressId),
+    view = stationIfcMesh(
+      api,
+      appearanceModel,
+      flat,
+      true,
+      appearanceModel === model ? entity : undefined,
+    ),
     parts: ObjectFinePart[] = [];
   try {
     for (let i = 0; i < flat.geometries.size(); i++) {
-      const placed = flat.geometries.get(i);
+      const placed = view.geometries.get(i);
       let template = templates.get(placed.geometryExpressID);
       if (!template) {
         const geometry = api.GetGeometry(model, placed.geometryExpressID);

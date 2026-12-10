@@ -1,3 +1,4 @@
+import { stationColorMode } from "@gim/gim-primitives/geometry/stationPalette.js";
 import wasmUrl from "web-ifc/web-ifc.wasm?url";
 import workerUrl from "./ifcDetail.worker.ts?worker&url";
 import type { IfcDetailId, IfcDetailReply } from "./ifcDetailProtocol";
@@ -64,6 +65,7 @@ export class IfcDetailSource {
     await this.send(
       {
         type: "open",
+        colorMode: stationColorMode(),
         bytes,
         wasmUrl: new URL(wasmUrl, document.baseURI).href,
         lod,

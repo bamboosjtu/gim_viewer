@@ -1,3 +1,7 @@
+import {
+  savedStationColorMode,
+  saveStationColorMode,
+} from "@gim/gim-primitives/geometry/stationPalette.js";
 import type { PowerlineProject, BusinessObject } from "@gim/powerline-core";
 import { horizontalDistance } from "@gim/powerline-core";
 import type { MobileTiming } from "../projects/mobileImportController";
@@ -38,8 +42,8 @@ export class MobileMapToolsController {
 
   showSettings(): void {
     this.host.modal(
-      "地图设置",
-      `<label class="field">底图<select id="base-layer">${[
+      "地图与模型设置",
+      `<label class="field">变电模型配色（重新打开工程生效）<select id="station-color-mode"><option value="standard">标准色</option><option value="original">原色</option></select></label><label class="field">底图<select id="base-layer">${[
         ["imagery", "天地图 · 影像"],
         ["vector", "天地图 · 矢量"],
         ["terrain", "天地图 · 地形"],
@@ -55,6 +59,8 @@ export class MobileMapToolsController {
         )}</select></label><label class="field">天地图密钥<input type="password" id="tdt-key" autocomplete="off" spellcheck="false" placeholder="输入天地图访问密钥" value="${esc(this.host.getSettings().tiandituKey)}"></label><p class="muted">密钥保存在本机。在线底图请求发送至相应地图服务，工程文件不上传。</p><button class="text-button" id="show-diagnostics">查看本机运行信息</button>`,
       '<button class="primary" id="settings-save">保存设置</button>',
     );
+    const colors = this.host.el("station-color-mode") as HTMLSelectElement;
+    colors.value = savedStationColorMode();
     this.host.bind("settings-save", () =>
       this.host.runUiTask(
         (async () => {
@@ -66,12 +72,19 @@ export class MobileMapToolsController {
             ).value.trim(),
           };
           try {
+            const previous = this.host.getSettings();
+            const mapChanged =
+              previous.baseLayer !== settings.baseLayer ||
+              previous.tiandituKey !== settings.tiandituKey;
             await bridge.saveSettings(settings);
+            saveStationColorMode(
+              colors.value === "original" ? "original" : "standard",
+            );
             this.host.setSettings(settings);
             this.host.closeModal();
-            await this.host.map().setBase(settings);
+            if (mapChanged) await this.host.map().setBase(settings);
           } catch {
-            this.host.notify("设置保存失败，请检查密钥格式");
+            this.host.notify("设置保存失败");
           }
         })(),
       ),

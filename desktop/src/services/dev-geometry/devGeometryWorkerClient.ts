@@ -1,3 +1,4 @@
+import { stationColorMode } from '@gim/gim-primitives/geometry/stationPalette.js';
 import { measurementRun } from '../../measurement/runtime.js';
 import { measureQueuedTask } from '../../measurement/taskScope.js';
 import measuredWorkerAsset from './devGeometryWorker.ts?worker&url';
@@ -286,6 +287,7 @@ export class DevGeometryPreprocessor {
     try {
       worker.postMessage({
         kind: 'init',
+        colorMode: stationColorMode(),
         cacheDivisor: count,
         files: [...this.files]
           .filter(([p]) => /\.(dev|phm|mod|stl|gl)$/i.test(p))

@@ -2,6 +2,8 @@ import type { RegionalRequest } from './ifcRegionalProtocol.js';
 import { logger } from '../utils/logger.js';
 import { navigationCatalog } from './patrol/ifcNavigationSource.js';
 import { IfcAPI } from 'web-ifc';
+import { beginStationColors } from '@gim/gim-primitives/geometry/stationPalette.js';
+import { forgetIfcPalette } from '@gim/gim-primitives/geometry/ifcStationPalette.js';
 import {
   createWorkerProbe,
   sampleWasmCapacity,
@@ -25,6 +27,7 @@ let appliedSmallCount = 0;
 const templates = new Map<number, { vertices: Float32Array; indices: Uint32Array }>();
 let objectTypes = new Map<number, string>();
 function openFullModel() {
+  forgetIfcPalette(api);
   const id = api.OpenModel(bytes, { COORDINATE_TO_ORIGIN: false });
   if (id < 0) throw Error('IFC source could not be opened');
   return id;
@@ -63,6 +66,8 @@ function extractRegionalObject(
       /^(IFCMECHANICALFASTENER|IFCFASTENER)$/i.test(objectTypes.get(object.expressId) ?? '')
         ? templates
         : undefined,
+      undefined,
+      model ?? active,
     );
   };
   try {
@@ -86,18 +91,22 @@ function extractRegionalObject(
     logger.warn('[IFC regional] object unavailable', object.expressId, error);
   }
 }
+async function prepareSource(data: Extract<RegionalRequest, { type: 'open' }>) {
+  beginStationColors(data.colorMode ?? 'original');
+  bytes = data.bytes;
+  openingEditor = new IfcOpeningRelationEditor(bytes);
+  index = data.index;
+  objectTypes = new Map(index.objects.map((row) => [row.expressId, row.ifcType]));
+  self.postMessage({ stage: 'source-check' });
+  const sha = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))]
+    .map((v) => v.toString(16).padStart(2, '0'))
+    .join('');
+  if (sha !== index.sourceSha256) throw Error('IFC source identity changed');
+}
 self.onmessage = createWorkerProbe().wrap<RegionalRequest>(async ({ data }, trace) => {
   try {
     if (data.type === 'open') {
-      bytes = data.bytes;
-      openingEditor = new IfcOpeningRelationEditor(bytes);
-      index = data.index;
-      objectTypes = new Map(index.objects.map((row) => [row.expressId, row.ifcType]));
-      self.postMessage({ stage: 'source-check' });
-      const sha = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))]
-        .map((v) => v.toString(16).padStart(2, '0'))
-        .join('');
-      if (sha !== index.sourceSha256) throw Error('IFC source identity changed');
+      await prepareSource(data);
       self.postMessage({ stage: 'wasm-init' });
       api.SetWasmPath(data.wasm.path, data.wasm.absolute);
       await trace.measure('ifc.wasm-init', () => api.Init(undefined, true));

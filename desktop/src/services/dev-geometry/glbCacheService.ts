@@ -421,6 +421,15 @@ function getGltfLoader(): GLTFLoader {
   return _gltfLoader;
 }
 
+function requireModSource(files: Map<string, File>, canonicalDevPath: string, path: string) {
+  if (!getFileByPath(files, path))
+    throw MissingDevDependencyError.forPath(
+      canonicalDevPath,
+      path,
+      path.toLowerCase().endsWith('.gl') ? 'GL' : 'MOD',
+    );
+}
+
 /**
  * 把单个 DEV 文件引用的所有 MOD + STL 序列化为一个 GLB 二进制。
  *
@@ -584,12 +593,7 @@ export async function serializeDevToGlbDetailed(
     // 加载 MOD
     for (const geo of discovered.mods) {
       try {
-        if (!getFileByPath(files, geo.modPath))
-          throw MissingDevDependencyError.forPath(
-            canonicalDevPath,
-            geo.modPath,
-            geo.modPath.toLowerCase().endsWith('.gl') ? 'GL' : 'MOD',
-          );
+        requireModSource(files, canonicalDevPath, geo.modPath);
         const group = await loadXmlModFromFiles(
           geo.modPath,
           files,
@@ -597,6 +601,7 @@ export async function serializeDevToGlbDetailed(
           geo.phmColorMaxA,
           {
             strict: true,
+            standardPaint: geo.standardPaint,
             parseXml: options.parseXml,
             lod: options.lod,
             timings: options.timings,
@@ -708,7 +713,7 @@ export async function serializeDevToGlbDetailed(
           disposeSourceGroup(group);
           continue;
         }
-        applyPhmColorOverride(group, geo.phmColor, geo.phmColorMaxA);
+        applyPhmColorOverride(group, geo.phmColor, geo.phmColorMaxA, geo.standardPaint);
         if (shared) {
           const placement = new THREE.Matrix4().fromArray(geo.placementTransformMatrix);
           if (placement.determinant() === 0) {
@@ -756,6 +761,7 @@ export async function serializeDevToGlbDetailed(
       const geo = smallFallback.geo;
       const group = await loadXmlModFromFiles(geo.modPath, files, geo.phmColor, geo.phmColorMaxA, {
         strict: true,
+        standardPaint: geo.standardPaint,
         parseXml: options.parseXml,
         lod: options.lod,
         outline: { placementMatrix: geo.placementTransformMatrix },

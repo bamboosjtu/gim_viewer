@@ -1,0 +1,409 @@
+{
+  "standard": "Q/GDW 11810.1—2023 §4.7 / 表 A.1",
+  "ral": {
+    "7001": [
+      138,
+      149,
+      151
+    ],
+    "8011": [
+      91,
+      58,
+      41
+    ],
+    "1023": [
+      250,
+      210,
+      1
+    ],
+    "6024": [
+      48,
+      132,
+      70
+    ],
+    "3020": [
+      204,
+      6,
+      5
+    ],
+    "5012": [
+      59,
+      131,
+      189
+    ],
+    "7035": [
+      215,
+      215,
+      215
+    ],
+    "9017": [
+      30,
+      30,
+      30
+    ],
+    "9016": [
+      246,
+      246,
+      246
+    ],
+    "6032": [
+      49,
+      127,
+      67
+    ],
+    "7023": [
+      104,
+      108,
+      94
+    ],
+    "7022": [
+      51,
+      47,
+      44
+    ],
+    "9002": [
+      231,
+      235,
+      218
+    ],
+    "5015": [
+      34,
+      113,
+      179
+    ],
+    "7042": [
+      141,
+      148,
+      141
+    ],
+    "8025": [
+      117,
+      92,
+      72
+    ],
+    "2011": [
+      236,
+      124,
+      38
+    ]
+  },
+  "rules": [
+    {
+      "models": [
+        "设备本体",
+        "本体",
+        "器身本体",
+        "变压器本体",
+        "电抗器本体"
+      ],
+      "ral": "7001",
+      "patterns": [
+        "^(?:[油干]式)?(?:变压器|电抗器|断路器|互感器|隔离开关|电容器|换流阀)本体$"
+      ]
+    },
+    {
+      "models": [
+        "绝缘子部分",
+        "绝缘子",
+        "支柱绝缘子",
+        "支撑绝缘子",
+        "悬式绝缘子",
+        "瓷套",
+        "瓷套管",
+        "PorcelainBushing",
+        "ConePorcelainBushing",
+        "Insulator",
+        "VTypeInsulator",
+        "PostInsulator",
+        "SuspensionInsulator",
+        "PorcelainInsulator",
+        "交流支柱绝缘子",
+        "直流支柱绝缘子",
+        "ACPillarInsulator",
+        "DCPillarInsulator",
+        "InsulatorsSring",
+        "InsulatorString"
+      ],
+      "ral": "8011",
+      "patterns": [
+        "^(?:[0-9.]+KV)?(?:棒形|盘形|悬式|支柱|复合|针式|拉紧|瓷|玻璃|柱式|线路柱式)*绝缘子(?:串)?$"
+      ]
+    },
+    {
+      "models": [
+        "相序导体",
+        "导体",
+        "母线",
+        "导线",
+        "引线",
+        "软母线",
+        "硬母线",
+        "管母线",
+        "相导体",
+        "Conductor",
+        "Busbar",
+        "相线",
+        "软导线",
+        "管形母线",
+        "矩形母线",
+        "封闭母线",
+        "FlexibleCircuitConductor",
+        "TubularBus",
+        "RectangularBus",
+        "EnclosedBus",
+        "SupportTubeBus",
+        "SuspendedTubeBus"
+      ],
+      "byPhase": {
+        "A": "1023",
+        "B": "6024",
+        "C": "3020",
+        "N": "5012"
+      }
+    },
+    {
+      "models": [
+        "直流及其它导体",
+        "直流导体",
+        "其它导体",
+        "其他导体",
+        "直流母线"
+      ],
+      "ral": "7001"
+    },
+    {
+      "models": [
+        "中性线导体",
+        "中性线",
+        "中性导体"
+      ],
+      "ral": "5012"
+    },
+    {
+      "models": [
+        "金具",
+        "联结金具",
+        "连接金具",
+        "接续金具",
+        "耐张线夹",
+        "悬垂线夹",
+        "跨道路金具",
+        "母线封堵金具",
+        "T接金具",
+        "设备线夹",
+        "RoadCrossingHardware",
+        "BusPluggingHardware",
+        "BusbarConnectionLeadsDownHardware",
+        "TConnectionFittings",
+        "SuspendedWireClamp",
+        "TensionClamp",
+        "EquipmentCableClamp"
+      ],
+      "ral": "7001"
+    },
+    {
+      "models": [
+        "屏柜柜体",
+        "屏柜",
+        "柜体",
+        "汇控柜柜体",
+        "开关柜柜体",
+        "控制柜柜体"
+      ],
+      "ral": "7035"
+    },
+    {
+      "models": [
+        "灯具底座",
+        "灯座",
+        "灯具（底座）"
+      ],
+      "ral": "9017"
+    },
+    {
+      "models": [
+        "灯具发光部分",
+        "灯罩",
+        "灯体",
+        "灯具（发光部分）"
+      ],
+      "ral": "9016"
+    },
+    {
+      "models": [
+        "接地线",
+        "接地导线"
+      ],
+      "ral": "6032"
+    },
+    {
+      "models": [
+        "保护管",
+        "电缆保护管"
+      ],
+      "ral": "7035"
+    },
+    {
+      "models": [
+        "户外箱体",
+        "电容器围栏"
+      ],
+      "ral": "7001",
+      "opacity": 0.4
+    },
+    {
+      "models": [
+        "混凝土道路",
+        "混凝土路面",
+        "排水沟",
+        "电缆沟",
+        "楼板",
+        "基础",
+        "设备基础",
+        "构架基础",
+        "IfcFooting",
+        "IfcSlab.FLOOR",
+        "支架基础",
+        "TrussesFoundation",
+        "EquipmentFoundation",
+        "HydraulicAndHVACEquipmentFoundation"
+      ],
+      "ral": "7023"
+    },
+    {
+      "models": [
+        "沥青道路",
+        "沥青路面"
+      ],
+      "ral": "7022"
+    },
+    {
+      "models": [
+        "构架柱",
+        "构架梁",
+        "支架",
+        "避雷针",
+        "构架支架",
+        "LightingRod",
+        "LightningRod"
+      ],
+      "ral": "9002",
+      "variants": {
+        "金属银白色": "9002",
+        "灰色": "7001",
+        "银灰色": "7001"
+      }
+    },
+    {
+      "models": [
+        "埋铁",
+        "预埋铁件"
+      ],
+      "ral": "9002"
+    },
+    {
+      "models": [
+        "给水管道",
+        "给水管"
+      ],
+      "ral": "5015"
+    },
+    {
+      "models": [
+        "排水管道",
+        "排水管",
+        "雨水口"
+      ],
+      "ral": "7042"
+    },
+    {
+      "models": [
+        "事故排油管"
+      ],
+      "ral": "8025"
+    },
+    {
+      "models": [
+        "水消防管道",
+        "气体消防管道",
+        "消防管道",
+        "消防栓",
+        "消火栓",
+        "喷头",
+        "消防喷头",
+        "泡沫罐",
+        "气瓶",
+        "IfcFireSuppressionTerminal.FIREHYDRANT",
+        "IfcFireSuppressionTerminal.SPRINKLER"
+      ],
+      "ral": "3020"
+    },
+    {
+      "models": [
+        "水泵",
+        "井",
+        "不锈钢水箱",
+        "IfcPump"
+      ],
+      "bySystem": {
+        "给水": "5015",
+        "排水": "7042",
+        "消防": "3020",
+        "消火栓": "3020",
+        "水喷雾": "3020",
+        "气体消防": "3020",
+        "事故排油": "8025",
+        "DOMESTICCOLDWATER": "5015",
+        "DOMESTICHOTWATER": "5015",
+        "WATERSUPPLY": "5015",
+        "DRAINAGE": "7042",
+        "RAINWATER": "7042",
+        "STORMWATER": "7042",
+        "SEWAGE": "7042",
+        "FIREPROTECTION": "3020",
+        "消防系统": "3020",
+        "给水系统": "5015",
+        "排水系统": "7042"
+      }
+    },
+    {
+      "models": [
+        "风机",
+        "分集水器",
+        "风口",
+        "风管",
+        "通风管道",
+        "阀件",
+        "空调",
+        "IfcFan",
+        "IfcAirTerminal",
+        "IfcDuctSegment",
+        "IfcDuctFitting",
+        "IfcUnitaryEquipment.AIRCONDITIONINGUNIT"
+      ],
+      "ral": "2011"
+    },
+    {
+      "models": [
+        "建筑物",
+        "大门",
+        "围墙",
+        "标识牌",
+        "百叶窗"
+      ],
+      "use": "project"
+    },
+    {
+      "models": [
+        "电缆沟盖板",
+        "门窗",
+        "门",
+        "窗",
+        "墙体",
+        "梁柱板墙"
+      ],
+      "use": "material"
+    }
+  ],
+  "description": "RGB 为表列 sRGB 字节，opacity 未列时为 1。models 和 patterns 为来源标签匹配；use 表示沿用工程或材质外观。结构件无颜色限定时采用表列第一种颜色。"
+}

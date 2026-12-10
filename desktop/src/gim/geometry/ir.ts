@@ -12,7 +12,12 @@ export type XmlModPrimitive =
       { type: 'Cable' | 'Boolean' | 'ChannelSteel' | 'BeamChannelLike' | 'Unsupported' }
     >
   | { type: 'Standard'; canonical: CanonicalPrimitive };
-export type XmlModEntity = Omit<LegacyEntity, 'primitive'> & { primitive: XmlModPrimitive };
+export type XmlModEntity = Omit<LegacyEntity, 'primitive'> & {
+  primitive: XmlModPrimitive;
+  imageTexture?: true;
+  sourceAttributes?: Readonly<Record<string, string>>;
+  standardColor?: true;
+};
 export function primitiveName(p: XmlModPrimitive): string {
   if (p.type === 'Standard') return p.canonical.kind;
   return p.type === 'Unsupported' ? p.sourceType : p.type;

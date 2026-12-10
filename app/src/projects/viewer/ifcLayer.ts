@@ -1,3 +1,4 @@
+import { stationPaletteCacheSuffix } from "@gim/gim-primitives/geometry/stationPalette.js";
 import { FragmentsModels, type FragmentsModel } from "@thatopen/fragments";
 import workerUrl from "@thatopen/fragments/worker?worker&url";
 import {
@@ -285,9 +286,10 @@ export class IfcLayer {
       throw Error("IFC 来源路径对应多个同一模型标识");
     const entry = this.entries.get(path);
     if (!entry) throw Error("IFC 来源未入库");
-    const domain = JSON.stringify(["ifc", path]);
+    const domain = JSON.stringify(["ifc", path]) + stationPaletteCacheSuffix();
     const policy =
-      "mobile-ifc-v1-web-ifc-0.0.78-fragments-3.4.6-origin-gross-l0";
+      "mobile-ifc-v1-web-ifc-0.0.78-fragments-3.4.6-origin-gross-l0" +
+      stationPaletteCacheSuffix();
     const cached = await this.cache.load(domain, policy);
     source.check();
     const saved =

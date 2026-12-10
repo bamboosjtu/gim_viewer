@@ -36,7 +36,12 @@ type FileRow<T extends File | null> = [path: string, size: number, blob: T];
 
 export type DevGeometryWorkerRequest =
   | TaskRequest
-  | { kind: 'init'; cacheDivisor: number; files: FileRow<File | null>[] }
+  | {
+      kind: 'init';
+      cacheDivisor: number;
+      colorMode?: import('@gim/gim-primitives/geometry/stationPalette.js').StationColorMode;
+      files: FileRow<File | null>[];
+    }
   | { kind: 'sources'; files: FileRow<File>[] }
   | ({ kind: 'read-result'; id: number } & (
       { bytes: ArrayBuffer; error?: never } | { error: string; bytes?: never }

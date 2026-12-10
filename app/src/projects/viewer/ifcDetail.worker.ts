@@ -1,5 +1,10 @@
 import { IfcAPI, IFCPROJECT, IFCRELVOIDSELEMENT } from "web-ifc";
 import { Vector3 } from "three";
+import { beginStationColors } from "@gim/gim-primitives/geometry/stationPalette.js";
+import {
+  stationIfcMesh,
+  forgetIfcPalette,
+} from "@gim/gim-primitives/geometry/ifcStationPalette.js";
 import { IfcOpeningRelationEditor } from "@gim/gim-primitives/ifcOpeningPolicy.js";
 import {
   readRegionalSemantics,
@@ -19,10 +24,12 @@ let model = -1,
 let semantics: ReturnType<typeof readRegionalSemantics> | undefined;
 const checkedHosts = new Set<number>();
 function openModel() {
+  forgetIfcPalette(api);
   model = api.OpenModel(original, { COORDINATE_TO_ORIGIN: false });
   if (model < 0) throw Error("IFC 来源模型无法打开");
 }
 async function open(data: Extract<DetailInput, { type: "open" }>) {
+  beginStationColors(data.colorMode ?? "original");
   original = new Uint8Array(data.bytes);
   level = data.lod;
   await api.Init(() => data.wasmUrl, true);
@@ -70,10 +77,11 @@ function object(
   const wasm = api.wasmModule as {
     GetFlatMesh: IfcAPI["GetFlatMesh"] & { argCount?: number };
   };
-  const flat =
+  const originalMesh =
     wasm.GetFlatMesh.argCount === 2
       ? wasm.GetFlatMesh(model, id.expressId)
       : api.GetFlatMesh(model, id.expressId);
+  const flat = stationIfcMesh(api, model, originalMesh, true, row);
   const parts: IfcDetailReply["objects"][number]["parts"] = [];
   try {
     for (let i = 0; i < flat.geometries.size(); i++) {
@@ -106,8 +114,8 @@ function object(
       });
     }
   } finally {
-    if (typeof flat.delete === "function") flat.delete();
-    else (flat.geometries as { delete?: () => void }).delete?.();
+    if (typeof originalMesh.delete === "function") originalMesh.delete();
+    else (originalMesh.geometries as { delete?: () => void }).delete?.();
   }
   return { ...id, parts };
 }

@@ -1,3 +1,4 @@
+import { stationPaletteCacheSuffix } from '@gim/gim-primitives/geometry/stationPalette.js';
 import { ifcLodQuality } from '../gim/geometry/ifcObject.js';
 import { reportBackgroundError } from '../utils/backgroundErrors.js';
 import { logger } from '../utils/logger.js';
@@ -114,6 +115,17 @@ async function waitForCoordinateBase(ctx: ViewerContext, current: () => boolean)
   return baseModel;
 }
 
+async function standaloneDigest(input: Uint8Array) {
+  const bytes =
+    input.buffer instanceof ArrayBuffer
+      ? new Uint8Array(input.buffer, input.byteOffset, input.byteLength)
+      : (input = new Uint8Array(input));
+  const sha = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))]
+    .map((v) => v.toString(16).padStart(2, '0'))
+    .join('');
+  return { bytes: input, sha };
+}
+
 export async function loadBimIfc(
   ctx: ViewerContext,
   state: AppState,
@@ -146,17 +158,13 @@ export async function loadBimIfc(
     if (!input || !current()) return;
     // The reread provider is checked separately by the regional Worker. Only
     // carry this digest forward with the same privately owned initial bytes.
-    const bytes =
-      input.buffer instanceof ArrayBuffer
-        ? new Uint8Array(input.buffer, input.byteOffset, input.byteLength)
-        : (input = new Uint8Array(input));
-    sourceSha256 = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))]
-      .map((v) => v.toString(16).padStart(2, '0'))
-      .join('');
+    const snapshot = await standaloneDigest(input);
+    input = snapshot.bytes;
+    sourceSha256 = snapshot.sha;
     identity = sourceSha256;
     if (!current()) return;
   }
-  const key = `${IFC_LOD_CACHE_VERSION}|${identity}|${path.toLowerCase()}`;
+  const key = `${IFC_LOD_CACHE_VERSION}${stationPaletteCacheSuffix()}|${identity}|${path.toLowerCase()}`;
   const cacheStarted = performance.now();
   let artifact = await readIfcLodArtifact<FarArtifact>(key);
   let model: Awaited<ReturnType<ViewerContext['fragments']['core']['load']>> | null | undefined;

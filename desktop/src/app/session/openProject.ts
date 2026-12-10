@@ -1,4 +1,8 @@
 import {
+  beginStationColors,
+  savedStationColorMode,
+} from '@gim/gim-primitives/geometry/stationPalette.js';
+import {
   acquireProjectSource,
   type EarlyProjectSource,
   type ProjectSourceInput,
@@ -124,6 +128,7 @@ async function openInspectedSource(input: OpenSourceInput): Promise<void> {
     return;
   }
 
+  beginStationColors(routingType === 'transmission_line' ? 'original' : savedStationColorMode());
   await routing.dispatch(routingType, context);
   if (scope.isCurrent()) {
     state.projectSession.loaded = true;

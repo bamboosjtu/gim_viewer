@@ -1,11 +1,28 @@
+import { IFCPROJECT } from 'web-ifc';
 import { expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import {
   classifyRegionalOpenings,
   queryRegionalObjects,
+  readRegionalSemantics,
   RegionalIndexCollector,
 } from '../ifcRegionalData.js';
 import { isRegionalConnectionObject } from '../../shared/ifcConnectionEvidence.js';
+
+it('opens an IFC with metre units and an omitted optional SI prefix', () => {
+  const rows: Record<number, unknown> = {
+    1: { UnitsInContext: 2 }, 2: { Units: [3] },
+    3: { type: 7, UnitType: { value: 'LENGTHUNIT' }, Name: { value: 'METRE' }, Prefix: null },
+  };
+  const api = {
+    GetLine: (_model: number, id: number) => rows[id],
+    GetLineIDsWithType: (_model: number, type: number) => ({
+      size: () => type === IFCPROJECT ? 1 : 0, get: () => 1,
+    }),
+    GetNameFromTypeCode: () => 'IFCSIUNIT',
+  };
+  expect(readRegionalSemantics(api as unknown as import('web-ifc').IfcAPI, 0).unitScale).toBe(1);
+});
 
 it('classifies only known IFC segment entities for the connection preview lane', () => {
   expect(isRegionalConnectionObject({ifcType:'IFCCABLESEGMENT',name:''})).toBe(true);

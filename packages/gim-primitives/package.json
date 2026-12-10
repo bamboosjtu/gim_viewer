@@ -20,6 +20,9 @@
     "./geometry/ir.js": "./src/geometry/ir.ts",
     "./geometry/browseLod.js": "./src/geometry/browseLod.ts",
     "./geometry/renderDemand.js": "./src/geometry/renderDemand.ts",
+    "./imageTextureReference.js": "./src/imageTextureReference.ts",
+    "./geometry/stationPalette.js": "./src/geometry/stationPalette.ts",
+    "./geometry/ifcStationPalette.js": "./src/geometry/ifcStationPalette.ts",
     "./ifcOpeningPolicy.js": "./src/ifcOpeningPolicy.ts",
     "./ifcRegionPolicy.js": "./src/ifcRegionPolicy.ts",
     "./geometry/lineModParser.js": "./src/geometry/lineModParser.ts"

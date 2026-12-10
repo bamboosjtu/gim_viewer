@@ -9,17 +9,21 @@ import {
 } from "@gim/gim-sdk/geometry";
 import { createEntryIndex } from "@gim/gim-sdk/source";
 import { heapHeadroom, ModelMemoryError } from "../modelMemory";
+import type { StationPaint } from "@gim/gim-primitives/geometry/stationPalette.js";
 import type { DevCompiledSource } from "./devBoolean";
 import type { SourceEntry } from "../../native/projectSource";
 import {
   compileDevSource,
   geometryColor,
+  modOpacity,
   readAssemblyEdges,
   type DevEdge,
 } from "./devSource";
 import limits from "../../../../contracts/gim-limits.json";
 
 export interface DevPart {
+  standardPaint?: StationPaint;
+  opacity?: number;
   meshKey: string;
   assemblyPath: string;
   matrix: readonly number[];
@@ -50,7 +54,31 @@ const mib = 1024 * 1024;
 const siblingBatchSize = 32;
 const isAssembly = (path: string) => /\.(dev|phm)$/i.test(path);
 type Reference = { edge: DevEdge; target: string | undefined };
+type Appearance = Pick<DevPart, "color" | "opacity" | "standardPaint">;
+function leafAppearance(
+  part: ReturnType<
+    typeof placeGeometrySource
+  >["objects"][number]["parts"][number],
+  source: DevCompiledSource,
+  style: Appearance,
+): Appearance {
+  const tint = part.sourceColor;
+  const intrinsic =
+    part.address.entityId === undefined
+      ? undefined
+      : source.paints?.get(part.address.entityId);
+  return {
+    color:
+      style.color ??
+      (tint && geometryColor(Number(tint.R), Number(tint.G), Number(tint.B))),
+    opacity:
+      style.opacity ?? modOpacity(Number(tint?.A), source.colorMaxA ?? 0),
+    standardPaint:
+      intrinsic === null ? undefined : (intrinsic ?? style.standardPaint),
+  };
+}
 type Assembly = {
+  paint?: StationPaint;
   references: Reference[];
   diagnostics: ReturnType<typeof readAssemblyEdges>["diagnostics"];
 };
@@ -187,11 +215,12 @@ export class DevTemplateCompiler {
   private async document(path: string) {
     const existing = this.documents.get(path);
     if (existing) return existing;
-    const { edges, diagnostics } = readAssemblyEdges(
+    const { edges, diagnostics, paint } = readAssemblyEdges(
       await this.reads.read(path),
       path,
     );
     const parsed = {
+      paint,
       references: edges.map((edge) => ({
         edge,
         target: this.index.resolve(edge.reference, path) ?? undefined,
@@ -240,7 +269,7 @@ export class DevTemplateCompiler {
     assemblyPath: string,
     matrix: readonly number[],
     state: BuildState,
-    color?: number,
+    style: Appearance = {},
   ): AsyncGenerator<void, void, void> {
     const { parents, result } = state;
     result.visited++;
@@ -257,11 +286,12 @@ export class DevTemplateCompiler {
     }
     try {
       if (!isAssembly(path)) {
-        await this.placeLeaf(path, assemblyPath, matrix, state, color);
+        await this.placeLeaf(path, assemblyPath, matrix, state, style);
         return;
       }
       parents.add(path);
-      const { references, diagnostics } = await this.document(path);
+      const doc = await this.document(path);
+      const { references, diagnostics } = doc;
       for (const issue of diagnostics) this.fail(result, path, issue.kind);
       yield* this.visitChildren(
         path,
@@ -269,7 +299,7 @@ export class DevTemplateCompiler {
         assemblyPath,
         matrix,
         state,
-        color,
+        /\.dev$/i.test(path) ? { ...style, standardPaint: doc.paint } : style,
       );
     } catch (e) {
       if (e instanceof Error && e.name === "AbortError") throw e;
@@ -285,7 +315,7 @@ export class DevTemplateCompiler {
     assemblyPath: string,
     matrix: readonly number[],
     state: BuildState,
-    color?: number,
+    style: Appearance,
   ): AsyncGenerator<void, void, void> {
     const { result } = state;
     for (let start = 0; start < references.length; start += siblingBatchSize) {
@@ -315,7 +345,9 @@ export class DevTemplateCompiler {
             child,
             composePlacement(matrix, edge.matrix),
             state,
-            edge.color ?? color,
+            edge.color === undefined
+              ? style
+              : { ...style, color: edge.color, opacity: edge.opacity },
           );
       }
     }
@@ -363,7 +395,7 @@ export class DevTemplateCompiler {
     assemblyPath: string,
     matrix: readonly number[],
     state: BuildState,
-    color?: number,
+    style: Appearance,
   ) {
     const { result } = state;
     if (!/\.(mod|stl)$/i.test(path)) {
@@ -392,16 +424,11 @@ export class DevTemplateCompiler {
         const template = batch.templates.get(part.templateKey);
         if (template?.kind !== "mesh") continue;
         const meshKey = path + "\0" + result.lod + "\0" + part.templateKey;
-        const tint = part.sourceColor;
         const devicePart: DevPart = {
+          ...leafAppearance(part, source, style),
           meshKey,
           assemblyPath,
           matrix: part.localToParent,
-          color:
-            color ??
-            (tint
-              ? geometryColor(Number(tint.R), Number(tint.G), Number(tint.B))
-              : undefined),
           approximated:
             part.quality === "preview-only" || part.quality === "estimated",
         };

@@ -7,6 +7,52 @@ import { collectDeviceGroups } from '../../selection/nodeGeometrySelection.js';
 import { AppState } from '../../../app/state.js';
 import { invalidGeometryExtent, invalidGeometryBounds } from '../../../geometry-compiler/geometryBounds.js';
 import { DevGlbTemplate } from '../devGlbTemplateRuntime.js';
+import { beginStationColors } from '@gim/gim-primitives/geometry/stationPalette.js';
+import { deviceTemplateCacheKey } from '../../../infrastructure/cache/devLodIdentity.js';
+
+it('round-trips a station cabinet through the actual GLB cache with standard or original material', async () => {
+  const files = new Map([
+    ['a.dev', file('SYMBOLNAME=户外箱体\nSOLIDMODELS.NUM=1\nSOLIDMODEL0=a.phm', 'a.dev')],
+    ['a.phm', file('SOLIDS.NUM=1\nSOLIDS0=a.stl\nCOLOR0=255,0,0,100', 'a.phm')],
+    [
+      'a.stl',
+      new File(
+        [
+          triangleStl([
+            [0, 0, 0],
+            [10, 0, 0],
+            [0, 10, 0],
+          ]),
+        ],
+        'a.stl',
+      ),
+    ],
+  ]);
+  const keys = [];
+  try {
+    for (const mode of ['standard', 'original'] as const) {
+      beginStationColors(mode);
+      keys.push(deviceTemplateCacheKey('source', 'a.dev', 0));
+      const result = await serializeDevToGlbDetailed('a.dev', files);
+      const asset = await parseDevGlbAsset('a.dev', result.bytes!);
+      const colors: [number, number][] = [];
+      asset!.scene.traverse((obj) => {
+        if (obj instanceof THREE.Mesh)
+          colors.push([obj.material.color.getHex(), obj.material.opacity]);
+      });
+      expect(colors).toEqual([
+        [mode === 'standard' ? 0x8a9597 : 0xff0000, mode === 'standard' ? 0.4 : 1],
+      ]);
+    }
+    expect(new Set(keys).size).toBe(2);
+    for (const key of keys) {
+      expect(key.split('|')).toHaveLength(4);
+      expect(key.endsWith('|lod0')).toBe(true);
+    }
+  } finally {
+    beginStationColors('original');
+  }
+});
 
 function file(text: string, name: string): File {
   return new File([text], name, { type: 'text/plain' });

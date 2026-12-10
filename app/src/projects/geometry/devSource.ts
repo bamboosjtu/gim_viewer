@@ -1,4 +1,10 @@
+import { hasImageTexture } from "@gim/gim-primitives/imageTextureReference.js";
 import { parseDev, parsePhm } from "@gim/gim-sdk/parser";
+import {
+  stationPaint,
+  stationPartPaint,
+  type StationPaint,
+} from "@gim/gim-primitives/geometry/stationPalette.js";
 import {
   compileGeometrySource,
   type GeometryLod,
@@ -12,6 +18,13 @@ export interface DevEdge {
   matrix: readonly number[];
   slot: string;
   color?: number;
+  opacity?: number;
+}
+
+export function modOpacity(a: number, max: number) {
+  return Number.isFinite(a) && a > 0
+    ? Math.min(1, a / (max > 100 ? 255 : 100))
+    : 1;
 }
 
 export function geometryColor(r: number, g: number, b: number) {
@@ -31,6 +44,12 @@ export function readAssemblyEdges(text: string, path: string) {
       matrix: solid.transformMatrix,
       slot: "solid:" + i,
       color: color ? geometryColor(color.r, color.g, color.b) : undefined,
+      opacity: color
+        ? modOpacity(
+            color.a,
+            "colorMaxA" in doc ? (doc.colorMaxA ?? color.a) : color.a,
+          )
+        : undefined,
     };
   });
   if ("subDevices" in doc)
@@ -41,7 +60,14 @@ export function readAssemblyEdges(text: string, path: string) {
         slot: "sub:" + sub.sourceIndex,
       });
     }
-  return { edges, diagnostics: doc.sourceDiagnostics ?? [] };
+  return {
+    edges,
+    paint:
+      "symbolName" in doc
+        ? stationPaint([doc.symbolName, doc.type])
+        : undefined,
+    diagnostics: doc.sourceDiagnostics ?? [],
+  };
 }
 
 export function compileDevSource(
@@ -53,7 +79,7 @@ export function compileDevSource(
 ): DevCompiledSource {
   if (typeof input === "string") {
     const document = readXmlMod(input, path);
-    return composeDevMod(
+    const compiled = composeDevMod(
       document,
       compileGeometrySource(
         { format: "xml-mod", sourceVersion, document },
@@ -62,6 +88,23 @@ export function compileDevSource(
       lod,
       createBackend,
     );
+    const paints = new Map<number, StationPaint | null>();
+    for (const entity of document.entities) {
+      if (entity.id === undefined) continue;
+      if (hasImageTexture(entity.raw)) paints.set(entity.id, null);
+      else {
+        const paint = stationPartPaint(
+          entity.raw.attrs,
+          entity.primitive?.sourceTag ?? "",
+        );
+        if (paint !== undefined) paints.set(entity.id, paint);
+      }
+    }
+    const colorMaxA = document.entities.reduce(
+      (max, e) => Math.max(max, Number(e.color?.A) || 0),
+      0,
+    );
+    return { ...compiled, paints, colorMaxA };
   }
   return compileGeometrySource(
     { format: "stl", sourceVersion, sourcePath: path, bytes: input },

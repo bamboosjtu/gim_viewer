@@ -258,7 +258,7 @@ async function loadStlOccurrences(
     const group = geometryBatchToGroup(batch, () => stlMaterial(format), geometries);
     if (!group.children.length) continue;
     group.name = geo.stlPath;
-    applyPhmColorOverride(group, geo.phmColor, geo.phmColorMaxA);
+    applyPhmColorOverride(group, geo.phmColor, geo.phmColorMaxA, geo.standardPaint);
     applyProjectSourceToViewer(group, state.projectSourceToViewerMatrix);
     group.userData.devPath = geo.devPath;
     group.userData.rootOccurrence = geo.rootOccurrence;

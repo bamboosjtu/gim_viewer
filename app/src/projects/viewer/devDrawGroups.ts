@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { stationColorMode } from "@gim/gim-primitives/geometry/stationPalette.js";
 import { freezeContainerLocalMatrix } from "@gim/gim-primitives/geometry/renderDemand.js";
 import type { SourceGeometryOccurrence, MeshData } from "@gim/gim-sdk/geometry";
 import type { DevTemplate } from "../geometry/devTemplate";
@@ -75,6 +76,7 @@ function prepareClusters(
   roots: SourceGeometryOccurrence[],
 ) {
   const clusters = new Map<string, DevCluster>();
+  const standard = stationColorMode() === "standard";
   for (const root of roots) {
     const transform = new THREE.Matrix4().fromArray(root.placementMatrix);
     for (const part of template.parts) {
@@ -82,8 +84,10 @@ function prepareClusters(
         .fromArray(part.matrix)
         .premultiply(transform);
       const determinant = matrix.determinant();
-      const instance = determinant !== 0 && orthogonalBasis(matrix),
-        color = part.color ?? defaultColor;
+      const instance = determinant !== 0 && orthogonalBasis(matrix);
+      const paint = standard ? part.standardPaint : undefined;
+      const color = paint?.hex ?? part.color ?? defaultColor;
+      const opacity = paint?.opacity ?? part.opacity ?? 1;
       const reflected = instance && determinant < 0;
       // M p = (M R)(R p). Three's batching supports the positive placement M R.
       if (reflected) matrix.multiply(reflectX);
@@ -91,12 +95,14 @@ function prepareClusters(
       const key = JSON.stringify([
         meshKey,
         color,
+        opacity,
         instance ? null : clusters.size,
       ]);
       const bucket = clusters.get(key) ?? {
         meshKey,
         ...(reflected ? { reflectedSource: part.meshKey } : {}),
         color,
+        opacity,
         instance,
         placements: [],
       };

@@ -1,3 +1,4 @@
+import { beginStationColors } from '@gim/gim-primitives/geometry/stationPalette.js';
 import {
   analyzeDevCompilation,
   mergeDevGlbParts,
@@ -170,6 +171,29 @@ function parse(text: string, path: string): XmlModDocument {
   documents.set(key, { text, doc }, text.length * 8);
   return doc;
 }
+function initializeWorker(data: Extract<DevGeometryWorkerRequest, { kind: 'init' }>) {
+  beginStationColors(data.colorMode ?? 'original');
+  const divisor = Math.min(2, Math.max(1, Number(data.cacheDivisor) || 1));
+  bytesCache.budget /= divisor;
+  texts.budget /= divisor;
+  documents.budget /= divisor;
+  assemblies.budget /= divisor;
+  for (const [path, size, blob] of data.files) {
+    if (blob instanceof File) blobs.set(path.toLowerCase(), blob);
+    files.set(path, {
+      name: path.split('/').pop()!,
+      size,
+      arrayBuffer: () => {
+        reference(path);
+        return read(path);
+      },
+      text: () => {
+        reference(path);
+        return text(path);
+      },
+    } as File);
+  }
+}
 self.onmessage = createWorkerProbe().wrap<DevGeometryWorkerRequest>(async ({ data }, trace) => {
   if (data === null || typeof data !== 'object') return;
   if (data.kind === 'read-result') {
@@ -180,26 +204,7 @@ self.onmessage = createWorkerProbe().wrap<DevGeometryWorkerRequest>(async ({ dat
     return;
   }
   if (data.kind === 'init') {
-    const divisor = Math.min(2, Math.max(1, Number(data.cacheDivisor) || 1));
-    bytesCache.budget /= divisor;
-    texts.budget /= divisor;
-    documents.budget /= divisor;
-    assemblies.budget /= divisor;
-    for (const [path, size, blob] of data.files) {
-      if (blob instanceof File) blobs.set(path.toLowerCase(), blob);
-      files.set(path, {
-        name: path.split('/').pop()!,
-        size,
-        arrayBuffer: () => {
-          reference(path);
-          return read(path);
-        },
-        text: () => {
-          reference(path);
-          return text(path);
-        },
-      } as File);
-    }
+    initializeWorker(data);
     return;
   }
   if (data.kind === 'sources') {

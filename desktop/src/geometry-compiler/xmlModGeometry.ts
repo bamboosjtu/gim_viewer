@@ -280,7 +280,17 @@ export function applyPhmColorOverride(
   group: THREE.Object3D,
   color?: XmlModColor,
   colorMaxA?: number,
+  paint?: import('@gim/gim-primitives/geometry/stationPalette.js').StationPaint,
 ): number {
+  if (paint) {
+    color = {
+      r: paint.hex >>> 16,
+      g: (paint.hex >>> 8) & 255,
+      b: paint.hex & 255,
+      a: paint.opacity * 100,
+    };
+    colorMaxA = 100;
+  }
   if (!color) return 0;
   const maxA =
     Number.isFinite(colorMaxA) && (colorMaxA as number) > 0 ? (colorMaxA as number) : color.a;
@@ -293,6 +303,7 @@ export function applyPhmColorOverride(
     const mesh = object as THREE.Mesh;
     if (!mesh.isMesh || !mesh.material) return;
     const applyOne = (source: THREE.Material): THREE.Material => {
+      if (paint && (source as THREE.MeshStandardMaterial).map) return source;
       const sourceData = source.userData as Record<string, unknown> | undefined;
       if (
         sourceData?.[INSTANCE_MATERIAL_FLAG] === true &&

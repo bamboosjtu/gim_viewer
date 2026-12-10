@@ -1,4 +1,10 @@
 import { IfcImporter } from '@thatopen/fragments';
+import {
+  beginStationColors,
+  stationColorMode,
+  type StationColorMode,
+} from '@gim/gim-primitives/geometry/stationPalette.js';
+import { stationIfcMesh } from '@gim/gim-primitives/geometry/ifcStationPalette.js';
 import { createWorkerProbe, sampleWasmCapacity } from '../measurement/workerProbe.js';
 import type { LoaderSettings } from 'web-ifc';
 import { omitIfcOpeningRelations } from './ifcOpeningPolicy.js';
@@ -28,7 +34,28 @@ import { omitIndexedOpenings } from '../gim/ifcConnectionSubset.js';
 import { readConnectionEndpointEvidence } from './ifcConnectionEndpoints.js';
 installWebIfcStreamCompatibility();
 
+async function withImportColors<T>(run: () => Promise<T>) {
+  if (stationColorMode() === 'original') return run();
+  const proto = IfcAPI.prototype,
+    stream = Object.getOwnPropertyDescriptor(proto, 'StreamMeshes')!
+      .value as IfcAPI['StreamMeshes'];
+  proto.StreamMeshes = function (model, ids, consume, scale = true) {
+    return stream.call(
+      this,
+      model,
+      ids,
+      (flat, i, n) => consume(stationIfcMesh(this, model, flat), i, n),
+      scale,
+    );
+  };
+  try {
+    return await run();
+  } finally {
+    proto.StreamMeshes = stream;
+  }
+}
 export interface IfcConversionInput {
+  colorMode?: StationColorMode;
   bytes: Uint8Array<ArrayBuffer>;
   wasm: { path: string; absolute: boolean };
   webIfcSettings: LoaderSettings;
@@ -60,6 +87,27 @@ export type IfcConversionOutput = (
 // IfcImporter.process contains synchronous web-ifc calls even though it returns
 // a Promise. The existing Fragments worker does not isolate this conversion.
 const consumed = new Map<number, () => void>();
+async function sourceIdentity(
+  input: IfcConversionInput,
+  coldPipeline: Record<string, number>,
+  takeStart: () => { conversionStart?: { atMs: number; timeOriginMs: number } },
+) {
+  let sourceSha256 = input.sourceSha256;
+  if (input.openingPolicy === 'bim-lod' && !sourceSha256) {
+    const hashStarted = performance.now();
+    sourceSha256 = [...new Uint8Array(await crypto.subtle.digest('SHA-256', input.bytes))]
+      .map((v) => v.toString(16).padStart(2, '0'))
+      .join('');
+    coldPipeline.sourceHashMs = performance.now() - hashStarted;
+    self.postMessage({
+      type: 'stage',
+      stage: 'source-hash',
+      ...takeStart(),
+      elapsedMs: coldPipeline.sourceHashMs,
+    } satisfies IfcConversionOutput);
+  }
+  return sourceSha256;
+}
 self.onmessage = createWorkerProbe().wrap(
   async (
     event: MessageEvent<IfcConversionInput | { type: 'connection-consumed'; sequence: number }>,
@@ -71,6 +119,7 @@ self.onmessage = createWorkerProbe().wrap(
       return;
     }
     const input = event.data as IfcConversionInput;
+    beginStationColors(input.colorMode ?? 'original');
     // Piggyback on the first existing reply, not an extra telemetry message.
     let start = input.reportConversionStart
       ? { atMs: performance.now(), timeOriginMs: performance.timeOrigin }
@@ -85,20 +134,7 @@ self.onmessage = createWorkerProbe().wrap(
       let regionalIndex: RegionalIndex | undefined;
       const coldPipeline: Record<string, number> = {};
       let removedOpeningRelations = 0;
-      let sourceSha256 = input.sourceSha256;
-      if (input.openingPolicy === 'bim-lod' && !sourceSha256) {
-        const hashStarted = performance.now();
-        sourceSha256 = [...new Uint8Array(await crypto.subtle.digest('SHA-256', input.bytes))]
-          .map((v) => v.toString(16).padStart(2, '0'))
-          .join('');
-        coldPipeline.sourceHashMs = performance.now() - hashStarted;
-        self.postMessage({
-          type: 'stage',
-          stage: 'source-hash',
-          ...takeStart(),
-          elapsedMs: coldPipeline.sourceHashMs,
-        } satisfies IfcConversionOutput);
-      }
+      const sourceSha256 = await sourceIdentity(input, coldPipeline, takeStart);
       if (input.openingPolicy === 'omit-rel-voids')
         removedOpeningRelations = omitIfcOpeningRelations(input.bytes);
       const importer = new IfcImporter();
@@ -116,15 +152,17 @@ self.onmessage = createWorkerProbe().wrap(
       }
       const started = performance.now();
       const process = () =>
-        importer.process({
-          bytes: input.bytes,
-          progressCallback: (progress) =>
-            self.postMessage({
-              type: 'progress',
-              ...takeStart(),
-              progress,
-            } satisfies IfcConversionOutput),
-        });
+        withImportColors(() =>
+          importer.process({
+            bytes: input.bytes,
+            progressCallback: (progress) =>
+              self.postMessage({
+                type: 'progress',
+                ...takeStart(),
+                progress,
+              } satisfies IfcConversionOutput),
+          }),
+        );
       let converted: Uint8Array;
       if (input.openingPolicy === 'bim-lod') {
         const openingRelations: RegionalIndex['openingRelations'] = [];

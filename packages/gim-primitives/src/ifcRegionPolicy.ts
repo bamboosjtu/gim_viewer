@@ -32,7 +32,7 @@ interface RegionSettings {
 function releaseIfcVector(value: { delete?: () => void; size(): number }) {
   value.delete?.();
 }
-type Scalar = number | string | { value: number | string };
+type Scalar = number | string | { value: number | string } | null;
 interface IfcRow {
   type: number;
   GlobalId?: { value: string };
@@ -67,7 +67,7 @@ interface IfcRow {
   Items?: Scalar[];
 }
 const scalarValue = (v: Scalar | undefined) =>
-  typeof v === "object" ? v.value : v;
+  typeof v === "object" ? v?.value : v;
 const ref = (v: Scalar) => Number(scalarValue(v));
 const text = (v: Scalar | undefined) => String(scalarValue(v) ?? "");
 export function readRegionalSemantics(

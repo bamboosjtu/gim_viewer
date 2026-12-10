@@ -1,3 +1,4 @@
+import { hasImageTexture } from '@gim/gim-primitives/imageTextureReference.js';
 import {
   compilePrimitive,
   modMeshTemplate,
@@ -62,6 +63,17 @@ function colorOf(attrs?: Readonly<Record<string, string>>): XmlModColor | undefi
   if (values.some((value) => !(value >= 0 && value <= 255))) return undefined;
   const [r, g, b, a] = values;
   return { r, g, b, a };
+}
+
+function surfaceFields(
+  entity: RawXmlModDocument['entities'][number],
+  color: XmlModColor | undefined,
+) {
+  return {
+    color,
+    sourceAttributes: entity.raw.attrs,
+    ...(hasImageTexture(entity.raw) ? { imageTexture: true as const } : {}),
+  };
 }
 
 export function projectXmlMod(raw: RawXmlModDocument): XmlModDocument {
@@ -148,7 +160,7 @@ export function projectXmlMod(raw: RawXmlModDocument): XmlModDocument {
       id,
       type: 'simple',
       primitive,
-      color,
+      ...surfaceFields(entity, color),
       visible: entity.visible,
       transformMatrix: [...entity.transformMatrix],
     });

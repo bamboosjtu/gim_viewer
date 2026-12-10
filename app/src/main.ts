@@ -41,7 +41,7 @@ const kindNames = {
 };
 const host = document.querySelector<HTMLDivElement>("#app")!;
 host.innerHTML = `
-  <header class="app-header"><button class="brand-button" id="projects-top" aria-label="我的工程">${icon("tower", 26)}</button><div class="title-block"><h1 id="project-title">GIM浏览器</h1><span id="project-subtitle">工程地图 · 现场查看</span></div><button class="header-button" id="search-open" aria-label="搜索工程对象">${icon("search", 22)}</button><button class="header-button" id="settings-open" aria-label="地图设置">${icon("settings", 22)}</button></header>
+  <header class="app-header"><button class="brand-button" id="projects-top" aria-label="我的工程">${icon("tower", 26)}</button><div class="title-block"><h1 id="project-title">GIM浏览器</h1><span id="project-subtitle">工程地图 · 现场查看</span></div><button class="header-button" id="search-open" aria-label="搜索工程对象">${icon("search", 22)}</button><button class="header-button" id="settings-open" aria-label="地图与模型设置">${icon("settings", 22)}</button></header>
   <main class="workspace" id="workspace"><aside class="tree-panel" id="tree-panel"><div class="panel-heading"><span>工程导航</span><button class="icon-button" id="tree-close" aria-label="关闭工程树">${icon("close")}</button></div><label class="tree-search">${icon("search", 18)}<input id="tree-search" placeholder="搜索塔号、塔型、耐张段…" aria-label="搜索工程对象"></label><div id="tree-host"></div></aside>
     <section class="map-region"><div id="map-host"></div><div class="map-caption"><span class="map-chip" id="map-label">无底图工程图</span><span id="map-summary"></span></div><div class="map-toolbar"><button id="layers" aria-label="选择底图">${icon("layers", 21)}</button><button id="gps" aria-label="当前位置">${icon("locate", 21)}</button><button id="fit" aria-label="显示完整工程">${icon("range", 21)}</button><button id="map-fullscreen" aria-label="进入沉浸地图" aria-pressed="false" disabled>${icon("fullscreen", 21)}</button></div><div class="zoom-tools"><button id="zoom-in" aria-label="放大">${icon("plus", 18)}</button><button id="zoom-out" aria-label="缩小"><span class="minus"></span></button></div><section class="immersive-overview" id="immersive-overview" aria-label="所选对象概览" hidden></section><div class="map-attribution" id="fallback-attribution">工程坐标 · 无底图</div><div class="empty-welcome" id="welcome"><span class="welcome-mark">${icon("tower", 56)}</span><h2>打开本地 GIM 工程</h2><p>支持线路、变电和独立设备包。工程文件保存在本机。</p><button class="primary" id="welcome-import">${icon("plus", 20)} 导入工程</button><button class="text-button" id="welcome-projects">查看我的工程</button></div></section>
     <section class="inspector" id="inspector" aria-label="对象详情"><button class="sheet-grip" id="sheet-toggle" aria-label="展开或收起详情"><span></span></button><div class="inspector-heading" id="inspector-heading"></div><div class="inspector-tabs" role="tablist">${[
@@ -233,6 +233,9 @@ class MobileApp {
     });
   }
   private bindLifecycle() {
+    window.addEventListener("gim-workspace-settings", () =>
+      this.mapTools.showSettings(),
+    );
     window.addEventListener("beforeunload", () => this.persist());
     window.addEventListener("gim-critical-memory", () =>
       this.projects.clearRecent(),
