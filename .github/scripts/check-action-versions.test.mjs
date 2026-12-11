@@ -90,6 +90,23 @@ const workflows = [
   ...toolDirectories.map((tool) => "tools-" + tool.replaceAll("_", "-")),
 ];
 
+test("Windows CI requires the portable instructions in the uploaded ZIP", () => {
+  const workflow = readFileSync(
+    new URL("../workflows/windows-ci.yml", import.meta.url),
+    "utf8",
+  );
+  const requiredEntries = workflow.match(
+    /foreach\s*\(\$entry in @\(([^)]*)\)\)/,
+  )?.[1];
+  assert.ok(requiredEntries, "portable ZIP entry check is missing");
+  // Pin the filename independently of the encoding used to edit workflow files.
+  const instructions = "\u4f7f\u7528\u8bf4\u660e.txt";
+  assert.ok(
+    requiredEntries.includes(`'${instructions}'`),
+    `portable ZIP must contain ${instructions}`,
+  );
+});
+
 function readTriggerPaths(name) {
   const source = readFileSync(
     new URL(`../workflows/${name}.yml`, import.meta.url),
