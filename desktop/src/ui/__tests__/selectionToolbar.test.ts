@@ -15,8 +15,9 @@ it('controls only tree auto-location and remembers the preference',()=>{
 it.each(['button','escape'])('explicit %s clearing exits isolation instead of hiding an empty selected range',async mode=>{
   const state=new AppState();state.selection.beginSelection({kind:'cbm',key:'device'});state.selection.onlySelected=true;dispose=setupSelectionToolbar(state);
   if(mode==='button') document.getElementById('btn-clear-selection')!.click();else document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+  await vi.dynamicImportSettled();
   await vi.waitFor(()=>expect(state.selection.selectionRequest?.target).toBeNull());expect(state.selection.onlySelected).toBe(false);expect(state.selection.canIsolateSelection).toBe(false);
-  await vi.waitFor(()=>expect(document.getElementById('props-drawer-body')?.textContent).toBe('尚未选择对象'));await vi.dynamicImportSettled();
+  await vi.waitFor(()=>expect(document.getElementById('props-drawer-body')?.textContent).toBe('尚未选择对象'));
 });
 
 it('enables visible ribbon actions as soon as selection changes in the default tool',()=>{

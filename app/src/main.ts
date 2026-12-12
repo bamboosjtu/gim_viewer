@@ -102,11 +102,12 @@ class MobileApp {
         this.modal(title, content, actions),
       closeModal: () => this.closeModal(),
       bind: (id, action) => this.bind(id, action),
-      closeSource: () => this.projects.closeSource(),
-      sourceSession: () => this.projects.sourceSession,
-      parseStoredProject: (meta, token, save) =>
-        this.projects.parseStoredProject(meta, token, save),
-      routeNative: (meta, token) => this.projects.routeNative(meta, token),
+      cancelOpening: () => this.projects.cancelOpening(),
+      openPrepared: (prepared, token, save) =>
+        this.projects.openStored(prepared.meta, token, {
+          cache: prepared.cache,
+          save,
+        }),
       activate: (project) => this.activate(project),
     });
     this.projects = new MobileProjectController({

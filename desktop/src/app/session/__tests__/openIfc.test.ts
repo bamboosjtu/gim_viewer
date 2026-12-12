@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { AppState } from '../../state.js';
+import { fitCameraToScene } from '../../../viewer/camera.js';
 import { openIfcWithDialog } from '../openIfc.js';
 import { bindProjectOpenPresentation } from '../../../services/presentation/projectOpenPresentationPort.js';
 import {
@@ -81,10 +82,22 @@ it('loads healthy siblings and keeps a per-file failure visible until the schedu
   state.activateProject(1, 'source');
   chooseIfc.mockResolvedValue([new File([], 'bad.ifc'), new File(['ifc'], 'good.ifc')]);
   deps.viewer.mockResolvedValue({ ctx: {}, modelCallbacks: {} });
-  deps.load.mockRejectedValueOnce(Error('read failed')).mockResolvedValueOnce(undefined);
+  deps.load.mockRejectedValueOnce(Error('read failed')).mockResolvedValueOnce('loaded');
   await openIfcWithDialog(state, vi.fn());
   expect(deps.load.mock.calls.map((args) => args[1])).toEqual(['bad', 'good']);
   expect(showLoading).toHaveBeenLastCalledWith('IFC 加载失败（1/2）：bad.ifc · read failed');
   expect(scheduleHideLoading).toHaveBeenCalledWith(expect.any(Function), 3000);
   expect(hideLoading).not.toHaveBeenCalled();
+  expect(fitCameraToScene).toHaveBeenCalledOnce();
+});
+
+it('reports duplicates without changing the camera', async () => {
+  const state = new AppState();
+  state.activateProject(1, 'source');
+  chooseIfc.mockResolvedValue([new File(['same'], 'same.ifc')]);
+  deps.viewer.mockResolvedValue({ ctx: {}, modelCallbacks: {} });
+  deps.load.mockResolvedValueOnce('duplicate');
+  await openIfcWithDialog(state, vi.fn());
+  expect(showLoading).toHaveBeenLastCalledWith('已跳过 1 个重复 IFC');
+  expect(fitCameraToScene).not.toHaveBeenCalled();
 });

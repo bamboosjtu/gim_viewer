@@ -315,6 +315,20 @@ export class DevLodTemplateStore {
     }
   }
 
+  private persistable(
+    artifact: CachedTemplate,
+    lod: DeviceLod,
+    generated: boolean,
+    priority: number,
+    demand: number,
+  ) {
+    // Failed reads and decodes can recover on reopening the same source.
+    return (
+      !artifact.result.diagnostics.dependencyFailures?.length &&
+      this.options.persistsTemplate(lod, generated, priority, demand)
+    );
+  }
+
   async template(dev: string, lod: DeviceLod, priority: number): Promise<TemplateRow | null> {
     if (this.sourceFailures.has(dev)) throw this.sourceFailures.get(dev)!;
     const key = this.options.key(dev, lod),
@@ -574,7 +588,7 @@ export class DevLodTemplateStore {
         // Show geometry first; persistence is bounded and asynchronous. A failed
         // write is recorded by persistArtifact and never advertised as warm.
         // Tiering: L0 persists, hot L1 persists selectively, L2 stays in memory.
-        if (this.options.persistsTemplate(lod, generated, priority, demand)) {
+        if (this.persistable(artifact, lod, generated, priority, demand)) {
           const inputOwner = releaseInput;
           releaseInput = undefined;
           void Promise.resolve(

@@ -34,6 +34,7 @@ export class SemanticTree {
   private query = "";
   private selection = "";
   private revision = 0;
+  private revealRequest = 0;
   private closed = false;
   private branches = new Map<string, Row[]>();
   private opened: Set<string>;
@@ -90,22 +91,25 @@ export class SemanticTree {
     this.content.style.height = "";
     this.content.textContent = text;
   }
-  private async reload() {
+  private async reload(reveal?: number) {
     const id = ++this.revision,
       model = this.model;
     if (!model || this.closed) return;
+    const current = () =>
+      this.current(id) &&
+      (reveal === undefined || reveal === this.revealRequest);
     try {
       if (this.query) {
         const rows = await model.search(this.view, this.query, 200);
-        if (!this.current(id)) return;
+        if (!current()) return;
         this.rows = rows.map((row) => ({ row, depth: 0 }));
       } else {
         const roots = await model.roots(this.view);
-        if (!this.current(id)) return;
+        if (!current()) return;
         for (const key of this.opened) {
           if (this.branches.has(key)) continue;
           const children = await model.children(this.view, key);
-          if (!this.current(id)) return;
+          if (!current()) return;
           this.branches.set(key, children);
         }
         this.rows = visibleRows(roots, this.opened, this.branches);
@@ -116,28 +120,32 @@ export class SemanticTree {
       }
       this.paint();
     } catch (error) {
-      if (this.current(id)) this.message("导航读取失败：" + String(error));
+      if (current()) this.message("导航读取失败：" + String(error));
     }
   }
   async reveal(view: View, key: string) {
     if (!this.model || this.closed) return;
     if (this.view !== view) this.show(view);
+    const request = ++this.revealRequest;
     this.selection = key;
     if (this.rows.some((r) => r.row.key === key)) {
       this.scrollTo(key);
       return;
     }
-    const id = ++this.revision;
+    const id = this.revision;
+    const current = () => this.current(id) && request === this.revealRequest;
     try {
       const path = await this.model.ancestors(view, key);
-      if (!this.current(id)) return;
+      if (!current()) return;
       this.query = "";
       for (const parent of path) this.opened.add(parent);
-      await this.reload();
-      if (!this.closed && this.view === view && this.selection === key)
+      const loading = this.reload(request);
+      const revision = this.revision;
+      await loading;
+      if (this.current(revision) && request === this.revealRequest)
         this.scrollTo(key);
     } catch (error) {
-      if (this.current(id)) this.message("定位树行失败：" + String(error));
+      if (current()) this.message("定位树行失败：" + String(error));
     }
   }
   private scrollTo(key: string) {

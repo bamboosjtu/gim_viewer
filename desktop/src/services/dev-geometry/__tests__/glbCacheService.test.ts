@@ -289,8 +289,112 @@ it('transforms winding-derived unit STL normals under shared reflected and shear
   new DevGlbTemplate('DEV/device.dev',asset!.scene).dispose();
 });
 
-describe('serializeDevToGlb strict dependency semantics', () => {
-  it('releases earlier STL resources when a later referenced source cannot be read', async () => {
+describe('serializeDevToGlb dependency isolation', () => {
+  const cube =
+    '<Device><Entities><Entity ID="1"><Cuboid L="300" W="300" H="300"/></Entity></Entities></Device>';
+  const solid = (name: string) => 'SOLIDMODELS.NUM=1\nSOLIDMODEL0=' + name;
+  const assembly = (dev: string, phm: string, other: Record<string, string> = {}) =>
+    new Map(
+      Object.entries({ 'root.dev': dev, 'body.phm': phm, 'good.mod': cube, ...other }).map(
+        ([path, s]) => [path, file(s, path)],
+      ),
+    );
+
+  it.each(['missing.mod', 'bad.mod'])(
+    'retains both orders of a valid sibling next to %s',
+    async (failed) => {
+      const { parseWorkerXmlMod } = await import('../../../gim/geometry/xmlModWorkerParser.js');
+      const { diagnosticFromSerialization } =
+        await import('../../../gim/geometry/geometryDiagnostics.js');
+      for (const leaves of [
+        [failed, 'good.mod'],
+        ['good.mod', failed],
+      ]) {
+        const files = assembly(
+          solid('body.phm'),
+          'SOLIDS.NUM=2\nSOLIDS0=' + leaves[0] + '\nSOLIDS1=' + leaves[1],
+          { 'bad.mod': '<Device>' },
+        );
+        const analysis = await analyzeDevCompilation('root.dev', files);
+        const result = await serializeDevToGlbDetailed('root.dev', files, {
+          lod: 0,
+          discovered: analysis.discovered,
+          parseXml: parseWorkerXmlMod,
+        });
+        const reason = failed === 'missing.mod' ? 'missing-dependency' : 'parse-failed';
+        expect(result.status).toBe('partial');
+        expect(result.bytes?.length).toBeGreaterThan(0);
+        expect(result.diagnostics).toMatchObject({
+          reason,
+          renderableModCount: 1,
+          dependencyFailures: [{ path: failed, reason }],
+        });
+        expect(diagnosticFromSerialization('root.dev', result.diagnostics)).toMatchObject({
+          status: 'partial',
+          reason,
+          dependencyFailures: [{ path: failed }],
+        });
+      }
+    },
+  );
+  it('keeps nested branches, rejects all-failed roots, and propagates cancellation', async () => {
+    const files = assembly(
+      'SUBDEVICES.NUM=2\nSUBDEVICE0=absent.dev\nSUBDEVICE1=child.dev',
+      'SOLIDS.NUM=2\nSOLIDS0=missing.phm\nSOLIDS1=good.mod',
+      { 'child.dev': solid('body.phm') },
+    );
+    const mixed = await serializeDevToGlbDetailed('root.dev', files);
+    expect(mixed.diagnostics).toMatchObject({
+      status: 'partial',
+      renderableModCount: 1,
+      dependencyFailures: [{ path: 'absent.dev' }, { path: 'missing.phm' }],
+    });
+    const bad = assembly(solid('body.phm'), solid('bad.mod'), { 'bad.mod': '<Device>' });
+    await expect(serializeDevToGlbDetailed('root.dev', bad)).rejects.toThrow('MOD 加载失败');
+    const mod = bad.get('bad.mod')!;
+    vi.spyOn(mod, 'text').mockRejectedValueOnce(new DOMException('cancelled', 'AbortError'));
+    await expect(serializeDevToGlbDetailed('root.dev', bad)).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+    vi.spyOn(files.get('body.phm')!, 'text').mockRejectedValue(
+      new DOMException('cancelled', 'AbortError'),
+    );
+    await expect(serializeDevToGlbDetailed('root.dev', files)).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+  });
+  it.each([solid('child.dev'), 'SUBDEVICES.NUM=1\nSUBDEVICE0=child.dev'])(
+    'retains child diagnostics through %s',
+    async (root) => {
+      const files = assembly(root, solid('good.mod'), {
+        'child.dev': solid('body.phm') + '\nTRANSFORMMATRIX0=1,2',
+      });
+      const mixed = await serializeDevToGlbDetailed('root.dev', files);
+      expect(mixed.diagnostics).toMatchObject({
+        status: 'partial',
+        renderableModCount: 1,
+        sourceDiagnostics: [
+          { kind: 'invalid-source-matrix', path: 'child.dev', lines: [3], values: ['1,2'] },
+        ],
+      });
+      files.set('child.dev', file(solid('body.phm') + '\nSOLIDMODEL0=conflict.phm', 'child.dev'));
+      await expect(serializeDevToGlbDetailed('root.dev', files)).rejects.toBeInstanceOf(
+        InvalidDevGeometryError,
+      );
+    },
+  );
+  it('preserves assembly diagnostics in the plan without copying them into each part', async () => {
+    const rows = Array.from({ length: 384 }, (_, i) => 'SOLIDS' + i + '=good.mod');
+    const files = assembly(
+      solid('body.phm') + '\nTRANSFORMMATRIX0=1,2',
+      ['SOLIDS.NUM=384', ...rows].join('\n'),
+    );
+    const { plan, discovered } = await analyzeDevCompilation('root.dev', files);
+    expect(plan?.parts.length).toBeGreaterThan(1);
+    expect(plan?.issues?.sourceDiagnostics).toEqual(discovered.sourceDiagnostics);
+    expect(plan?.issues?.sourceDiagnostics).toHaveLength(1);
+  });
+  it('keeps earlier STL resources through export when a later referenced source cannot be read', async () => {
     const stl = new ArrayBuffer(134), view = new DataView(stl);
     view.setUint32(80, 1, true);
     [[0,0,0],[1000,0,0],[0,1000,0]].forEach((point,i) =>
@@ -306,7 +410,13 @@ describe('serializeDevToGlb strict dependency semantics', () => {
     const geometry = vi.spyOn(THREE.BufferGeometry.prototype, 'dispose');
     const material = vi.spyOn(THREE.Material.prototype, 'dispose');
     try {
-      await expect(serializeDevToGlbDetailed('DEV/device.dev', files)).rejects.toThrow('STL 加载失败');
+      const result = await serializeDevToGlbDetailed('DEV/device.dev', files);
+      expect(result.bytes?.byteLength).toBeGreaterThan(0);
+      expect(result.diagnostics).toMatchObject({
+        status: 'partial',
+        renderableStlCount: 1,
+        dependencyFailures: [{ path: 'MOD/broken.stl', reason: 'parse-failed' }],
+      });
       expect(geometry).toHaveBeenCalledOnce();
       expect(material).toHaveBeenCalledOnce();
     } finally { geometry.mockRestore(); material.mockRestore(); }

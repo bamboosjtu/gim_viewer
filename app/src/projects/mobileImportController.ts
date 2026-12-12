@@ -1,4 +1,3 @@
-import type { MobileSourceSession, ProjectMeta } from "@gim/contracts-native";
 import type { PowerlineProject } from "@gim/powerline-core";
 import type { MobileSessionTokens } from "../app/mobileSessionTokens";
 import type { ParserWorker } from "../core/parser";
@@ -34,14 +33,12 @@ export interface MobileImportHost {
   openModal(title: string, content: string, actions?: string): void;
   closeModal(): void;
   bind(id: string, action: () => void): void;
-  closeSource(): Promise<void>;
-  sourceSession(): MobileSourceSession | undefined;
-  parseStoredProject(
-    meta: ProjectMeta,
+  cancelOpening(): Promise<void>;
+  openPrepared(
+    prepared: bridge.Prepared,
     token: number,
-    save: (project: PowerlineProject) => Promise<void>,
-  ): Promise<PowerlineProject | undefined>;
-  routeNative(meta: ProjectMeta, token: number): Promise<boolean>;
+    save: typeof bridge.commit,
+  ): Promise<boolean>;
   activate(project: PowerlineProject): void;
 }
 
@@ -158,7 +155,7 @@ export class MobileImportController implements MobileImportFlow {
     this.progress({ stage: "正在取消导入" });
     try {
       await bridge.cancelImport();
-      await this.host.closeSource();
+      await this.host.cancelOpening();
       await attempt?.rollback();
     } finally {
       this.cancellingImport = false;
@@ -206,15 +203,15 @@ export class MobileImportController implements MobileImportFlow {
     const started = performance.now() - input.copyMs;
     const prepared = await attempt.prepare(input);
     if (!this.host.tokens.isImportCurrent(token)) return;
-    if (await this.host.routeNative(prepared.meta, token)) return;
-    const project =
-      prepared.cache ??
-      (await this.host.parseStoredProject(prepared.meta, token, (value) => {
+    const activated = await this.host.openPrepared(
+      prepared,
+      token,
+      (value, session) => {
         this.progress({ stage: "保存本地缓存" });
-        return attempt.commit(value, this.host.sourceSession());
-      }));
-    if (!project || !this.host.tokens.isImportCurrent(token)) return;
-    this.host.activate(project);
+        return attempt.commit(value, session);
+      },
+    );
+    if (!activated || !this.host.tokens.isImportCurrent(token)) return;
     this.recordNativeTiming(prepared, input, started);
     this.finishNativeImport();
     this.host.closeModal();

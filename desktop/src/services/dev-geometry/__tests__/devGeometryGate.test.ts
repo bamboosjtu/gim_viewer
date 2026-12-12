@@ -91,7 +91,7 @@ it.skipIf(process.env.GIM_VERIFY_SUBSTATION01 !== '1')('substation01 core geomet
   const shape = (state: AppState) => collectEquipmentGeometryOccurrences(state.currentCbmTree).map(n => ({ path: n.id, devPath: n.devPath, matrix: n.placementMatrix }));
   expect(shape(warm)).toEqual(shape(cold));
   const dev = 'DEV/fccd70eb-42de-4987-9a65-1ffb3b040b4e.dev';
-  const discovered = await discoverGeometriesFromDevPath(dev, files, new THREE.Matrix4().toArray(), new Set(), 0, { instances: 0 });
+  const discovered = await discoverGeometriesFromDevPath(dev, files, new THREE.Matrix4().toArray());
   const group = new THREE.Group(), counts: Record<string, number> = {};
   for (const edge of discovered.mods) {
     const doc = parseWorkerXmlMod(await files.get(edge.modPath)!.text(), edge.modPath);
@@ -116,7 +116,7 @@ it.skipIf(process.env.GIM_VERIFY_SUBSTATION01 !== '1')('substation01 core geomet
   for (const node of nodes) {
     const assembly = new THREE.Group(); assembly.matrixAutoUpdate = false;
     assembly.matrix.copy(createSourcePlacementMatrix(node.placementMatrix));
-    const edges = await discoverGeometriesFromDevPath(node.devPath, files, new THREE.Matrix4().toArray(), new Set(), 0, { instances: 0 });
+    const edges = await discoverGeometriesFromDevPath(node.devPath, files, new THREE.Matrix4().toArray());
     for (const edge of edges.mods) {
       const doc = parseWorkerXmlMod(await files.get(edge.modPath)!.text(), edge.modPath);
       for (const e of doc.entities) if (e.visible) { const type = primitiveName(e.primitive); bayCounts[type] = (bayCounts[type] ?? 0) + 1; }

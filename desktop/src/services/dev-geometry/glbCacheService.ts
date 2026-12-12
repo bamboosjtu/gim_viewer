@@ -60,6 +60,7 @@ export const DEV_SPLIT_MAX_PARTS = 4;
 export type DevGlbSerializationStatus = 'complete' | 'partial' | 'empty' | 'unsupported';
 
 export interface DevGlbSerializationDiagnostics {
+  dependencyFailures?: DiscoveredGeometries['dependencyFailures'];
   sourceDiagnostics?: import('../../gim/sourceDocument.js').SourceDiagnostic[];
   status: DevGlbSerializationStatus;
   discoveredModCount: number;
@@ -128,6 +129,8 @@ export interface DevGeometryPart {
 }
 
 export interface DevGeometryCompilePlan {
+  /** Assembly issues belong to the parent, not to each partition. */
+  issues?: AssemblyIssues;
   canonicalDevPath: string;
   parts: DevGeometryPart[];
   modCount: number;
@@ -286,14 +289,7 @@ export function buildDevCompilePlan(
       estimatedBytes: Math.ceil(estimatedBytes / total),
       estimatedInstanceWork: Math.ceil(estimatedInstanceWork / total),
     }));
-    return {
-      canonicalDevPath,
-      parts,
-      modCount: 1,
-      stlCount: 0,
-      estimatedBytes,
-      estimatedInstanceWork,
-    };
+    return planFor(parts);
   }
   if (edges.length < DEV_SPLIT_MIN_EDGES) return null;
   // Split only when parsing or repeated occurrence/export work can amortize
@@ -372,14 +368,20 @@ export function buildDevCompilePlan(
   }
   parts = parts.filter((part) => part.referencePaths.length > 0);
   if (parts.length < 2) return null;
-  return {
-    canonicalDevPath,
-    parts,
-    modCount: discovered.mods.length,
-    stlCount: discovered.stls.length,
-    estimatedBytes,
-    estimatedInstanceWork,
-  };
+  return planFor(parts);
+
+  function planFor(parts: DevGeometryPart[]): DevGeometryCompilePlan {
+    const { sourceDiagnostics, dependencyFailures } = discovered;
+    return {
+      canonicalDevPath,
+      parts,
+      estimatedBytes,
+      estimatedInstanceWork,
+      modCount: discovered.mods.length,
+      stlCount: discovered.stls.length,
+      issues: { sourceDiagnostics, dependencyFailures },
+    };
+  }
 }
 
 /** Canonicalize and discover once. The caller can then either split the work or
@@ -398,9 +400,6 @@ export async function analyzeDevCompilation(
     canonicalDevPath,
     files,
     IDENTITY_MATRIX.slice(),
-    new Set<string>(),
-    0,
-    { instances: 0 },
     { ...options.discovery, strictDependencies: true },
   );
   return {
@@ -412,13 +411,86 @@ export async function analyzeDevCompilation(
 
 export { InvalidDevGeometryError } from '../../gim/geometry/sourceGeometryError.js';
 import { InvalidDevGeometryError } from '../../gim/geometry/sourceGeometryError.js';
-import { MissingDevDependencyError } from '../../gim/geometry/sourceGeometryError.js';
+import {
+  MissingDevDependencyError,
+  dependencyError,
+  recordDependencyFailure,
+} from '../../gim/geometry/sourceGeometryError.js';
 
 /** 单例 GLTFLoader（内部无状态，可安全复用） */
 let _gltfLoader: GLTFLoader | null = null;
 function getGltfLoader(): GLTFLoader {
   if (!_gltfLoader) _gltfLoader = new GLTFLoader();
   return _gltfLoader;
+}
+
+type AssemblyIssues = Pick<DiscoveredGeometries, 'sourceDiagnostics' | 'dependencyFailures'>;
+
+function selectEdges(
+  source: DiscoveredGeometries,
+  paths?: readonly string[],
+): DiscoveredGeometries {
+  if (!paths) return source;
+  const allowed = new Set(paths);
+  return {
+    ...source,
+    mods: source.mods.filter((edge) => allowed.has(edgeReference(edge))),
+    stls: source.stls.filter((edge) => allowed.has(edgeReference(edge))),
+  };
+}
+
+function initialDiagnostics(source: DiscoveredGeometries): DevGlbSerializationDiagnostics {
+  const diagnostics: DevGlbSerializationDiagnostics = {
+    status: 'empty',
+    discoveredModCount: source.mods.length,
+    discoveredStlCount: source.stls.length,
+    renderableModCount: 0,
+    renderableStlCount: 0,
+    emptySourceCount: 0,
+    unsupportedSourceCount: 0,
+    partialSourceCount: 0,
+    unsupportedPrimitiveTypeCounts: {},
+  };
+  appendIssues(diagnostics, source);
+  return diagnostics;
+}
+
+function appendIssues(target: DevGlbSerializationDiagnostics, issues: AssemblyIssues) {
+  appendSourceDiagnostics(target, issues.sourceDiagnostics);
+  if (issues.dependencyFailures?.length) {
+    const rows = (target.dependencyFailures ??= []);
+    rows.push(...issues.dependencyFailures.slice(0, Math.max(0, 64 - rows.length)));
+  }
+}
+
+function applyIssues(diagnostics: DevGlbSerializationDiagnostics) {
+  const failure = diagnostics.dependencyFailures?.[0];
+  if (failure) diagnostics.reason = failure.reason;
+  else if (diagnostics.sourceDiagnostics?.length) diagnostics.reason = 'source-invalid';
+  if (failure || diagnostics.sourceDiagnostics?.length) diagnostics.status = 'partial';
+}
+
+/** Reattach traversal evidence once, after any visible-root or outline reconciliation. */
+export function finalizeSplitDiagnostics(
+  result: DevGlbSerializationResult,
+  plan: DevGeometryCompilePlan,
+) {
+  const { diagnostics } = result;
+  if (plan.issues) appendIssues(diagnostics, plan.issues);
+  applyIssues(diagnostics);
+  result.status = diagnostics.status;
+  if (!result.bytes) return noGeometryFailure(plan.canonicalDevPath, diagnostics);
+}
+
+function noGeometryFailure(path: string, diagnostics: DevGlbSerializationDiagnostics) {
+  const failure = diagnostics.dependencyFailures?.[0];
+  if (failure) return dependencyError(path, failure);
+  if (diagnostics.sourceDiagnostics?.length)
+    return new InvalidDevGeometryError(
+      path,
+      'source-fields-invalid',
+      JSON.stringify(diagnostics.sourceDiagnostics),
+    );
 }
 
 function requireModSource(files: Map<string, File>, canonicalDevPath: string, path: string) {
@@ -446,7 +518,7 @@ function requireModSource(files: Map<string, File>, canonicalDevPath: string, pa
  *
  * @param devPath DEV 文件路径（如 "DEV/abc.dev"）
  * @param files GIM 解压后的文件集合
- * @returns GLB 二进制 bytes；无几何引用返回 null；缺失/序列化失败抛错
+ * @returns 部分来源失败时返回可用几何和诊断，全根失败时抛错。
  */
 export async function serializeDevToGlbDetailed(
   devPath: string,
@@ -468,10 +540,7 @@ export async function serializeDevToGlbDetailed(
     };
   } = {},
 ): Promise<DevGlbSerializationResult> {
-  // A missing DEV is a cache failure, not a deterministic empty result. The
-  // discovery helper intentionally treats missing references as empty for the
-  // interactive XML fallback, but the geometry manifest must not record that
-  // failure as `empty`.
+  // A missing root cannot produce a valid empty cache entry.
   const normalizedDevPath = devPath.replace(/\\/g, '/');
   const canonicalDevPath =
     options.canonicalDevPath ?? getFileEntryResolver(files)(normalizedDevPath) ?? normalizedDevPath;
@@ -482,50 +551,17 @@ export async function serializeDevToGlbDetailed(
   // 1. 发现 DEV 内部所有 MOD/STL 几何（parentTransform = IDENTITY，不含 CBM）
   const analyzed =
     options.discovered ??
-    (await discoverGeometriesFromDevPath(
-      canonicalDevPath,
-      files,
-      IDENTITY_MATRIX.slice(),
-      new Set<string>(),
-      0,
-      { instances: 0 },
-      { ...options.discovery, strictDependencies: true },
-    ));
-  // A split part filters real discovered occurrences. The DEV/PHM traversal is
-  // shared, so a part cannot invent references or lose sibling identity.
-  const allowed = options.partition ? new Set(options.partition.referencePaths) : null;
-  const discovered: DiscoveredGeometries = allowed
-    ? {
-        mods: analyzed.mods.filter((edge) => allowed.has(edgeReference(edge))),
-        stls: analyzed.stls.filter((edge) => allowed.has(edgeReference(edge))),
-        ...(analyzed.reason ? { reason: analyzed.reason } : {}),
-        ...(analyzed.sourceDiagnostics ? { sourceDiagnostics: analyzed.sourceDiagnostics } : {}),
-      }
-    : analyzed;
-
-  const diagnostics: DevGlbSerializationDiagnostics = {
-    ...(discovered.sourceDiagnostics?.length
-      ? { sourceDiagnostics: discovered.sourceDiagnostics, reason: 'source-invalid' }
-      : {}),
-    status: 'empty',
-    discoveredModCount: discovered.mods.length,
-    discoveredStlCount: discovered.stls.length,
-    renderableModCount: 0,
-    renderableStlCount: 0,
-    emptySourceCount: 0,
-    unsupportedSourceCount: 0,
-    partialSourceCount: 0,
-    unsupportedPrimitiveTypeCounts: {},
-  };
+    (await discoverGeometriesFromDevPath(canonicalDevPath, files, IDENTITY_MATRIX.slice(), {
+      ...options.discovery,
+      strictDependencies: true,
+    }));
+  const discovered = selectEdges(analyzed, options.partition?.referencePaths);
+  const diagnostics = initialDiagnostics(discovered);
 
   if (discovered.mods.length === 0 && discovered.stls.length === 0) {
     diagnostics.reason = discovered.reason ?? 'dev-no-solidmodel';
-    if (discovered.sourceDiagnostics?.length)
-      throw new InvalidDevGeometryError(
-        canonicalDevPath,
-        'source-fields-invalid',
-        JSON.stringify(discovered.sourceDiagnostics),
-      );
+    const failure = noGeometryFailure(canonicalDevPath, diagnostics);
+    if (failure) throw failure;
     return { status: diagnostics.status, bytes: null, diagnostics };
   }
   let sawEmptyDeviceXml = false;
@@ -677,10 +713,7 @@ export async function serializeDevToGlbDetailed(
         diagnostics.renderableModCount++;
         if (xmlDiagnostics?.status === 'partial') diagnostics.partialSourceCount++;
       } catch (err) {
-        if (err instanceof MissingDevDependencyError) throw err;
-        const strictError = new Error(`DEV ${canonicalDevPath} 内 MOD 加载失败: ${geo.modPath}`);
-        (strictError as Error & { cause?: unknown }).cause = err;
-        throw strictError;
+        recordDependencyFailure(diagnostics, geo.modPath, err);
       }
     }
 
@@ -739,10 +772,7 @@ export async function serializeDevToGlbDetailed(
         stlLoaded++;
         diagnostics.renderableStlCount++;
       } catch (err) {
-        if (err instanceof MissingDevDependencyError) throw err;
-        const strictError = new Error(`DEV ${canonicalDevPath} 内 STL 加载失败: ${geo.stlPath}`);
-        (strictError as Error & { cause?: unknown }).cause = err;
-        throw strictError;
+        recordDependencyFailure(diagnostics, geo.stlPath, err);
       }
     }
   }
@@ -779,10 +809,10 @@ export async function serializeDevToGlbDetailed(
       } else if (group) disposeSourceGroup(group);
     }
     if (devGroup.children.length === 0) {
-      // All referenced files were present and parsed, but none contained a
-      // renderable primitive (for example EMPTY_DEVICE_XML or an intentionally
-      // empty placeholder MOD).  This is a deterministic empty DEV, not a
-      // dependency/parse failure; persist it as the manifest `empty` tombstone.
+      // A failed partition can still have healthy siblings. Only the root
+      // decides whether there is a usable representation.
+      const failure = noGeometryFailure(canonicalDevPath, diagnostics);
+      if (failure && !options.partition) throw failure;
       diagnostics.status = diagnostics.unsupportedSourceCount > 0 ? 'unsupported' : 'empty';
       diagnostics.reason =
         diagnostics.unsupportedSourceCount > 0
@@ -790,6 +820,7 @@ export async function serializeDevToGlbDetailed(
           : sawEmptyDeviceXml
             ? 'empty-device-xml'
             : (discovered.reason ?? 'assembly-node-without-own-geometry');
+      if (failure) applyIssues(diagnostics);
       return {
         status: diagnostics.status,
         bytes: null,
@@ -807,12 +838,12 @@ export async function serializeDevToGlbDetailed(
 
     diagnostics.status =
       diagnostics.unsupportedSourceCount > 0 ||
-      !!diagnostics.sourceDiagnostics?.length ||
       diagnostics.partialSourceCount > 0 ||
       diagnostics.emptySourceCount > 0
         ? 'partial'
         : 'complete';
 
+    applyIssues(diagnostics);
     debugLog(
       DEBUG_GIM_CACHE,
       `[glbCache] DEV ${canonicalDevPath}: ${modLoaded} MOD + ${stlLoaded} STL 合并完成`,
@@ -914,7 +945,7 @@ export function aggregateDevGlbDiagnostics(
   const hasBytes = results.some((result) => !!result.bytes?.byteLength);
   for (const result of results) {
     const d = result.diagnostics;
-    appendSourceDiagnostics(aggregate, d.sourceDiagnostics);
+    appendIssues(aggregate, d);
     aggregate.discoveredModCount += d.discoveredModCount;
     aggregate.discoveredStlCount += d.discoveredStlCount;
     aggregate.renderableModCount += d.renderableModCount;

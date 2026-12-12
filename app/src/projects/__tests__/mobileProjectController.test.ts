@@ -6,8 +6,16 @@ import { MobileProjectController } from '../mobileProjectController';
 const bridge = vi.hoisted(() => ({
   listProjects: vi.fn(),
   deleteProject: vi.fn(),
+  loadCache: vi.fn(),
+  readEntries: vi.fn(),
+  commit: vi.fn(),
   native: false,
 }));
+const source = vi.hoisted(() => ({
+  beginSourceSession: vi.fn(),
+  closeSourceSession: vi.fn(),
+}));
+vi.mock('../../native/projectSource', () => source);
 vi.mock('../../native/bridge', () => bridge);
 const cache = vi.hoisted(() => ({ clearSemanticCache: vi.fn() }));
 vi.mock('../semantic/cache', () => cache);
@@ -31,7 +39,7 @@ function host(tokens = new MobileSessionTokens()) {
     imports: {
       isImporting: false,
       timings: [],
-      beginImport: () => 1,
+      beginImport: () => tokens.beginImport(),
       progress: () => {},
       showImport: vi.fn(async () => {}),
       finishImport: () => {},
@@ -63,6 +71,87 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('MobileProjectController session guards', () => {
+  function lines() {
+    bridge.native = true;
+    vi.stubGlobal('document', { getElementById: () => null });
+    vi.stubGlobal('localStorage', { removeItem: vi.fn() });
+    let generation = 0;
+    source.beginSourceSession.mockImplementation(async (id: string) => ({
+      id,
+      sourceSha256: id,
+      generation: ++generation,
+    }));
+    source.closeSourceSession.mockReset();
+    const { values, tokens, notify } = host();
+    const line = (id: string) =>
+      ({ id, name: id, sha256: id, sourceSha256: id, sourceMagic: 'GIMPKGT' }) as never;
+    let view: string | undefined;
+    values.activate = (project) => {
+      view = project.id;
+    };
+    values.clearProjectView = () => {
+      view = undefined;
+    };
+    values.currentProjectId = () => view;
+    const controller = new MobileProjectController(values);
+    bridge.loadCache.mockReset().mockResolvedValueOnce(line('A'));
+    return { controller, values, tokens, notify, line };
+  }
+
+  it.each(['cache', 'entries', 'parse', 'commit'])(
+    'drops the previous map and failed line lease after a %s failure',
+    async (stage) => {
+      const { controller, values, notify, line } = lines();
+      await controller.openProject(line('A'));
+      const old = controller.pluginProject!;
+      expect(old.project.projectId).toBe('A');
+      const fail = Error('failed ' + stage);
+      if (stage === 'cache') bridge.loadCache.mockRejectedValueOnce(fail);
+      else if (stage === 'entries') bridge.readEntries.mockRejectedValueOnce(fail);
+      else {
+        bridge.readEntries.mockResolvedValueOnce([]);
+        const parse = vi.fn();
+        if (stage === 'parse') parse.mockRejectedValueOnce(fail);
+        else {
+          parse.mockResolvedValueOnce(line('B'));
+          bridge.commit.mockRejectedValueOnce(fail);
+        }
+        Object.assign(values.parser, { project: parse });
+      }
+      await controller.openProject(line('B'));
+      expect(old.signal.aborted).toBe(true);
+      expect(source.closeSourceSession.mock.calls.map(([s]) => s.id)).toEqual(['A', 'B']);
+      expect(controller.pluginProject).toBeNull();
+      expect(values.currentProjectId()).toBeUndefined();
+      expect(notify).toHaveBeenCalledWith(expect.stringContaining(fail.message));
+    },
+  );
+
+  it('does not publish a pending line, or close the new import when an old read rejects', async () => {
+    const { controller, values, tokens, line } = lines();
+    await controller.openProject(line('A'));
+    let reject!: (error: Error) => void;
+    bridge.loadCache.mockReturnValueOnce(
+      new Promise((_, no) => {
+        reject = no;
+      }),
+    );
+    const pending = controller.openProject(line('B'));
+    await vi.waitFor(() => expect(bridge.loadCache).toHaveBeenCalledWith('B'));
+    expect(controller.pluginProject).toBeNull();
+    tokens.beginImport();
+    await controller.cancelOpening();
+    await controller.openStored(line('C'), tokens.beginImport(), {
+      cache: line('C'),
+      save: vi.fn(),
+    });
+    reject(Error('late B'));
+    await pending;
+    expect(values.currentProjectId()).toBe('C');
+    expect(controller.pluginProject?.project.projectId).toBe('C');
+    expect(source.closeSourceSession.mock.calls.map(([s]) => s.id)).toEqual(['A', 'B']);
+  });
+
   it('drops a project list that resolves after a newer session began', async () => {
     let resolve!: (projects: never[]) => void;
     bridge.listProjects.mockReturnValue(

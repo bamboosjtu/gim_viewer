@@ -43,6 +43,7 @@ function partialOnlyFromEmptySources(d: DevGlbSerializationDiagnostics): boolean
     d.emptySourceCount > 0 &&
     rendered + d.emptySourceCount === d.discoveredModCount + d.discoveredStlCount &&
     d.partialSourceCount === 0 &&
+    !d.dependencyFailures?.length &&
     d.unsupportedSourceCount === 0 &&
     !d.failedVisibleRootCount &&
     (!d.reason || d.reason === 'empty-device-xml')

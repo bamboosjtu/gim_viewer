@@ -64,6 +64,12 @@ it("resolves the printed RGB bytes, opacity, component qualifiers and allowed va
   ).toEqual([0xfad201, 0x308446, 0xcc0605, 0x3b83bd]);
   expect(stationPaint(["导体", "B相"])?.hex).toBe(0x308446);
   expect(stationPaint(["导体", "A相", "B相"])).toBeUndefined();
+  for (const other of ["B相", "B相母线", "母线B相", "导线（B相）", "B相母线-1"]) {
+    expect(stationPaint(["A相母线", other])).toBeUndefined();
+    expect(stationPaint([other, "A相母线"])).toBeUndefined();
+  }
+  expect(stationPaint(["母线", "A相母线"])?.hex).toBe(0xfad201);
+  expect(stationPaint(["A相母线", "B相绝缘子"])?.hex).toBe(0xfad201);
   expect(stationPaint(["导体"])).toBeUndefined();
   expect(stationPaint(["支架（灰色）"])?.hex).toBe(0x8a9597);
   expect(stationPaint(["支架"])?.hex).toBe(0xe7ebda);

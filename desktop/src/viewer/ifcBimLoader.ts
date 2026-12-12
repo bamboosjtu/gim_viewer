@@ -42,7 +42,7 @@ export interface IfcFileProfile {
 }
 
 interface BimIfcLoadOptions {
-  standaloneSource?: boolean;
+  attachment?: { bytes: Uint8Array; sha: string; startedAt: number };
   signal?: AbortSignal;
   onStage?: (stage: IfcLoadStage, meta?: Record<string, unknown>) => void;
   onProfile?: (profile: IfcFileProfile, farReadyAt: number) => void;
@@ -115,7 +115,7 @@ async function waitForCoordinateBase(ctx: ViewerContext, current: () => boolean)
   return baseModel;
 }
 
-async function standaloneDigest(input: Uint8Array) {
+export async function standaloneDigest(input: Uint8Array) {
   const bytes =
     input.buffer instanceof ArrayBuffer
       ? new Uint8Array(input.buffer, input.byteOffset, input.byteLength)
@@ -146,13 +146,13 @@ export async function loadBimIfc(
       /* Already disposed by session cleanup. */
     }
   };
-  const startedAt = performance.now();
+  const startedAt = options.attachment?.startedAt ?? performance.now();
   let cacheReadMs = 0;
   options.onStage?.('checking-cache', { path });
   if (!current()) return;
-  let input: Uint8Array | null = null;
-  let sourceSha256: string | undefined;
-  let identity = options.standaloneSource ? null : session.sourceSha256;
+  let input: Uint8Array | null = options.attachment?.bytes ?? null;
+  let sourceSha256 = options.attachment?.sha;
+  let identity = sourceSha256 ?? session.sourceSha256;
   if (!identity) {
     input = await readBytes();
     if (!input || !current()) return;

@@ -419,7 +419,7 @@ TRANSFORMMATRIX0=-1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1`;
       ]);
 
       await expect(
-        discoverGeometriesFromDevPath('DEV/abc.dev', files, identity, new Set<string>(), 0, { instances: 0 }, strict),
+        discoverGeometriesFromDevPath('DEV/abc.dev', files, identity, strict),
       ).rejects.toThrow(/PHM 文件不存在/i);
     });
 
@@ -430,7 +430,7 @@ TRANSFORMMATRIX0=-1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1`;
       ]);
 
       await expect(
-        discoverGeometriesFromDevPath('DEV/abc.dev', files, identity, new Set<string>(), 0, { instances: 0 }, strict),
+        discoverGeometriesFromDevPath('DEV/abc.dev', files, identity, strict),
       ).rejects.toThrow(/MOD 文件不存在/i);
     });
 
@@ -441,7 +441,7 @@ TRANSFORMMATRIX0=-1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1`;
       ]);
 
       await expect(
-        discoverGeometriesFromDevPath('DEV/parent.dev', files, identity, new Set<string>(), 0, { instances: 0 }, strict),
+        discoverGeometriesFromDevPath('DEV/parent.dev', files, identity, strict),
       ).rejects.toThrow(/DEV 文件不存在/i);
     });
 
@@ -456,9 +456,6 @@ TRANSFORMMATRIX0=-1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1`;
         'DEV/abc.dev',
         files,
         identity,
-        new Set<string>(),
-        0,
-        { instances: 0 },
         strict,
       );
       expect(result.mods).toHaveLength(1);
@@ -476,9 +473,6 @@ TRANSFORMMATRIX0=-1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1`;
         'DEV/abc.dev',
         files,
         identity,
-        new Set<string>(),
-        0,
-        { instances: 0 },
         strict,
       );
       expect(result.mods).toHaveLength(1);

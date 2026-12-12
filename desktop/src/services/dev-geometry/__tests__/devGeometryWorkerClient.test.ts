@@ -49,6 +49,51 @@ async function completeSplitParts(internal:any,parent:string,size:number):Promis
     await Promise.resolve();await Promise.resolve();
   }
 }
+it('attaches parent diagnostics exactly once after merging valid split parts', async () => {
+  vi.stubGlobal('Worker', SplitWorker);
+  vi.stubGlobal('navigator', { hardwareConcurrency: 8, deviceMemory: 8 });
+  const client = new DevGeometryPreprocessor([], new Map(), () => true),
+    internal = client as any;
+  const issues = {
+    sourceDiagnostics: [
+      {
+        kind: 'invalid-source-matrix',
+        path: 'a.dev',
+        field: 'TRANSFORMMATRIX0',
+        lines: [3],
+        values: ['1,2'],
+      },
+    ],
+    dependencyFailures: [{ path: 'missing.mod', reason: 'missing-dependency', message: 'missing' }],
+  };
+  try {
+    const pending = client.compile('DEV/a.dev', 0, 'a', 1);
+    const [worker, task] = activeSplitTask(internal, 'a');
+    worker.complete(task, {
+      status: 'empty',
+      bytes: null,
+      plan: { ...parentPlan('a'), issues },
+      diagnostics: { status: 'empty' },
+    });
+    await completeSplitParts(internal, 'a', 32);
+    const [merger, merge] = activeSplitTask(internal, 'a::merge');
+    merger.complete(merge, {
+      status: 'complete',
+      bytes: new Uint8Array(20),
+      diagnostics: splitDiagnostics(4),
+    });
+    const result = await pending;
+    expect(result).toMatchObject({
+      status: 'partial',
+      diagnostics: { status: 'partial', ...issues },
+    });
+    expect(result.diagnostics.sourceDiagnostics).toHaveLength(1);
+    client.acknowledge('a');
+  } finally {
+    client.cancel();
+    SplitWorker.instances = [];
+  }
+});
 it('admits only one split parent, drains its merge and waits for consumption before the next parent',async()=>{
   vi.stubGlobal('Worker',SplitWorker);vi.stubGlobal('navigator',{hardwareConcurrency:8,deviceMemory:8});
   const client=new DevGeometryPreprocessor([],new Map(),()=>true),internal=client as any;

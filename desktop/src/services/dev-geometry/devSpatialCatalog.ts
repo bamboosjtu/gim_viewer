@@ -234,13 +234,12 @@ export async function buildDevSourceBounds(
       devPath,
       files,
       new THREE.Matrix4().toArray(),
-      new Set(),
-      0,
-      { instances: 0 },
       { ...discovery, strictDependencies: true },
     );
     const total = new THREE.Box3();
-    let unknown = Boolean(discovered.sourceDiagnostics?.length);
+    let unknown = Boolean(
+      discovered.sourceDiagnostics?.length || discovered.dependencyFailures?.length,
+    );
     for (const edge of discovered.mods) {
       const file = getFileByPath(files, edge.modPath);
       if (!file) throw Error(`Source missing: ${edge.modPath}`);

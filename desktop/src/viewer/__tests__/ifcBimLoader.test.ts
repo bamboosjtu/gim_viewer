@@ -3,6 +3,8 @@ import { webcrypto } from 'node:crypto';
 import * as THREE from 'three';
 import { AppState } from '../../app/state.js';
 import { loadBimIfc } from '../ifcBimLoader.js';
+import { loadStandaloneIfc } from '../ifcLoader.js';
+import { createIfcModelId } from '../../gim/modelIdentity.js';
 const cache = vi.hoisted(() => ({
   read: vi.fn(),
   write: vi.fn(),
@@ -195,20 +197,48 @@ it('a corrupt artifact retries source even when no failed model can be disposed'
 });
 
 it('uses the standalone IFC digest for both the cache key and the exact conversion input', async () => {
-  const {state,session,ctx}=setup();
-  const bytes=new Uint8Array([0,97,98,99]).subarray(1);
-  const sha256='ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
-  const read=vi.fn(async()=>bytes);
-  vi.stubGlobal('crypto',webcrypto);
-  const digest=vi.spyOn(webcrypto.subtle,'digest');
+  const { state, session, ctx, model } = setup();
+  cache.raw.mockImplementation(async (...args: any[]) => {
+    args[8].onFarArtifact(new Uint8Array([2]), index);
+    return model;
+  });
+  const bytes = new Uint8Array([0, 97, 98, 99]).subarray(1);
+  const sha256 = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
+  const read = vi.fn(async () => bytes);
+  vi.stubGlobal('crypto', webcrypto);
+  const digest = vi.spyOn(webcrypto.subtle, 'digest');
   try {
-    await loadBimIfc(ctx,state,session,'runtime','logical','model.ifc',read,undefined,{standaloneSource:true});
+    const attach = () =>
+      loadStandaloneIfc(ctx, 'model', read, state, vi.fn(), 'model.ifc', session);
+    const embedded = createIfcModelId('model.ifc');
+    state.ifc.loadedModels.set(embedded, {
+      modelId: embedded,
+      runtimeModelId: 'base',
+      visible: true,
+    });
+    expect(await attach()).toBe('loaded');
     expect(read).toHaveBeenCalledOnce();
     expect(digest).toHaveBeenCalledOnce();
     expect(cache.read).toHaveBeenCalledWith(expect.stringContaining(`|${sha256}|model.ifc`));
     expect(cache.raw.mock.calls[0][3]).toBe(bytes);
     expect(cache.raw.mock.calls[0][8].sourceSha256).toBe(sha256);
-  } finally { digest.mockRestore();vi.unstubAllGlobals(); }
+    expect(await attach()).toBe('duplicate');
+    read.mockResolvedValueOnce(new Uint8Array([1, 2, 3]));
+    await expect(attach()).rejects.toThrow('内容不同');
+    expect(read).toHaveBeenCalledTimes(3);
+    expect(digest).toHaveBeenCalledTimes(3);
+    expect(cache.raw).toHaveBeenCalledOnce();
+    expect(state.ifc.loadedModels.has(embedded)).toBe(true);
+    const [runtimeId] = state.ifc.attachmentDigests.keys();
+    state.ifc.remove(runtimeId);
+    expect(state.ifc.attachmentDigests.size).toBe(0);
+    expect(await attach()).toBe('loaded');
+    state.ifc.reset();
+    expect(state.ifc.attachmentDigests.size).toBe(0);
+  } finally {
+    digest.mockRestore();
+    vi.unstubAllGlobals();
+  }
 });
 
 it('loads a cached far model without reading or constructing a duplicate connection preview', async () => {

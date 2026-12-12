@@ -50,7 +50,7 @@ export async function openIfcWithDialog(
     await ensureEngineReady(runtime.ctx, state, runtime.modelCallbacks);
     if (!current()) return;
     const sources = attachmentSources(paths ?? [], files ?? [], reader, scope.isCurrent);
-    const { loaded, failures } = await loadAttachments(
+    const { loaded, failures, duplicates } = await loadAttachments(
       sources,
       loadStandaloneIfc,
       runtime.ctx,
@@ -59,8 +59,7 @@ export async function openIfcWithDialog(
       current,
     );
     if (!current()) return;
-    if (failures.length)
-      feedback = `IFC 加载失败（${failures.length}/${sources.length}）：${failures[0]}`;
+    feedback = attachmentFeedback(sources.length, failures, duplicates);
     if (loaded) {
       projectPresentation().hideEmptyState();
       fitCameraToScene(runtime.ctx, state.viewState);
@@ -78,6 +77,13 @@ export async function openIfcWithDialog(
       } else hideLoading();
     }
   }
+}
+
+function attachmentFeedback(total: number, failures: string[], duplicates: number) {
+  const messages = [];
+  if (failures.length) messages.push(`IFC 加载失败（${failures.length}/${total}）：${failures[0]}`);
+  if (duplicates) messages.push(`已跳过 ${duplicates} 个重复 IFC`);
+  return messages.join('。');
 }
 
 function attachmentSources(
@@ -111,13 +117,14 @@ async function loadAttachments(
   session: ProjectLoadSession,
   current: () => boolean,
 ) {
-  let loaded = 0;
+  let loaded = 0,
+    duplicates = 0;
   const failures: string[] = [];
   for (const source of sources) {
     if (!current()) break;
     showLoading(`正在加载 ${source.label}...`);
     try {
-      await load(
+      const outcome = await load(
         ctx,
         source.name,
         source.read,
@@ -128,12 +135,13 @@ async function loadAttachments(
         source.key,
         session,
       );
-      loaded++;
+      if (outcome === 'loaded') loaded++;
+      if (outcome === 'duplicate') duplicates++;
     } catch (error) {
       if (!current()) break;
       logger.error('[IFC] 追加文件失败', source.label, error);
       failures.push(`${source.label} · ${error instanceof Error ? error.message : String(error)}`);
     }
   }
-  return { loaded, failures };
+  return { loaded, failures, duplicates };
 }

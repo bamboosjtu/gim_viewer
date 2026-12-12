@@ -42,13 +42,28 @@ for (const rule of table.rules as Rule[]) {
   }
 }
 
+const phaseLabel = /^([ABCN])相[\s_-]*(.+)$|^(.+?)[\s_-]*([ABCN])相$/;
+function labelName(text: string) {
+  return normalize(text)
+    .replace(/(?:[-_#]\d+|\d+#)$/, "")
+    .trim();
+}
+function phaseKey(text: string, rule: Rule) {
+  const key = labelName(text);
+  const phase = phaseLabel.exec(key);
+  if (phase && rules.get(phase[2] ?? phase[3]) === rule)
+    return phase[1] ?? phase[4];
+  const decorated = /^(.+?)[（(]([ABCN])相?[)）]$/.exec(key);
+  if (decorated && rules.get(decorated[1]) === rule) return decorated[2];
+  return key.replace(/相$/, "");
+}
+
 function ralFor(rule: Rule, evidence: readonly string[]) {
   const choices = rule.byPhase ?? rule.bySystem ?? rule.variants;
   if (!choices) return rule.ral;
   const matches = new Set<string>();
   for (const text of evidence) {
-    const key = normalize(text);
-    const ral = choices[rule.byPhase ? key.replace(/相$/, "") : key];
+    const ral = choices[rule.byPhase ? phaseKey(text, rule) : normalize(text)];
     if (ral) matches.add(ral);
   }
   return matches.size > 1
@@ -63,10 +78,8 @@ export function stationPaint(
   systemLabels?: () => readonly string[],
 ): StationPaint | undefined {
   for (const label of labels) {
-    const name = normalize(label)
-      .replace(/(?:[-_#]\d+|\d+#)$/, "")
-      .trim();
-    const phase = /^([ABCN])相[\s_-]*(.+)$|^(.+?)[\s_-]*([ABCN])相$/.exec(name);
+    const name = labelName(label);
+    const phase = phaseLabel.exec(name);
     const decorated = /^(.+?)[（(]([^()（）]+)[)）]$/.exec(name);
     const role = phase?.[2] ?? phase?.[3] ?? decorated?.[1] ?? name;
     const rule =
@@ -126,7 +139,7 @@ const paletteFingerprint = Array.from(JSON.stringify(table))
   .toString(16);
 export function stationPaletteCacheSuffix() {
   return activeMode === "standard"
-    ? "+qgdw11810.1-2023-a1-" + paletteFingerprint
+    ? "+qgdw11810.1-2023-a1-phase-evidence-v1-" + paletteFingerprint
     : "";
 }
 

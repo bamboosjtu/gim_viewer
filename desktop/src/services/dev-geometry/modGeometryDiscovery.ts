@@ -6,13 +6,10 @@ import { logger } from '../../utils/logger.js';
  *
  * 引用链（详见 docs/schema/geometry-model.md §引用关系）：
  * - CBM.OBJECTMODELPOINTER → DEV 文件名（裸名，如 "abc.dev"）
- * - DEV.SOLIDMODELn → PHM 文件名（变电工程仅指向 .phm）
+ * - DEV.SOLIDMODELn → PHM 或子 DEV
  * - PHM.SOLIDMODELn → MOD / GL / STL 文件名
  *
- * 路径前缀拼接规则：
- * - DEV 文件：files Map key = "DEV/" + devPath
- * - PHM 文件：files Map key = "PHM/" + solidModelPath
- * - MOD/STL 文件：files Map key = "MOD/" + solidModelPath
+ * 引用使用共享条目索引，解析相对路径并保留实际归档键。
  *
  * 当前范围：
  * - SOLIDMODELS 路径（CBM → DEV → PHM → MOD/STL）
@@ -36,7 +33,12 @@ import { parsePhm } from '../../gim/geometry/phmParser.js';
 import { PARSER_LIMITS } from '@gim/gim-primitives/parserLimits.js';
 import { getFileByPath } from '../../gim/fileLookup.js';
 import { getFileEntryResolver } from '../../gim/entryResolver.js';
-import { MissingDevDependencyError } from '../../gim/geometry/sourceGeometryError.js';
+import {
+  MissingDevDependencyError,
+  dependencyError,
+  recordDependencyFailure,
+  type DevDependencyFailure,
+} from '../../gim/geometry/sourceGeometryError.js';
 
 function sourcePath(files: Map<string, File>, reference: string, owner = ''): string {
   return getFileEntryResolver(files)(reference, owner) ?? reference.replace(/\\/g, '/');
@@ -98,6 +100,7 @@ export interface DiscoveredStlGeometry {
 
 /** 几何发现结果 */
 export interface DiscoveredGeometries {
+  dependencyFailures?: DevDependencyFailure[];
   sourceDiagnostics?: import('../../gim/sourceDocument.js').SourceDiagnostic[];
   mods: DiscoveredModGeometry[];
   stls: DiscoveredStlGeometry[];
@@ -105,21 +108,12 @@ export interface DiscoveredGeometries {
   reason?: GeometryDiagnosticReason;
 }
 
-/**
- * 几何引用发现选项。
- *
- * 默认模式保持历史的容错语义：缺失的 DEV/PHM/MOD/STL 只记录 warning，
- * raw 回退可以继续显示其余可达几何。GLB 编译则使用严格模式，因为把
- * “有引用但依赖缺失”当成合法 `empty` 会把不完整结果持久化到 manifest，
- * 后续 warm restore 将永远跳过真实几何。
- */
+/** Raw browsing may hydrate leaves later. Template discovery requires actual leaf entries. */
 export interface GeometryDiscoveryOptions {
   parseDev?: typeof parseDev;
   parsePhm?: typeof parsePhm;
   strictDependencies?: boolean;
   rootOccurrence?: string;
-  assemblyPath?: string;
-  referencePath?: string;
 }
 
 /**
@@ -147,285 +141,195 @@ export async function discoverGeometriesFromNode(
     parentCbmTransform && parentCbmTransform.length === 16
       ? multiplyMatrices(parentCbmTransform, localTransform)
       : localTransform;
-  // CBM exporters are inconsistent: OBJECTMODELPOINTER may be a bare file
-  // name or already include a DEV/ prefix (with arbitrary casing).  Let the
-  // canonical helper add the prefix exactly once; prepending unconditionally
-  // would turn `dev/foo.dev` into `DEV/dev/foo.dev` and make a valid source
-  // look missing on mixed-case samples.
   return discoverGeometriesFromDevPath(
     sourcePath(files, node.devPath, node.path),
     files,
     rootTransform,
-    new Set<string>(),
-    0,
-    { instances: 0 },
     { rootOccurrence: node.path },
   );
 }
 
-async function readDevOccurrence(
-  files: Map<string, File>,
-  normalizedDevPath: string,
-  strictDependencies: boolean,
-  options: GeometryDiscoveryOptions,
-) {
-  const devFile = getFileByPath(files, normalizedDevPath);
-  if (!devFile) {
-    if (strictDependencies) {
-      throw MissingDevDependencyError.forPath(normalizedDevPath, normalizedDevPath, 'DEV');
-    }
-    logger.warn(`[modDiscovery] DEV 文件不存在: ${normalizedDevPath}`);
-    return;
-  }
-  // 使用 arrayBuffer + TextDecoder 而非 file.text()，确保跨运行时（浏览器/jsdom）兼容
-  const devDoc = (options.parseDev ?? parseDev)(await devFile.text(), normalizedDevPath);
-  const standardPaint =
-    stationColorMode() === 'standard' ? stationPaint([devDoc.symbolName, devDoc.type]) : undefined;
-
-  return { devDoc, standardPaint };
+interface Branch {
+  path: string;
+  transform: number[];
+  visited: Set<string>;
+  depth: number;
+  assembly: string;
+  reference: string;
+}
+interface PhmBranch extends Branch {
+  devPath: string;
+  devEntryMatrix: number[];
+  standardPaint?: StationPaint;
 }
 
-async function readPhmOccurrence(
-  files: Map<string, File>,
-  phmFilePath: string,
-  normalizedDevPath: string,
-  strictDependencies: boolean,
-  options: GeometryDiscoveryOptions,
-) {
-  const phmFile = getFileByPath(files, phmFilePath);
-  if (!phmFile) {
-    if (strictDependencies) {
-      throw MissingDevDependencyError.forPath(normalizedDevPath, phmFilePath, 'PHM');
-    }
-    logger.warn(`[modDiscovery] PHM 文件不存在: ${phmFilePath}`);
-    return;
+/** One result per root. Child DEV and PHM visits contribute to the same evidence. */
+class AssemblyDiscovery {
+  readonly result: DiscoveredGeometries = { mods: [], stls: [] };
+  private emptyReason?: GeometryDiagnosticReason;
+  private instances = 0;
+
+  constructor(
+    private readonly files: Map<string, File>,
+    private readonly options: GeometryDiscoveryOptions,
+  ) {}
+
+  private failure(path: string, error: unknown) {
+    recordDependencyFailure(this.result, path, error);
+    if (!this.options.strictDependencies) logger.warn(`[modDiscovery] ${String(error)}`);
   }
-  // 使用 arrayBuffer + TextDecoder 而非 file.text()，确保跨运行时（浏览器/jsdom）兼容
-  const phmText = await phmFile.text();
-  return (options.parsePhm ?? parsePhm)(phmText, phmFilePath);
+
+  private async read<T extends Pick<DiscoveredGeometries, 'sourceDiagnostics'>>(
+    branch: Branch,
+    kind: 'DEV' | 'PHM',
+    parse: (text: string, path: string) => T,
+  ) {
+    const { path, depth, visited } = branch;
+    if (depth > PARSER_LIMITS.maxRecursionDepth)
+      throw Error(`几何 ${kind} 递归深度超过 ${PARSER_LIMITS.maxRecursionDepth}`);
+    const key = path.toLowerCase();
+    if (visited.has(key)) return;
+    visited.add(key);
+    try {
+      const file = getFileByPath(this.files, path);
+      if (!file) throw MissingDevDependencyError.forPath(path, path, kind);
+      const doc = parse(await file.text(), path);
+      if (doc.sourceDiagnostics?.length) {
+        const rows = (this.result.sourceDiagnostics ??= []);
+        rows.push(...doc.sourceDiagnostics.slice(0, 64 - rows.length));
+      }
+      return doc;
+    } catch (error) {
+      this.failure(path, error);
+    }
+  }
+
+  async device(branch: Branch): Promise<void> {
+    const doc = await this.read(branch, 'DEV', this.options.parseDev ?? parseDev);
+    if (!doc) return;
+    if (doc.isEmpty) {
+      this.emptyReason ??= 'dev-no-solidmodel';
+      return;
+    }
+    const standardPaint =
+      stationColorMode() === 'standard' ? stationPaint([doc.symbolName, doc.type]) : undefined;
+    for (const [ordinal, edge] of doc.solidModels.entries()) {
+      const child = this.child(
+        branch,
+        edge.solidModelPath,
+        edge.transformMatrix,
+        'solid:' + ordinal,
+      );
+      if (/\.dev$/i.test(child.path)) await this.device(child);
+      else if (/\.phm$/i.test(child.path))
+        await this.phm({
+          ...child,
+          assembly: branch.assembly,
+          devPath: branch.path,
+          devEntryMatrix: edge.transformMatrix,
+          standardPaint,
+        });
+      else this.failure(child.path, Error('DEV 引用了不支持的几何文件: ' + child.path));
+    }
+    for (const sub of doc.subDevices)
+      await this.device(
+        this.child(branch, sub.devPath, sub.transformMatrix, 'sub:' + sub.sourceIndex),
+      );
+  }
+
+  private child(branch: Branch, reference: string, matrix: number[], slot: string): Branch {
+    return {
+      path: sourcePath(this.files, reference, branch.path),
+      transform: multiplyMatrices(branch.transform, matrix),
+      visited: new Set(branch.visited),
+      depth: branch.depth + 1,
+      reference: branch.reference + '/' + slot,
+      assembly: branch.assembly ? branch.assembly + '/' + slot : slot,
+    };
+  }
+
+  private async phm(branch: PhmBranch): Promise<void> {
+    const doc = await this.read(branch, 'PHM', this.options.parsePhm ?? parsePhm);
+    if (!doc) return;
+    if (doc.isEmpty) this.emptyReason ??= 'phm-no-solidmodel';
+    for (const [ordinal, edge] of doc.solidModels.entries()) {
+      const slot = 'phm:' + ordinal;
+      if (/\.phm$/i.test(edge.solidModelPath)) {
+        const child = this.child(branch, edge.solidModelPath, edge.transformMatrix, slot);
+        await this.phm({ ...branch, ...child, assembly: branch.assembly });
+      } else this.leaf(branch, edge, doc.colorMaxA, branch.reference + '/' + slot);
+    }
+  }
+
+  private leaf(
+    branch: PhmBranch,
+    edge: ReturnType<typeof parsePhm>['solidModels'][number],
+    phmColorMaxA: number | undefined,
+    referencePath: string,
+  ) {
+    const path = sourcePath(this.files, edge.solidModelPath, branch.path);
+    const kind = /\.stl$/i.test(path)
+      ? 'STL'
+      : /\.gl$/i.test(path)
+        ? 'GL'
+        : /\.mod$/i.test(path)
+          ? 'MOD'
+          : undefined;
+    if (!kind) return this.failure(path, Error('PHM 引用了不支持的几何文件: ' + path));
+    if (++this.instances > PARSER_LIMITS.maxGeometryInstances)
+      throw Error(`几何实例数超过安全上限 ${PARSER_LIMITS.maxGeometryInstances}`);
+    if (this.options.strictDependencies && !getFileByPath(this.files, path))
+      return this.failure(path, MissingDevDependencyError.forPath(branch.devPath, path, kind));
+    const occurrence = {
+      standardPaint: branch.standardPaint,
+      instanceKey: occurrenceGeometryKey(this.options.rootOccurrence ?? '', referencePath),
+      rootOccurrence: this.options.rootOccurrence,
+      assemblyPath: branch.assembly,
+      referencePath,
+      placementTransformMatrix: multiplyMatrices(branch.transform, edge.transformMatrix),
+      devTransformMatrix: branch.devEntryMatrix,
+      phmTransformMatrix: edge.transformMatrix,
+      phmColor: edge.color,
+      phmColorMaxA,
+      devPath: branch.devPath,
+      phmPath: branch.path,
+    };
+    if (kind === 'STL') this.result.stls.push({ ...occurrence, stlPath: path });
+    else this.result.mods.push({ ...occurrence, modPath: path });
+  }
+
+  finish(dev: string) {
+    const result = this.result;
+    if (!result.mods.length && !result.stls.length) {
+      const failure = result.dependencyFailures?.[0];
+      if (failure && this.options.strictDependencies) throw dependencyError(dev, failure);
+      result.reason =
+        failure?.reason ??
+        (result.sourceDiagnostics?.length
+          ? 'source-invalid'
+          : (this.emptyReason ?? 'assembly-node-without-own-geometry'));
+    }
+    return result;
+  }
 }
 
 export async function discoverGeometriesFromDevPath(
   devFilePath: string,
   files: Map<string, File>,
   parentTransform: number[],
-  visited: Set<string>,
-  depth = 0,
-  budget: { instances: number } = { instances: 0 },
   options: GeometryDiscoveryOptions = {},
 ): Promise<DiscoveredGeometries> {
-  const empty: DiscoveredGeometries = { mods: [], stls: [] };
-  const strictDependencies = options.strictDependencies === true;
-  if (depth > PARSER_LIMITS.maxRecursionDepth) {
-    throw new Error(`几何 DEV/PHM 递归深度超过 ${PARSER_LIMITS.maxRecursionDepth}`);
-  }
-  const normalizedDevPath = sourcePath(files, devFilePath);
-  const devVisitKey = normalizedDevPath.toLowerCase();
-  if (visited.has(devVisitKey)) return empty;
-  visited.add(devVisitKey);
-
-  const source = await readDevOccurrence(files, normalizedDevPath, strictDependencies, options);
-  if (!source) return empty;
-  const { devDoc, standardPaint } = source;
-  const sourceDiagnostics = [...(devDoc.sourceDiagnostics ?? [])];
-  if (devDoc.isEmpty)
-    return {
-      mods: [],
-      stls: [],
-      reason: sourceDiagnostics.length ? 'source-invalid' : 'dev-no-solidmodel',
-      ...(sourceDiagnostics.length ? { sourceDiagnostics } : {}),
-    };
-
-  const mods: DiscoveredModGeometry[] = [];
-  const stls: DiscoveredStlGeometry[] = [];
-  let emptyReason: GeometryDiagnosticReason | undefined;
-
-  /**
-   * PHM 递归遍历（BIMBase 实测嵌套最深 4 层，docs/schema/geometry-model.md）。
-   *
-   * - 逐边乘 TRANSFORMMATRIXn：placement = parent × 本边矩阵（层级级联，docs/schema/geometry-model.md）
-   * - 叶级（.mod/.gl/.stl）产出实例；.phm 递归向下
-   * - visited 防环；同 PHM 在同一 DEV 链内只展开一次
-   */
-  async function walkPhm(
-    phmFilePath: string,
-    parentTransform: number[],
-    visited: Set<string>,
-    devEntryMatrix: number[],
-    phmDepth: number,
-    referencePath: string,
-  ): Promise<void> {
-    if (phmDepth > PARSER_LIMITS.maxRecursionDepth) {
-      throw new Error(`几何 PHM 递归深度超过 ${PARSER_LIMITS.maxRecursionDepth}`);
-    }
-    const phmVisitKey = phmFilePath.toLowerCase();
-    if (visited.has(phmVisitKey)) return;
-    visited.add(phmVisitKey);
-
-    const phmDoc = await readPhmOccurrence(
-      files,
-      phmFilePath,
-      normalizedDevPath,
-      strictDependencies,
-      options,
-    );
-    if (!phmDoc) return;
-    sourceDiagnostics.push(...(phmDoc.sourceDiagnostics ?? []));
-    if (phmDoc.isEmpty) {
-      emptyReason ??= 'phm-no-solidmodel';
-      return;
-    }
-
-    for (const [ordinal, phmSolid] of phmDoc.solidModels.entries()) {
-      const leafReference = `${referencePath}/phm:${ordinal}`;
-      const modelFileName = phmSolid.solidModelPath;
-      const lower = modelFileName.toLowerCase();
-      const placementTransform = multiplyMatrices(parentTransform, phmSolid.transformMatrix);
-
-      if (lower.endsWith('.phm')) {
-        await walkPhm(
-          sourcePath(files, modelFileName, phmFilePath),
-          placementTransform,
-          new Set(visited),
-          devEntryMatrix,
-          phmDepth + 1,
-          leafReference,
-        );
-        continue;
-      }
-
-      if (lower.endsWith('.mod') || lower.endsWith('.gl')) {
-        const modPath = sourcePath(files, modelFileName, phmFilePath);
-        if (strictDependencies && !getFileByPath(files, modPath)) {
-          const kind = lower.endsWith('.gl') ? 'GL' : 'MOD';
-          throw MissingDevDependencyError.forPath(normalizedDevPath, modPath, kind);
-        }
-        budget.instances++;
-        if (budget.instances > PARSER_LIMITS.maxGeometryInstances) {
-          throw new Error(`几何实例数超过安全上限 ${PARSER_LIMITS.maxGeometryInstances}`);
-        }
-        mods.push({
-          standardPaint,
-          modPath,
-          instanceKey: occurrenceGeometryKey(options.rootOccurrence ?? '', leafReference),
-          rootOccurrence: options.rootOccurrence,
-          assemblyPath: options.assemblyPath ?? '',
-          referencePath: leafReference,
-          placementTransformMatrix: placementTransform,
-          devTransformMatrix: devEntryMatrix,
-          phmTransformMatrix: phmSolid.transformMatrix,
-          phmColor: phmSolid.color,
-          phmColorMaxA: phmDoc.colorMaxA,
-          devPath: normalizedDevPath,
-          phmPath: phmFilePath,
-        });
-      } else if (lower.endsWith('.stl')) {
-        const stlPath = sourcePath(files, modelFileName, phmFilePath);
-        if (strictDependencies && !getFileByPath(files, stlPath)) {
-          throw MissingDevDependencyError.forPath(normalizedDevPath, stlPath, 'STL');
-        }
-        budget.instances++;
-        if (budget.instances > PARSER_LIMITS.maxGeometryInstances) {
-          throw new Error(`几何实例数超过安全上限 ${PARSER_LIMITS.maxGeometryInstances}`);
-        }
-        stls.push({
-          standardPaint,
-          stlPath,
-          instanceKey: occurrenceGeometryKey(options.rootOccurrence ?? '', leafReference),
-          rootOccurrence: options.rootOccurrence,
-          assemblyPath: options.assemblyPath ?? '',
-          referencePath: leafReference,
-          placementTransformMatrix: placementTransform,
-          devTransformMatrix: devEntryMatrix,
-          phmTransformMatrix: phmSolid.transformMatrix,
-          phmColor: phmSolid.color,
-          phmColorMaxA: phmDoc.colorMaxA,
-          devPath: normalizedDevPath,
-          phmPath: phmFilePath,
-        });
-      } else {
-        if (strictDependencies) {
-          throw new Error(`PHM 引用了不支持的几何文件: ${modelFileName}`);
-        }
-        logger.warn(`[modDiscovery] 未知几何引用类型: ${modelFileName}`);
-      }
-    }
-  }
-
-  // 2. 遍历 DEV SOLIDMODELS（变电指向 .phm；线路可能递归指向 .dev）
-  for (const [ordinal, devSolid] of devDoc.solidModels.entries()) {
-    const referencePath = `${options.referencePath ?? ''}/solid:${ordinal}`;
-    const solidModelName = devSolid.solidModelPath;
-    const solidLower = solidModelName.toLowerCase();
-    const devTransform = multiplyMatrices(parentTransform, devSolid.transformMatrix);
-
-    if (solidLower.endsWith('.dev')) {
-      const child = await discoverGeometriesFromDevPath(
-        sourcePath(files, solidModelName, normalizedDevPath),
-        files,
-        devTransform,
-        new Set(visited),
-        depth + 1,
-        budget,
-        {
-          ...options,
-          referencePath,
-          assemblyPath: `${options.assemblyPath ?? ''}/solid:${ordinal}`.replace(/^\//, ''),
-        },
-      );
-      mods.push(...child.mods);
-      stls.push(...child.stls);
-      continue;
-    }
-
-    if (!solidLower.endsWith('.phm')) {
-      if (strictDependencies) {
-        throw new Error(`DEV 引用了不支持的几何文件: ${solidModelName}`);
-      }
-      continue;
-    }
-
-    const phmFilePath = sourcePath(files, solidModelName, normalizedDevPath);
-    await walkPhm(
-      phmFilePath,
-      devTransform,
-      new Set(visited),
-      devSolid.transformMatrix,
-      depth + 1,
-      referencePath,
-    );
-  }
-
-  // 4. 变电工程 SUBDEVICE → child DEV，矩阵必须向下累积。
-  for (const sub of devDoc.subDevices) {
-    const childTransform = multiplyMatrices(parentTransform, sub.transformMatrix);
-    const child = await discoverGeometriesFromDevPath(
-      sourcePath(files, sub.devPath, normalizedDevPath),
-      files,
-      childTransform,
-      new Set(visited),
-      depth + 1,
-      budget,
-      {
-        ...options,
-        assemblyPath: `${options.assemblyPath ?? ''}/sub:${sub.sourceIndex}`.replace(/^\//, ''),
-        referencePath: `${options.referencePath ?? ''}/sub:${sub.sourceIndex}`,
-      },
-    );
-    mods.push(...child.mods);
-    stls.push(...child.stls);
-    sourceDiagnostics.push(...(child.sourceDiagnostics ?? []));
-    if (child.reason) emptyReason ??= child.reason;
-  }
-
-  return {
-    mods,
-    stls,
-    ...(sourceDiagnostics.length ? { sourceDiagnostics } : {}),
-    ...(mods.length === 0 && stls.length === 0
-      ? { reason: emptyReason ?? 'assembly-node-without-own-geometry' }
-      : {}),
-  };
+  const traversal = new AssemblyDiscovery(files, options);
+  const path = sourcePath(files, devFilePath);
+  await traversal.device({
+    path,
+    transform: parentTransform,
+    visited: new Set(),
+    depth: 0,
+    reference: '',
+    assembly: '',
+  });
+  return traversal.finish(path);
 }
 
 function parseOptionalMatrix(raw: string | undefined): number[] {

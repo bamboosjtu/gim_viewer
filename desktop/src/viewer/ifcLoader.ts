@@ -294,16 +294,24 @@ export async function loadStandaloneIfc(
   onProgress: (progress: number) => void,
   identityPath: string,
   session: ProjectLoadSession,
-): Promise<void> {
-  const modelId = createIfcModelId(identityPath || name);
+): Promise<'loaded' | 'duplicate' | undefined> {
+  const modelId = 'attachment-' + createIfcModelId(identityPath || name);
   const isCurrent = () => state.isCurrentSession(session);
   if (!isCurrent()) return;
+  const { loadBimIfc, standaloneDigest } = await import('./ifcBimLoader.js');
+  if (!isCurrent()) return;
+  const startedAt = performance.now();
+  const bytes = await readBytes();
+  if (!isCurrent()) return;
+  const attachment = { ...(await standaloneDigest(bytes)), startedAt };
+  if (!isCurrent()) return;
   const runtimeModelId = state.ifc.getRuntimeModelId(modelId, session);
-
-  if (state.ifc.loadedModels.has(modelId)) {
-    debugLog(DEBUG_IFC_LOAD, `[IFC Loader] 模型已加载，跳过: ${modelId}`);
-    return;
+  const previous = state.ifc.attachmentDigests.get(runtimeModelId);
+  if (previous) {
+    if (previous === attachment.sha) return 'duplicate';
+    throw Error('同路径 IFC 已加载，内容不同。请先移除原模型再加载。');
   }
+  if (state.ifc.modelOwners.has(runtimeModelId)) throw Error('同路径 IFC 正在加载');
 
   state.ifc.registerIfcRuntimeModel(modelId, runtimeModelId, session);
   registerIfcLoadDiagnostic(runtimeModelId, {
@@ -316,7 +324,6 @@ export async function loadStandaloneIfc(
     if (isCurrent()) onProgress?.(progress);
   };
   try {
-    const { loadBimIfc } = await import('./ifcBimLoader.js');
     const model = await loadBimIfc(
       ctx,
       state,
@@ -326,9 +333,12 @@ export async function loadStandaloneIfc(
       identityPath || name,
       readBytes,
       reportProgress,
-      { standaloneSource: true },
+      { attachment },
     );
-    if (model && isCurrent()) return;
+    if (model && isCurrent()) {
+      state.ifc.attachmentDigests.set(runtimeModelId, attachment.sha);
+      return 'loaded';
+    }
     if (isCurrent()) throw Error('未生成 IFC 浏览模型');
   } catch (error) {
     await discardStandaloneModel(ctx, state, runtimeModelId);

@@ -12,6 +12,7 @@ export interface ViewerState {
     | 'runtimeModelIds'
     | 'logicalModelIds'
     | 'modelOwners'
+    | 'attachmentDigests'
     | 'loadedModels'
     | 'regionalRuntimes'
     | 'getRuntimeModelId'

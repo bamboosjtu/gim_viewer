@@ -32,6 +32,7 @@ export interface GeometryRootFailure {
 }
 
 export interface GeometryDiagnostic {
+  dependencyFailures?: import('./sourceGeometryError.js').DevDependencyFailure[];
   sourceDiagnostics?: import('../sourceDocument.js').SourceDiagnostic[];
   devPath: string;
   status: GeometryDiagnosticStatus;
@@ -64,6 +65,7 @@ export interface GeometryDiagnosticStore {
 }
 
 export interface SerializationDiagnosticInput {
+  dependencyFailures?: import('./sourceGeometryError.js').DevDependencyFailure[];
   sourceDiagnostics?: import('../sourceDocument.js').SourceDiagnostic[];
   status: 'complete' | 'partial' | 'empty' | 'unsupported';
   discoveredModCount?: number;
@@ -145,13 +147,33 @@ function defaultDetail(status: GeometryDiagnosticStatus): string | undefined {
   }
 }
 
+function serializationDetail(
+  input: SerializationDiagnosticInput,
+  status: GeometryDiagnosticStatus,
+) {
+  const failure = input.dependencyFailures?.[0];
+  return (
+    [
+      failure &&
+        (failure.reason === 'missing-dependency'
+          ? '部分几何引用缺失。'
+          : '部分几何来源读取或解析失败。'),
+      input.sourceDiagnostics?.length && '来源字段有歧义或矩阵无效，已降级浏览，位置待确认。',
+    ]
+      .filter(Boolean)
+      .join('') || defaultDetail(status)
+  );
+}
+
 export function diagnosticFromSerialization(
   devPath: string,
   input: SerializationDiagnosticInput,
   source: Exclude<GeometryDiagnosticSource, 'raw'> = 'cold',
 ): GeometryDiagnostic {
   const status = statusFromSerialization(input.status);
+  const detail = serializationDetail(input, status);
   return {
+    ...(input.dependencyFailures?.length ? { dependencyFailures: input.dependencyFailures } : {}),
     ...(input.sourceDiagnostics?.length ? { sourceDiagnostics: input.sourceDiagnostics } : {}),
     devPath: normalizeGeometryDiagnosticPath(devPath),
     status,
@@ -179,11 +201,7 @@ export function diagnosticFromSerialization(
       : undefined,
     omittedSmallParts: input.omittedSmallParts,
     omittedMaxExtentMm: input.omittedMaxExtentMm,
-    ...(input.sourceDiagnostics?.length
-      ? { detail: '来源字段有歧义或矩阵无效；已降级浏览，位置待确认。' }
-      : defaultDetail(status)
-        ? { detail: defaultDetail(status) }
-        : {}),
+    ...(detail ? { detail } : {}),
   };
 }
 

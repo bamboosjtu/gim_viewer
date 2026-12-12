@@ -51,6 +51,7 @@ export class IfcRuntimeState {
   readonly runtimeModelIds = new Map<string, string>();
   readonly logicalModelIds = new Map<string, string>();
   readonly modelOwners = new Map<string, ProjectLoadSession>();
+  readonly attachmentDigests = new Map<string, string>();
   readonly loadedModels: Map<string, LoadedModel>;
   readonly regionalRuntimes = new RegionalSources();
   constructor(private readonly host: IfcRuntimeHost) {
@@ -120,6 +121,7 @@ export class IfcRuntimeState {
     }
     this.logicalModelIds.delete(runtimeModelId);
     this.modelOwners.delete(runtimeModelId);
+    this.attachmentDigests.delete(runtimeModelId);
     return { logicalModelId, removed };
   }
   releaseRuntimes(): void {
@@ -137,6 +139,7 @@ export class IfcRuntimeState {
     this.runtimeModelIds.clear();
     this.logicalModelIds.clear();
     this.modelOwners.clear();
+    this.attachmentDigests.clear();
     this.loadedModels.clear();
   }
 }

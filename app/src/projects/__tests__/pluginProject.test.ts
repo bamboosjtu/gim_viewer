@@ -7,7 +7,7 @@ import {
   publishProjectRoute,
 } from "../../native/projectSource";
 import { ProjectHost } from "../projectHost";
-import { inspectSourceProject, mountSourceWorkspace } from "../sourceWorkspace";
+import { inspectSourceProject, mountSourceWorkspace, mountSourceDirectory } from "../sourceWorkspace";
 
 vi.mock("../../native/projectSource", () => ({
   beginSourceSession: vi.fn(),
@@ -18,7 +18,7 @@ vi.mock("../../native/projectSource", () => ({
 vi.mock("../sourceWorkspace", () => ({
   inspectSourceProject: vi.fn(),
   mountSourceWorkspace: vi.fn(),
-  mountSourceDirectory: vi.fn(() => ({ dispose: vi.fn() })),
+  mountSourceDirectory: vi.fn(),
 }));
 
 const sha = "c".repeat(64);
@@ -40,6 +40,9 @@ beforeEach(() => {
     createElement: () => ({ toggleAttribute: vi.fn(), remove: vi.fn() }),
   });
   vi.stubGlobal("localStorage", { setItem: vi.fn() });
+  vi.mocked(mountSourceDirectory).mockImplementation((_container, _meta, _session, inspection) => ({
+    kind: inspection.kind, rootEntry: inspection.rootEntry, dispose: vi.fn(),
+  }));
   vi.mocked(beginSourceSession).mockImplementation((id) =>
     Promise.resolve({ id, sourceSha256: id, generation: ++generation }),
   );
@@ -78,13 +81,48 @@ it("expires the former context when reopening the same line before building its 
   const host = new ProjectHost();
   const line = { ...meta, sourceMagic: "GIMPKGT" };
   expect(await host.open(line, current, showProjects)).toBe(false);
+  expect(host.pluginProject).toBeNull();
+  host.activateLine(line, sha, sha);
   const first = host.pluginProject;
   expect(first?.project.projectType).toBe("transmission_line");
   expect(inspectSourceProject).not.toHaveBeenCalled();
   await host.open(line, current, showProjects);
   expect(first?.signal.aborted).toBe(true);
   expect(closeSourceSession).toHaveBeenCalledWith({ id: sha, sourceSha256: sha, generation: 1 });
+  expect(host.pluginProject).toBeNull();
+  expect(() => host.activateLine(line, sha, "another")).toThrow();
+  host.activateLine(line, sha, sha);
   expect(host.pluginProject?.sessionGeneration).toBe(2);
+});
+
+it("recovers a source-only station but honors current directory and line resource limits", async () => {
+  const host = new ProjectHost();
+  const stored = { ...meta, projectType: "source_only" };
+  const station = {
+    kind: "substation" as const,
+    entries: [],
+    rootEntry: "project.cbm",
+    directoryBytes: 100,
+  };
+  vi.mocked(inspectSourceProject).mockResolvedValue(station);
+  await host.open(stored, current, showProjects);
+  expect(publishProjectRoute).toHaveBeenCalledWith(host.session, station.kind, station.rootEntry);
+  expect(host.pluginProject?.project.projectType).toBe("substation");
+  await host.open(
+    { ...stored, projectType: station.kind, rootEntry: station.rootEntry },
+    current,
+    showProjects,
+  );
+  expect(mountSourceWorkspace).toHaveBeenCalledTimes(2);
+  expect(inspectSourceProject).toHaveBeenCalledOnce();
+  await host.open(stored, current, showProjects, "本次资源不足");
+  expect(mountSourceDirectory).toHaveBeenCalledOnce();
+  host.clearRecent();
+  vi.mocked(inspectSourceProject).mockResolvedValue({ kind: "transmission_line", entries: [] });
+  await host.open({ ...stored, sourceMagic: "GIMPKGT" }, current, showProjects);
+  expect(mountSourceDirectory).toHaveBeenCalledTimes(2);
+  expect(publishProjectRoute).toHaveBeenCalledOnce();
+  await host.close();
 });
 
 it("does not publish plugin context for an inspection that loses its source session", async () => {

@@ -1,4 +1,3 @@
-import type { MobileSourceSession } from "@gim/contracts-native";
 import { hasErrorCode } from "@gim/contracts-native/errors.js";
 import type { PowerlineProject } from "@gim/powerline-core";
 import type { MobileSessionTokens } from "../app/mobileSessionTokens";
@@ -42,10 +41,6 @@ export class MobileProjectController {
     return this.sourceHost.pluginProject;
   }
 
-  get sourceSession(): MobileSourceSession | undefined {
-    return this.sourceHost.session;
-  }
-
   handleBack(): boolean {
     return this.sourceHost.handleBack();
   }
@@ -54,8 +49,15 @@ export class MobileProjectController {
     this.sourceHost.setObscured(obscured);
   }
 
-  closeSource(): Promise<void> {
-    return this.sourceHost.close();
+  private openingToken?: number;
+
+  async cancelOpening(): Promise<void> {
+    if (this.openingToken === undefined) return;
+    this.openingToken = undefined;
+    const closing = this.sourceHost.close();
+    this.host.clearProjectView();
+    localStorage.removeItem("gim-mobile-last-project");
+    await closing;
   }
 
   closeSourceSilently(): void {
@@ -159,19 +161,8 @@ export class MobileProjectController {
       start = performance.now();
     try {
       this.host.imports.progress({ stage: "打开本地工程" });
-      if (bridge.native && (await this.routeNative(meta, token))) return;
-      let project = await bridge.loadCache(meta.id);
+      if (!(await this.openStored(meta, token))) return;
       if (!this.host.tokens.session.isCurrent(token)) return;
-      if (!project) {
-        this.host.imports.progress({ stage: "更新工程索引" });
-        const rebuilt = await this.parseStoredProject(meta, token, (value) =>
-          bridge.commit(value, this.sourceHost.session),
-        );
-        if (!rebuilt) return;
-        project = rebuilt;
-      }
-      if (!this.host.tokens.session.isCurrent(token)) return;
-      this.host.activate(project);
       this.host.imports.pushTiming({
         kind: "warm-open",
         durationMs: performance.now() - start,
@@ -187,7 +178,42 @@ export class MobileProjectController {
     }
   }
 
-  async routeNative(
+  /** File imports and library opens publish the map and plugin context together. */
+  async openStored(
+    meta: bridge.ProjectMeta,
+    token: number,
+    prepared?: { cache: bridge.Prepared["cache"]; save: typeof bridge.commit },
+  ): Promise<boolean> {
+    const current = () => this.host.tokens.session.isCurrent(token);
+    if (!current()) return false;
+    this.openingToken = token;
+    try {
+      if (bridge.native && (await this.routeNative(meta, token))) return false;
+      if (!current()) return false;
+      let project = prepared ? prepared.cache : await bridge.loadCache(meta.id);
+      if (!current()) return false;
+      if (!project) {
+        this.host.imports.progress({ stage: "更新工程索引" });
+        const save = prepared?.save ?? bridge.commit;
+        project = await this.parseStoredProject(meta, token, (value) =>
+          save(value, this.sourceHost.session),
+        );
+      }
+      if (!project || !current()) return false;
+      if (bridge.native)
+        this.sourceHost.activateLine(meta, project.id, project.sourceSha256);
+      this.host.activate(project);
+      return true;
+    } catch (error) {
+      if (bridge.native && current()) await this.cancelOpening();
+      throw error;
+    } finally {
+      if (this.openingToken === token && current())
+        this.openingToken = undefined;
+    }
+  }
+
+  private async routeNative(
     meta: bridge.ProjectMeta,
     token: number,
     fallback?: string,
@@ -207,7 +233,7 @@ export class MobileProjectController {
     return true;
   }
 
-  async parseStoredProject(
+  private async parseStoredProject(
     meta: bridge.ProjectMeta,
     token: number,
     save: (project: PowerlineProject) => Promise<void>,

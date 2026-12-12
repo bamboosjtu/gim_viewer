@@ -125,6 +125,21 @@ export class ProjectHost {
   get pluginProject(): HostedPluginProject | null {
     return this.pluginScope;
   }
+  activateLine(meta: ProjectMeta, id: string, sha: string) {
+    const signal = this.controller?.signal;
+    const session = this.lease;
+    if (
+      !signal ||
+      signal.aborted ||
+      !session ||
+      session.id !== id ||
+      session.sourceSha256 !== sha ||
+      meta.id !== id ||
+      meta.sha256 !== sha
+    )
+      throw Error("线路工程与当前来源不匹配");
+    this.publishPluginProject(meta, session, "transmission_line", signal);
+  }
   private publishPluginProject(
     meta: ProjectMeta,
     session: MobileSourceSession,
@@ -220,20 +235,15 @@ export class ProjectHost {
       return true;
     }
     this.lease = session;
+    // A line that exceeded the text budget already has a directory-only route.
+    // Other sources retry materialization and classification on every open.
+    const line = (meta.sourceMagic ?? "GIMPKGT") === "GIMPKGT";
     const directoryReason =
       fallback ??
-      (meta.projectType === "source_only"
-        ? "上次未能展开完整模型，可先查看原始来源。"
+      (line && meta.projectType === "source_only"
+        ? "线路模型超过资源上限，可先查看原始来源。"
         : undefined);
-    if (!directoryReason && (meta.sourceMagic ?? "GIMPKGT") === "GIMPKGT") {
-      this.publishPluginProject(
-        meta,
-        session,
-        "transmission_line",
-        control.signal,
-      );
-      return false;
-    }
+    if (line && !directoryReason) return false;
     const inspection = await prepareInspection(
       meta,
       session,
@@ -243,10 +253,8 @@ export class ProjectHost {
       directoryReason,
     );
     if (!inspection || !current()) return true;
-    if (!inspection.directoryOnly && inspection.kind === "transmission_line") {
-      this.publishPluginProject(meta, session, inspection.kind, control.signal);
+    if (!inspection.directoryOnly && inspection.kind === "transmission_line")
       return false;
-    }
     await this.mountInspection(
       meta,
       session,

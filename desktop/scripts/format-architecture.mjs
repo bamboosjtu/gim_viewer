@@ -347,6 +347,7 @@ export const architectureModules = [
   'src/gim/geometry/devParser.ts',
   'src/gim/geometry/phmParser.ts',
   'src/gim/geometry/sourceGeometryError.ts',
+  'src/gim/geometry/geometryDiagnostics.ts',
   'src/gim/geometry/xmlModParser.ts',
   'src/gim/geometry/xmlModPrimitiveAdapter.ts',
   'src/gim/geometry/xmlModWorkerParser.ts',

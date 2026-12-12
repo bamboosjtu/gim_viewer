@@ -15,6 +15,7 @@ import {
   DEV_GLB_MAX_BYTES,
   DEV_SPLIT_MAX_INPUT_BYTES,
   aggregateDevGlbDiagnostics,
+  finalizeSplitDiagnostics,
   type DevGeometryCompilePlan,
   type DevGlbSerializationResult,
 } from './glbCacheService.js';
@@ -734,7 +735,7 @@ export class DevGeometryPreprocessor {
           sha256: merged?.sha256,
           diagnostics,
         }),
-      (error) => this.mergeFailed(parent, error),
+      (error: Error) => this.fallbackSplit(parent, error),
     );
     this.pump();
   }
@@ -780,45 +781,13 @@ export class DevGeometryPreprocessor {
     );
     if (reschedule) this.pump();
   }
-  private mergeFailed(parent: CompileSlot, error: unknown): void {
-    const split = parent.split;
-    if (!split || parent.settled) return;
-    if (split.fallbackTried) {
-      this.cancelTaskTree(parent, error instanceof Error ? error : new Error(String(error)), false);
-      this.pump();
-      return;
-    }
-    // A merge failure is a merge-machinery problem, not a source failure. Fall
-    // back once to the established monolithic compiler so a huge DEV still
-    // renders; this path is rare and never used for normal templates.
-    split.fallbackTried = true;
-    this.diagnostics.splitFallbacks++;
-    this.releaseSplitBuffers(split);
-    const fallback = this.createSlot(
-      'compile',
-      parent.path,
-      parent.lod,
-      `${parent.key}::fallback`,
-      parent.priority,
-      undefined,
-      { parent: parent.key, noSplit: true },
-    );
-    fallback.promise.then(
-      (result) => this.finishSplit(parent, result),
-      (reason) => {
-        if (parent.settled) return;
-        this.cancelTaskTree(
-          parent,
-          reason instanceof Error ? reason : new Error(String(reason)),
-          false,
-        );
-        this.pump();
-      },
-    );
-    this.pump();
-  }
   private finishSplit(parent: CompileSlot, result: DevGlbSerializationResult): void {
     if (parent.settled) return;
+    const split = parent.split;
+    if (split && !split.fallbackTried) {
+      const failure = finalizeSplitDiagnostics(result, split.plan);
+      if (failure) return this.partFailed(parent, failure);
+    }
     parent.settled = true;
     this.slots.delete(parent.key);
     if (parent.split) this.releaseSplitBuffers(parent.split);

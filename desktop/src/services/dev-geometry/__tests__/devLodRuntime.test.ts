@@ -707,6 +707,35 @@ it('reports exact finished counts without pre-incrementing an unfinished station
   internal.rows=new Map([['one',ready],['two',waiting]]);internal.ready();
   expect(status.mock.lastCall![0]).toContain('几何实例已处理 1/2');
 });
+it('renders a partial L0 without persisting a failed source read', async () => {
+  const { serializeDevToGlbDetailed } = await import('../glbCacheService.js');
+  const files = new Map(
+    Object.entries({
+      'a.dev': 'SOLIDMODELS.NUM=1\nSOLIDMODEL0=body.phm',
+      'body.phm': 'SOLIDS.NUM=2\nSOLIDS0=good.mod\nSOLIDS1=unreadable.mod',
+      'good.mod':
+        '<Device><Entities><Entity ID="1"><Cuboid L="300" W="300" H="300"/></Entity></Entities></Device>',
+      'unreadable.mod': '<Device>',
+    }).map(([path, text]) => [path, new File([text], path)]),
+  );
+  const result = await serializeDevToGlbDetailed('a.dev', files, { lod: 0 });
+  const { internal } = fixture();
+  internal.templateStore.cacheReader.read = vi.fn(async () => ({
+    status: 'miss',
+    release: () => {},
+  }));
+  internal.catalogHint = vi.fn(async () => ({ status: 'miss' }));
+  internal.prepareMissingTemplateSources = vi.fn(async () => {});
+  internal.worker = createDevWorkerMock({ compile: vi.fn(async () => result) });
+  const persist = vi.spyOn(internal, 'persistArtifact').mockResolvedValue(undefined);
+  try {
+    internal.wanted.add(internal.key('a.dev', 0));
+    expect(await internal.template('a.dev', 0, 1)).toMatchObject({ status: 'partial' });
+    expect(persist).not.toHaveBeenCalled();
+  } finally {
+    persist.mockRestore();
+  }
+});
 it('persists a non-selected L1 after eviction, a second cache miss and recompilation',async()=>{
  const {webcrypto}=await import('node:crypto');vi.stubGlobal('crypto',webcrypto);
  const {serializeDevToGlbDetailed}=await import('../glbCacheService.js');
