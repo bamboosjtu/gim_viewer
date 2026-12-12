@@ -1,0 +1,2 @@
+# Only scan and batch on 7z payloads need this decoder.
+py7zr==1.1.4

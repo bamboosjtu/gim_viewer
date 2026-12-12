@@ -39,13 +39,11 @@
 
 ## 脚本与输出
 
-[样本验证技能](../../.agents/skills/gim-sample-verification/SKILL.md) 提供工作入口，
-[脚本说明](../../.agents/skills/gim-sample-verification/scripts/README.md) 列出参数和输出。
-批量静态检查由[样本验证技能](../../.agents/skills/gim-sample-verification/SKILL.md)提供；性能与打开结果使用[Benchmark CLI](../performance/benchmark.md)。
+[样本验证技能](../../.agents/skills/gim-sample-verification/SKILL.md)提供独立 Python 入口。[操作与证据契约](../../.agents/skills/gim-sample-verification/scripts/README.md)说明原包探测、单样本扫描、登记批次、同源快照比较和独立期望值核对。打开结果和性能测量见[Benchmark CLI](../performance/benchmark.md)。
 
-脚本的分类、固定字段假设、阈值与默认样本列表需要核对，不是权威格式定义。
-脚本不修改源样本，但会写统计文件；使用独立输出目录，避免覆盖已保存资产。
-样本身份与核心数量直接维护于台账，完整 CSV 可保存在独立复核输出。
+源包 SHA 标识原始字节，解包目录按排序清单和逐文件 SHA 标识。比较目录与原包时核对清单摘要。清单、原始引用、放置实例和已证实对象关联分别计数。
+匿名摘要位于 `output/sample-verification/`，含原始行和路径的明细与快照保留在 `tmp/gim-sample-verification/`。相同的局部缺口仍须报告。静态对照不能证明最终几何和视图行为正确。
+样本身份与核心统计只在[样本台账](sample-corpus.md)中维护。
 匿名示例只展示结构，不能复制真实工程名、地理位置或内部编号。
 
 ## 相关文档

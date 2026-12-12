@@ -92,7 +92,7 @@ CI Action 版本由 `.github/action-versions.json` 统一登记。GitHub 维护�
 
 | 自动 CI | 匹配的变更 |
 | --- | --- |
-| Windows Desktop CI | 桌面、跨端集成和原生测试使用的代码、依赖与规则目录，以及分层检查覆盖的工具代码和工作流配置 |
+| Windows Desktop CI | 桌面、跨端集成和原生测试使用的代码、依赖与规则目录，独立样本验证脚本与纯值测试、分层检查覆盖的工具代码和工作流配置 |
 | Android CI | 移动前端、Android 原生代码与构建配置，以及移动端使用的共享包、原生库和契约 |
 | 四个独立工具 CI | 各工具的实现、测试、构建脚本、依赖清单及其自身工作流 |
 
@@ -114,6 +114,8 @@ cargo test --manifest-path crates/gim-native-core/Cargo.toml
 ```
 
 ## Android 与 Python 工具
+
+独立样本复核的入口是 [gim-sample-verification](../.agents/skills/gim-sample-verification/SKILL.md)。[CLI 文档](../.agents/skills/gim-sample-verification/scripts/README.md)提供 Python 和 Windows 调用示例。Windows CI 只运行无需工程输入的纯规则测试。带归档和目录的回归在本地执行。
 
 插件设置和只读数据视图共用 `packages/plugin-ui`。首次构建在该目录执行 `npm ci`，再安装宿主依赖。Android 原生构建使用 Python 3、NDK 28.2.13676358 和固定版本的 Node.js Mobile 18.20.4 ARM64 发行包。Gradle 构建任务从上游下载并校验归档与运行库。离线构建可将 `GIM_NODE_MOBILE_ARCHIVE` 设为同一上游 ZIP 的本地路径。下载缓存与 JNI 输出位于模块构建目录。运行时来自公开制品，业务插件由用户另行安装。[构建与校验脚本](../crates/tauri-plugin-gim-import/android/runtime/prepare_runtime.py)
 

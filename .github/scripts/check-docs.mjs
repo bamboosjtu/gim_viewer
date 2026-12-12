@@ -14,6 +14,8 @@ const files = execFileSync(
     "tools/README.md",
     "tools/*/README.md",
     "AGENTS.md",
+    ".agents/skills/gim-sample-verification/SKILL.md",
+    ".agents/skills/gim-sample-verification/scripts/README.md",
     "docs/**/*.md",
     "docs/*.md",
     "app/README.md",

@@ -171,6 +171,15 @@ test("branch pushes and pull requests select workflows by changed build inputs",
     [["README.md", "docs/screenshots/desktop-patrol.png"], []],
     [["desktop/src/main.ts", "app/public/favicon.png"], [windows]],
     [
+      [".agents/skills/gim-sample-verification/scripts/gimcheck/source.py"],
+      [windows],
+    ],
+    [
+      [".agents/skills/gim-sample-verification/tests/unit/test_rules.py"],
+      [windows],
+    ],
+    [[".agents/skills/gim-sample-verification/tests/local/test_cli.py"], []],
+    [
       ["app/src/main.ts", "README.md"],
       [windows, android],
     ],

@@ -75,9 +75,7 @@
 | substation03 | `substation03.gim` | 71,831,575 | `3197C03EF2C6C423CBB85447F71491A4112DB0F9A8CEA0C9F72F0B410B8175AB` | GIMPKGS | 776 |
 | substation04 | `substation04.gim` | 11,789,608 | `00B7746D5EA6AB3B92C215C1E42FFC7EEC5A9F0517C1C555FA27A596D4D800DC` | GIMPKGS | 784 |
 
-源包位于 `demo/`。substation01 的当前解包目录/测试 ID 为 `demo-substation`，line01 对应 `demo-line1`；其余同匿名 ID。别名是路径兼容名，不另算一个样本。
-当前本地具有四变电解包目录，六线路只有源包；线路原值从归档内存读取。
-样本测试需要的解包目录缺失时不能将 skip 计为通过。
+原十包路径由 [L1 变电登记](../../benchmarks/l1/substation01-04.json)和[线路登记](../../benchmarks/l1/line01-06.json)提供。解包目录别名不另算样本，也不能替代原包 SHA。可用[独立静态脚本](../../.agents/skills/gim-sample-verification/scripts/README.md)读取原包并按表核对清单。依赖解包目录的检查缺少输入时不记通过。
 
 四份在册变电源包共含 20,517 份 CBM/DEV 文本，其中 DEV 5,970 份。按源物理行检查，334 份 DEV 在 SOLIDMODELS 与 SUBDEVICES 两个独立块内复用同名 TRANSFORMMATRIXn；这些记录不属于同槽位冲突。该范围未发现重复 SUBSYSTEM、同块矩阵冲突或其他同键不同值记录；不能据此推断未检查输入不存在重复或歧义。
 

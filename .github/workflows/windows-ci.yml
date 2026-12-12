@@ -67,6 +67,8 @@ on:
       - '.editorconfig'
       - 'eslint.config.mjs'
       - '.github/action-versions.json'
+      - '.agents/skills/gim-sample-verification/scripts/**/*.py'
+      - '.agents/skills/gim-sample-verification/tests/unit/**/*.py'
       - '.github/scripts/*.mjs'
       - '.github/workflows/*.yml'
       - '!**/docs/**'
@@ -150,6 +152,10 @@ jobs:
           node .github/scripts/check-action-versions.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node .github/scripts/check-docs.mjs
+
+      - name: Test static verification rules without project inputs
+        working-directory: .
+        run: python -B -m unittest discover -s .agents/skills/gim-sample-verification/tests/unit -v
 
       - name: Install frontend dependencies
         run: npm ci

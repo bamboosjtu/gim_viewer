@@ -159,7 +159,9 @@ Viewer 对规范不符合采用 Best-Effort。未知 MOD 标签及原始字段�
 | 测量协议/Trace/诊断 | `npm run test:measurement-tools`；不运行工程样本，不证明真实 Trace 覆盖或系统级诊断可用 |
 | 基线批准/几何等价 | `npm run bench -- accept-measurement`、`approve-baseline`、`approve-geometry-change`。PASS 和有来源证据的 PARTIAL 走同一批准入口，几何内容变化另行提供等价证据 |
 
-样本只读检查可使用[样本验证技能](../.agents/skills/gim-sample-verification/SKILL.md)，在工作区 `output/` 保存结果。
+样本只读检查使用[样本验证技能](../.agents/skills/gim-sample-verification/SKILL.md)。从根目录运行 `python -B .agents/skills/gim-sample-verification/scripts/verify.py probe demo/substations/substation01.gim` 可核对原包身份和压缩签名。读取 7z 内容前参见[依赖、命令和退出码](../.agents/skills/gim-sample-verification/scripts/README.md)。`compare` 用于同源快照，`check` 只核对指定的独立断言。局部缺口、输入错误和来源不可比分别报告。不要把自比或静态相等视为渲染验收。
+
+Windows CI 仅运行 Skill 的 `tests/unit/` 纯值与协议测试。本地 `tests/local/` 覆盖容器、最小目录、装配、线路、对象关联和对照命令。真实样本可按[本地台账复核](../.agents/skills/gim-sample-verification/scripts/README.md#资源与复核)选择范围。没有原包或依赖时不记通过。
 
 真实工程验收使用开发者私有注册表与原生运行报告。工程归属签认按样本 SHA 关联来源 occurrence、类别、直接父级、所属整体和成员状态，记录签认人、日期、结论及差异原因。
 
