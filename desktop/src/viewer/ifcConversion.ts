@@ -1,3 +1,4 @@
+import { transferBytes } from '../shared/ownedBytes.js';
 import { stationColorMode } from '@gim/gim-primitives/geometry/stationPalette.js';
 import measuredWorkerAsset from './ifcConversionWorker.ts?worker&url';
 import { createMeasuredWorker, measurementWorkerUrl } from '../measurement/hostWorker.js';
@@ -252,13 +253,7 @@ export async function loadRawIfc(
           // A caller can transfer its one-shot source buffer to the conversion
           // Worker. The caller must re-read the IFC after a failed
           // attempt because a transferred ArrayBuffer is detached.
-          const exactBuffer =
-            buffer.buffer instanceof ArrayBuffer &&
-            buffer.byteOffset === 0 &&
-            buffer.byteLength === buffer.buffer.byteLength;
-          const owned = (
-            options.transferInput && exactBuffer ? buffer : new Uint8Array(buffer)
-          ) as Uint8Array<ArrayBuffer>;
+          const owned = transferBytes(buffer, options.transferInput === true);
           const input: IfcConversionInput = {
             bytes: owned,
             ...conversionSettings(ctx, options.openingPolicy),
@@ -278,7 +273,7 @@ export async function loadRawIfc(
             phase: 'ifc.worker input preparation',
             sourceBytes: buffer.byteLength,
             workerBytes: owned.byteLength,
-            transferredInput: options.transferInput === true && exactBuffer,
+            transferredInput: owned === buffer,
           });
           lastProgressAt = performance.now();
           watchdog = setInterval(() => {

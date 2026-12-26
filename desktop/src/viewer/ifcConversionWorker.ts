@@ -1,3 +1,4 @@
+import { transferBytes } from '../shared/ownedBytes.js';
 import { IfcImporter } from '@thatopen/fragments';
 import {
   beginStationColors,
@@ -310,9 +311,8 @@ self.onmessage = createWorkerProbe().wrap(
           api.Dispose();
         }
       } else converted = await withImportColors(process);
-      // The builder may return a view into a larger allocation. Transfer only the
-      // final fragment bytes; the caller terminates this file's WASM worker.
-      const bytes = new Uint8Array(converted);
+      // The one-shot importer owns its result. Never transfer unused builder capacity.
+      const bytes = transferBytes(converted, true);
       for (const [stage, ms] of Object.entries(coldPipeline))
         if (stage.endsWith('Ms')) trace.record(`ifc.${stage}`, ms);
       trace.produced({ outputBytes: bytes.byteLength, inputBytes: input.bytes.byteLength });
