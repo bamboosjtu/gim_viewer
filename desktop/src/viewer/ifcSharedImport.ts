@@ -1,3 +1,4 @@
+import { stationIfcMesh } from '@gim/gim-primitives/geometry/ifcStationPalette.js';
 import { IfcAPI, type LoaderSettings, type FlatMesh, type IfcLineObject } from 'web-ifc';
 
 // Private bindings of the pinned web-ifc ABI used by Fragments' borrowed readers.
@@ -20,7 +21,7 @@ export async function withSharedIfcImport<T>(
   model: number,
   bytes: Uint8Array,
   settings: LoaderSettings,
-  observe: (mesh: FlatMesh) => void,
+  observe: (mesh: FlatMesh, entity: Readonly<IfcLineObject>) => void,
   run: () => Promise<T>,
 ): Promise<T> {
   if (model !== 0) throw Error('Installed Fragments requires IFC model 0');
@@ -74,11 +75,15 @@ export async function withSharedIfcImport<T>(
       id,
       ids,
       (mesh, index, total) => {
-        if (!rows.has(mesh.expressID))
-          rows.set(mesh.expressID, read.call(owner, model, mesh.expressID, false) as IfcLineObject);
-        if (rows.size > 2048) rows.delete(rows.keys().next().value!);
-        observe(mesh);
-        callback(mesh, index, total);
+        let entity = rows.get(mesh.expressID);
+        if (!entity) {
+          entity = (read.call(owner, model, mesh.expressID, false) ?? {}) as IfcLineObject;
+          rows.set(mesh.expressID, entity);
+          if (rows.size > 2048) rows.delete(rows.keys().next().value!);
+        }
+        // Internal readers only inspect the row. The importer still receives its own copy.
+        observe(mesh, entity);
+        callback(stationIfcMesh(this, model, mesh, false, entity), index, total);
       },
       scale,
     );

@@ -94,18 +94,22 @@ it('streamed index undoes the engine origin once and includes omitted fasteners 
     }),
     GetVertexArray: vertices,
     StreamAllMeshes: (_model: number, callback: any) => {
-      callback(first);
-      callback(fastener);
+      callback(first, 0, 2);
+      callback(fastener, 1, 2);
     },
   };
   const collector = new RegionalIndexCollector(api, 0, true);
-  collector.observe(first as any);
+  const row = api.GetLine(0,1);
+  const read = vi.spyOn(api, 'GetLine');
+  collector.observe(first as any, row);
+  expect(read).not.toHaveBeenCalled();
   const index = collector.finish({ unitScale: 1, openingRelations: [] });
   expect(index.objects.map((o) => o.bounds)).toEqual([
     [12, 23, 34, 13, 24, 35],
     [15, 23, 34, 16, 24, 35],
   ]);
   expect(index.objects[1].ifcType).toBe('IFCMECHANICALFASTENER');
+  expect(read.mock.calls).toEqual([[0, 2, false]]);
   expect(vertices).toHaveBeenCalledOnce();
 });
 it('near policy skips small cross-sections, retains medium/unknown cutters, independent of cutter depth', () => {

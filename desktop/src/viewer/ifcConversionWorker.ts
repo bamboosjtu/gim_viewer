@@ -152,17 +152,15 @@ self.onmessage = createWorkerProbe().wrap(
       }
       const started = performance.now();
       const process = () =>
-        withImportColors(() =>
-          importer.process({
-            bytes: input.bytes,
-            progressCallback: (progress) =>
-              self.postMessage({
-                type: 'progress',
-                ...takeStart(),
-                progress,
-              } satisfies IfcConversionOutput),
-          }),
-        );
+        importer.process({
+          bytes: input.bytes,
+          progressCallback: (progress) =>
+            self.postMessage({
+              type: 'progress',
+              ...takeStart(),
+              progress,
+            } satisfies IfcConversionOutput),
+        });
       let converted: Uint8Array;
       if (input.openingPolicy === 'bim-lod') {
         const openingRelations: RegionalIndex['openingRelations'] = [];
@@ -311,7 +309,7 @@ self.onmessage = createWorkerProbe().wrap(
           sampleWasmCapacity(trace, api);
           api.Dispose();
         }
-      } else converted = await process();
+      } else converted = await withImportColors(process);
       // The builder may return a view into a larger allocation. Transfer only the
       // final fragment bytes; the caller terminates this file's WASM worker.
       const bytes = new Uint8Array(converted);

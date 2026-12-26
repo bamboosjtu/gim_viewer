@@ -16,6 +16,7 @@ import {
   IFCMECHANICALFASTENER,
   IFCFASTENER,
   type IfcAPI,
+  type FlatMesh,
 } from 'web-ifc';
 import { isRegionalConnectionObject } from '../shared/ifcConnectionEvidence.js';
 import type { ConnectionEndpointEvidence } from '../gim/connectionEndpoints.js';
@@ -74,11 +75,11 @@ export class RegionalIndexCollector {
     private onConnection?: (object: RegionalObject) => void,
     private connectionEndpoints?: ReadonlyMap<number, ConnectionEndpointEvidence[]>,
   ) {}
-  observe = (flat: import('web-ifc').FlatMesh): void => {
+  observe = (flat: FlatMesh, row?: Readonly<IfcRow>): void => {
     const id = flat.expressID;
     if (this.seen.has(id)) return;
     this.seen.add(id);
-    const entity = this.api.GetLine(this.model, id, false) as IfcRow,
+    const entity = row ?? (this.api.GetLine(this.model, id, false) as IfcRow),
       bounds = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
     if (!entity.GlobalId?.value) return;
     // web-ifc has already selected its origin before emitting the first mesh.
@@ -130,6 +131,7 @@ export class RegionalIndexCollector {
   finish(semantics: Pick<RegionalIndex, 'openingRelations' | 'unitScale'>): RegionalIndex {
     // Include types omitted by the far importer, including all fasteners.
     // Already observed products return before any entity/vertex reads.
+    const observe = (mesh: FlatMesh) => this.observe(mesh);
     if (this.api.GetLineIDsWithType && this.api.StreamMeshes) {
       const missing: number[] = [];
       for (const type of [IFCMECHANICALFASTENER, IFCFASTENER]) {
@@ -144,8 +146,8 @@ export class RegionalIndexCollector {
         }
       }
       for (let offset = 0; offset < missing.length; offset += 1024)
-        this.api.StreamMeshes(this.model, missing.slice(offset, offset + 1024), this.observe);
-    } else this.api.StreamAllMeshes(this.model, this.observe);
+        this.api.StreamMeshes(this.model, missing.slice(offset, offset + 1024), observe);
+    } else this.api.StreamAllMeshes(this.model, observe);
     this.geometryBoxes.clear();
     return { ...semantics, objects: this.objects };
   }
