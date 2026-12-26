@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { ProjectMeta } from "@gim/contracts-native";
 import { mountSemanticWorkspace } from "../semanticWorkspace";
 import type { SourceInspection } from "../sourceWorkspace";
+import { openSemanticModel } from "../semantic/client";
 import type { Input, Output, Ready } from "../semantic/protocol";
 
 const scene = vi.hoisted(() => ({
@@ -58,6 +59,12 @@ const summary: Ready = {
   cache: { reads: ["source"], writes: [], failures: [] },
   io: { bytes: 0, batches: 0 },
 };
+const roots = {
+  inventory: [{ key: "root", title: "Root", hasChildren: true }],
+  composition: [],
+  source: [],
+  assembly: [],
+};
 const plan = { kind: "substation", roots: [], ifcPaths: ["A.ifc"] };
 function open(inspection: SourceInspection, generation: number) {
   const control = new AbortController();
@@ -78,6 +85,33 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("serves fresh root rows before cache settlement and rejects reads after close", async () => {
+  vi.stubGlobal("Worker", WorkerStub);
+  const control = new AbortController();
+  const connection = openSemanticModel(
+    { id: "A", sourceSha256: "A", generation: 1 },
+    { kind: "substation", entries: [] },
+    control.signal,
+  );
+  const worker = workers.at(-1)!;
+  worker.send({ type: "ready", summary, roots });
+  const model = await connection.ready;
+  const pending = model.roots("inventory");
+  expect(worker.postMessage).toHaveBeenCalledTimes(1);
+  const rows = await pending;
+  expect(rows).toEqual(roots.inventory);
+  rows[0].title = "changed";
+  expect((await model.roots("inventory"))[0].title).toBe("Root");
+  expect(await model.roots("assembly")).toEqual([]);
+  expect(worker.postMessage).toHaveBeenCalledTimes(1);
+  control.abort();
+  await expect(model.roots("inventory")).rejects.toMatchObject({
+    name: "AbortError",
+  });
+  worker.send({ type: "closed" });
+  await connection.dispose();
+});
+
 it("draws the previously confirmed plan before semantic restore, and binds only the new session", async () => {
   vi.stubGlobal("Worker", WorkerStub);
   vi.stubGlobal("document", { createElement: () => new ElementStub() });
@@ -85,7 +119,7 @@ it("draws the previously confirmed plan before semantic restore, and binds only 
   const first = open(inspection, 1);
   first.worker.send({ type: "physical", sourceSha256: "A", plan });
   expect(inspection.physical).toBeUndefined();
-  first.worker.send({ type: "ready", summary, reusablePhysical: true });
+  first.worker.send({ type: "ready", summary, roots, reusablePhysical: true });
   await vi.waitFor(() =>
     expect(first.worker.postMessage).toHaveBeenCalledWith({
       type: "query",
@@ -111,7 +145,7 @@ it("draws the previously confirmed plan before semantic restore, and binds only 
     second.session,
   ]);
   second.worker.send({ type: "physical", sourceSha256: "A", plan });
-  second.worker.send({ type: "ready", summary, reusablePhysical: true });
+  second.worker.send({ type: "ready", summary, roots, reusablePhysical: true });
   await vi.waitFor(() =>
     expect(second.worker.postMessage).toHaveBeenCalledWith({
       type: "query",

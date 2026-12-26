@@ -37,7 +37,7 @@ class SemanticConnection {
   >();
   private readonly ready = deferred<Ready>();
   private nextRequest = 0;
-  private current?: Ready;
+  private current?: Extract<Output, { type: "ready" }>;
   private cacheSettled = false;
   private readonly drained = deferred<void>();
   private closed = false;
@@ -116,7 +116,7 @@ class SemanticConnection {
           .catch((error: Error) => this.dispose(error));
         break;
       case "ready":
-        this.current = message.summary;
+        this.current = message;
         if (message.reusablePhysical) this.sourceReusable?.();
         this.ready.resolve(message.summary);
         break;
@@ -142,7 +142,7 @@ class SemanticConnection {
   }
   private settleCache(cache: Ready["cache"]) {
     this.cacheSettled = true;
-    if (this.current) this.current.cache = cache;
+    if (this.current) this.current.summary.cache = cache;
   }
   private async read(id: number, ranges: MobileEntryRange[]) {
     try {
@@ -163,6 +163,10 @@ class SemanticConnection {
           error: String(error),
         } satisfies Input);
     }
+  }
+  roots(view: View) {
+    if (this.closed || !this.current) return Promise.reject(cancelled());
+    return Promise.resolve(this.current.roots[view].map((row) => ({ ...row })));
   }
   async call<T extends Result>(query: Query): Promise<T> {
     if (this.closed) throw cancelled();
@@ -204,7 +208,7 @@ export function openSemanticModel(
     scene: () => connection.call<MobileScenePlan>({ method: "scene" }),
     sceneBindings: () =>
       connection.call<MobileSceneBindings>({ method: "scene-bindings" }),
-    roots: (view: View) => connection.call<Row[]>({ method: "roots", view }),
+    roots: (view: View) => connection.roots(view),
     children: (view: View, key: string) =>
       connection.call<Row[]>({ method: "children", view, key }),
     ancestors: (view: View, key: string) =>

@@ -10,7 +10,6 @@ import type {
 export type Query =
   | { method: "scene" }
   | { method: "scene-bindings" }
-  | { method: "roots"; view: View }
   | { method: "children" | "ancestors" | "detail"; view: View; key: string }
   | { method: "search"; view: View; text: string; limit: number };
 export type Init = {
@@ -37,7 +36,12 @@ export type Output =
   | { type: "physical"; sourceSha256: string; plan: MobilePhysicalPlan }
   | { type: "memory"; id: number }
   | { type: "read"; id: number; ranges: MobileEntryRange[] }
-  | { type: "ready"; summary: Ready; reusablePhysical?: boolean }
+  | {
+      type: "ready";
+      summary: Ready;
+      roots: Record<View, Row[]>;
+      reusablePhysical?: boolean;
+    }
   | { type: "cache-settled"; cache: Ready["cache"] }
   | { type: "result"; id: number; value: Result }
   | { type: "error"; id?: number; message: string };

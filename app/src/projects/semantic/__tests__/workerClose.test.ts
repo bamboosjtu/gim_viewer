@@ -45,7 +45,12 @@ it.each([true, false])(
     mocked.build.mockImplementation(async (input: MobileModelInput) => {
       await input.cache!.save("source", "identity", {});
       if (!ready) await input.readText("source.cbm");
-      return { summary: {} };
+      return {
+        summary: {},
+        roots: (view: string) => [
+          { key: view, title: view, hasChildren: true },
+        ],
+      };
     });
     await import("../semantic.worker");
     const opening = worker.onmessage!({
@@ -61,6 +66,20 @@ it.each([true, false])(
         true,
       ),
     );
+    if (ready) {
+      const opened = messages.find((m) => m.type === "ready");
+      for (const view of [
+        "inventory",
+        "composition",
+        "source",
+        "assembly",
+      ] as const) {
+        expect(opened?.roots[view]).toEqual([
+          { key: view, title: view, hasChildren: true },
+        ]);
+      }
+      expect(messages.some((m) => m.type === "cache-settled")).toBe(false);
+    }
     const closing = worker.onmessage!({ data: { type: "close" } });
     expect(mocked.flush).toHaveBeenCalledTimes(1);
     expect(mocked.close).not.toHaveBeenCalled();

@@ -72,6 +72,14 @@ async function open(input: Init) {
   if (signal.aborted) return;
   send({
     type: "ready",
+    // Each tree has at most one root. Publish it before IndexedDB snapshots
+    // the source domain so the first row never queues behind a cache write.
+    roots: {
+      inventory: model.roots("inventory"),
+      composition: model.roots("composition"),
+      source: model.roots("source"),
+      assembly: model.roots("assembly"),
+    },
     reusablePhysical: model.reusablePhysical,
     summary: {
       ...model.summary,
@@ -106,8 +114,6 @@ function query(q: Query) {
       const { bindings, membership, sourceRows, ownerRows } = model.scene();
       return { bindings, membership, sourceRows, ownerRows };
     }
-    case "roots":
-      return model.roots(q.view);
     case "children":
       return model.children(q.view, q.key);
     case "ancestors":
