@@ -34,7 +34,7 @@ export interface MobileModelInput {
   entries: SourceEntry[];
   readText: (path: string) => Promise<string>;
   readIfcSegments?: (path: string) => Promise<IfcTextSegments> | undefined;
-  prefetchDocuments?: (paths: readonly string[]) => void;
+  prefetchDocuments?: (paths: readonly string[], start?: number) => number;
   publishPhysical?: (plan: MobilePhysicalPlan) => void;
   signal: AbortSignal;
   cache?: MobileSemanticCache;

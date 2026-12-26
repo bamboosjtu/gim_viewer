@@ -10,7 +10,8 @@ interface Waiting {
   reject: (error: unknown) => void;
 }
 const batchBytes = 4 * 1024 * 1024,
-  smallText = 256 * 1024;
+  smallText = 256 * 1024,
+  maxRanges = 256;
 const decode = (bytes: Uint8Array) => {
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
@@ -37,13 +38,26 @@ export class SemanticSourceReader {
   ) {
     this.byPath = new Map(entries.map((entry) => [entry.path, entry]));
   }
-  prefetch = (paths: readonly string[]) => {
-    for (const path of paths) {
-      if (this.pending.size >= 256) break;
+  // Ordered callers resume at the returned cursor. Ordinary graph hints
+  // remain opportunistic and are split by drain() as before.
+  prefetch = (paths: readonly string[], start?: number) => {
+    let i = start ?? 0;
+    let remaining = start === undefined ? Infinity : batchBytes;
+    for (; i < paths.length && this.pending.size < maxRanges; i++) {
+      const path = paths[i];
       const entry = this.byPath.get(path);
-      if (entry && entry.bytes <= smallText)
-        void this.read(path).catch(() => {});
+      if (
+        !entry ||
+        entry.bytes > smallText ||
+        this.pending.has(path) ||
+        this.hot.has(path)
+      )
+        continue;
+      if (entry.bytes > remaining) break;
+      remaining -= entry.bytes;
+      void this.read(path).catch(() => {});
     }
+    return i;
   };
   trimCache() {
     this.hot.clear();
@@ -89,7 +103,11 @@ export class SemanticSourceReader {
     this.hotBytes += bytes;
   }
   private async block(ranges: MobileEntryRange[]) {
+    if (this.signal?.aborted)
+      throw new DOMException("工程已关闭", "AbortError");
     const raw = await this.transfer(ranges);
+    if (this.signal?.aborted)
+      throw new DOMException("工程已关闭", "AbortError");
     const size = ranges.reduce((n, r) => n + r.length, 0);
     if (raw.byteLength !== size) throw Error("来源批次长度不符");
     this.counts.batches++;
@@ -179,7 +197,7 @@ export class SemanticSourceReader {
       let total = batch[0].entry.bytes;
       while (
         this.queue.length &&
-        batch.length < 256 &&
+        batch.length < maxRanges &&
         total + this.queue[0].entry.bytes <= batchBytes
       ) {
         const next = this.queue.shift()!;
@@ -189,19 +207,26 @@ export class SemanticSourceReader {
       try {
         await this.readBatch(batch);
       } catch (error) {
+        // Let the outer handler reject all pending reads on cancellation.
+        if (this.signal?.aborted || (error as Error)?.name === "AbortError")
+          throw error;
         // A failed grouped read must not suppress healthy siblings.
         if (batch.length > 1) {
           for (const request of batch) {
             try {
               await this.readBatch([request]);
             } catch (single) {
+              if (
+                this.signal?.aborted ||
+                (single as Error)?.name === "AbortError"
+              )
+                throw single;
               request.reject(single);
             }
           }
         } else batch[0].reject(error);
-      } finally {
-        for (const { entry } of batch) this.pending.delete(entry.path);
       }
+      for (const { entry } of batch) this.pending.delete(entry.path);
     }
     this.draining = false;
   }

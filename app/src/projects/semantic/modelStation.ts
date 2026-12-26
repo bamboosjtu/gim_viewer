@@ -67,9 +67,17 @@ async function buildSources(input: MobileModelInput) {
   });
   const physical = collectSourceGeometryOccurrences(graph);
   publishPhysical(input, graph.ifcPaths, physical);
-  const familyPaths = new Set(graph.familyAssignments?.map((a) => a.path));
-  input.prefetchDocuments?.(Array.from(familyPaths));
-  await materializeEngineeringFamilies(graph, input.readText);
+  // SDK consumes unique families in first-reference order. Refill only as
+  // it reaches the next window, without issuing any extra reads on cache hits.
+  const families = [...new Set(graph.familyAssignments?.map((a) => a.path))];
+  let next = 0;
+  await materializeEngineeringFamilies(graph, (path) => {
+    checkModelSignal(input.signal);
+    if (input.prefetchDocuments && path === families[next]) {
+      next = Math.max(next + 1, input.prefetchDocuments(families, next));
+    }
+    return input.readText(path);
+  });
   checkModelSignal(input.signal);
   const ifc = await collectMobileIfc(
     graph.ifcPaths,
