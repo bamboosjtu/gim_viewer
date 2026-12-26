@@ -18,7 +18,6 @@ import {
 } from "@gim/powerline-core/lineInventoryGraph.js";
 import { lineInventory } from "@gim/powerline-core/lineInventory.js";
 import { substationHierarchy, lineHierarchy } from "./modelHierarchy.js";
-import { findRoot } from "./substation.js";
 import { collectIfcModels, bindIfcEvidence } from "./ifc/adapter.js";
 import { EvidenceBuilder } from "./snapshot.js";
 import { readFamily, recordFamily } from "./familyEvidence.js";
@@ -66,6 +65,27 @@ async function offlineLine(reader, signal, sourceGraph) {
     },
     signal,
   );
+}
+
+async function findRoot(reader) {
+  const projects = reader.entryIndex.basenameCandidates("project.cbm");
+  if (projects.length === 1) return projects[0];
+  if (projects.length) throw new Error("Ambiguous project.cbm");
+  const devices = [];
+  for (const path of reader.paths.filter((p) => /\.cbm$/i.test(p))) {
+    const doc = await reader.readDocument(path);
+    if (
+      doc.fields.some(
+        (f) =>
+          f.keys.includes("ENTITYNAME") &&
+          f.value.trim().toLowerCase() === "device",
+      )
+    )
+      devices.push(path);
+  }
+  if (devices.length !== 1)
+    throw new Error("Expected one standalone Device CBM");
+  return devices[0];
 }
 
 async function offlineStation(reader, b, options) {
@@ -215,10 +235,7 @@ export async function inventoryEvidence(reader, project, options) {
     for (const [sid, id] of owners)
       if (sid.startsWith("ifc:") && !available.has(sid))
         project.blockedOwners.add(id);
-    bindIfcEvidence(b, ifc.models, owners, {
-      ...options,
-      filters: { ...options.filters, dimensions: ["attribute"] },
-    });
+    bindIfcEvidence(b, ifc.models, owners, options.filters?.entityTypes);
   }
   return project;
 }

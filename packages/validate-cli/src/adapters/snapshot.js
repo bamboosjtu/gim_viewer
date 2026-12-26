@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-export const key = (...parts) => JSON.stringify(parts);
+const key = (...parts) => JSON.stringify(parts);
 export function snapshot(input, context) {
   return {
     schemaVersion: 1,
@@ -11,13 +11,10 @@ export function snapshot(input, context) {
     entities: [],
     relations: [],
     attributes: [],
-    representations: [],
     references: [],
     locations: [],
     scopeCoverage: [],
     diagnostics: [],
-    unidentifiedSourceIds: [],
-    unidentifiedEntities: [],
   };
 }
 // Report-local links are opaque. Original source IDs, paths and addresses stay in their rows.
@@ -92,65 +89,5 @@ export class EvidenceBuilder {
       referenceIds,
     });
     return diagnosticId;
-  }
-  reference(
-    sourceId,
-    path,
-    field,
-    rawValue,
-    candidates,
-    line,
-    scope,
-    resolution,
-  ) {
-    const fromLocationId = this.locate(sourceId, path, {
-      kind: "record",
-      field,
-      ...(line ? { line } : {}),
-    });
-    const toLocationIds = resolution
-      ? resolution.candidates.map(({ path, object }) =>
-          object
-            ? this.locate(
-                "ifc:" + JSON.stringify([object.modelId, object.expressId]),
-                path,
-                {
-                  kind: "ifc",
-                  modelId: object.modelId,
-                  expressId: object.expressId,
-                  globalId: object.globalId,
-                },
-              )
-            : this.locate(path, path, { kind: "file" }),
-        )
-      : candidates.map((p) => this.locate(p, p, { kind: "file" }));
-    const status =
-      resolution?.status ??
-      (candidates.length === 1
-        ? "resolved"
-        : candidates.length
-          ? "ambiguous"
-          : "missing");
-    const referenceId = link(fromLocationId, field, rawValue);
-    if (!scope.referenceIds.includes(referenceId)) {
-      this.project.references.push({
-        referenceId,
-        fromLocationId,
-        field,
-        rawValue,
-        status,
-        toLocationIds,
-      });
-      scope.referenceIds.push(referenceId);
-      if (status !== "resolved")
-        this.diagnostic(
-          "reference-" + status,
-          field + " " + status,
-          scope,
-          [fromLocationId],
-          [referenceId],
-        );
-    }
-    return referenceId;
   }
 }

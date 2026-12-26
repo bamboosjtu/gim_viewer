@@ -58,3 +58,35 @@ test("a missing component field remains on that occurrence and keeps its enginee
   p.entities.reverse();
   assert.equal(evaluatePresence(p).failedEntities[0].identity.id,owner.id);
 });
+
+test("presence keeps source locations, stage filters and the issue identity independent of ordering", () => {
+  const p = project(undefined);
+  const sourceId = p.entities[0].id;
+  p.locations = [
+    { sourceId, locationId: "property", address: { kind:"ifc", propertyId:5 } },
+    { sourceId, locationId: "placement", address: { kind:"ifc", expressId:1 } },
+  ];
+  p.modelHierarchy = {bySource:new Map([[sourceId, ["group"]]])};
+  const row = evaluatePresence(p).failedEntities[0];
+  assert.deepEqual(row.identity.locationIds, ["placement"]);
+  assert.deepEqual(row.identity.modelGroupIds, ["group"]);
+  assert.deepEqual(row.missingAttributes, ["设备型号"]);
+  p.attributes.reverse();
+  assert.deepEqual(evaluatePresence(p).failedEntities[0], row);
+  assert.equal(evaluatePresence(p, { filters:{entityTypes:["line:TOWER"]} }).summary.candidateEntityCount,0);
+  assert.equal(evaluatePresence(p,{scope:{includedItems:[],excludedItems:["substation.equipment"]}}).summary.checkedRuleCount,0);
+});
+
+test("presence distinguishes explicit IFC null from zero and accepts a second nonblank source", () => {
+  const p = project("unused");
+  const field = p.attributes.find(a=>a.keys.includes("设备型号"));
+  const scope = p.scopeCoverage.find(s=>s.scopeId===field.scopeId);
+  scope.carrier = "IFC";
+  scope.selector={capability:"ifc-properties",propertyRole:"technical",applicability:"instance"};
+  field.normalizedValue=null;
+  assert.deepEqual(evaluatePresence(p).failedEntities[0].missingAttributes,["设备型号"]);
+  p.attributes.push({...field,normalizedValue:0});
+  assert.equal(evaluatePresence(p).summary.failedEntityCount,0);
+  scope.selector.propertyRole="unknown";
+  assert.ok(evaluatePresence(p).failedEntities[0].issues.every(i=>i.failureKind==="EVIDENCE_UNAVAILABLE"));
+});

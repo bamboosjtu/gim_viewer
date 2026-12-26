@@ -22,7 +22,6 @@ function npmRun(cwd, args, env = process.env) {
   });
 }
 for (const [name, dependency] of [
-  ['validate-core', 'ajv'],
   ['validate-cli', 'esbuild'],
   ['gim-sdk', 'earcut'],
   ['powerline-core', '@gim/gim-primitives'],

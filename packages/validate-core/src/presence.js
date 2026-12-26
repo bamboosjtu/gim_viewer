@@ -1,8 +1,7 @@
 import catalog from "../catalog/v1/entity-coverage.json" with { type: "json" };
-import { evidenceIndex, observations } from "./evidence.js";
+import { evidenceIndex, attributeObservation } from "./evidence.js";
 import { fingerprint } from "./identity.js";
-import { EntityAssessment } from "./entityAssessment.js";
-import { entityKey } from "./entityRollup.js";
+import { EntityDescriptions } from "./entityAssessment.js";
 
 const book = "GIM实体属性细度表.xlsx";
 const ruleFingerprint = fingerprint(catalog);
@@ -14,26 +13,11 @@ export function presenceTargetTypes(stage) {
       .map((t) => t.entityTypeId),
   );
 }
-export const hasAttributeValue = (value) =>
-  value != null && (typeof value !== "string" || !!value.trim());
-
 function checkField(state, entity, rule) {
-  const [obs] = observations(state.index, entity, {
-    ...rule,
-    presenceOnly: true,
-    dimension: "attribute",
-    discipline: entity.discipline,
-    targetLevel: entity.level,
-    evidenceRequired: {
-      carriers: entity.discipline === "line" ? ["FAM"] : ["FAM", "IFC"],
-      section: rule.section,
-    },
-  });
-  if (obs.state === "found" && hasAttributeValue(obs.value)) return;
+  const obs = attributeObservation(state.index, entity, rule);
+  if (obs.value !== undefined) return;
   const unavailable =
-    !obs.complete ||
-    state.project.blockedOwners?.has(entity.id) ||
-    obs.state === "ambiguous";
+    !obs.complete || state.project.blockedOwners?.has(entity.id);
   let label = rule.item;
   if (entity.level === "component" && entity.name) {
     const attribute = rule.item.split("／").at(-1);
@@ -107,7 +91,7 @@ function checkInventory(project, profile, types) {
       }
     }
   }
-  return { groups, checked, missing };
+  return { groups, checked, missing, byId };
 }
 
 export function evaluatePresence(
@@ -115,15 +99,19 @@ export function evaluatePresence(
   { scope: profile, filters = {} } = {},
 ) {
   const types = new Set(filters.entityTypes ?? []);
-  const { groups, checked, missing } = checkInventory(project, profile, types);
-  const descriptions = new EntityAssessment(project, profile, filters, true);
+  const { groups, checked, missing, byId } = checkInventory(
+    project,
+    profile,
+    types,
+  );
+  let descriptions;
   const failedEntities = [];
   let unidentified = 0;
   for (const [owner, issues] of groups) {
     if (!owner.entityTypeId) unidentified++;
     if (!issues.length) continue;
-    const row = descriptions.describe(owner, entityKey(owner), issues, catalog);
-    if (owner.name) row.identity.displayName = owner.name;
+    descriptions ??= new EntityDescriptions(project, byId);
+    const row = descriptions.describe(owner, issues, catalog);
     failedEntities.push({
       ...row,
       missingAttributes: [...new Set(issues.map((i) => i.item))],

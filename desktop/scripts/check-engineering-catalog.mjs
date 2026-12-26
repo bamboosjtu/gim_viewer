@@ -10,15 +10,18 @@ const known = new Set([
   ...standard.items.map((x) => x.id),
   ...catalog.components.map((x) => 'component:' + x.id),
 ]);
-const coverage = load('packages/validate-core/catalog/v1/attribute-coverage.json');
-const targets = [
-  ...load('packages/validate-core/catalog/v1/types.json')
-    .filter((x) => x.discipline === 'substation')
-    .map((x) => x.id),
-  ...[...coverage.rows, ...coverage.partialRows]
-    .filter((x) => x[2] === 'substation')
-    .flatMap((x) => [x[3], ...(x[16] ?? [])]),
-];
+const coverage = load('packages/validate-core/catalog/v1/entity-coverage.json');
+const targets = new Set();
+for (const { entityTypeId, requirements } of Object.values(coverage)) {
+  // Unmapped annex sheets are workbook references only. Enabling a row must bind a known type.
+  if (
+    entityTypeId.startsWith('line:') ||
+    (entityTypeId.startsWith('station:annex:') && !requirements.length)
+  )
+    continue;
+  targets.add(entityTypeId);
+  for (const rule of requirements) if (rule.parentTypeId) targets.add(rule.parentTypeId);
+}
 for (const id of targets) if (!known.has(id)) throw Error('Unknown validation target ' + id);
 const policy = load('packages/gim-sdk/src/semantic/catalog/recognitionPolicy.json');
 const systemPurposes = load('packages/gim-sdk/src/semantic/catalog/systemPurpose.json');

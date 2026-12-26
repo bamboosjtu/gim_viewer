@@ -6,17 +6,13 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { join, resolve } from "node:path";
-import { readProjectSnapshot } from "../dist/index.js";
+import { readProjectSnapshot, makeReport } from "../dist/index.js";
 
 const args = process.argv.slice(2),
   mode = args[0];
 const tmp = await realpath(new URL("../../../tmp/", import.meta.url));
 if (mode === "child") {
-  await readProjectSnapshot(
-    args[1],
-    {},
-    { deepEvidence: true, tempRoot: args[2] },
-  );
+  await readProjectSnapshot(args[1], {}, { tempRoot: args[2] });
 } else {
   if (args.length !== 2)
     throw new Error("Pass local workspace GIM paths for line and substation");
@@ -25,8 +21,8 @@ if (mode === "child") {
     for await (const chunk of createReadStream(input)) hash.update(chunk);
     const snapshot = await readProjectSnapshot(
       input,
-      {},
-      { deepEvidence: true, tempRoot: tmp },
+      { defaults: { stage: "construction", modelType: "product" } },
+      { tempRoot: tmp },
     );
     assert.equal(snapshot.input.sha256, hash.digest("hex"));
     assert.equal(snapshot.input.magic, i === 0 ? "GIMPKGT" : "GIMPKGS");
@@ -35,18 +31,22 @@ if (mode === "child") {
         snapshot.scopeCoverage.length &&
         snapshot.attributes.length,
     );
-    if (i === 0)
-      assert.ok(
-        snapshot.relations.some((r) => r.kind === "instance-of") &&
-          snapshot.representations.length,
-      );
+    const report = makeReport(snapshot, {
+      scope: snapshot.context.discipline + "-basic",
+    });
+    assert.equal(report.assessment, "attribute-presence");
+    assert.ok(report.summary.checkedRuleCount > 0);
+    assert.equal(
+      report.summary.candidateEntityCount,
+      snapshot.entities.filter((e) => e.level === "instance").length,
+    );
     console.log(
       JSON.stringify({
         sha256: snapshot.input.sha256,
         magic: snapshot.input.magic,
         entities: snapshot.entities.length,
         attributes: snapshot.attributes.length,
-        representations: snapshot.representations.length,
+        checked: report.summary.checkedRuleCount,
         diagnostics: snapshot.diagnostics.length,
         scopes: snapshot.scopeCoverage.length,
       }),
@@ -96,7 +96,7 @@ if (mode === "child") {
     };
     for (let i = 0; i < 100 && alive(); i++) await delay(50);
     assert.ok(!alive(), "Rust must stop when its owner dies");
-    await readProjectSnapshot(args[0], {}, { deepEvidence: true, tempRoot });
+    await readProjectSnapshot(args[0], {}, { tempRoot });
     assert.deepEqual(await readdir(join(tempRoot, "gim-validate-cli-v1")), []);
     console.log("Owner death, reader termination and recovery verified");
   } finally {

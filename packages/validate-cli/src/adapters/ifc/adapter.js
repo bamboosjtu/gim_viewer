@@ -1,4 +1,4 @@
-import { catalog, presenceTargetTypes } from "@gim/validate-core";
+import { presenceTargetTypes } from "@gim/validate-core";
 import { createIfcModelId } from "@gim/gim-sdk/source";
 import { emitIfcProperties } from "./properties.js";
 import { readIfcMetadata } from "./step.js";
@@ -103,41 +103,27 @@ export async function collectIfcModels(reader, paths, b, options) {
   return { models, objects, nodes };
 }
 
-function requestedTargets(project, options, dimension) {
-  if (
-    options.filters?.dimensions &&
-    !options.filters.dimensions.includes(dimension)
-  )
-    return new Set();
-  const rules = project.recognitionVersion
-    ? presenceTargetTypes(project.context.defaults?.stage ?? "preliminary")
-    : new Set(
-        catalog.rules
-          .filter(
-            (r) =>
-              r.dimension === dimension &&
-              r.evidenceRequired.carriers.includes("IFC"),
-          )
-          .map((r) => r.entityTypeId),
-      );
-  const ownerTypes = new Map(
-    project.entities.map((e) => [e.id, e.entityTypeId]),
+function requestedTargets(project, entityTypes) {
+  const rules = presenceTargetTypes(
+    project.context.defaults?.stage ?? "preliminary",
   );
+  const ownerTypes = entityTypes?.length
+    ? new Map(project.entities.map((e) => [e.id, e.entityTypeId]))
+    : null;
   return new Set(
     project.entities
       .filter(
         (e) =>
           rules.has(e.entityTypeId) &&
-          (!options.filters?.entityTypes?.length ||
-            options.filters.entityTypes.includes(e.entityTypeId) ||
-            (project.recognitionVersion &&
-              options.filters.entityTypes.includes(ownerTypes.get(e.ownerId)))),
+          (!ownerTypes ||
+            entityTypes.includes(e.entityTypeId) ||
+            entityTypes.includes(ownerTypes.get(e.ownerId))),
       )
       .map((e) => e.id),
   );
 }
-export function bindIfcEvidence(b, models, owners, options) {
-  const attributes = requestedTargets(b.project, options, "attribute");
+export function bindIfcEvidence(b, models, owners, entityTypes) {
+  const attributes = requestedTargets(b.project, entityTypes);
   const components = new Set(
     b.project.entities.filter((e) => e.level === "component").map((e) => e.id),
   );
