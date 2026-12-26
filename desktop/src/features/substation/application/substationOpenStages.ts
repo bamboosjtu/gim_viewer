@@ -229,25 +229,14 @@ export async function tryOpenSubstationWarm(
   try {
     const warm = await publishSubstationWarmCore(context, showMessage, perfSession, validation);
     warmCorePublished = true;
-    const { index, engineeringFiles, cbmTree, fileDevRelations, cachedIfcEntries } = warm;
-    const { createDiskBackedFile } = await scope.read(
-      async () => import('../../../infrastructure/native/gimExtract.js'),
-    );
-    const cachedIfcFiles = new Map<string, File>();
-    for (const cachedEntry of index.entries) {
-      if (!/^ifc$/i.test(cachedEntry.entry_type)) continue;
-      cachedIfcFiles.set(
-        cachedEntry.entry_path,
-        createDiskBackedFile(
-          context.projectId!,
-          cachedEntry.entry_path,
-          cachedEntry.file_size,
-          false,
-          scope.isCurrent,
-        ),
-      );
-    }
-
+    const {
+      engineeringFiles,
+      cachedIfcFiles,
+      ifcSourceSizes,
+      cbmTree,
+      fileDevRelations,
+      cachedIfcEntries,
+    } = warm;
     const spatialInput = {
       state,
       files: cachedIfcFiles,
@@ -320,9 +309,7 @@ export async function tryOpenSubstationWarm(
       await scope.read(async () =>
         loadAllIfcFiles(state, cachedIfcEntries, showMessage, {
           session,
-          ifcSourceSizes: new Map(
-            [...cachedIfcFiles].map(([path, file]) => [path.toLowerCase(), file.size]),
-          ),
+          ifcSourceSizes,
           startStdSld,
           scheduleSpatialSemantic,
           scheduleStdSld,
@@ -347,22 +334,6 @@ export async function tryOpenSubstationWarm(
           const publication = createCachePublishStatus(() => scope.isCurrent());
           scope.own(publication.resetCachePublishStatus);
           const { beginCachePublish, setCachePublishPhase, failCachePublish } = publication;
-          const { createDiskBackedFile } = await scope.read(
-            async () => import('../../../infrastructure/native/gimExtract.js'),
-          );
-          const files = new Map<string, File>();
-          for (const entry of index.entries) {
-            files.set(
-              entry.entry_path,
-              createDiskBackedFile(
-                projectId,
-                entry.entry_path,
-                entry.file_size,
-                false,
-                scope.isCurrent,
-              ),
-            );
-          }
           beginCachePublish('rest', '上次会话未完成属性补写');
           try {
             const published = await scope.read(async () =>
@@ -370,7 +341,7 @@ export async function tryOpenSubstationWarm(
                 {
                   projectId,
                   sourceSha256: session.sourceSha256 ?? '',
-                  files,
+                  files: engineeringFiles,
                   cachePaths: new Map(),
                   tree: state.currentCbmTree,
                   ifcs: state.currentIfcEntries,

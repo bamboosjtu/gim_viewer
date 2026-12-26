@@ -1,7 +1,7 @@
+import { collectCbmNodeCount } from '../../../services/project/projectResourceTelemetry.js';
 import { logger } from '../../../utils/logger.js';
 import type { GimRuntimeOpenContext } from '../../../services/project/gimOpenCore.js';
 import { validateGimCache } from '@desktop/database.js';
-import type { GimIndexResult } from '@desktop/contracts.js';
 import type { CbmNode, FileDevEntry, IfcEntry } from '../../../gim/types.js';
 import { getFileEntryIndex } from '../../../gim/entryResolver.js';
 import { reportBackgroundError } from '../../../utils/backgroundErrors.js';
@@ -16,17 +16,36 @@ import type { PerfSession } from '../../../utils/perfTimings.js';
 import { showLoading } from '../../../services/project/gimOpenCore.js';
 import { sampleSubstationMemory } from './substationRuntimeTelemetry.js';
 import {
-  collectCbmNodeCount,
   markSubstationCoreSemanticReady,
   renderSubstationCoreUi,
 } from '../presentation/substationPresentation.js';
 
 export interface WarmCoreResult {
-  index: GimIndexResult;
+  cachedIfcFiles: Map<string, File>;
+  ifcSourceSizes: Map<string, number>;
   engineeringFiles: Map<string, File>;
   cbmTree: CbmNode;
   fileDevRelations: FileDevEntry[];
   cachedIfcEntries: IfcEntry[];
+}
+
+function warmSources(
+  entries: import('@desktop/contracts.js').GimIndexResult['entries'],
+  createFile: (path: string, size: number) => File,
+) {
+  const engineeringFiles = new Map<string, File>();
+  const cachedIfcFiles = new Map<string, File>();
+  const ifcSourceSizes = new Map<string, number>();
+  for (const entry of entries) {
+    const path = entry.entry_path;
+    const file = createFile(path, entry.file_size);
+    engineeringFiles.set(path, file);
+    if (/^ifc$/i.test(entry.entry_type)) {
+      cachedIfcFiles.set(path, file);
+      ifcSourceSizes.set(path.toLowerCase(), entry.file_size);
+    }
+  }
+  return { engineeringFiles, cachedIfcFiles, ifcSourceSizes };
 }
 
 /**
@@ -91,18 +110,10 @@ export async function publishSubstationWarmCore(
     async () => import('../../../infrastructure/native/gimExtract.js'),
   );
 
-  const engineeringFiles = new Map(
-    index.entries.map((entry) => [
-      entry.entry_path,
-      createEngineeringSourceFile(
-        projectId,
-        entry.entry_path,
-        entry.file_size,
-        false,
-        scope.isCurrent,
-      ),
-    ]),
+  const files = warmSources(index.entries, (path, size) =>
+    createEngineeringSourceFile(projectId, path, size, false, scope.isCurrent),
   );
+  const { engineeringFiles } = files;
   scope.withSession(() => {
     state.properties.setWarmFamReader(
       (path) => {
@@ -189,8 +200,7 @@ export async function publishSubstationWarmCore(
   const cbmTree = state.currentCbmTree;
   if (!cbmTree) throw new Error('缓存索引中没有 CBM 层级树');
   return {
-    index,
-    engineeringFiles,
+    ...files,
     cbmTree,
     fileDevRelations: state.fileDevRelations.slice(),
     cachedIfcEntries: state.currentIfcEntries.slice(),

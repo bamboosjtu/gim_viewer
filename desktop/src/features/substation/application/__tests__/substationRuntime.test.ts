@@ -10,6 +10,7 @@ vi.mock('../../../../services/project/gimOpenCore.js', async (original) => ({
 }));
 const m = vi.hoisted(() => ({
   native: false,
+  diskFile: vi.fn((_id: number, path: string) => new File([''], path)),
   validate: vi.fn(),
   index: vi.fn(),
   famRows: vi.fn(),
@@ -46,7 +47,7 @@ vi.mock("../../../../infrastructure/native/archiveFilePersistence.js", () => ({
   cacheExtractedFiles: m.cacheSources,
 }));
 vi.mock("../../../../infrastructure/native/gimExtract.js", () => ({
-  createDiskBackedFile: (_id: number, path: string) => new File([''], path),
+  createDiskBackedFile: m.diskFile,
 }));
 vi.mock('../../runtime/gimIndexRestoreService.js', () => ({ restoreGimIndexToState: m.restore }));
 vi.mock('../../../../services/engineering/engineeringService.js', () => ({ beginEngineeringBuild: m.build }));
@@ -443,4 +444,30 @@ it('warm property repair preserves the warm path and owns publication callbacks'
   expect(m.rest.mock.calls[0][1].isCurrent()).toBe(true);
   state.activateProject(2, 'b');
   expect(m.rest.mock.calls[0][1].isCurrent()).toBe(false);
+});
+
+it('shares lazy files across warm engineering, spatial misses and interrupted property repair', async () => {
+  const { context } = fixture();
+  m.native = true;
+  context.projectId = 1;
+  m.validate.mockResolvedValue({valid: true, substation_properties_complete: false});
+  const entries = [
+    { entry_path: 'A/Unit.IFC', entry_type: 'IFC', file_size: 11 },
+    { entry_path: 'B/unit.ifc', entry_type: 'ifc', file_size: 21 },
+    { entry_path: 'C/unit.fam', entry_type: 'FAM', file_size: 5 },
+    { entry_path: 'device.dev', entry_type: 'DEV', file_size: 8 },
+  ];
+  m.index.mockResolvedValue({entries, cbm_nodes:[],ifc_models:[],file_dev_entries:[],fam_properties:[],dev_properties:[]});
+  m.semanticCache.mockResolvedValue({ hit: false, reason: 'missing' });
+  await openSubstationProject(context);
+  await m.build.mock.calls[0][2].ensureIfcSemantics();
+  await vi.waitFor(() => expect(m.rest).toHaveBeenCalledOnce());
+  const files = m.build.mock.calls[0][1] as Map<string, File>;
+  const subset = m.spatial.mock.calls[0][0].files as Map<string, File>;
+  expect(m.diskFile).toHaveBeenCalledTimes(entries.length);
+  expect(m.rest.mock.calls[0][0].files).toBe(files);
+  expect([...subset.keys()]).toEqual(['A/Unit.IFC','B/unit.ifc']);
+  for (const [path, file] of subset) expect(file).toBe(files.get(path));
+  expect([...m.load.mock.calls[0][3].ifcSourceSizes]).toEqual([['a/unit.ifc',11],['b/unit.ifc',21]]);
+  expect(m.famRows).not.toHaveBeenCalled();
 });

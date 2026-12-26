@@ -1,3 +1,4 @@
+import { collectCbmNodeCount } from '../../../services/project/projectResourceTelemetry.js';
 import { reportBackgroundError } from '../../../utils/backgroundErrors.js';
 import { logger } from '../../../utils/logger.js';
 import type { AppState, ProjectLoadSession } from '../../../app/state.js';
@@ -9,7 +10,6 @@ import { parseFileDevRelation } from '../../../gim/fileDevParser.js';
 import { perfBegin, perfCurrentSession } from '../../../utils/perfTimings.js';
 import { sampleSubstationMemory } from './substationRuntimeTelemetry.js';
 import {
-  collectCbmNodeCount,
   markSubstationCoreSemanticReady,
   renderSubstationCoreUi,
 } from '../presentation/substationPresentation.js';

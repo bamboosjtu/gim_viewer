@@ -178,3 +178,17 @@ it('private commit alone drives pressure; old IPC cannot alter a new project and
   expect(state.substationResourceMonitor).toBeNull();monitor.release();
   expect(releaseDev).toHaveBeenCalledOnce();expect(releaseIfc).toHaveBeenCalledOnce();
 });
+
+it('counts occurrences once per published root even with identical basenames', () => {
+  const state = new AppState();
+  const leaf = { path: 'x/a.cbm', children: [] };
+  const children = vi.fn(() => [leaf, { ...leaf, path: 'y/a.cbm' }, leaf]);
+  state.currentCbmTree = { get children() { return children(); } } as unknown as AppState['currentCbmTree'];
+  for (let i = 0; i < 12; i++)
+    expect(collectSubstationRuntimeResourceSnapshot(state, 'open').cbmNodeCount).toBe(4);
+  expect(children).toHaveBeenCalledOnce();
+  state.currentCbmTree = makeTree() as AppState['currentCbmTree'];
+  expect(collectSubstationRuntimeResourceSnapshot(state, 'next').cbmNodeCount).toBe(3);
+  state.currentCbmTree = null;
+  expect(collectSubstationRuntimeResourceSnapshot(state, 'released').cbmNodeCount).toBe(0);
+});

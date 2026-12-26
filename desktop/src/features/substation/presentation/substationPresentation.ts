@@ -1,3 +1,4 @@
+import { collectCbmNodeCount } from '../../../services/project/projectResourceTelemetry.js';
 import { reportBackgroundError } from '../../../utils/backgroundErrors.js';
 import { logger } from '../../../utils/logger.js';
 import { selectionPresentation } from '../../../services/presentation/selectionPresentationPort.js';
@@ -11,17 +12,6 @@ import { projectPresentation } from '../../../services/presentation/projectPrese
 
 import { perfBegin, perfMarkProductMoment, type PerfSession } from '../../../utils/perfTimings.js';
 import { showLoading } from '../../../services/project/gimOpenCore.js';
-
-export function collectCbmNodeCount(root: CbmNode | null): number {
-  if (!root) return 0;
-  let count = 0;
-  const walk = (node: CbmNode): void => {
-    count += 1;
-    for (const child of node.children) walk(child);
-  };
-  walk(root);
-  return count;
-}
 
 export function createNodeClickHandler(
   state: AppState,

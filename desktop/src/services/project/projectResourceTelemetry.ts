@@ -157,9 +157,14 @@ function collectSceneResourceCounts(ctx: ViewerContext | null | undefined): Scen
   };
 }
 
-function collectCbmNodeCount(root: unknown): number {
+// Published CBM trees have stable children. Count placements, including repeated
+// paths, once per root. Opening or restoring a project publishes a new tree.
+const cbmCounts = new WeakMap<object, number>();
+export function collectCbmNodeCount(root: unknown): number {
   const rootNode = asObject(root);
   if (!rootNode) return 0;
+  const known = cbmCounts.get(rootNode);
+  if (known !== undefined) return known;
   let count = 0;
   const walk = (node: ObjectLike): void => {
     count += 1;
@@ -169,6 +174,7 @@ function collectCbmNodeCount(root: unknown): number {
     }
   };
   walk(rootNode);
+  cbmCounts.set(rootNode, count);
   return count;
 }
 
