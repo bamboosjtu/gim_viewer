@@ -4,7 +4,7 @@
 
 ![GIM SDK 的解析、来源、语义、几何、工程、投影、适配与共享契约模块](<sdk架构图.png>)
 
-Browser 与 Validate 共享实体识别和相应的来源定位地址。Browser 独立解析用于展示的数据。Validate CLI 从原始文件读取属性和几何证据，Validate Core 按项目工作簿判定，桌面工具栏可按需启动独立 CLI，并导入本地 JSON 报告。[离线取证](../packages/validate-cli/README.md#识别与取证) · [项目粒度要求](validateCLI/README.md)
+Browser 与 Validate 共享实体识别和相应的来源定位地址。Browser 独立解析用于展示的数据。Validate CLI 按清册归属读取 FAM 与 IFC 属性，Validate Core 检查当前设计阶段已启用的必填属性是否有值，桌面工具栏可按需启动独立 CLI，并导入本地 JSON 报告。[离线取证](../packages/validate-cli/README.md#识别与取证) · [项目粒度要求](validateCLI/README.md)
 
 当前桌面版本为 `0.3.1`。变电工程使用“设备材料清册 / 工程组成 / 来源”三个独立投影；工程实体识别与 GIM 文件组织、DEV/IFC 几何表达解耦——工程实体、几何编译和模型树是三个不同的问题，不必采用相同的对象粒度。桌面变电、线路、独立设备共享容器、打开和缓存基础能力；Android 提供线路地图、变电清册与独立设备装配浏览，并在支持的 WebView 上按来源加载 DEV 与 IFC。具体限额与验收见[移动端规格](app/spec.md)。
 
@@ -31,7 +31,7 @@ Browser 与 Validate 共享实体识别和相应的来源定位地址。Browser 
 | `packages/gim-sdk/` | GIM 格式 Parser、来源、领域语义、独立物理目录、表示绑定与只读投影；自有测试和目录配置 |
 | `packages/powerline-core/`、`packages/measurement-core/`、`packages/plugin-api/`、`packages/plugin-ui/` | 跨端线路核心、无平台依赖的测量协议、Host API v1 和共享插件界面。宿主从签名 `.zip` 安装插件，管理配置、显式查询、取消和工程会话内的只读快照。两端执行环境见[平台权限边界](architecture/platform.md#安全边界)。                                                                                                                           |
 | `packages/contracts-native/`、`packages/gim-primitives/` | 原生 v1 TypeScript 契约、结构化错误和通用格式原语 |
-| `packages/validate-core/` | 规则目录、适用性、局部证据和判定。[规则执行](../packages/validate-core/README.md) |
+| `packages/validate-core/` | 属性映射、阶段选择、来源证据和缺项判定。[规则执行](../packages/validate-core/README.md) |
 | `packages/patrol-core/` | 独立巡视包，编译碰撞资产并计算门扇运动、楼面支持和行走碰撞。[巡视接口](../packages/patrol-core/README.md) |
 | `packages/validate-cli/`、`crates/gim-archive-reader/` | 离线工程适配、归档读取进程与报告输出。[CLI](../packages/validate-cli/README.md) |
 | `crates/gim-native-core/`、`crates/tauri-plugin-gim-import/`、`contracts/` | 共享解压、Android 导入和跨端契约，包含桌面与 CLI 共同消费的报告 Schema |

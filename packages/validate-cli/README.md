@@ -1,6 +1,6 @@
 # validateCLI
 
-离线校验 GIM 并生成本地完整报告。开发环境使用 Node 22 与 Rust，先安装相邻共享包的锁定依赖。进入本目录执行以下命令。
+离线检查 GIM 的必填属性是否有值并生成本地报告。开发环境使用 Node 22、Python 3 与 Rust，先安装相邻共享包的锁定依赖。进入本目录执行以下命令。
 
 ```powershell
 npm ci
@@ -10,7 +10,7 @@ node dist/command.js station.gim --stage construction --out station-validation.j
 node dist/command.js line.gim --stage preliminary --entity-type line:TOWER --dimension attribute --format csv --out towers.csv
 ```
 
-构建产物包含当前操作系统的 Rust 归档读取器。设置 `VALIDATE_RELEASE=1` 可构建优化版读取器。`npm pack` 将 dist 打入本地 npm 包，安装后命令名为 `validateCLI`。JSON 报告可放在工程旁，文件名采用 `<工程文件主名>-validation.json`。
+构建时只读核对[工作簿与实体映射](../../docs/validateCLI/README.md)。索引过期会中止构建。构建产物包含当前操作系统的 Rust 归档读取器。设置 `VALIDATE_RELEASE=1` 可构建优化版读取器。`npm pack` 将 dist 打入本地 npm 包，安装后命令名为 `validateCLI`。JSON 报告可放在工程旁，文件名采用 `<工程文件主名>-validation.json`。
 
 `--expected-sha256` 可绑定待校验的源文件身份；身份不符时返回退出码 2 并保留原报告。
 
@@ -42,4 +42,4 @@ node dist/command.js line.gim --stage preliminary --entity-type line:TOWER --dim
 
 初步设计使用工作簿「通用」列，施工图设计使用「产品」列。仅检查已启用且该阶段为「√」的属性。未取得非空值的必填属性列入所属实体的缺项。几何、类型、单位和值域均保留作人工参考。
 
-实体问题报告使用 v1 JSON。常规校验的 `assessment` 为 `attribute-presence`。`failedEntities[].missingAttributes` 按清册实体列出缺失属性，部件缺项随所属实体展示。同一实体只计一次。所选阶段没有启用要求的实体计为通过。JSON 保留来源信息供离线追溯。
+实体问题报告使用 v1 JSON。`assessment` 固定为 `attribute-presence`。`failedEntities[].missingAttributes` 按清册实体列出缺失属性，部件缺项随所属实体展示。同一实体只计一次。所选阶段没有启用要求的实体计为通过。JSON 保留来源信息供离线追溯。

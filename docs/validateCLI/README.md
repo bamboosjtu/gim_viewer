@@ -12,4 +12,4 @@
 - **待核**表示原表没有明确阶段标记、条件尚无法转换或冻结标记含义未定，既不等同于 `√` 也不等同于 `—`。原适用范围不能由三列完整表达时，在「基本要求与适用条件」保留原文。末页「需进一步分析」继续收录原有术语或条款争议。
 - **是否启用**与阶段标记共同决定执行范围。属性页中启用为「是」且当前阶段为「√」的行按来源字段检查是否有值。字段映射、条件或对象归属尚未确认的行填「否」。几何页全部填「否」。
 
-每实体类型的程序映射位于 [entities](../../packages/validate-core/catalog/v1/entities)，包括检查项名称、字段、原行、载体区段、层级及阶段。改动后运行 `python packages/validate-core/scripts/check_workbooks.py --write-coverage` 生成聚合索引；省略参数可核对两本工作簿与发布文件。报告按清册实体计数。当前阶段必填属性未取得非空值即列入缺项，无启用要求的实体计为通过。[规则包](../../packages/validate-core/README.md) · [CLI](../../packages/validate-cli/README.md)
+每实体类型的程序映射位于 [entities](../../packages/validate-core/catalog/v1/entities)，包括检查项名称、字段、原行、载体区段、层级及阶段。普通构建只读核对两本工作簿、实体映射与已提交的聚合索引。调整启用项或映射后，从仓库根目录运行 `python packages/validate-core/scripts/check_workbooks.py --write-coverage` 并复核索引差异。几何表只供查阅和核对启用标记，校验命令不执行几何规则。报告按清册实体计数。当前阶段必填属性未取得非空值即列入缺项，无启用要求的实体计为通过。[规则包](../../packages/validate-core/README.md) · [CLI](../../packages/validate-cli/README.md)

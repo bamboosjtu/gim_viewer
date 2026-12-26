@@ -27,6 +27,15 @@ test("offline CLI exposes help and returns 2 for invalid invocation", () => {
   }
 });
 
+test("unsupported dimensions never start a partial or alternate validation", () => {
+  for (const args of [["geometry"], ["attribute", "geometry"], ["semantic"]]) {
+    const result = run("absent.gim", ...args.flatMap((name) => ["--dimension", name]));
+    assert.equal(result.status, 2);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, /仅支持属性存在性检查|未知校验维度/);
+  }
+});
+
 test("stage determines model depth before opening a project", () => {
   assert.match(run("absent.gim", "--stage", "as-built").stderr, /设计阶段/);
   assert.match(run("absent.gim", "--stage", "construction", "--model", "generic").stderr, /模型深度/);
