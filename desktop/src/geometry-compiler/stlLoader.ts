@@ -3,13 +3,13 @@ import * as THREE from 'three';
 import { geometryFromMeshData } from './geometryBatch.js';
 import { compileStl as decodeStl } from '@gim/gim-sdk/geometry';
 
-function stlGroup(buffer: ArrayBuffer, path: string, format?: 'ascii'): THREE.Group | null {
-  const result = decodeStl(buffer, format ? { format } : {});
+export function parseStlBinary(buffer: ArrayBuffer, path: string): THREE.Group | null {
+  const result = decodeStl(buffer);
   if (!result.mesh) return null;
   const group = new THREE.Group();
   group.name = path;
   // Auto-detection also serves DEV assembly, which distinguishes empty sources from decode errors.
-  if (result.status === 'empty') return format === 'ascii' ? null : group;
+  if (result.status === 'empty') return group;
   const geometry = geometryFromMeshData(result.mesh, false);
   // This decoder transfers exclusive local buffers to the existing metre-based GLB path.
   geometry.scale(0.001, 0.001, 0.001);
@@ -23,13 +23,6 @@ export function stlMaterial(format: 'ascii' | 'binary') {
   return format === 'ascii'
     ? new THREE.MeshStandardMaterial(props)
     : new THREE.MeshPhongMaterial({ ...props, specular: 0x111111, shininess: 30 });
-}
-
-export function parseStlBinary(buffer: ArrayBuffer, stlPath: string): THREE.Group | null {
-  return stlGroup(buffer, stlPath);
-}
-export function parseStlAscii(buffer: ArrayBuffer, stlPath: string): THREE.Group | null {
-  return stlGroup(buffer, stlPath, 'ascii');
 }
 
 /**

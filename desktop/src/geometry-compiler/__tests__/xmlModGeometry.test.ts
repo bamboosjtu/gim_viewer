@@ -4,7 +4,7 @@ import { Evaluator } from 'three-bvh-csg';
 import {
   primitiveToGeometry,
   colorToMaterial,
-  collectBakedGeometriesByMaterial,
+  type BakedGeometries,
   collectBakedGeometriesByMaterialAsync,
   applyPhmColorOverride,
   disposeSharedXmlModGeometries,
@@ -23,35 +23,35 @@ describe('LOD small-part policy', () => {
   <Entity ID="1" Type="simple" Visible="True"><Cylinder R="10" H="30"/><TransformMatrix Value="1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1"/></Entity>
   <Entity ID="2" Type="simple" Visible="True"><Wire D="24" FitCoordArray="0,0,0;1000,0,0;2000,0,0"/><TransformMatrix Value="1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1"/></Entity>
   </Entities></Device>`;
-  it('omits small non-electrical roots at LOD0/LOD1 but keeps Wire', () => {
+  it('omits small non-electrical roots at LOD0/LOD1 but keeps Wire', async () => {
     const doc = parseXmlMod(xml, 'MOD/small-policy.mod');
     const t0: Record<string, number> = {};
-    collectBakedGeometriesByMaterial(doc, 0, t0);
+    await collectBakedGeometriesByMaterialAsync(doc, 0, t0);
     expect(t0.lodOmittedPrimitives).toBe(1);
     const t2: Record<string, number> = {};
-    collectBakedGeometriesByMaterial(doc, 2, t2);
+    await collectBakedGeometriesByMaterialAsync(doc, 2, t2);
     expect(t2.lodOmittedPrimitives ?? 0).toBe(0);
   });
-  it('skips a tiny Difference cutter at LOD1 but keeps exact CSG at LOD2', () => {
+  it('skips a tiny Difference cutter at LOD1 but keeps exact CSG at LOD2', async () => {
     const booleanXml = `<Device><Entities>
       <Entity ID="1" Visible="true"><Cuboid L="200" W="200" H="200"/></Entity>
       <Entity ID="2" Visible="false"><Cuboid L="30" W="30" H="30"/></Entity>
       <Entity ID="3" Visible="true"><Boolean Type="Difference" Entity1="1" Entity2="2"/></Entity>
     </Entities></Device>`;
     const doc = parseXmlMod(booleanXml, 'MOD/lod1-cut.mod');
-    const vertexCount = (baked: ReturnType<typeof collectBakedGeometriesByMaterial>) =>
+    const vertexCount = (baked: BakedGeometries) =>
       [...baked.values()].flat().reduce((sum, geometry) => sum + (geometry.getAttribute('position')?.count ?? 0), 0);
     const t1: Record<string, number> = {};
-    const l1 = collectBakedGeometriesByMaterial(doc, 1, t1);
+    const l1 = await collectBakedGeometriesByMaterialAsync(doc, 1, t1);
     expect(t1.simplifiedBooleans).toBeGreaterThan(0);
     expect(t1.booleanEvaluations ?? 0).toBe(0);
     const t2: Record<string, number> = {};
-    const l2 = collectBakedGeometriesByMaterial(doc, 2, t2);
+    const l2 = await collectBakedGeometriesByMaterialAsync(doc, 2, t2);
     expect(t2.simplifiedBooleans ?? 0).toBe(0);
     expect(t2.booleanEvaluations ?? 0).toBeGreaterThan(0);
     expect(vertexCount(l2)).toBeGreaterThan(vertexCount(l1));
   });
-  it('omits even long slot cuts in browsing LODs', () => {
+  it('omits even long slot cuts in browsing LODs', async () => {
     const slotXml = `<Device><Entities>
       <Entity ID="1" Visible="true"><Cuboid L="200" W="200" H="200"/></Entity>
       <Entity ID="2" Visible="false"><Cuboid L="1000" W="20" H="20"/></Entity>
@@ -59,7 +59,7 @@ describe('LOD small-part policy', () => {
     </Entities></Device>`;
     const doc = parseXmlMod(slotXml, 'MOD/lod1-slot.mod');
     const t1: Record<string, number> = {};
-    collectBakedGeometriesByMaterial(doc, 1, t1);
+    await collectBakedGeometriesByMaterialAsync(doc, 1, t1);
     expect(t1.simplifiedBooleans).toBeGreaterThan(0);
     expect(t1.booleanEvaluations ?? 0).toBe(0);
   });
@@ -222,7 +222,7 @@ describe('Boolean CSG（P3-1，three-bvh-csg）', () => {
     );
   }
 
-  it('applies hidden intermediate and visible root matrices exactly once; LOD0 Union avoids CSG', () => {
+  it('applies hidden intermediate and visible root matrices exactly once; LOD0 Union avoids CSG', async () => {
     const tm = (x: number) => `1,0,0,0,0,1,0,0,0,0,1,0,${x},0,0,1`;
     const doc = makeBoolDoc(`
       <Entity ID="1" Visible="false"><Cuboid L="100" W="100" H="100"/></Entity>
@@ -231,7 +231,7 @@ describe('Boolean CSG（P3-1，three-bvh-csg）', () => {
       <Entity ID="4" Visible="true"><Boolean Type="Union" Entity1="3" Entity2="2"/><TransformMatrix Value="${tm(1000)}"/></Entity>`);
     for (const lod of [0, 1, 2] as const) {
       const timings: Record<string, number> = {};
-      const buckets = collectBakedGeometriesByMaterial(doc, lod, timings);
+      const buckets = await collectBakedGeometriesByMaterialAsync(doc, lod, timings);
       const box = new THREE.Box3();
       for (const geometries of buckets.values()) for (const g of geometries) { g.computeBoundingBox(); box.union(g.boundingBox!); }
       expect(box.min.x).toBeCloseTo(.97, 6);
@@ -241,33 +241,33 @@ describe('Boolean CSG（P3-1，three-bvh-csg）', () => {
     }
   });
 
-  it('outlines all Difference cutters and reports unsupported dependency fan-out', () => {
+  it('outlines all Difference cutters and reports unsupported dependency fan-out', async () => {
     const body = `<Entity ID="1" Visible="false"><Cuboid L="100" W="100" H="100"/></Entity>`;
     for (const size of [20, 80]) {
       const timings: Record<string, number> = {};
       const doc = makeBoolDoc(`${body}<Entity ID="2" Visible="false"><Cuboid L="${size}" W="${size}" H="100"/></Entity>
         <Entity ID="3" Visible="true"><Boolean Type="Difference" Entity1="1" Entity2="2"/></Entity>`);
-      expect(collectBakedGeometriesByMaterial(doc, 0, timings).size).toBe(1);
+      expect((await collectBakedGeometriesByMaterialAsync(doc, 0, timings)).size).toBe(1);
       expect(timings.booleanEvaluations ?? 0).toBe(0);
     }
     const doc = makeBoolDoc(`${body}<Entity ID="2" Visible="false"><UnknownShape/></Entity>
       <Entity ID="3" Visible="true"><Boolean Type="Union" Entity1="1" Entity2="2"/></Entity>
       <Entity ID="4" Visible="true"><Boolean Type="Union" Entity1="3" Entity2="1"/></Entity>`);
-    const result = collectBakedGeometriesByMaterial(doc, 2);
+    const result = await collectBakedGeometriesByMaterialAsync(doc, 2);
     expect(result.size).toBeGreaterThan(0); // Supported outline survives detailed failure.
     expect(result.failures.map(f => f.rootId)).toEqual([3, 4]);
     expect(result.failures.every(f => f.dependencies.some(d => d.id === 2))).toBe(true);
   });
 
-  it('keeps reflected operands outward-facing and preserves a large cut through a Union surface assembly', () => {
+  it('keeps reflected operands outward-facing and preserves a large cut through a Union surface assembly', async () => {
     const doc = makeBoolDoc(`
       <Entity ID="1" Visible="false"><Cuboid L="100" W="100" H="100"/><TransformMatrix Value="-1,0,0,0,0,1,0,0,0,0,1,0,-100,0,0,1"/></Entity>
       <Entity ID="2" Visible="false"><Cuboid L="100" W="100" H="100"/><TransformMatrix Value="1,0,0,0,0,1,0,0,0,0,1,0,100,0,0,1"/></Entity>
       <Entity ID="3" Visible="false"><Boolean Type="Union" Entity1="1" Entity2="2"/></Entity>
       <Entity ID="4" Visible="false"><Cuboid L="400" W="200" H="100"/><TransformMatrix Value="1,0,0,0,0,1,0,0,0,0,1,0,0,0,50,1"/></Entity>
       <Entity ID="5" Visible="true"><Boolean Type="Difference" Entity1="3" Entity2="4"/></Entity>`);
-    const volume = (lod: 0 | 2) => {
-      const baked = collectBakedGeometriesByMaterial(doc, lod);
+    const volume = async (lod: 0 | 2) => {
+      const baked = await collectBakedGeometriesByMaterialAsync(doc, lod);
       expect(baked.failures).toEqual([]);
       let sum = 0;
       for (const geometries of baked.values()) for (const g of geometries) {
@@ -281,8 +281,8 @@ describe('Boolean CSG（P3-1，three-bvh-csg）', () => {
       }
       return sum;
     };
-    expect(volume(0)).toBeCloseTo(.002, 8);
-    expect(volume(2)).toBeCloseTo(.001, 8);
+    expect(await volume(0)).toBeCloseTo(.002, 8);
+    expect(await volume(2)).toBeCloseTo(.001, 8);
   });
 
   it('cooperative nested CSG preserves every vertex/index/color and lets input run before completion', async () => {
@@ -295,7 +295,7 @@ describe('Boolean CSG（P3-1，three-bvh-csg）', () => {
       <Entity ID="3" Visible="false"><Boolean Type="Difference" Entity1="1" Entity2="2"/></Entity>
       <Entity ID="1" Visible="false"><Cuboid L="100" W="100" H="100"/></Entity>
       <Entity ID="2" Visible="false"><Cuboid L="30" W="30" H="30"/></Entity>`);
-    const snapshot = (buckets: ReturnType<typeof collectBakedGeometriesByMaterial>) =>
+    const snapshot = (buckets: BakedGeometries) =>
       [...buckets].map(([material, geometries]) => ({
         color: material.color.toArray(), opacity: material.opacity,
         geometries: geometries.map((geometry) => ({
@@ -305,22 +305,24 @@ describe('Boolean CSG（P3-1，three-bvh-csg）', () => {
           groups: geometry.groups,
         })),
       }));
-    const expected = snapshot(collectBakedGeometriesByMaterial(doc));
-    const otherDoc = { ...doc, modPath: 'MOD/other-cooperative.mod', entities: doc.entities.map((entity) => ({
-      ...entity, primitive: entity.primitive.type === 'Standard' && entity.primitive.canonical.kind === 'Cuboid'
-        ? { ...entity.primitive, canonical:{...entity.primitive.canonical,length:entity.primitive.canonical.length+20} }
-        : entity.primitive,
-    })) };
-    const otherExpected = snapshot(collectBakedGeometriesByMaterial(otherDoc));
-    expect(expected).toHaveLength(1);
-    expect(expected[0].geometries[0].attributes.position.length).toBeGreaterThan(0);
-    let elapsed = 0;
-    const clock = vi.spyOn(performance, 'now').mockImplementation(() => elapsed += 9);
-    const events: string[] = [];
-    const input = new Promise<void>((resolve) => setTimeout(() => {
-      events.push('input'); resolve();
-    }, 0));
+    // Hold the clock steady for the uninterrupted reference run.
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
     try {
+      const expected = snapshot(await collectBakedGeometriesByMaterialAsync(doc));
+      const otherDoc = { ...doc, modPath: 'MOD/other-cooperative.mod', entities: doc.entities.map((entity) => ({
+        ...entity, primitive: entity.primitive.type === 'Standard' && entity.primitive.canonical.kind === 'Cuboid'
+          ? { ...entity.primitive, canonical:{...entity.primitive.canonical,length:entity.primitive.canonical.length+20} }
+          : entity.primitive,
+      })) };
+      const otherExpected = snapshot(await collectBakedGeometriesByMaterialAsync(otherDoc));
+      expect(expected).toHaveLength(1);
+      expect(expected[0].geometries[0].attributes.position.length).toBeGreaterThan(0);
+      let elapsed = 0;
+      clock.mockImplementation(() => elapsed += 9);
+      const events: string[] = [];
+      const input = new Promise<void>((resolve) => setTimeout(() => {
+        events.push('input'); resolve();
+      }, 0));
       const result = await collectBakedGeometriesByMaterialAsync(doc);
       events.push('geometry');
       await input;
@@ -340,7 +342,7 @@ describe('Boolean CSG（P3-1，three-bvh-csg）', () => {
     }
   });
 
-  it('Difference：两立方体相减产出非空几何', () => {
+  it('Difference：两立方体相减产出非空几何', async () => {
     const doc = makeBoolDoc(
       `<Entity ID="1" Type="simple" Visible="true">
         <Cuboid L="100" W="100" H="100"/>
@@ -355,7 +357,7 @@ describe('Boolean CSG（P3-1，three-bvh-csg）', () => {
         <TransformMatrix Value="${TM}"/>
       </Entity>`,
     );
-    const buckets = collectBakedGeometriesByMaterial(doc);
+    const buckets = await collectBakedGeometriesByMaterialAsync(doc);
     let triTotal = 0;
     for (const geos of buckets.values()) {
       for (const g of geos) triTotal += (g.getIndex()?.count ?? g.getAttribute('position').count) / 3;
@@ -363,7 +365,7 @@ describe('Boolean CSG（P3-1，three-bvh-csg）', () => {
     expect(triTotal).toBeGreaterThan(0);
   });
 
-  it('链式 Boolean（Boolean 引用 Boolean）正常求值', () => {
+  it('链式 Boolean（Boolean 引用 Boolean）正常求值', async () => {
     const doc = makeBoolDoc(
       `<Entity ID="1" Type="simple" Visible="true">
         <Cuboid L="100" W="100" H="100"/>
@@ -382,7 +384,7 @@ describe('Boolean CSG（P3-1，three-bvh-csg）', () => {
         <TransformMatrix Value="${TM}"/>
       </Entity>`,
     );
-    const buckets = collectBakedGeometriesByMaterial(doc);
+    const buckets = await collectBakedGeometriesByMaterialAsync(doc);
     let triTotal = 0;
     for (const geos of buckets.values()) {
       for (const g of geos) triTotal += (g.getIndex()?.count ?? g.getAttribute('position').count) / 3;
@@ -390,18 +392,18 @@ describe('Boolean CSG（P3-1，three-bvh-csg）', () => {
     expect(triTotal).toBeGreaterThan(0);
   });
 
-  it('操作数缺失时跳过且不抛错', () => {
+  it('操作数缺失时跳过且不抛错', async () => {
     const doc = makeBoolDoc(
       `<Entity ID="9" Type="simple" Visible="true">
         <Boolean Type="Difference" Entity1="111" Entity2="222"/>
         <TransformMatrix Value="${TM}"/>
       </Entity>`,
     );
-    const buckets = collectBakedGeometriesByMaterial(doc);
+    const buckets = await collectBakedGeometriesByMaterialAsync(doc);
     expect(buckets.size).toBe(0);
   });
 
-  it('Boolean 前置烘焙不得污染全局共享几何缓存（回归：substation02 路灯逐实例 +9m 楼梯错位）', () => {
+  it('Boolean 前置烘焙不得污染全局共享几何缓存（回归：substation02 路灯逐实例 +9m 楼梯错位）', async () => {
     // 场景还原：含 Boolean 的 MOD 被多次实例化（如 24 个路灯）。
     // 缺陷实现：前置 pass 对 primitiveToGeometry 返回的共享缓存几何直接
     // applyMatrix4，导致后续每次加载都在已变换的几何上再叠一次 Entity 变换。
@@ -421,7 +423,7 @@ describe('Boolean CSG（P3-1，three-bvh-csg）', () => {
     const makeDoc = () =>
       parseXmlMod(`<?xml version="1.0"?><Device><Entities>${inner}</Entities></Device>`, 'MOD/bool-cache-pollution.mod');
 
-    function maxWorldZ(buckets: ReturnType<typeof collectBakedGeometriesByMaterial>): number {
+    function maxWorldZ(buckets: BakedGeometries): number {
       let maxZ = -Infinity;
       for (const geos of buckets.values()) {
         for (const g of geos) {
@@ -433,8 +435,8 @@ describe('Boolean CSG（P3-1，three-bvh-csg）', () => {
     }
 
     // 模拟同一 MOD 的两次实例加载
-    const maxZ1 = maxWorldZ(collectBakedGeometriesByMaterial(makeDoc()));
-    const maxZ2 = maxWorldZ(collectBakedGeometriesByMaterial(makeDoc()));
+    const maxZ1 = maxWorldZ(await collectBakedGeometriesByMaterialAsync(makeDoc()));
+    const maxZ2 = maxWorldZ(await collectBakedGeometriesByMaterialAsync(makeDoc()));
 
     // 期望：平移 +4500mm × mm→m(0.001) + Cuboid 半高 91/2×0.001 = 4.5 + 0.0455
     expect(maxZ1).toBeCloseTo(4.5 + 0.091, 3);
@@ -453,7 +455,7 @@ describe('Boolean CSG（P3-1，three-bvh-csg）', () => {
 describe('outline LOD contract', () => {
   const doc = (inner: string) => parseXmlMod(`<Device><Entities>${inner}</Entities></Device>`, 'MOD/outline.mod');
   const leaf = (id: number, size = 200, matrix = IDENTITY) => `<Entity ID="${id}" Visible="false"><Cuboid L="${size}" W="${size}" H="${size}"/><TransformMatrix Value="${matrix.join(',')}"/></Entity>`;
-  const positions = (out: ReturnType<typeof collectBakedGeometriesByMaterial>) => [...out.values()].flat();
+  const positions = (out: BakedGeometries) => [...out.values()].flat();
   it.each(['Union', 'Difference', 'Intersection'] as const)('%s never calls the Evaluator in L0/L1, including nested hidden operands', async (op) => {
     const input = doc(`<Entity ID="4" Visible="true"><Boolean Type="${op}" Entity1="3" Entity2="2"/></Entity>
       <Entity ID="3" Visible="false"><Boolean Type="Difference" Entity1="1" Entity2="2"/></Entity>${leaf(1)}${leaf(2,80)}`);
@@ -465,33 +467,33 @@ describe('outline LOD contract', () => {
         expect(out.representationPolicy).toBe('outline'); expect(out.approximatedBooleans[op]).toBeGreaterThan(0);
         expect(positions(out).length).toBeGreaterThan(0);
       }
-      collectBakedGeometriesByMaterial(input,2); expect(spy).toHaveBeenCalled();
+      await collectBakedGeometriesByMaterialAsync(input,2); expect(spy).toHaveBeenCalled();
     } finally { spy.mockRestore(); }
   });
-  it('does not construct a Difference cutter mesh, but diagnoses missing/cyclic cutter references', () => {
+  it('does not construct a Difference cutter mesh, but diagnoses missing/cyclic cutter references', async () => {
     const spy=vi.spyOn(Evaluator.prototype,'evaluate');
     try {
       for (const cutter of ['999','3']) {
-        const out=collectBakedGeometriesByMaterial(doc(`${leaf(1)}<Entity ID="3" Visible="true"><Boolean Type="Difference" Entity1="1" Entity2="${cutter}"/></Entity>`),0);
+        const out=await collectBakedGeometriesByMaterialAsync(doc(`${leaf(1)}<Entity ID="3" Visible="true"><Boolean Type="Difference" Entity1="1" Entity2="${cutter}"/></Entity>`),0);
         expect(positions(out)).toHaveLength(1); expect(out.failures[0].dependencies.some(d=>d.reason===(cutter==='999'?'missing-reference':'cycle'))).toBe(true);
       }
       expect(spy).not.toHaveBeenCalled();
     } finally {spy.mockRestore();}
   });
-  it('filters hidden small leaves after ancestor and external scale, preserves per-reference placement', () => {
+  it('filters hidden small leaves after ancestor and external scale, preserves per-reference placement', async () => {
     const scale=new THREE.Matrix4().makeScale(4,4,4).toArray();
     const input=doc(`${leaf(1,40)}${leaf(2,200)}<Entity ID="3" Visible="false"><Boolean Type="Union" Entity1="1" Entity2="2"/><TransformMatrix Value="${scale.join(',')}"/></Entity>
       <Entity ID="4" Visible="true"><Boolean Type="Union" Entity1="3" Entity2="1"/></Entity>`);
-    const out=collectBakedGeometriesByMaterial(input,0); expect(positions(out)).toHaveLength(2); expect(out.omittedSmallParts).toBe(1);
-    const external=collectBakedGeometriesByMaterial(input,0,{}, {placementMatrix:scale}); expect(positions(external)).toHaveLength(3);
+    const out=await collectBakedGeometriesByMaterialAsync(input,0); expect(positions(out)).toHaveLength(2); expect(out.omittedSmallParts).toBe(1);
+    const external=await collectBakedGeometriesByMaterialAsync(input,0,{}, {placementMatrix:scale}); expect(positions(external)).toHaveLength(3);
   });
-  it('keeps only the largest valid outline when everything is small and can defer fallback to the DEV', () => {
+  it('keeps only the largest valid outline when everything is small and can defer fallback to the DEV', async () => {
     const input=doc('<Entity ID="1"><Cuboid L="20" W="20" H="20"/></Entity><Entity ID="2"><Sphere R="40"/></Entity>');
-    const out=collectBakedGeometriesByMaterial(input,0); expect(positions(out)).toHaveLength(1); expect(out.omittedSmallParts).toBe(2);
-    expect(positions(collectBakedGeometriesByMaterial(input,0,{}, {deferSmallPartFallback:true}))).toHaveLength(0);
-    expect(positions(collectBakedGeometriesByMaterial(input,2))).toHaveLength(2);
+    const out=await collectBakedGeometriesByMaterialAsync(input,0); expect(positions(out)).toHaveLength(1); expect(out.omittedSmallParts).toBe(2);
+    expect(positions(await collectBakedGeometriesByMaterialAsync(input,0,{}, {deferSmallPartFallback:true}))).toHaveLength(0);
+    expect(positions(await collectBakedGeometriesByMaterialAsync(input,2))).toHaveLength(2);
   });
-  it('keeps Wire/Cable, large flanges and long thin connectors; omits small rings/gaskets at inclusive boundaries', () => {
+  it('keeps Wire/Cable, large flanges and long thin connectors; omits small rings/gaskets at inclusive boundaries', async () => {
     const input=doc(`<Entity ID="1"><Ring R="30" DR="5" Rad="6.283185307"/></Entity>
       <Entity ID="2"><CircularGasket OR="30" IR="20" H="10"/></Entity>
       <Entity ID="3"><Cuboid L="1000" W="20" H="20"/></Entity>
@@ -499,6 +501,6 @@ describe('outline LOD contract', () => {
       <Entity ID="5"><Wire D="1" FitCoordArray="0,0,0;20,0,0"/></Entity>
       <Entity ID="6"><Cable D="1" InflectionCoordArray="0,0,0;20,0,0"/></Entity>
       <Entity ID="7"><Sphere R="50"/></Entity><Entity ID="8"><Cuboid L="50" W="50" H="50"/></Entity>`);
-    const out=collectBakedGeometriesByMaterial(input,0); expect(out.omittedSmallParts).toBe(4); expect(positions(out)).toHaveLength(4);
+    const out=await collectBakedGeometriesByMaterialAsync(input,0); expect(out.omittedSmallParts).toBe(4); expect(positions(out)).toHaveLength(4);
   });
 });

@@ -11,7 +11,7 @@ import { inspectAuxiliarySources } from '../../services/presentation/inspectorSe
 import { buildGeometryRefsPayload } from '../../services/__tests__/geometryRefsPayload.js';
 import { restoreGimIndexToState } from '../../features/substation/runtime/gimIndexRestoreService.js';
 import { AppState } from '../../app/state.js';
-import { loadXmlModFromText } from '../../geometry-compiler/xmlModLoader.js';
+import { loadModFixture } from '../../geometry-compiler/__tests__/modFixture.js';
 import { parseXmlMod } from '../geometry/xmlModParser.js';
 import { getNodeDisplayName } from '../../shared/displayName.js';
 
@@ -180,32 +180,32 @@ describe('Substation source evidence and normalized projections', () => {
     expect(getNodeDisplayName(state.currentCbmTree!, new Map())).toBe('Actual device name');
   });
 
-  it('isolates a circular plate with missing standard fields and retains its sibling',()=>{
+  it('isolates a circular plate with missing standard fields and retains its sibling',async ()=>{
     const text='<Device><Entities><Entity ID="1"><CircularFixedPlate FutureAttr="value"/></Entity><Entity ID="2"><Cuboid L="10" W="10" H="10"/></Entity></Entities></Device>';
     const doc=parseXmlMod(text,'MOD/mixed.mod');
     expect(doc.entities[0].primitive).toMatchObject({type:'Unsupported',raw:{FutureAttr:'value'}});
-    expect(doc.status).toBe('partial');expect(loadXmlModFromText(text,'MOD/mixed.mod').children).toHaveLength(1);
+    expect(doc.status).toBe('partial');expect((await loadModFixture(text,'MOD/mixed.mod')).children).toHaveLength(1);
   });
-  it.each(['Insulator', 'ConePorcelainBushing', 'SquareGasket', 'BendingCylindrical'])('preserves the source and its renderable sibling for incomplete %s', (type) => {
+  it.each(['Insulator', 'ConePorcelainBushing', 'SquareGasket', 'BendingCylindrical'])('preserves the source and its renderable sibling for incomplete %s', async (type) => {
     const text = `<Device><Entities><Entity ID="1" Visible="TRUE"><${type} FutureAttr="value"/></Entity><Entity ID="2" Visible="True"><Cuboid L="10" W="10" H="10"/></Entity></Entities></Device>`;
     const doc = parseXmlMod(text, 'MOD/mixed.mod');
     expect(doc.entities[0].primitive).toMatchObject({type:'Unsupported',sourceType:type,raw:{FutureAttr:'value'}});
     expect(doc.entities[0].visible).toBe(true);
-    expect(loadXmlModFromText(text, 'MOD/mixed.mod').children.length).toBeGreaterThanOrEqual(1);
+    expect((await loadModFixture(text, 'MOD/mixed.mod')).children.length).toBeGreaterThanOrEqual(1);
   });
 
-  it.each(['GimGeCableConcentration', 'FuturePrimitive'])('retains unknown %s without losing sibling geometry', (type) => {
+  it.each(['GimGeCableConcentration', 'FuturePrimitive'])('retains unknown %s without losing sibling geometry', async (type) => {
     const text = `<Device><Entities><Entity ID="1" Visible="TRUE"><${type} FutureAttr="value"/></Entity><Entity ID="2" Visible="True"><Cuboid L="10" W="10" H="10"/></Entity></Entities></Device>`;
     const doc = parseXmlMod(text, 'MOD/mixed.mod');
     expect(doc.entities[0].primitive).toMatchObject({ type: 'Unsupported', sourceType: type, raw: { FutureAttr: 'value' } });
     expect(doc.entities[0].visible).toBe(true);
-    expect(loadXmlModFromText(text, 'MOD/mixed.mod').children).toHaveLength(1);
+    expect((await loadModFixture(text, 'MOD/mixed.mod')).children).toHaveLength(1);
   });
 
-  it('rejects unknown Boolean operation as unsupported instead of evaluating subtraction', () => {
+  it('rejects unknown Boolean operation as unsupported instead of evaluating subtraction', async () => {
     const doc = parseXmlMod(xml('<Boolean Type="xor" Entity1="1" Entity2="2"/>'), 'MOD/boolean.mod');
     expect(doc.entities[0].primitive).toEqual({ type: 'Unsupported', sourceType: 'Boolean', raw: { Type: 'xor', Entity1: '1', Entity2: '2' } });
-    expect(loadXmlModFromText(xml('<Boolean Type="xor" Entity1="1" Entity2="2"/>'), 'MOD/boolean.mod').children).toHaveLength(0);
+    expect((await loadModFixture(xml('<Boolean Type="xor" Entity1="1" Entity2="2"/>'), 'MOD/boolean.mod')).children).toHaveLength(0);
   });
 
   it('reuses whole-tree evidence indexes across repeated per-node lookups without re-enumerating the archive', async () => {

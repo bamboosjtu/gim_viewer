@@ -9,7 +9,7 @@ import {
 } from '@gim/gim-sdk/geometry';
 import { readDomXmlMod, parseXmlMod } from '../../gim/geometry/xmlModParser.js';
 import { geometryBatchToGroup } from '../geometryBatch.js';
-import { collectBakedGeometriesByMaterial } from '../xmlModGeometry.js';
+import { collectBakedGeometriesByMaterialAsync } from '../xmlModGeometry.js';
 import { documentBounds, stlBounds } from '../../services/dev-geometry/devSpatialCatalog.js';
 const xml =
   '<Device><Entities><Entity ID="9"><Cuboid L="4" W="6" H="8"/><TransformMatrix Value="1,0,0,0,0,1,0,0,0,0,1,0,10,0,0,1"/></Entity></Entities></Device>';
@@ -75,7 +75,7 @@ it.each([
   a.geometry.dispose();
   materials.forEach((m) => m.dispose());
 });
-it('uses range-only SDK and Desktop paths on a visible Boolean with hidden operands', () => {
+it('uses range-only SDK and Desktop paths on a visible Boolean with hidden operands', async () => {
   const csg = vi.spyOn(Evaluator.prototype, 'evaluate'),
     buffer = vi.spyOn(THREE.BufferGeometry.prototype, 'setAttribute');
   const tree =
@@ -97,7 +97,7 @@ it('uses range-only SDK and Desktop paths on a visible Boolean with hidden opera
     expect(csg).not.toHaveBeenCalled();
     expect(buffer).not.toHaveBeenCalled();
     // Positive control: the detailed production entry does reach the same evaluator.
-    const baked = collectBakedGeometriesByMaterial(d, 2);
+    const baked = await collectBakedGeometriesByMaterialAsync(d, 2);
     expect(csg).toHaveBeenCalledTimes(1);
     for (const meshes of baked.values()) meshes.forEach((m) => m.dispose());
   } finally {

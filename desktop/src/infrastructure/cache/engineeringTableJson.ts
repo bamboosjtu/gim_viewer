@@ -72,37 +72,6 @@ export async function* engineeringTableChunks(
   check(current);
 }
 
-export async function stringifyEngineeringTable(
-  table: PackedEngineeringSource,
-  maxBytes: number,
-  current: () => boolean = () => true,
-  yieldTask: () => Promise<void> = yieldEngineeringCodec,
-  envelope?: { prefix: string; suffix: string },
-  consume = false,
-): Promise<Uint8Array> {
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for await (const chunk of engineeringTableChunks(
-    table,
-    maxBytes,
-    current,
-    yieldTask,
-    envelope,
-    consume,
-  )) {
-    chunks.push(chunk);
-    total += chunk.length;
-  }
-  const result = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    result.set(chunk, offset);
-    offset += chunk.byteLength;
-    releaseOwnedBytes(chunk);
-  }
-  return result;
-}
-
 /** Read the canonical table JSON emitted by both old and current encoders.
  * Scanning bytes keeps quotes/escapes intact and avoids a model-sized UTF-16
  * string. The existing table decoder still validates all shapes/references. */

@@ -150,7 +150,7 @@ Viewer 与地图按需加载。属性引用由当前工程路由到相应的来�
 
 桌面应用通过 `@gim/gim-sdk` 的 source / semantic / geometry / engineering / projection 五个能力出口、source-adapter 接线以及 parser 基础入口。
 
-现有目录仅保留有生产消费者的转发入口：`gim/engineering/source.ts` 提供来源收集，`gim/engineering/semanticAdapter.ts` 将来源传入领域归一化，`gim/engineering/geometry.ts` 提供独立物理目录，`engineering/fusion.ts` 提供实体/表示绑定，`gim/engineering/projection.ts` 提供现有三视图投影。
+桌面服务通过 SDK 的公开能力入口调用来源归一化、独立物理目录和矩阵组合。多个消费者共用的 `gim/engineering/source.ts`、`engineering/representations.ts` 和 `gim/engineering/projection.ts` 分别转发来源收集、实体与表示绑定和三视图投影。
 
 宿主 Worker 和工程装配通过这些入口接线；SDK 内部按八个顶层目录组织——格式语法、原始值与诊断位于 `parser/`，来源图和原始事实位于 `source/`，候选解释和归属位于 `semantic/`（词典在 `semantic/catalog/`），几何地址位于 `geometry/`，绑定在 `engineering/`，只读投影在 `projection/`，来源适配在 `adapters/`，中立契约在 `shared/`；位置提示由几何能力显式提供。
 

@@ -1,5 +1,5 @@
 import { SUBSTATION_PARSER_VERSION } from '@gim/contracts-native';
-import { RECOGNITION_FIELDS_FINGERPRINT } from '../../gim/engineering/recognitionFieldPolicy.js';
+import { RECOGNITION_FIELDS_FINGERPRINT } from '@gim/gim-sdk/source';
 import type {
   IfcSpatialNode,
   IfcSpatialObject,

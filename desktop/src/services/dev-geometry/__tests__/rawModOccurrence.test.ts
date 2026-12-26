@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import * as geometry from '@gim/gim-sdk/geometry';
 import { readStandardMod, prepareBrowserMod, placeBrowserMod } from '../rawModOccurrence.js';
-import { loadXmlModFromText } from '../../../geometry-compiler/xmlModLoader.js';
+import { loadModFixture } from '../../../geometry-compiler/__tests__/modFixture.js';
 import { Box3 } from 'three';
 const matrix = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1000, 0, 0, 1];
 const xml =
@@ -34,7 +34,7 @@ it('preserves the unknown declaration, its raw fields, and the visible sibling t
     sourceType: 'VendorShape',
     raw: { original: 'abc' },
   });
-  expect(loadXmlModFromText(text, 'MOD/a.mod').userData.__gimXmlModDiagnostics).toMatchObject({
+  expect((await loadModFixture(text, 'MOD/a.mod')).userData.__gimXmlModDiagnostics).toMatchObject({
     status: 'partial',
     unsupportedEntityCount: 1,
     renderableEntityCount: 1,
@@ -54,7 +54,7 @@ it.each([
       'sha',
     );
     expect(prepared.place).toBeUndefined();
-    const group = loadXmlModFromText(text, 'MOD/legacy.mod'),
+    const group = await loadModFixture(text, 'MOD/legacy.mod'),
       bounds = new Box3().setFromObject(group);
     expect(bounds.max[axis] - bounds.min[axis]).toBeCloseTo(length, 4);
     expect(group.userData.__gimXmlModDiagnostics.status).toBe('renderable');

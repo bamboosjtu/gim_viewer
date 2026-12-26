@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseStlBinary, parseStlAscii, disposeStlGroup } from '../stlLoader.js';
+import { parseStlBinary, disposeStlGroup } from '../stlLoader.js';
 
 /**
  * 构造 binary STL ArrayBuffer：1 个三角面，顶点在 ±100（mm 量级）。
@@ -33,7 +33,7 @@ endsolid AssimpScene
   return new TextEncoder().encode(text).buffer as ArrayBuffer;
 }
 
-describe('parseStlBinary / parseStlAscii', () => {
+describe('parseStlBinary', () => {
   it('binary STL：长度公式命中走二进制分支', () => {
     const group = parseStlBinary(makeBinaryStl(), 'MOD/binary.stl');
     expect(group).not.toBeNull();
@@ -67,9 +67,10 @@ describe('parseStlBinary / parseStlAscii', () => {
     disposeStlGroup(group!);
   });
 
-  it('parseStlAscii 直接调用：空几何返回 null', () => {
+  it('ASCII 空几何保留空组，区别于解码失败', () => {
     const text = 'solid empty\nendsolid\n';
     const buffer = new TextEncoder().encode(text).buffer as ArrayBuffer;
-    expect(parseStlAscii(buffer, 'MOD/empty.stl')).toBeNull();
+    expect(parseStlBinary(buffer, 'MOD/empty.stl')?.children).toEqual([]);
+    expect(parseStlBinary(new ArrayBuffer(3), 'MOD/bad.stl')).toBeNull();
   });
 });

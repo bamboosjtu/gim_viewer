@@ -11,7 +11,7 @@ import {
   canonicalBuildingName,
   isRoomBuildingName,
   supportTitle,
-} from '../../engineering/compositionTemplate.js';
+} from '@gim/gim-sdk/projection';
 import type { SourceCompositionEvidence } from '../../gim/engineering/compositionContexts.js';
 
 /** Projection heuristics, not engineering identity rules. Distances are metres.

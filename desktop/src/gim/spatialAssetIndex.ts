@@ -1,5 +1,5 @@
 import { type CbmNode, type FileDevEntry } from './types.js';
-import { multiplyMatrix } from './ifcPlacement.js';
+import { composePlacement } from '@gim/gim-sdk/geometry';
 import { type SpatialPlacementKind, type IfcSpatialNode } from '@gim/gim-sdk/source';
 import { type SpatialAssetLink, type SpatialPlacementBucket } from './ifcSpatialTypes.js';
 import { normalizePath } from './ifcSpatialKeys.js';
@@ -35,7 +35,7 @@ export function buildCbmPlacementMap(root: CbmNode | null): Map<string, number[]
       // 虚拟子设备的矩阵来自 DEV.SUBDEVICE，仅代表相对父设备的放置。
       effective = own
         ? parentEffective
-          ? multiplyMatrix(parentEffective, own)
+          ? composePlacement(parentEffective, own)
           : own
         : parentEffective;
     } else {

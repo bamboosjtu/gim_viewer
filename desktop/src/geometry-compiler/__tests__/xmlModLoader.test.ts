@@ -2,14 +2,15 @@ import {gimMatrixToMatrix4} from '../xmlModGeometry.js';
 import { describe, it, expect, vi } from 'vitest';
 import * as THREE from 'three';
 import {
-  loadXmlModFromText,
   loadXmlModFromFiles,
   disposeXmlModGroup,
   applyPlacementTransformToSceneUnits,
 } from '../xmlModLoader.js';
 
-describe('loadXmlModFromText', () => {
-  it('Wire 保持真实管径并额外生成 1px 连接线', () => {
+import { loadModFixture } from './modFixture.js';
+
+describe('MOD contents through the file loader', () => {
+  it('Wire 保持真实管径并额外生成 1px 连接线', async () => {
     const xml = `<?xml version="1.0" encoding="utf-8"?>
 <Device><Entities><Entity ID="1" Type="simple" Visible="True">
   <Wire D="24" StartCoord="0,0,0" EndCoord="2000,0,0" FitCoordArray="0,0,0;1000,0,0;2000,0,0" />
@@ -17,7 +18,7 @@ describe('loadXmlModFromText', () => {
   <Color R="48" G="132" B="70" A="0" />
 </Entity></Entities></Device>`;
 
-    const group = loadXmlModFromText(xml, 'MOD/wire.mod');
+    const group = await loadModFixture(xml, 'MOD/wire.mod');
     const mesh = group.children.find((child) => (child as THREE.Mesh).isMesh) as THREE.Mesh | undefined;
     const line = group.children.find((child) => (child as THREE.Line).isLine) as THREE.Line | undefined;
     expect(mesh).toBeTruthy();
@@ -32,7 +33,7 @@ describe('loadXmlModFromText', () => {
     expect(box.max.z - box.min.z).toBeCloseTo(0.024, 3);
   });
 
-  it('StretchedBody MOD 会生成可渲染网格而不是空 Group', () => {
+  it('StretchedBody MOD 会生成可渲染网格而不是空 Group', async () => {
     const xml = `<?xml version="1.0" encoding="utf-8"?>
 <Device><Entities><Entity ID="1" Type="simple" Visible="True">
   <StretchedBody Array="0,0,0;100,0,0;100,50,0;0,50,0;" Normal="0,0,304.8" L="20" />
@@ -40,13 +41,13 @@ describe('loadXmlModFromText', () => {
   <Color R="215" G="215" B="215" A="100" />
 </Entity></Entities></Device>`;
 
-    const group = loadXmlModFromText(xml, 'MOD/stretched.mod');
+    const group = await loadModFixture(xml, 'MOD/stretched.mod');
     expect(group.children).toHaveLength(1);
     expect(group.children[0]).toBeInstanceOf(THREE.Mesh);
     expect(new THREE.Box3().setFromObject(group).isEmpty()).toBe(false);
   });
 
-  it('StretchedBody 可与同材质内置几何合并为一个 Mesh', () => {
+  it('StretchedBody 可与同材质内置几何合并为一个 Mesh', async () => {
     const xml = `<?xml version="1.0"?><Device><Entities>
 <Entity ID="1" Type="simple" Visible="True">
   <StretchedBody Array="0,0,0;100,0,0;100,50,0;0,50,0;" Normal="0,0,1" L="20" />
@@ -60,12 +61,12 @@ describe('loadXmlModFromText', () => {
 </Entity>
 </Entities></Device>`;
 
-    const group = loadXmlModFromText(xml, 'MOD/stretched-mixed.mod');
+    const group = await loadModFixture(xml, 'MOD/stretched-mixed.mod');
     expect(group.children).toHaveLength(1);
     expect(group.children[0]).toBeInstanceOf(THREE.Mesh);
   });
 
-  it('有效 MOD XML → Group 含 mesh', () => {
+  it('有效 MOD XML → Group 含 mesh', async () => {
     const xml = `<?xml version="1.0"?>
 <Device>
   <Entities>
@@ -76,7 +77,7 @@ describe('loadXmlModFromText', () => {
     </Entity>
   </Entities>
 </Device>`;
-    const group = loadXmlModFromText(xml, 'MOD/test.mod');
+    const group = await loadModFixture(xml, 'MOD/test.mod');
     expect(group).toBeInstanceOf(THREE.Group);
     expect(group.children.length).toBe(1);
     expect(group.name).toBe('xml-mod:MOD/test.mod');
@@ -85,24 +86,24 @@ describe('loadXmlModFromText', () => {
     expect(mesh.geometry).toBeInstanceOf(THREE.BufferGeometry);
   });
 
-  it('EMPTY_DEVICE_XML → 空 Group', () => {
+  it('EMPTY_DEVICE_XML → 空 Group', async () => {
     const xml = '<?xml version="1.0"?><Device><Entities /></Device>';
-    const group = loadXmlModFromText(xml, 'MOD/empty.mod');
+    const group = await loadModFixture(xml, 'MOD/empty.mod');
     expect(group.children.length).toBe(0);
     expect(group.name).toBe('xml-mod:MOD/empty.mod');
   });
 
-  it('无效 XML → 抛错', () => {
+  it('无效 XML → 抛错', async () => {
     const invalid = 'not xml at all';
-    expect(() => loadXmlModFromText(invalid, 'MOD/bad.mod')).toThrow();
+    await expect(loadModFixture(invalid, 'MOD/bad.mod')).rejects.toThrow();
   });
 
-  it('root 非 Device → 抛错', () => {
+  it('root 非 Device → 抛错', async () => {
     const xml = '<?xml version="1.0"?><NotDevice></NotDevice>';
-    expect(() => loadXmlModFromText(xml, 'MOD/bad.mod')).toThrow(/Device/);
+    await expect(loadModFixture(xml, 'MOD/bad.mod')).rejects.toThrow(/Device/);
   });
 
-  it('多 Entity → Group 含多个 mesh', () => {
+  it('多 Entity → Group 含多个 mesh', async () => {
     const xml = `<?xml version="1.0"?>
 <Device>
   <Entities>
@@ -118,7 +119,7 @@ describe('loadXmlModFromText', () => {
     </Entity>
   </Entities>
 </Device>`;
-    const group = loadXmlModFromText(xml, 'MOD/multi.mod');
+    const group = await loadModFixture(xml, 'MOD/multi.mod');
     expect(group.children.length).toBe(2);
   });
 });

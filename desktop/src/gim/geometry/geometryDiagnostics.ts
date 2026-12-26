@@ -86,11 +86,6 @@ export interface SerializationDiagnosticInput {
   omittedMaxExtentMm?: number;
 }
 
-export interface ManifestDiagnosticInput {
-  diagnostic?: string;
-  status: 'glb' | 'partial' | 'empty' | 'unsupported' | 'source-invalid';
-}
-
 export function normalizeGeometryDiagnosticPath(path: string): string {
   const normalized = path.trim().replace(/\\/g, '/');
   if (!normalized) return '';
@@ -114,21 +109,6 @@ function statusFromSerialization(
 
     case 'empty':
       return 'empty';
-  }
-}
-
-function statusFromManifest(status: ManifestDiagnosticInput['status']): GeometryDiagnosticStatus {
-  switch (status) {
-    case 'glb':
-      return 'renderable';
-    case 'partial':
-      return 'partial';
-    case 'empty':
-      return 'empty';
-    case 'unsupported':
-      return 'unsupported';
-    case 'source-invalid':
-      return 'failed';
   }
 }
 
@@ -202,22 +182,6 @@ export function diagnosticFromSerialization(
     omittedSmallParts: input.omittedSmallParts,
     omittedMaxExtentMm: input.omittedMaxExtentMm,
     ...(detail ? { detail } : {}),
-  };
-}
-
-export function diagnosticFromManifest(
-  devPath: string,
-  input: ManifestDiagnosticInput,
-): GeometryDiagnostic {
-  if (input.status === 'source-invalid')
-    return diagnosticForFailure(devPath, 'source-invalid', 'warm', input.diagnostic);
-  const status = statusFromManifest(input.status);
-  return {
-    devPath: normalizeGeometryDiagnosticPath(devPath),
-    status,
-    source: 'warm',
-    unsupportedPrimitiveTypeCounts: {},
-    ...(defaultDetail(status) ? { detail: defaultDetail(status) } : {}),
   };
 }
 

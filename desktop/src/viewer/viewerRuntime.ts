@@ -11,10 +11,6 @@ const runtime = new RetryableResource<ViewerRuntime>();
 export function peekViewerRuntime(): Promise<ViewerRuntime> | null {
   return runtime.peek();
 }
-export function viewerRuntimePhase() {
-  return runtime.phase;
-}
-
 /** 检查 Viewer runtime 是否已创建（不触发创建） */
 export function isViewerRuntimeCreated(): boolean {
   return runtime.phase === 'ready';

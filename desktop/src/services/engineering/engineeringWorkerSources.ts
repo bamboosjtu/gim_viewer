@@ -1,6 +1,6 @@
 import { decodeGimText } from '../../shared/textDecode.js';
 import { NOOP_TASK, type WorkerTaskProbe } from '../../measurement/workerProbe.js';
-import { SourceDocuments } from '../../gim/engineering/sourceDocuments.js';
+import { SourceDocuments } from '@gim/gim-sdk/source';
 import { createEntryIndex, type EntryIndex } from '../../gim/entryResolver.js';
 import {
   ENGINEERING_SOURCE_BATCH_FILES,

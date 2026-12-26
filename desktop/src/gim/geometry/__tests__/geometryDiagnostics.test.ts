@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   diagnosticForFailure,
-  diagnosticFromManifest,
+  type GeometryDiagnosticStore,
   diagnosticFromSerialization,
   getGeometryDiagnostic,
   setGeometryDiagnostic,
@@ -9,8 +9,8 @@ import {
 
 describe('DEV geometry degradation contract', () => {
   it('normalizes case/separators without changing the displayed source spelling', () => {
-    const store: { geometryDiagnosticsByDevPath?: Map<string, ReturnType<typeof diagnosticFromManifest>> } = {};
-    const diagnostic = diagnosticFromManifest('dev\\VendorDevice.DEV', { status: 'partial' });
+    const store: GeometryDiagnosticStore = {};
+    const diagnostic = diagnosticFromSerialization('dev\\VendorDevice.DEV', { status: 'partial' }, 'warm');
     setGeometryDiagnostic(store, diagnostic);
 
     expect(getGeometryDiagnostic(store, 'DEV/VENDORDEVICE.dev')).toMatchObject({

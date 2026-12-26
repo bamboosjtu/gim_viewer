@@ -7,7 +7,7 @@ import { compileXmlModDocument } from '@gim/gim-sdk/geometry';
 import { parseXmlMod, readDomXmlMod } from '../../gim/geometry/xmlModParser.js';
 import { parseWorkerXmlMod, readWorkerXmlMod } from '../../gim/geometry/xmlModWorkerParser.js';
 import { projectXmlMod } from '../../gim/geometry/xmlModDocument.js';
-import { collectBakedGeometriesByMaterial, geometryFromMeshData } from '../../geometry-compiler/xmlModGeometry.js';
+import { collectBakedGeometriesByMaterialAsync, geometryFromMeshData } from '../../geometry-compiler/xmlModGeometry.js';
 import {
   applyPlacementTransformToSceneUnits,
   loadXmlModFromFiles,
@@ -24,14 +24,14 @@ const ctx = { sourcePath: path, matrixLayout: 'a3-21-example' } as const;
 
 it.each([...profiles, ...bodies])(
   'matches SDK mesh dimensions, normals and placement across LODs for %s',
-  (tag) => {
+  async (tag) => {
     const text = wrap(entity(1, tag + m('0,1,0,0,-1,0,0,0,0,0,1,0,500,-200,100,1')));
     const raw = readWorkerXmlMod(text, path, 'project-column-major'),
       doc = projectXmlMod(raw);
     for (const lod of [0, 1, 2] as const) {
       const sdk = compileXmlModDocument(raw, { lod }),
         local = sdk.templates.get(sdk.entities[0].templateKey!)!.mesh!;
-      const baked = collectBakedGeometriesByMaterial(doc, lod);
+      const baked = await collectBakedGeometriesByMaterialAsync(doc, lod);
       expect(baked.failures).toEqual([]);
       const geometry = [...baked.values()][0][0],
         pos = geometry.getAttribute('position'),
@@ -84,7 +84,7 @@ it('G08 keeps declarations, operand scope and stable diagnostics across Node, Wo
   );
 });
 
-it('G01 carries a known local point through both serializations, Entity baking, parent placement and mm to m', () => {
+it('G01 carries a known local point through both serializations, Entity baking, parent placement and mm to m', async () => {
   for (const [layout, values] of [
     ['a3-21-example', '0,-1,0,1000,1,0,0,200,0,0,1,30,0,0,0,1'],
     ['project-column-major', '0,1,0,0,-1,0,0,0,0,0,1,0,1000,200,30,1'],
@@ -92,7 +92,7 @@ it('G01 carries a known local point through both serializations, Entity baking, 
     const doc = projectXmlMod(
       readDomXmlMod(wrap(entity(1, '<CUBOID L="20" W="10" H="6"/>' + m(values))), path, layout),
     );
-    const baked = collectBakedGeometriesByMaterial(doc, 2);
+    const baked = await collectBakedGeometriesByMaterialAsync(doc, 2);
     const geometry = [...baked.values()][0][0],
       group = new THREE.Group();
     group.add(new THREE.Mesh(geometry));
@@ -224,7 +224,7 @@ it('G04 renders a through-hole, the surrounding metal and both B.25 bevels in pr
   }
 });
 
-it('retains the circular plate small-part threshold in outline LODs', () => {
+it('retains the circular plate small-part threshold in outline LODs', async () => {
   const doc = parseXmlMod(
     wrap(
       entity(1, box) +
@@ -233,7 +233,7 @@ it('retains the circular plate small-part threshold in outline LODs', () => {
     path,
   );
   for (const lod of [0, 1, 2] as const) {
-    const bucket = collectBakedGeometriesByMaterial(doc, lod);
+    const bucket = await collectBakedGeometriesByMaterialAsync(doc, lod);
     expect(bucket.omittedSmallParts).toBe(lod < 2 ? 1 : 0);
     for (const pieces of bucket.values()) for (const geometry of pieces) geometry.dispose();
   }

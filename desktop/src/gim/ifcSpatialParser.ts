@@ -1,5 +1,6 @@
 import { type IfcEntry, type CbmNode, type FileDevEntry } from './types.js';
 import {
+  parseIfcModel,
   type SpatialModelSummary,
   type IfcSpatialNode,
   type IfcSpatialObject,
@@ -10,7 +11,6 @@ import {
   type SubstationSpatialIndex,
   type SpatialCoverage,
 } from './ifcSpatialTypes.js';
-import { parseIfcModel } from './ifcModelScan.js';
 import {
   buildFileDevRelationIndex,
   classifyPlacement,

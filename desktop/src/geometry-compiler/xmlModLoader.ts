@@ -25,7 +25,7 @@ import { parseXmlMod } from '../gim/geometry/xmlModParser.js';
 import { standardConnectionLine } from '../gim/geometry/xmlModDocument.js';
 import {
   applyPhmColorOverride,
-  collectBakedGeometriesByMaterial,
+  type BakedGeometries,
   collectBakedGeometriesByMaterialAsync,
   disposeOwnedXmlModMaterials,
   gimMatrixToMatrix4,
@@ -182,18 +182,6 @@ function mergeElectricalConnectionLines(group: THREE.Group, lines: THREE.Line[])
 }
 
 /**
- * 从 XML 文本加载 MOD 文件并转换为 Three.js Group。
- *
- * 内部步骤：
- * 1. parseXmlMod → XmlModDocument
- * 2. collectBakedGeometriesByMaterial → THREE.Group（Entity 内部 TransformMatrix 已应用，单位已缩放）
- *
- * @param modText MOD 文件 XML 文本
- * @param modPath MOD 文件路径（如 "MOD/abc.mod"），用于 Group.name 与错误消息
- * @returns THREE.Group（已应用 Entity 内部 TransformMatrix；外部矩阵待应用）
- * @throws XML 解析失败时抛错（由调用方 try/catch）
- */
-/**
  * 按 Material 分组合并 XmlModDocument 中所有 entity 的 Geometry（方案 B：mergeGeometries 静态合并）。
  *
  * 直接从 entity 数据烘焙 TransformMatrix + mm→m 缩放到顶点，不创建中间 Mesh 对象：
@@ -208,10 +196,7 @@ function mergeElectricalConnectionLines(group: THREE.Group, lines: THREE.Line[])
  * @param doc parseXmlMod 返回的 XmlModDocument
  * @returns 合并后的 Group（按 Material 分组，每组一个 merged Mesh；顶点已含 entity.transform + mm→m）
  */
-function flattenDocumentToGroup(
-  doc: XmlModDocument,
-  byMaterial = collectBakedGeometriesByMaterial(doc),
-): THREE.Group {
+function flattenDocumentToGroup(doc: XmlModDocument, byMaterial: BakedGeometries): THREE.Group {
   const merged = new THREE.Group();
   merged.name = `xml-mod:${doc.modPath}`;
   merged.userData.modPath = doc.modPath;
@@ -300,21 +285,9 @@ function flattenDocumentToGroup(
     omittedMaxExtentMm: byMaterial.omittedMaxExtentMm,
   } satisfies XmlModGeometryDiagnostics;
 
-  // 不设置 group.scale：mm→m 缩放已在 collectBakedGeometriesByMaterial 中烘焙到顶点
+  // 不设置 group.scale：mm→m 缩放已在 collectBakedGeometriesByMaterialAsync 中烘焙到顶点
   // 保持 group.scale = 1，避免后续 applyPlacementTransformToSceneUnits 的 decompose corrupt scale
   return merged;
-}
-
-export function loadXmlModFromText(
-  modText: string,
-  modPath: string,
-  phmColor?: XmlModColor,
-  phmColorMaxA?: number,
-): THREE.Group {
-  const doc = parseXmlMod(modText, modPath);
-  const group = flattenDocumentToGroup(doc);
-  applyPhmColorOverride(group, phmColor, phmColorMaxA);
-  return group;
 }
 
 function emptyXmlGroup(modPath: string) {

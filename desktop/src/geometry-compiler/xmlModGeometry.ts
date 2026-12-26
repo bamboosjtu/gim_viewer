@@ -362,19 +362,6 @@ export interface OutlineGeometryOptions {
   /** Deterministic subset of visible roots for an oversized single MOD. */
   rootSlice?: { index: number; total: number };
 }
-export function collectBakedGeometriesByMaterial(
-  doc: XmlModDocument,
-  lod: DeviceLod = 2,
-  timings?: Record<string, number>,
-  options?: OutlineGeometryOptions,
-  onStage?: StageObserver,
-): BakedGeometries {
-  const steps = bakeGeometrySteps(doc, lod, timings, options, onStage);
-  let step = steps.next();
-  while (!step.done) step = steps.next();
-  return step.value;
-}
-
 /** Keep exactly the synchronous operation order, yielding between completed
  * operations (including recursive Boolean operands). A single CSG evaluation
  * is still synchronous; this bounds chains, not the cost of an individual CSG.

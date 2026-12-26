@@ -8,7 +8,7 @@ it('shares creation, reports readiness only after success and reuses the engine'
   engine.mockReturnValue(ctx);
   expect(runtime.peekViewerRuntime()).toBeNull();expect(runtime.isViewerRuntimeCreated()).toBe(false);
   const a=runtime.getViewerRuntime(viewport),b=runtime.getViewerRuntime(viewport);
-  expect(runtime.viewerRuntimePhase()).toBe('creating');expect(runtime.isViewerRuntimeCreated()).toBe(false);
+  expect(runtime.peekViewerRuntime()).not.toBeNull();expect(runtime.isViewerRuntimeCreated()).toBe(false);
   expect(await a).toBe(await b);expect(runtime.isViewerRuntimeCreated()).toBe(true);
   expect((await runtime.getViewerRuntime(viewport)).ctx).toBe(ctx);expect(engine).toHaveBeenCalledOnce();
 });
@@ -18,7 +18,7 @@ it('drops a rejected initialization and permits a subsequent open to retry',asyn
   engine.mockImplementationOnce(()=>{throw Error('WebGL unavailable');}).mockReturnValue({world:{}});
   const a=runtime.getViewerRuntime(viewport),b=runtime.getViewerRuntime(viewport);
   await expect(a).rejects.toThrow('WebGL');await expect(b).rejects.toThrow('WebGL');
-  expect(runtime.viewerRuntimePhase()).toBe('failed');expect(runtime.peekViewerRuntime()).toBeNull();
+  expect(runtime.peekViewerRuntime()).toBeNull();
   expect(runtime.isViewerRuntimeCreated()).toBe(false);
-  await runtime.getViewerRuntime(viewport);expect(engine).toHaveBeenCalledTimes(2);expect(runtime.viewerRuntimePhase()).toBe('ready');
+  await runtime.getViewerRuntime(viewport);expect(engine).toHaveBeenCalledTimes(2);expect(runtime.isViewerRuntimeCreated()).toBe(true);
 });

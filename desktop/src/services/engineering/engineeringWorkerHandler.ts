@@ -25,7 +25,7 @@ import {
   type EngineeringWorkerCommand,
   type EngineeringWorkerReply,
 } from '../../infrastructure/workers/engineeringWorkerProtocol.js';
-import { extractPhysicalOccurrences } from '../../gim/engineering/geometry.js';
+import { extractPhysicalOccurrences } from '@gim/gim-sdk/geometry';
 import {
   encodeEngineeringWorkerResult,
   type TransportGraphCache,

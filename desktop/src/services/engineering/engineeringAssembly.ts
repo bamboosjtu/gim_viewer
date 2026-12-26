@@ -1,5 +1,4 @@
 import { collectSourceGeometryOccurrences, sourceGeometryLocations } from '@gim/gim-sdk/geometry';
-import { normalizeEngineeringSources } from '../../gim/engineering/semanticAdapter.js';
 import { engineeringSourceRecords } from '../../gim/engineering/source.js';
 import {
   collectEngineeringSources,
@@ -13,7 +12,10 @@ import type {
   SpatialModelSummary,
 } from '../../gim/ifcSpatialParser.js';
 import type { EngineeringSnapshot } from '../../engineering/types.js';
-import { ENGINEERING_RECOGNITION_VERSION as ENGINEERING_RULES_VERSION } from '@gim/gim-sdk/source-adapter';
+import {
+  normalizeEngineeringSources,
+  ENGINEERING_RECOGNITION_VERSION as ENGINEERING_RULES_VERSION,
+} from '@gim/gim-sdk/source-adapter';
 
 /** Source and physical publication survives recognition and projection failures. */
 export function assembleEngineeringView(

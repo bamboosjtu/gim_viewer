@@ -7,7 +7,7 @@ import {
   type EngineeringSources,
 } from '../../gim/engineering/buildSources.js';
 import { ENGINEERING_RECOGNITION_VERSION as ENGINEERING_RULES_VERSION } from '@gim/gim-sdk/source-adapter';
-import { assertEngineeringPartition } from '../../engineering/validate.js';
+import { assertEngineeringPartition } from '@gim/gim-sdk/semantic';
 import type { EngineeringSnapshot } from '../../engineering/types.js';
 import { ENGINEERING_NAVIGATION_VERSION } from '../../gim/engineering/navigation.js';
 import { SPATIAL_PROJECTION_POLICY } from '../../services/engineering/compositionSpatial.js';

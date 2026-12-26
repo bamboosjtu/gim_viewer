@@ -3,7 +3,7 @@ import type { AppState } from '../../app/state.js';
 import {
   EngineeringRepresentationIndex,
   type SourceRepresentation,
-} from '../../engineering/fusion.js';
+} from '../../engineering/representations.js';
 import { isIfcFeatureSourceType } from '../../gim/engineering/sourceEvidence.js';
 
 export interface EngineeringRepresentationState {
