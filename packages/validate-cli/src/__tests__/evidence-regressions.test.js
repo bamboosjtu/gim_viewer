@@ -236,15 +236,6 @@ test("wire group role and DEV/CBM family edges keep technical and engineering ch
       snapshot(identity, { stage: "construction", modelType: "generic" }),
     );
   const project = await run();
-  for (const scope of [undefined, "line-basic"]) {
-    const deep = makeReport(project, { scope, filters });
-    assert.equal(deep.schemaVersion, 1);
-    assert.equal(deep.reportProfile, "local-issues");
-    assert.ok(deep.summary.checkedRuleCount > 0);
-    assert.ok(deep.failedEntities.length > 0);
-    assert.ok(!("results" in deep));
-    verifyIssueReport(deep);
-  }
   const report = evaluateProject(project, { scope: "line-basic", filters });
   const monitors = project.entities.filter(
     (entity) => entity.entityTypeId === "line:IMAGE_MONITORING",
@@ -523,6 +514,20 @@ test("line handoff uses the loaded CBM graph, reads owned evidence and matches s
   const offline = await inventoryEvidence(source,snapshot(input,context),{});
   assert.deepEqual(handoff.entities,offline.entities);
   assert.deepEqual(handoff.attributes,offline.attributes);
+  for (const scope of [undefined, "line-basic"]) {
+    const report = makeReport(handoff, { scope });
+    assert.deepEqual(report, makeReport(offline, { scope }));
+    assert.equal(report.schemaVersion, 1);
+    assert.equal(report.reportProfile, "local-issues");
+    assert.equal(report.assessment, "attribute-presence");
+    assert.deepEqual(report.context.filters.dimensions, ["attribute"]);
+    assert.equal(report.pendingCount, handoff.pending.length);
+    assert.equal(report.context.deliveryProfile?.id, scope);
+    assert.ok(report.summary.checkedRuleCount > 0);
+    assert.ok(report.failedEntities.length > 0);
+    assert.ok(!("results" in report));
+    verifyIssueReport(report);
+  }
   const result = evaluatePresence(handoff);
   assert.deepEqual(result,evaluatePresence(offline));
   const tower=result.failedEntities.find(e=>e.identity.id==="tower:tower.cbm");
@@ -572,5 +577,12 @@ test("required fields fail when absent, unreadable or truncated", async () => {
     assert.equal(r.summary.failedEntityCount,1);
     assert.ok(r.failedEntities[0].missingAttributes.includes("设备型号"));
     assert.deepEqual(r.failedEntities[0].failureKinds,["EVIDENCE_UNAVAILABLE"]);
+  }
+});
+
+test("a missing inventory version never selects a different assessment", () => {
+  const p = snapshot({ ...identity, magic: "GIMPKGS" }, { discipline: "substation" });
+  for (const recognitionVersion of [undefined, null, "", "   "]) {
+    assert.throws(() => makeReport({ ...p, recognitionVersion }, {}), /实体清单/);
   }
 });

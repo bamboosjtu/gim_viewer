@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
-import { resolve } from "node:path";
 import {
   readIfcMetadata,
   withIfcEngine,
@@ -71,46 +70,11 @@ for (const [i, path] of [golden, secondEdition].entries()) {
     }),
   );
 }
-for (const unavailable of [false, true]) {
-  const p = await readProjectSnapshot(
-      assembly,
-      { stage: "construction", modelType: "product" },
-      {
-        deepEvidence: true,
-        ...(unavailable
-          ? { assetDirectory: resolve("missing-ifc-engine") }
-          : {}),
-      },
-    ),
-    r = makeReport(p, { scope: "substation-basic" });
-  assert.equal(r.schemaVersion, 1);
-  assert.ok(r.summary.checkedRuleCount > 0);
-  assert.ok(
-    r.failedEntities.some((entity) =>
-      entity.issues.some(
-        (issue) =>
-          issue.dimension === "geometry" &&
-          issue.failureKind !== "RULE_VIOLATION",
-      ),
-    ),
-  );
-  if (unavailable)
-    assert.ok(
-      p.diagnostics.some((d) => d.code === "ifc-backend") &&
-        r.runStatus === "PARTIAL",
-    );
-  else
-    assert.ok(
-      p.representations.some(
-        (g) => g.availability === "available" && g.parts.length === 2,
-      ),
-    );
-  console.log(
-    JSON.stringify({
-      sha: p.input.sha256,
-      provider: p.ifcProvider,
-      runStatus: r.runStatus,
-      summary: r.summary,
-    }),
-  );
-}
+const project = await readProjectSnapshot(assembly, {
+  defaults: { stage: "construction", modelType: "product" },
+});
+const report = makeReport(project, { scope: "substation-basic" });
+assert.equal(report.assessment, "attribute-presence");
+assert.ok(report.summary.checkedRuleCount > 0);
+assert.ok(project.scopeCoverage.some((scope) => scope.carrier === "IFC"));
+console.log(JSON.stringify(report.summary));

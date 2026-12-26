@@ -1,6 +1,5 @@
 import { usedHierarchy } from "./adapters/modelHierarchy.js";
 import {
-  evaluateEntityIssues,
   evaluatePresence,
   evaluatorVersion,
   profiles,
@@ -65,14 +64,15 @@ function issueEvidence(project, evaluation) {
   };
 }
 export function makeReport(project, options) {
-  const q = project.recognitionVersion
-    ? evaluatePresence(
-        project,
-        typeof options.scope === "string"
-          ? { ...options, scope: profiles.find((p) => p.id === options.scope) }
-          : options,
-      )
-    : evaluateEntityIssues(project, options);
+  const { recognitionVersion } = project;
+  if (typeof recognitionVersion !== "string" || !recognitionVersion.trim())
+    throw Error("缺少实体清单识别版本，请重新生成实体清单");
+  const q = evaluatePresence(
+    project,
+    typeof options.scope === "string"
+      ? { ...options, scope: profiles.find((p) => p.id === options.scope) }
+      : options,
+  );
   const deliveryProfile = q.profile
     ? {
         id: q.profile.id,
@@ -87,13 +87,9 @@ export function makeReport(project, options) {
     runId: project.runId,
     input: project.input,
     ruleSet: { edition: "v1", version: "v1", fingerprint: q.ruleFingerprint },
-    ...(project.recognitionVersion
-      ? {
-          recognitionVersion: project.recognitionVersion,
-          assessment: "attribute-presence",
-          pendingCount: project.pending.length,
-        }
-      : {}),
+    recognitionVersion,
+    assessment: "attribute-presence",
+    pendingCount: project.pending.length,
     evaluatorVersion,
     readerVersion,
     protocolVersion,
