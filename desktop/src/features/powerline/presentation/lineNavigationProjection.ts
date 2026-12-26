@@ -196,7 +196,6 @@ type LineProjectionSources = ReturnType<typeof prepareLineNavigationSources>;
 
 interface LineProjectionIndex {
   assignedSpanKeys: Set<string>;
-  assignedCrossPaths: Set<string>;
   nodesByKey: Map<string, LineNavigationNode>;
   parentByKey: Map<string, string>;
   targetBySourcePath: Map<string, string>;
@@ -220,8 +219,7 @@ function buildLineSections(
     spanIndexes,
     spanRecords,
   } = sources;
-  const { assignedSpanKeys, assignedCrossPaths, parentByKey, nodesByKey, targetBySourcePath } =
-    index;
+  const { assignedSpanKeys, parentByKey, nodesByKey, targetBySourcePath } = index;
   const sections: LineNavigationNode[] = [];
   const sourceSections = f2Nodes.length > 0 ? f2Nodes : [null];
   for (let sectionIndex = 0; sectionIndex < sourceSections.length; sectionIndex++) {
@@ -254,7 +252,6 @@ function buildLineSections(
         towerByPath,
         towerOrder,
         assignedSpanKeys,
-        assignedCrossPaths,
         parentByKey,
         nodesByKey,
         targetBySourcePath,
@@ -297,7 +294,6 @@ function buildLineSections(
         towerByPath,
         towerOrder,
         assignedSpanKeys,
-        assignedCrossPaths,
         parentByKey,
         nodesByKey,
         targetBySourcePath,
@@ -403,7 +399,8 @@ function attachOrGroupCrossings(
   index: LineProjectionIndex,
 ): number {
   const { crossProjections, parentIndex, spanIndexes, towerByPath, wireTower } = sources;
-  const { assignedCrossPaths, parentByKey, nodesByKey, targetBySourcePath } = index;
+  const assignedCrossPaths = new Set<string>();
+  const { parentByKey, nodesByKey, targetBySourcePath } = index;
   // 可靠关联优先：只有显式端点/来源引用或足够区分度的坐标证据才挂到档距。
   for (const cross of crossProjections) {
     if (assignedCrossPaths.has(cross.marker.cbmPath)) continue;
@@ -446,12 +443,24 @@ function attachOrGroupCrossings(
     routeNode.children.push(pending);
   }
 
-  // 跨越物在 span 归属确定后才生成 span 子项，因此重新同步已注册 span 行的 children/labels。
-  for (const node of nodesByKey.values()) {
-    if (node.kind !== 'span' || !node.span) continue;
-    refreshSpanNode(node, node.span, parentByKey, nodesByKey, targetBySourcePath);
+  // 每个耐张段有自己的档距行。保留已登记的导线和搜索顺序，只追加本轮关联的跨越物。
+  if (assignedCrossPaths.size) {
+    for (const node of nodesByKey.values()) {
+      if (node.kind !== 'span' || !node.span) continue;
+      for (const cross of node.span.crosses) {
+        node.children.push(
+          buildCrossNode(
+            `${node.key}:cross:${encodeURIComponent(cross.marker.cbmPath)}`,
+            cross,
+            parentByKey,
+            nodesByKey,
+            targetBySourcePath,
+            node.key,
+          ),
+        );
+      }
+    }
   }
-
   return pendingCrosses.length;
 }
 
@@ -464,7 +473,6 @@ export function buildLineNavigationIndex(
   const { parentIndex, f1, towerEntries, spanRecords, crossProjections } = sources;
 
   const assignedSpanKeys = new Set<string>();
-  const assignedCrossPaths = new Set<string>();
   const nodesByKey = new Map<string, LineNavigationNode>();
   const parentByKey = new Map<string, string>();
   const targetBySourcePath = new Map<string, string>();
@@ -496,7 +504,6 @@ export function buildLineNavigationIndex(
 
   const index = {
     assignedSpanKeys,
-    assignedCrossPaths,
     nodesByKey,
     parentByKey,
     targetBySourcePath,
@@ -937,7 +944,6 @@ function buildStrainChildren(
   towerByPath: Map<string, TowerEntry>,
   towerOrder: Map<string, number>,
   assignedSpanKeys: Set<string>,
-  assignedCrossPaths: Set<string>,
   parentByKey: Map<string, string>,
   nodesByKey: Map<string, LineNavigationNode>,
   targetBySourcePath: Map<string, string>,
@@ -985,7 +991,6 @@ function buildStrainChildren(
       children.push(spanNode);
       consumed.add(span.key);
       assignedSpanKeys.add(span.key);
-      for (const cross of span.crosses) assignedCrossPaths.add(cross.marker.cbmPath);
     }
   }
 
@@ -999,7 +1004,6 @@ function buildStrainChildren(
     children.push(spanNode);
     consumed.add(span.key);
     assignedSpanKeys.add(span.key);
-    for (const cross of span.crosses) assignedCrossPaths.add(cross.marker.cbmPath);
   }
   return children;
 }
@@ -1058,18 +1062,6 @@ function buildSpanNode(
   );
   node.span = toSpanProjection(span);
   registerNode(node, nodesByKey, parentByKey, targetBySourcePath, parentKey);
-  refreshSpanNode(node, node.span, parentByKey, nodesByKey, targetBySourcePath);
-  return node;
-}
-
-function refreshSpanNode(
-  node: LineNavigationNode,
-  span: LineSpanProjection,
-  parentByKey: Map<string, string>,
-  nodesByKey: Map<string, LineNavigationNode>,
-  targetBySourcePath: Map<string, string>,
-): void {
-  node.children = [];
   for (const wire of span.wires.slice().sort(compareWireTypes)) {
     const type = (wire.wireType || 'UNKNOWN').toUpperCase();
     const split = wire.split ? ` · 分裂 ${wire.split}` : '';
@@ -1087,17 +1079,7 @@ function refreshSpanNode(
     node.children.push(wireNode);
     registerNode(wireNode, nodesByKey, parentByKey, targetBySourcePath, node.key);
   }
-  for (const cross of span.crosses) {
-    const crossNode = buildCrossNode(
-      `${node.key}:cross:${encodeURIComponent(cross.marker.cbmPath)}`,
-      cross,
-      parentByKey,
-      nodesByKey,
-      targetBySourcePath,
-      node.key,
-    );
-    node.children.push(crossNode);
-  }
+  return node;
 }
 
 function buildSamePointNode(
@@ -1425,13 +1407,11 @@ function spanLabel(span: SpanRecord): string {
 function spanSubtitle(span: SpanRecord): string {
   const meters = firstFinite(span.wires.map((wire) => wire.spanMeters));
   const types = uniqueStrings(span.wires.map((wire) => (wire.wireType || 'UNKNOWN').toUpperCase()));
-  const cross = span.crosses.length > 0 ? `跨越物 ${span.crosses.length}` : undefined;
   const unresolved = span.unresolved && !meters ? '端点/定位待确认' : undefined;
   return [
     meters != null ? `${meters.toFixed(1)} m` : '长度未计算',
     `导线 ${span.wires.length}`,
     types.join('/') || undefined,
-    cross,
     unresolved,
   ]
     .filter(Boolean)

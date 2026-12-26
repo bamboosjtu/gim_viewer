@@ -6,10 +6,43 @@ import type { LineAttributeIndex } from '@gim/powerline-core/lineAttributeTypes.
 import type { LineFamPropertyRecord } from '@desktop/database.js';
 
 import {node,parseFamFixture,makeLineFixture} from './lineNavigationFixture.js';
-import { buildLineNavigationIndex } from '../lineNavigationProjection.js';
+import { buildLineNavigationIndex, buildLineNavigationSearchIndex } from '../lineNavigationProjection.js';
 import { resolveLineNavigationTarget } from '../lineNavigationTargets.js';
 
 describe('line navigation projection without DOM',()=>{
+  it.each(['none', 'linked', 'pending'])('builds wire details once per shared span row (%s)', mode => {
+    const { graph, mapData, nodes } = makeLineFixture();
+    if (mode === 'none') mapData.crosses = [];
+    else nodes.cross.children.push(node({ path: 'Cbm/river.cbm', entityName: 'CROSS' }));
+    if (mode === 'linked') {
+      nodes.cross.rawProps.SPANREF = nodes.wireA.path;
+      nodes.cross.refs.cbmFiles = [nodes.wireA.path];
+    }
+    // An absent SPLIT is read once to format each occurrence of this wire.
+    let reads = 0;
+    Object.defineProperty(mapData.wires[0], 'split', { get() { reads++; return undefined; } });
+    const index = buildLineNavigationIndex(graph, mapData);
+    const spans = [...index.nodesByKey.values()].filter(row => row.kind === 'span');
+    expect(spans).toHaveLength(2);
+    expect(new Set(spans.map(row => index.parentByKey.get(row.key))).size).toBe(2);
+    for (const span of spans) {
+      expect(span.children.map(row => row.kind)).toEqual(
+        mode === 'linked' ? ['wire', 'wire', 'wire', 'crossing'] : ['wire', 'wire', 'wire'],
+      );
+      for (const child of span.children) {
+        expect(index.nodesByKey.get(child.key)).toBe(child);
+        expect(index.parentByKey.get(child.key)).toBe(span.key);
+      }
+    }
+    expect(index.stats.unassociatedCrossCount).toBe(mode === 'pending' ? 1 : 0);
+    expect(resolveLineNavigationTarget(index, nodes.wireA.path)).toBe(spans[0]);
+    if (mode === 'linked')
+      expect(resolveLineNavigationTarget(index, nodes.cross.path)).toBe(spans[0].children[3]);
+    const search = buildLineNavigationSearchIndex(index);
+    const keys = search.filter(item => index.nodesByKey.get(item.key)?.kind === 'wire');
+    expect(keys.map(item => item.key)).toEqual(spans.flatMap(s => s.children.slice(0, 3).map(n => n.key)));
+    expect(reads).toBe(spans.length);
+  });
   it.each([false, true])('associates a crossing with an unresolved span only through a resolved reference (resolved=%s)', resolved => {
     const fixture = makeLineFixture();
     fixture.nodes.cross.rawProps.SPANREF = resolved ? 'Cbm/wire-group-b.cbm' : 'missing.cbm';
