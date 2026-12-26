@@ -11,27 +11,48 @@ import {
 import type { GimRuntimeOpenContext } from '../../../services/project/gimOpenCore.js';
 import type { validateGimCache } from '@desktop/database.js';
 import { hydrateNativeSmallFiles } from '../../../services/project/nativeSmallFileHydration.js';
-import {
-  SubstationBackgroundCoordinator,
-  type SubstationBackgroundGate,
-} from '../runtime/substationBackgroundRuntime.js';
+import type { IfcEntry } from '../../../gim/types.js';
+import type { SubstationIfcDeferredOptions } from '../runtime/substationIfcDeferred.js';
 import { perfBegin, perfMark } from '../../../utils/perfTimings.js';
 import { showLoading, hideLoading } from '../../../services/project/gimOpenCore.js';
-import {
-  createWarmSpatialSemanticStarter,
-  scheduleSubstationSpatialSemantic,
-} from '../runtime/spatial/substationSpatialWorkflow.js';
+import { createWarmSpatialSemanticStarter } from '../runtime/spatial/substationSpatialWorkflow.js';
 import { buildAndCommitSubstationStdSld } from '../runtime/substationDocumentRuntime.js';
 import { loadAllIfcFiles } from '../runtime/substationIfcRuntime.js';
 import { publishSubstationWarmCore } from '../runtime/substationWarmCore.js';
 import { releaseWarmIfcAttempt } from '../runtime/substationWarmAttempt.js';
 import type { SessionScope } from '../../../shared/sessionScope.js';
 import type { PerfSession } from '../../../utils/perfTimings.js';
-import { onGimExtracted } from './substationColdSource.js';
+import { prepareSubstationColdSource } from './substationColdSource.js';
 import {
   prepareSubstationColdPersistence,
   publishFamSourceRows,
 } from './substationColdPersistence.js';
+
+async function openPreparedSubstation(
+  context: GimRuntimeOpenContext,
+  scope: SessionScope,
+  entries: IfcEntry[],
+  tasks: SubstationIfcDeferredOptions,
+  ifcSourceSizes?: ReadonlyMap<string, number>,
+) {
+  const { state, session, showMessage } = context;
+  if (entries.length) {
+    await scope.read(() =>
+      loadAllIfcFiles(state, entries, showMessage, { session, ifcSourceSizes, ...tasks }),
+    );
+    return;
+  }
+  // A DEV-only open has no IFC coordinator or first-IFC callback.
+  if (tasks.startCachePersistence) void tasks.startCachePersistence().catch(reportBackgroundError);
+  scope.withSession(() => {
+    state.ifcLoading.pending = false;
+  });
+  const { startGeometryOnlyView } = await scope.read(
+    () => import('../../../services/dev-geometry/geometryOnlyRuntime.js'),
+  );
+  await scope.read(() => startGeometryOnlyView(context));
+  if (scope.isCurrent() && tasks.startStdSld) void tasks.startStdSld().catch(reportBackgroundError);
+}
 
 export async function openSubstationCold(
   context: GimRuntimeOpenContext,
@@ -73,30 +94,19 @@ export async function openSubstationCold(
   scope.withSession(() => {
     showLoading('正在解析 GIM 层级结构...');
   });
-  let startSpatialSemantic: (() => Promise<boolean>) | undefined;
-  let startStdSld: (() => Promise<boolean>) | undefined;
-  const entries = await scope.read(async () =>
-    onGimExtracted(
+  const prepared = await scope.read(() =>
+    prepareSubstationColdSource(
       state,
       extracted,
       showMessage,
       context.projectName,
       context.projectTypeName,
       session,
-      {
-        deferSpatialSemantic: true,
-        sourcePublication: extractedSource.sourceMaterialization,
-        onSpatialSemanticStart: (start) => {
-          startSpatialSemantic = start;
-        },
-        onStdSldStart: (start) => {
-          startStdSld = start;
-        },
-      },
+      extractedSource.sourceMaterialization,
     ),
   );
 
-  if (entries.length === 0 && !state.currentCbmTree) {
+  if (!prepared) {
     scope.withSession(() => {
       showLoading('该工程没有可用的 CBM 模型入口或 IFC 文件');
     });
@@ -109,6 +119,7 @@ export async function openSubstationCold(
     return;
   }
 
+  const { ifcEntries: entries, startSpatialSemantic, startStdSld } = prepared;
   const preExtracted = extractedSource;
   const persistProjectId = context.projectId != null && isTauri() ? context.projectId : null;
   const fileDevRelationsForPersist = state.fileDevRelations.slice();
@@ -125,96 +136,15 @@ export async function openSubstationCold(
     fileDevRelationsForPersist,
   });
 
-  const scheduleSpatialSemantic = (
-    coordinator: SubstationBackgroundCoordinator,
-    gate: SubstationBackgroundGate,
-  ): void => {
-    const cbmTree = state.currentCbmTree;
-    if (!cbmTree) return;
-    scheduleSubstationSpatialSemantic(
-      coordinator,
-      {
-        state,
-        files: extracted,
-        ifcEntries: entries,
-        cbmTree,
-        fileDevRelations: fileDevRelationsForPersist,
-        session,
-        perfSession,
-        showMessage,
-      },
-      '变电 IFC 空间索引',
-      gate,
-      startSpatialSemantic,
-    );
-  };
-  const scheduleStdSld = (
-    coordinator: SubstationBackgroundCoordinator,
-    gate: SubstationBackgroundGate = 'interactive',
-  ): void => {
-    if (!startStdSld) return;
-    const starter = startStdSld;
-    coordinator.enqueue({
-      task: 'stdSld',
-      priority: 2,
-      heavy: false,
-      startAfter: gate,
-      run: async () => {
-        await scope.read(async () => starter());
-      },
-    });
-  };
-  const scheduleCachePersistence = (
-    coordinator: SubstationBackgroundCoordinator,
-    gate: SubstationBackgroundGate,
-  ): void => {
-    coordinator.enqueue({
-      task: 'cachePersistence',
-      priority: 10,
-      heavy: !preExtracted?.cachePaths?.size,
-      startAfter: gate,
-      run: async () => {
-        await scope.read(async () => startCachePersistence());
-      },
-    });
-  };
-
-  // Native extraction already atomically finished source files on disk. The
-  // small semantic/reference transactions do not depend on DEV.
-  if (persistProjectId != null && preExtracted?.cachePaths?.size) {
-    void Promise.resolve(startCachePersistence()).catch(reportBackgroundError);
-  }
-
-  if (entries.length === 0) {
-    // A project represented entirely by DEV has the same semantic publication
-    // contract. Rendering remains independent of background cache completion.
-    void startCachePersistence().catch(reportBackgroundError);
-    scope.withSession(() => {
-      state.ifcLoading.pending = false;
-    });
-    const { startGeometryOnlyView } = await scope.read(
-      async () => import('../../../services/dev-geometry/geometryOnlyRuntime.js'),
-    );
-
-    await scope.read(async () => startGeometryOnlyView(context));
-    if (scope.isCurrent() && startStdSld) void startStdSld().catch(reportBackgroundError);
-    return;
-  }
-
-  // GIM 视为整体：直接加载全部 IFC + MOD + STL，不弹选择框。
-  // loadAllIfcFiles 在首个可用 IFC 后返回；剩余 IFC、几何和这里的缓存
-  // 持久化都继续作为当前 session 的后台工作，不重新成为 interactive barrier。
-  await scope.read(async () =>
-    loadAllIfcFiles(state, entries, showMessage, {
-      session,
-      startSpatialSemantic,
-      startStdSld,
-      startCachePersistence,
-      scheduleSpatialSemantic,
-      scheduleStdSld,
-      scheduleCachePersistence,
-    }),
-  );
+  // Disk-backed sources can publish immediately. Never requeue their completion
+  // behind rendering; cachePersistenceReady belongs to the actual write.
+  const early = persistProjectId != null && !!preExtracted.cachePaths?.size;
+  if (early) void startCachePersistence().catch(reportBackgroundError);
+  await openPreparedSubstation(context, scope, entries, {
+    startSpatialSemantic,
+    startStdSld,
+    startCachePersistence: early ? undefined : startCachePersistence,
+  });
 }
 
 export async function tryOpenSubstationWarm(
@@ -266,55 +196,21 @@ export async function tryOpenSubstationWarm(
         showMessage,
         'warm',
       );
-    const scheduleSpatialSemantic = (
-      coordinator: SubstationBackgroundCoordinator,
-      gate: SubstationBackgroundGate,
-    ): void => {
-      scheduleSubstationSpatialSemantic(
-        coordinator,
-        spatialInput,
-        '变电 IFC 空间索引（缓存命中）',
-        gate,
-        startSourceSpatial,
-      );
-    };
-    const scheduleStdSld = (coordinator: SubstationBackgroundCoordinator): void => {
-      coordinator.enqueue({
-        task: 'stdSld',
-        priority: 2,
-        heavy: false,
-        startAfter: 'interactive',
-        run: async () => {
-          const ready = await scope.read(async () => startStdSld());
-          if (!ready && scope.isCurrent()) {
+    await openPreparedSubstation(
+      context,
+      scope,
+      cachedIfcEntries,
+      {
+        startSpatialSemantic: startSourceSpatial,
+        startStdSld: async () => {
+          const ready = await startStdSld();
+          if (!ready && scope.isCurrent() && cachedIfcEntries.length)
             throw new Error('STD/SLD 未生成可用结果');
-          }
+          return ready;
         },
-      });
-    };
-
-    // GIM 视为整体：直接加载全部 IFC + MOD + STL，不弹选择框
-    // loadAllIfcFiles 内部会创建 ViewerRuntime、加载 IFC、渲染树、触发 MOD/STL
-    if (cachedIfcEntries.length === 0) {
-      scope.withSession(() => {
-        state.ifcLoading.pending = false;
-      });
-      const { startGeometryOnlyView } = await scope.read(
-        async () => import('../../../services/dev-geometry/geometryOnlyRuntime.js'),
-      );
-
-      await scope.read(async () => startGeometryOnlyView(context));
-      if (scope.isCurrent()) void startStdSld().catch(reportBackgroundError);
-    } else
-      await scope.read(async () =>
-        loadAllIfcFiles(state, cachedIfcEntries, showMessage, {
-          session,
-          ifcSourceSizes,
-          startStdSld,
-          scheduleSpatialSemantic,
-          scheduleStdSld,
-        }),
-      );
+      },
+      ifcSourceSizes,
+    );
     debugLog(DEBUG_GIM_CACHE, '[Tauri] 变电工程缓存命中：自动加载全部 IFC + MOD + STL');
     if (validation?.substation_properties_complete === false && context.projectId != null) {
       // 两阶段发布的第二阶段可能在上次会话被中断：树/IFC 已可暖用，

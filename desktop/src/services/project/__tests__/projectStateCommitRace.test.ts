@@ -2,8 +2,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../../app/state.js';
 import type { CbmNode, FileDevEntry, IfcEntry } from '../../../gim/types.js';
 import type { StdSldParseResult } from '../../../features/substation/runtime/stdSldService.js';
-import { onGimExtracted } from '../../../features/substation/application/substationColdSource.js';
+import { prepareSubstationColdSource } from '../../../features/substation/application/substationColdSource.js';
 import {perfReset, perfProductMomentSnapshot, perfSnapshot} from '../../../utils/perfTimings.js';
+
+async function finishSourceWork(...args: Parameters<typeof prepareSubstationColdSource>) {
+  const work = await prepareSubstationColdSource(...args);
+  if (!work) return;
+  await work.startSpatialSemantic();
+  await work.startStdSld();
+}
 
 const mocks = vi.hoisted(() => ({
   discoverIfcFromCBM: vi.fn(),
@@ -155,8 +162,6 @@ describe('openGimService AppState commit race', () => {
     const relation = makeRelation('A');
     const file = new File(['A'], 'marker.cbm');
     const files = new Map<string, File>([['CBM/marker.cbm', file]]);
-    let startSpatialSemantic!: () => void;
-    let startStdSld!: () => void;
     mocks.discoverIfcFromCBM.mockResolvedValue({
       entries: [{ name: 'A.ifc', path: 'IFC/A.ifc', modelId: 'model-A' } satisfies IfcEntry],
       cbmDiscoveredCount: 0,
@@ -170,21 +175,8 @@ describe('openGimService AppState commit race', () => {
     const state = new AppState();
     const session = state.activateProject(1, 'sha-a');
     perfReset({generation: session.generation, projectId: session.projectId, sourceSha256: session.sourceSha256});
-    const loading = onGimExtracted(
-      state,
-      files,
-      vi.fn(),
-      'A',
-      '变电工程',
-      session,
-      {
-        deferSpatialSemantic: true,
-        onSpatialSemanticStart: (start) => { startSpatialSemantic = start; },
-        onStdSldStart: (start) => { startStdSld = start; },
-      },
-    );
-    await loading;
-
+    const prepared = await prepareSubstationColdSource(state, files, vi.fn(), 'A', '变电工程', session);
+    expect(prepared).not.toBeNull();
     expect(state.currentCbmTree?.name).toBe('A');
     expect(state.fileDevRelations).toEqual(relation);
     expect(state.substationSpatialIndex).toBeNull();
@@ -202,7 +194,7 @@ describe('openGimService AppState commit race', () => {
     expect(perfProductMomentSnapshot().firstUsableGeometryReady).toBeNull();
     expect(perfProductMomentSnapshot().interactive).toBeNull();
 
-    startSpatialSemantic();
+    void prepared!.startSpatialSemantic();
     spatialGate.resolve(makeSpatial('A'));
     await vi.waitFor(() => {
       expect(state.substationSpatialIndex?.models[0]?.modelId).toBe('model-A');
@@ -211,7 +203,7 @@ describe('openGimService AppState commit race', () => {
 
     // STD/SLD is also registered as a post-interactive starter.  It must not
     // move back onto the core semantic path merely because CBM parsing ended.
-    startStdSld();
+    await prepared!.startStdSld();
     await vi.waitFor(() => {
       expect((state.currentStdDoc as any)?.sourcePath).toBe('A.std');
       expect((state.currentSldDoc as any)?.sourcePath).toBe('A.sld');
@@ -268,14 +260,14 @@ describe('openGimService AppState commit race', () => {
     const filesB = new Map<string, File>([['CBM/marker.cbm', makeDiskBackedFile('B', async () => 'B')]]);
     const noMessage = vi.fn();
 
-    const loadingA = onGimExtracted(state, filesA, noMessage, 'A', '变电工程', sessionA);
+    const loadingA = finishSourceWork(state, filesA, noMessage, 'A', '变电工程', sessionA);
     await entered.promise;
 
     // 清理流程的真实顺序：失效 → reset → 激活 B。
     state.invalidatePendingLoads();
     state.resetGimState();
     const sessionB = state.activateProject(2, 'sha-b');
-    await onGimExtracted(state, filesB, noMessage, 'B', '变电工程', sessionB);
+    await finishSourceWork(state, filesB, noMessage, 'B', '变电工程', sessionB);
 
     expect(state.currentCbmTree?.name).toBe('B');
     expect(state.fileDevRelations[0]?.ifcName).toBe('B-source');
@@ -336,13 +328,13 @@ describe('openGimService AppState commit race', () => {
     const sessionA = state.activateProject(1, 'sha-a');
     const filesA = new Map<string, File>([['CBM/marker.cbm', makeDiskBackedFile('A', async () => pauseA ? gate.promise : 'A')]]);
     const filesB = new Map<string, File>([['CBM/marker.cbm', makeDiskBackedFile('B', async () => 'B')]]);
-    const loadingA = onGimExtracted(state, filesA, vi.fn(), 'A', '变电工程', sessionA);
+    const loadingA = finishSourceWork(state, filesA, vi.fn(), 'A', '变电工程', sessionA);
     await entered.promise;
 
     state.invalidatePendingLoads();
     state.resetGimState();
     const sessionB = state.activateProject(2, 'sha-b');
-    await onGimExtracted(state, filesB, vi.fn(), 'B', '变电工程', sessionB);
+    await finishSourceWork(state, filesB, vi.fn(), 'B', '变电工程', sessionB);
 
     gate.reject(new Error(`A ${errorStage} failed`));
     await loadingA;

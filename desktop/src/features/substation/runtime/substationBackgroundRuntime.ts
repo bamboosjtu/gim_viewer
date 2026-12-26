@@ -2,14 +2,8 @@ import { reportBackgroundError } from '../../../utils/backgroundErrors.js';
 import type { PerfSession } from '../../../utils/perfTimings.js';
 
 export type SubstationBackgroundTaskName =
-  | 'remainingIfc'
-  | 'spatialSemanticCacheRestore'
-  | 'spatialSemanticRebuild'
-  | 'stdSld'
-  | 'cachePersistence'
-  | 'devGeometry';
-export type SubstationBackgroundGate =
-  'interactive' | 'coordinateAnchorReady' | 'allIfcReady' | 'allIfcPreviewsReady';
+  'remainingIfc' | 'spatialSemanticCacheRestore' | 'stdSld' | 'cachePersistence' | 'devGeometry';
+export type SubstationBackgroundGate = 'interactive' | 'coordinateAnchorReady' | 'allIfcReady';
 
 export type SubstationBackgroundTaskState =
   'queued' | 'running' | 'completed' | 'cancelled' | 'failed';
@@ -32,8 +26,6 @@ export interface SubstationBackgroundTaskSpec {
   /** Heavy tasks never run together; each task retains its explicit readiness gate. */
   heavy: boolean;
   startAfter: SubstationBackgroundGate;
-  /** A cheap cache restore gates heavy scheduling until it has classified hit/miss. */
-  blocksHeavy?: boolean;
   /** Manually driven lifecycle marker, never selected by a drain. */
   manual?: boolean;
   run: () => Promise<void> | void;
@@ -56,35 +48,16 @@ export interface SubstationBackgroundCoordinatorOptions {
     atMs: number;
     queueWaitMs?: number;
     durationMs?: number;
-    checkpoint?: string;
   }) => void;
-  onCheckpoint?: (
-    unit: DevWorkCheckpoint & { serviced: boolean; resumeAtMs: number; pauseMs: number },
-  ) => void;
 }
 
-/** Completed work only; duration excludes time servicing a user request. */
-export interface DevWorkCheckpoint {
-  phase: 'cold-dev' | 'warm-dev' | 'warm-glb-read' | 'raw-prepare' | 'raw-commit' | 'cache-repair';
-  path: string;
-  durationMs: number;
-}
-
-/**
- * Small, substation-only post-interactive scheduler.
- *
- * This is intentionally not a general task framework.  It has two explicit
- * lanes: light post-interactive work (cache classification and STD/SLD) and a
- * serialized heavy lane (spatial rebuild / DEV geometry).  Remaining IFC is
- * still parsed by the existing sequential loop; the coordinator only owns
- * its lifecycle markers so all background work has one observable owner.
- */
+/** The IFC queue owns its manual marker. The light lane joins spatial/DEV
+ * work; explicit detail requests take priority over deferred persistence. */
 export class SubstationBackgroundCoordinator {
   private readonly tasks = new Map<SubstationBackgroundTaskName, TaskRecord>();
   private interactive = false;
   private coordinateAnchorReady = false;
   private allIfcReady = false;
-  private allIfcPreviewsReady = false;
   private lightRunning = false;
   private heavyRunning = false;
   private drainScheduled = false;
@@ -95,15 +68,10 @@ export class SubstationBackgroundCoordinator {
       promise: Promise<void>;
       resolve: () => void;
       reject: (error: unknown) => void;
-      priority: number;
-      order: number;
       queuedAt: number;
       state: 'queued' | 'running';
     }
   >();
-  private priorityOrder = 0;
-  private priorityRunning = false;
-  private activeHeavyTask: SubstationBackgroundTaskName | null = null;
 
   constructor(private readonly options: SubstationBackgroundCoordinatorOptions) {}
 
@@ -128,7 +96,6 @@ export class SubstationBackgroundCoordinator {
       priority: 0,
       heavy: false,
       startAfter: 'interactive',
-      blocksHeavy: true,
       manual: true,
       run: () => undefined,
     });
@@ -154,12 +121,6 @@ export class SubstationBackgroundCoordinator {
     this.scheduleDrain();
   }
 
-  markAllIfcPreviewsReady(): void {
-    if (this.allIfcPreviewsReady) return;
-    this.allIfcPreviewsReady = true;
-    this.scheduleDrain();
-  }
-
   markCoordinateAnchorReady(): void {
     if (this.coordinateAnchorReady) return;
     this.coordinateAnchorReady = true;
@@ -182,8 +143,6 @@ export class SubstationBackgroundCoordinator {
       promise,
       resolve,
       reject,
-      priority: 0,
-      order: this.priorityOrder++,
       queuedAt: performance.now(),
       state: 'queued',
     });
@@ -209,44 +168,16 @@ export class SubstationBackgroundCoordinator {
     return true;
   }
 
-  /** The DEV caller awaits this at an atomic boundary. Keep its heavy lease
-   * held while servicing exactly one Fine request; no second heavy drain can
-   * start. A subsequent DEV unit always gets a turn before another yield. */
-  async servicePendingUserFineAtCheckpoint(unit: DevWorkCheckpoint): Promise<void> {
-    if (!this.options.isCurrent()) {
-      this.cancelPending();
-      return;
-    }
-    const started = performance.now();
-    const next =
-      this.interactive &&
-      this.heavyRunning &&
-      this.activeHeavyTask === 'devGeometry' &&
-      !this.priorityRunning
-        ? this.nextUserFine()
-        : undefined;
-    if (next) await this.runUserFine(next[0], next[1], `${unit.phase}:${unit.path}`);
-    this.options.onCheckpoint?.({
-      ...unit,
-      serviced: !!next,
-      resumeAtMs: performance.now(),
-      pauseMs: performance.now() - started,
-    });
-  }
-
   private nextUserFine() {
-    return [...this.priorityWork.entries()]
-      .filter(([, task]) => task.state === 'queued')
-      .sort((a, b) => a[1].order - b[1].order)[0];
+    // Map iteration preserves enqueue order, including across cancellations.
+    for (const entry of this.priorityWork) if (entry[1].state === 'queued') return entry;
   }
 
   private async runUserFine(
     key: string,
     task: NonNullable<ReturnType<SubstationBackgroundCoordinator['nextUserFine']>>[1],
-    checkpoint?: string,
   ): Promise<void> {
     task.state = 'running';
-    this.priorityRunning = true;
     const started = performance.now();
     try {
       this.options.onFineEvent?.({
@@ -254,7 +185,6 @@ export class SubstationBackgroundCoordinator {
         state: 'running',
         atMs: started,
         queueWaitMs: started - task.queuedAt,
-        checkpoint,
       });
       await task.run();
       task.resolve();
@@ -263,7 +193,6 @@ export class SubstationBackgroundCoordinator {
         state: this.options.isCurrent() ? 'completed' : 'cancelled',
         atMs: performance.now(),
         durationMs: performance.now() - started,
-        checkpoint,
       });
     } catch (error) {
       task.reject(error);
@@ -272,11 +201,9 @@ export class SubstationBackgroundCoordinator {
         state: this.options.isCurrent() ? 'failed' : 'cancelled',
         atMs: performance.now(),
         durationMs: performance.now() - started,
-        checkpoint,
       });
     } finally {
       this.priorityWork.delete(key);
-      this.priorityRunning = false;
       if (!this.options.isCurrent()) this.cancelPending();
     }
   }
@@ -373,7 +300,7 @@ export class SubstationBackgroundCoordinator {
 
   private drainHeavy(): void {
     if (this.heavyRunning || !this.options.isCurrent()) return;
-    if (this.interactive && !this.priorityRunning && this.priorityWork.size) {
+    if (this.interactive && this.priorityWork.size) {
       const next = this.nextUserFine();
       if (next) {
         this.heavyRunning = true;
@@ -386,15 +313,6 @@ export class SubstationBackgroundCoordinator {
         return;
       }
     }
-    // Do not choose DEV geometry before a spatial cache restore has classified
-    // hit/miss.  A miss queues the rebuild ahead of DEV geometry.
-    const spatialRestore = this.tasks.get('spatialSemanticCacheRestore');
-    if (
-      spatialRestore &&
-      (spatialRestore.state === 'queued' || spatialRestore.state === 'running') &&
-      spatialRestore.spec.blocksHeavy
-    )
-      return;
     const candidates = Array.from(this.tasks.values())
       .filter(
         (record) =>
@@ -404,10 +322,8 @@ export class SubstationBackgroundCoordinator {
     const next = candidates[0];
     if (next) {
       this.heavyRunning = true;
-      this.activeHeavyTask = next.spec.task;
       void Promise.resolve(
         this.run(next).finally(() => {
-          this.activeHeavyTask = null;
           this.heavyRunning = false;
           this.scheduleDrain();
         }),
@@ -418,12 +334,7 @@ export class SubstationBackgroundCoordinator {
   }
 
   private drainLowPriority(): void {
-    if (
-      (!this.allIfcReady && !this.allIfcPreviewsReady) ||
-      this.heavyRunning ||
-      this.lightRunning ||
-      !this.options.isCurrent()
-    )
+    if (!this.allIfcReady || this.heavyRunning || this.lightRunning || !this.options.isCurrent())
       return;
     const candidates = Array.from(this.tasks.values())
       .filter(
@@ -446,7 +357,6 @@ export class SubstationBackgroundCoordinator {
     if (gate === 'interactive') return this.interactive;
     if (gate === 'coordinateAnchorReady')
       return (this.interactive || this.allIfcReady) && this.coordinateAnchorReady;
-    if (gate === 'allIfcPreviewsReady') return this.allIfcPreviewsReady || this.allIfcReady;
     return this.allIfcReady;
   }
 

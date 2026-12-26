@@ -1,5 +1,4 @@
 import { reportBackgroundError } from '../../../utils/backgroundErrors.js';
-import type { IfcEntry } from '../../../gim/types.js';
 import type { AppState, ProjectLoadSession } from '../../../app/state.js';
 import { beginEngineeringBuild } from '../../../services/engineering/engineeringService.js';
 import { isTauri } from '@desktop/runtime.js';
@@ -8,37 +7,18 @@ import { buildAndCommitSubstationSpatialSemantic } from '../runtime/substationSp
 import { createSpatialSemanticStarter } from '../runtime/spatial/spatialSemanticStarter.js';
 import { buildAndCommitSubstationStdSld } from '../runtime/substationDocumentRuntime.js';
 import { publishSubstationColdCore } from '../runtime/substationColdCore.js';
-interface SubstationSemanticOptions {
-  sourcePublication?: Promise<unknown>;
-  /**
-   * The spatial IFC index is useful for the spatial navigation projection,
-   * but it is not part of the minimum CBM/FAM/DEV semantic contract.  Cold
-   * open uses this switch to let the core navigation start before the index
-   * finishes; direct callers keep the historical await behaviour by default.
-   */
-  deferSpatialSemantic?: boolean;
-  /**
-   * Production opening supplies this callback so the deferred spatial task is
-   * started by the Substation Runtime only after first interactive.  Keeping
-   * the starter opaque here avoids coupling core semantic parsing to IFC
-   * scheduling details.
-   */
-  onSpatialSemanticStart?: (start: () => Promise<boolean>) => void;
-  /** Start STD/SLD parsing or cache restore only after first interactive. */
-  onStdSldStart?: (start: () => Promise<boolean>) => void;
-}
 
-export async function onGimExtracted(
+export async function prepareSubstationColdSource(
   state: AppState,
   files: Map<string, File>,
   showMessage: (text: string) => void,
-  projectName?: string,
-  projectTypeName?: string,
-  session: ProjectLoadSession = state.captureProjectSession(),
-  options: SubstationSemanticOptions = {},
-): Promise<IfcEntry[]> {
+  projectName: string | undefined,
+  projectTypeName: string | undefined,
+  session: ProjectLoadSession,
+  sourcePublication?: Promise<unknown>,
+) {
   const scope = state.sessionScope(session);
-  if (!scope.isCurrent()) return [];
+  if (!scope.isCurrent()) return null;
   try {
     const perfSession = perfCurrentSession();
     const core = await publishSubstationColdCore(
@@ -49,7 +29,7 @@ export async function onGimExtracted(
       projectTypeName,
       session,
     );
-    if (!core) return [];
+    if (!core) return null;
     const { ifcEntries, cbmTree, fileDevRelations } = core;
 
     const spatialSemantic = createSpatialSemanticStarter((onIndexReady) =>
@@ -59,7 +39,7 @@ export async function onGimExtracted(
         {
           projectId: isTauri() ? session.projectId : undefined,
           sourceSha256: session.sourceSha256,
-          beforeCacheWrite: options.sourcePublication,
+          beforeCacheWrite: sourcePublication,
           onIndexReady,
         },
       ),
@@ -68,51 +48,19 @@ export async function onGimExtracted(
     scope.withSession(() => {
       void Promise.resolve(
         beginEngineeringBuild(state, files, {
-          beforeCacheWrite: options.sourcePublication,
+          beforeCacheWrite: sourcePublication,
           ensureIfcSemantics: spatialSemantic.ready,
         }),
       ).catch(reportBackgroundError);
     });
-    if (options.deferSpatialSemantic) {
-      // The entity build and the legacy scene path share this idempotent starter.
-      // Source normalization can request semantics before geometry readiness;
-      // neither caller starts a second IFC semantic parser.
-      options.onSpatialSemanticStart?.(startSpatialSemantic);
-    } else {
-      // Preserve the historical direct-call contract: callers that do not opt
-      // into deferred spatial semantic receive completion before returning.
-      await scope.read(async () => startSpatialSemantic());
-    }
-
-    let stdSldPromise: Promise<boolean> | null = null;
-    const startStdSld = (): Promise<boolean> => {
-      if (!stdSldPromise) {
-        stdSldPromise = buildAndCommitSubstationStdSld(
-          state,
-          files,
-          session,
-          perfSession,
-          showMessage,
-          'cold',
-        );
-      }
-      return stdSldPromise;
+    return {
+      ifcEntries,
+      startSpatialSemantic,
+      startStdSld: () =>
+        buildAndCommitSubstationStdSld(state, files, session, perfSession, showMessage, 'cold'),
     };
-    if (options.onStdSldStart) {
-      // Production passes this starter to loadAllIfcFiles.  Registering it is
-      // deliberately side-effect free before first interactive.
-      options.onStdSldStart(startStdSld);
-    } else if (!options.deferSpatialSemantic) {
-      // Preserve the direct-call contract for callers that do not use the
-      // deferred Runtime opening path.
-      await scope.read(async () => startStdSld());
-    }
-
-    return ifcEntries;
   } catch (error) {
-    if (!scope.isCurrent()) return [];
+    if (!scope.isCurrent()) return null;
     throw error;
   }
 }
-
-/** 从 ArrayBuffer 加载 GIM 文件的完整流程（浏览器和 Tauri 共用，不创建 Viewer） */

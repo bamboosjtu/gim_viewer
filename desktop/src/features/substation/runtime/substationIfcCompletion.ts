@@ -146,11 +146,6 @@ export function createSubstationIfcCompletion({
       '变电 navigation/UI（all IFC）',
     );
     if (!isCurrent()) return false;
-    // Keep the heavy post-IFC lane behind the final name-index/UI pass.  The
-    // allIfcReady product moment is already recorded above, but releasing the
-    // coordinator here avoids DEV geometry or a spatial rebuild competing with
-    // the last mandatory UI bookkeeping.
-    background.markAllIfcReady();
     return true;
   }
 

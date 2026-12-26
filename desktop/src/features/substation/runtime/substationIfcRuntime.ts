@@ -74,7 +74,6 @@ export async function loadAllIfcFiles(
   const background = new SubstationBackgroundCoordinator({
     session: perfSession,
     isCurrent,
-    onCheckpoint: (unit) => perfMark('DEV safe checkpoint', { ...unit }, perfSession),
     onEvent: (event) => {
       // One compact span per lifecycle transition is enough for queue wait /
       // cancellation diagnostics; do not trace individual placements here.
@@ -91,9 +90,7 @@ export async function loadAllIfcFiles(
       );
     },
   });
-  // Keep explicit IFC precision requests on the same session-owned priority
-  // lane as the background DEV/Spatial work.  The queue remains an optional
-  // state capability so browser-only and legacy loader paths keep working.
+  // User-requested IFC detail shares this session with the sequential IFC tail.
   state.substationFineQueue = background;
   state.ifcLoading.pending = true;
   let devGeometryQueued = false;
@@ -116,17 +113,6 @@ export async function loadAllIfcFiles(
     loadManualCoordOffsetFromLocalStorage(state);
   } catch {
     // 忽略：coordinateAlignmentService 不可用时不影响主流程
-  }
-
-  if (entries.length === 0) {
-    // 无 IFC 但仍触发 MOD/STL 自动加载（纯 xml-mod 工程）
-    try {
-      await autoLoadModStlPostIfc(state, showMessage, undefined, { session });
-    } finally {
-      clearIfcPending();
-      releaseBackground();
-    }
-    return;
   }
 
   showLoading('正在加载 3D 引擎...');

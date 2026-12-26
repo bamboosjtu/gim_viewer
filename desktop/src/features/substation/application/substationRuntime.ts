@@ -9,9 +9,6 @@ export {
   createNodeClickHandler,
   setupSldGridIdInteraction,
 } from '../presentation/substationPresentation.js';
-export { loadAllIfcFiles } from '../runtime/substationIfcRuntime.js';
-
-export { onGimExtracted } from './substationColdSource.js';
 
 export async function openSubstationProject(
   context: GimRuntimeOpenContext,

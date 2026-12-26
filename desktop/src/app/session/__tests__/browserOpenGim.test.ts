@@ -1,7 +1,7 @@
 import {afterEach,expect,it,vi} from 'vitest';
 import {AppState} from '../../state.js';
 vi.mock('@desktop/runtime.js', () => ({ isTauri: () => false }));
-vi.mock('../../../features/substation/application/substationRuntime.js', () => ({ openSubstationProject: vi.fn(), onGimExtracted: vi.fn(), loadAllIfcFiles: vi.fn() }));
+vi.mock('../../../features/substation/application/substationRuntime.js', () => ({ openSubstationProject: vi.fn() }));
 vi.mock('../../../features/powerline/application/openPowerlineProject.js', () => ({ openPowerlineProject: vi.fn() }));
 vi.mock('../../../services/project/gimOpenCore.js', async () => ({ ...await vi.importActual('../../../services/project/gimOpenCore.js'), showLoading: vi.fn(), hideLoading: vi.fn() }));
 vi.mock('../../../ui/dom.js', async () => ({ ...await vi.importActual('../../../ui/dom.js'),

@@ -1,8 +1,10 @@
 import { beforeEach, afterEach, it, expect, vi } from 'vitest';
+import { SubstationBackgroundCoordinator } from '../../runtime/substationBackgroundRuntime.js';
+import { createDeferredIfcTasks } from '../../runtime/substationIfcDeferred.js';
 import { AppState } from '../../../../app/state.js';
 import type { GimRuntimeOpenContext, ExtractionResult } from '../../../../services/project/gimOpenCore.js';
 import type { CbmNode } from '../../../../gim/types.js';
-import { openSubstationProject, onGimExtracted } from '../substationRuntime.js';
+import { openSubstationProject } from '../substationRuntime.js';
 vi.mock('../../../../services/project/gimOpenCore.js', async (original) => ({
   ...(await original<typeof import('../../../../services/project/gimOpenCore.js')>()),
   showLoading: vi.fn(),
@@ -27,7 +29,6 @@ const m = vi.hoisted(() => ({
   cacheIfc: vi.fn(),
   cacheSources: vi.fn(),
   semanticCache: vi.fn(),
-  schedule: vi.fn(),
 }));
 vi.mock('@desktop/runtime.js', () => ({ isTauri: () => m.native }));
 vi.mock('@desktop/database.js', () => ({
@@ -62,10 +63,6 @@ vi.mock('../../runtime/substationSpatialSemanticCache.js', () => ({
 vi.mock('../../runtime/substationSpatialRuntime.js', () => ({
   buildAndCommitSubstationSpatialSemantic: m.spatial,
   commitCachedSubstationSpatialSemantic: vi.fn(),
-}));
-vi.mock('../../runtime/spatial/substationSpatialWorkflow.js', async (original) => ({
-  ...(await original<typeof import('../../runtime/spatial/substationSpatialWorkflow.js')>()),
-  scheduleSubstationSpatialSemantic: m.schedule,
 }));
 vi.mock('../../runtime/substationDocumentRuntime.js', () => ({ buildAndCommitSubstationStdSld: m.documents }));
 vi.mock('../../../../services/project/nativeSmallFileHydration.js', () => ({ hydrateNativeSmallFiles: m.hydrate }));
@@ -155,24 +152,19 @@ it('cold open publishes real CBM sources before IFC and defers optional work', a
   expect(m.load).toHaveBeenCalledOnce();
   expect(m.spatial).not.toHaveBeenCalled();
   expect(m.documents).not.toHaveBeenCalled();
-  const options = m.load.mock.calls[0][3];
-  await options.startSpatialSemantic();
-  await options.startStdSld();
+  const events = dispatchCurrentOpen();
+  await vi.waitFor(() => expect(events).toContain('stdSld:completed'));
   expect(m.spatial).toHaveBeenCalledOnce();
   expect(m.documents).toHaveBeenCalledOnce();
 });
-it('direct semantic publication retains its await contract and geometry changes keep the session alive', async () => {
-  const { state, context } = fixture();
+
+it('shares an early source request with deferred work across a geometry batch change', async () => {
+  const {state,context} = fixture();
+  await openSubstationProject(context);
   state.advanceGeometryBatch();
-  const entries = await onGimExtracted(
-    state,
-    files(),
-    context.showMessage,
-    'A',
-    '变电',
-    context.session,
-  );
-  expect(entries).toHaveLength(1);
+  await m.build.mock.calls[0][2].ensureIfcSemantics();
+  const events = dispatchCurrentOpen();
+  await vi.waitFor(() => expect(events).toContain('stdSld:completed'));
   expect(m.spatial).toHaveBeenCalledOnce();
   expect(m.documents).toHaveBeenCalledOnce();
 });
@@ -312,8 +304,8 @@ it.each([true, false])(
       cachePaths: nativePaths ? new Map([['model.ifc', 'tmp/model.ifc']]) : undefined,
     });
     await openSubstationProject(context);
-    const options = m.load.mock.calls[0][3];
-    await Promise.all([options.startCachePersistence(), options.startCachePersistence()]);
+    dispatchCurrentOpen();
+    await vi.waitFor(() => expect(m.rest).toHaveBeenCalledOnce());
     expect(m.core).toHaveBeenCalledOnce();
     expect(m.rest).toHaveBeenCalledOnce();
     expect(m.core.mock.calls[0][0].files).toBe(input);
@@ -337,10 +329,10 @@ it('a persistence task waiting for source materialization cannot publish after r
     sourceMaterialization: materialized.promise,
   });
   await openSubstationProject(context);
-  const pending = m.load.mock.calls[0][3].startCachePersistence();
+  expect(m.load.mock.calls[0][3].startCachePersistence).toBeUndefined();
   state.activateProject(2, 'b');
   materialized.resolve();
-  await pending;
+  await new Promise(resolve => setTimeout(resolve, 0));
   expect(m.core).not.toHaveBeenCalled();
   expect(m.rest).not.toHaveBeenCalled();
 });
@@ -395,13 +387,10 @@ it('warm open materializes deferred STD/SLD and spatial callbacks', async () => 
   context.projectId = 1;
   m.semanticCache.mockResolvedValue({ hit: false, reason: 'missing' });
   await openSubstationProject(context);
-  const options = m.load.mock.calls[0][3];
-  await options.startStdSld();
+  const events = dispatchCurrentOpen();
+  await vi.waitFor(() => expect(events).toContain('stdSld:completed'));
   expect(m.documents).toHaveBeenCalledOnce();
-  options.scheduleSpatialSemantic({} as never, {} as never);
-  const scheduleCall = m.schedule.mock.calls[0];
-  const startSpatial = scheduleCall[scheduleCall.length - 1] as () => Promise<boolean>;
-  await startSpatial();
+  expect(m.semanticCache).toHaveBeenCalledOnce();
   expect(m.spatial).toHaveBeenCalledOnce();
   expect(state.currentCbmTree?.path).toBe('cached.cbm');
 });
@@ -470,4 +459,36 @@ it('shares lazy files across warm engineering, spatial misses and interrupted pr
   for (const [path, file] of subset) expect(file).toBe(files.get(path));
   expect([...m.load.mock.calls[0][3].ifcSourceSizes]).toEqual([['a/unit.ifc',11],['b/unit.ifc',21]]);
   expect(m.famRows).not.toHaveBeenCalled();
+});
+
+function dispatchCurrentOpen() {
+  const options = m.load.mock.calls[0][3];
+  const events: string[] = [];
+  const queue = new SubstationBackgroundCoordinator({
+    session: { id: 1 }, isCurrent: () => true,
+    onEvent: e => events.push(e.task + ':' + e.state),
+  });
+  const start = createDeferredIfcTasks(options, queue, () => true);
+  queue.markInteractive();
+  start('interactive');
+  start();
+  return events;
+}
+
+it('does not queue completed native persistence again after paint', async () => {
+  const {context} = fixture();
+  m.native = true;
+  context.projectId = 1;
+  m.validate.mockResolvedValue({ valid: false });
+  context.getExtracted = async () => ({
+    status: 'ok', magic: 'GIMPKGS', files: files(),
+    cachePaths: new Map([['model.ifc', 'cached']]),
+  });
+  await openSubstationProject(context);
+  await vi.waitFor(() => expect(m.rest).toHaveBeenCalledOnce());
+  const events = dispatchCurrentOpen();
+  await vi.waitFor(() => expect(m.documents).toHaveBeenCalledOnce());
+  expect(events.filter(x => x === 'cachePersistence:queued')).toHaveLength(0);
+  expect(m.core).toHaveBeenCalledOnce();
+  expect(m.rest).toHaveBeenCalledOnce();
 });

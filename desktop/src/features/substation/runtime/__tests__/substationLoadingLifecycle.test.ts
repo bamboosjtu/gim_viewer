@@ -112,12 +112,13 @@ describe('Substation Loading readiness lifecycle', () => {
       perfMarkProductMoment('spatialSemanticStart', { test: true });
       throw new Error('test spatial semantic failure');
     });
-    const stdSldStart = vi.fn(() => {
+    const stdSldStart = vi.fn(async () => {
       expect(perfProductMomentSnapshot().interactive).not.toBeNull();
       perfMarkProductMoment('stdSldStart', { test: true });
       perfMarkProductMoment('stdSldReady', { test: true });
+      return true;
     });
-    const cachePersistenceStart = vi.fn(() => {
+    const cachePersistenceStart = vi.fn(async () => {
       expect(perfProductMomentSnapshot().interactive).not.toBeNull();
       perfMarkProductMoment('cachePersistenceStart', { test: true });
       perfMarkProductMoment('cachePersistenceReady', { test: true });
@@ -198,6 +199,7 @@ describe('Substation Loading readiness lifecycle', () => {
     expect(paintCallbacks.length).toBeGreaterThan(0);
     for(const callback of paintCallbacks.splice(0))callback(0);
     await backgroundStarted.promise;
+    await vi.waitFor(() => expect(stdSldStart).toHaveBeenCalledOnce());
     expect(spatialStart).toHaveBeenCalledOnce();
 
     expect(mocks.fitCameraToStationOverview).toHaveBeenCalledTimes(1);
@@ -290,6 +292,7 @@ describe('Substation Loading readiness lifecycle', () => {
     mocks.syncProjectSourceToViewerFromFragments.mockImplementation(async () => {
       state.projectSourceToViewerMatrix = new THREE.Matrix4();
     });
+    mocks.buildIfcNameIndex.mockResolvedValue(undefined);
     mocks.fitCameraToStationOverview.mockImplementationOnce(() => { throw Error('camera failed'); });
     mocks.loadIfcEntry.mockImplementation(async (_ctx, _state, entry: IfcEntry, _read, _progress, options) => {
       const runtimeModelId = state.ifc.getRuntimeModelId(entry.modelId, session);

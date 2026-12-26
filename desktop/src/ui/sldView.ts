@@ -28,7 +28,7 @@ let overlayInteractionsReady = false;
  * 渲染 SLD 视图主入口。
  *
  * 在以下场景被调用：
- * - onGimExtracted：首次打开 GIM 后（state.currentSldDoc/currentStdDoc 已就绪）
+ * - buildAndCommitSubstationStdSld 提交当前会话图纸后
  * - restoreStdSldFromCache：缓存命中后从磁盘恢复
  * - projectCleanupService：state.currentSldDoc/currentStdDoc 为 null 时显示空状态
  */
