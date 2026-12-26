@@ -38,7 +38,6 @@ export { makeReport, exitStatus } from "./report.js";
 export { publishReport, csvLines, jsonChunks, columns } from "./output.js";
 
 export { readIfcMetadata } from "./adapters/ifc/step.js";
-export { withIfcEngine, evaluateIfcShape } from "./adapters/ifc/geometry.js";
 
 function archiveDiscipline(reader, hostDiscipline) {
   if (reader.input.magic === "GIMPKGT") return "line";

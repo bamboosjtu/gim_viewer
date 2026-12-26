@@ -1,9 +1,7 @@
-import { setImmediate as yieldToHost } from "node:timers/promises";
 import { catalog, presenceTargetTypes } from "@gim/validate-core";
 import { createIfcModelId } from "@gim/gim-sdk/source";
 import { emitIfcProperties } from "./properties.js";
 import { readIfcMetadata } from "./step.js";
-import { evaluateIfcShape, withIfcEngine } from "./geometry.js";
 
 const sdkSource = (o) => "ifc:" + JSON.stringify([o.modelId, o.expressId]);
 const address = (o) => ({
@@ -138,128 +136,17 @@ function requestedTargets(project, options, dimension) {
       .map((e) => e.id),
   );
 }
-function saveShape(b, o, owner, schema, shape) {
-  const sid = sdkSource(o),
-    good = shape.availability === "available" || shape.availability === "empty";
-  const scope = b.scope(
-    sid,
-    o.sourcePath,
-    "源表示",
-    "complete",
-    good ? "ok" : "partial",
-    owner,
-    {
-      schema,
-      capability: "ifc-geometry",
-      modelId: o.modelId,
-      expressId: o.expressId,
-    },
-  );
-  scope.collectionRequired = !good;
-  scope.availability = shape.availability;
-  scope.frame = shape.frame;
-  scope.range = shape.range;
-  scope.partCount = shape.parts.length;
-  scope.emptyEvidence = shape.emptyEvidence;
-  const locationId = b.locate(sid, o.sourcePath, address(o));
-  for (const d of shape.diagnostics)
-    b.diagnostic(
-      d.code ?? "ifc-geometry",
-      d.message ?? "IFC 几何读取不完整",
-      scope,
-      [locationId],
-    );
-  b.project.representations.push({
-    entityId: owner,
-    key: "源表示",
-    value: shape.parts.length > 0,
-    scopeId: scope.scopeId,
-    locationId,
-    complete: good,
-    availability: shape.availability,
-    range: shape.range,
-    parts: shape.parts,
-    unit: shape.unit,
-  });
-}
-async function modelShapes(reader, b, model, objects, owners, options) {
-  try {
-    const bytes = await reader.readBytes(model.entryPath);
-    await withIfcEngine(bytes, options, async (api, handle, settings) => {
-      if (api.GetModelSchema(handle).toUpperCase() !== model.schema)
-        throw Error("IFC schema 与源记录不符");
-      b.project.ifcProvider.engineVersion = IFC_ENGINE_VERSION;
-      b.project.ifcProvider.settings = settings;
-      for (const [i, o] of objects.entries()) {
-        if (i % 32 === 0) await yieldToHost();
-        options.signal?.throwIfAborted();
-        let shape;
-        try {
-          shape = evaluateIfcShape(
-            api,
-            handle,
-            o,
-            b.project.input.sha256,
-            settings,
-          );
-        } catch (e) {
-          shape = {
-            availability: "unavailable",
-            parts: [],
-            diagnostics: [{ code: "ifc-shape", message: e.message }],
-          };
-        }
-        saveShape(b, o, owners.get(sdkSource(o)), model.schema, shape);
-      }
-    });
-  } catch (e) {
-    options.signal?.throwIfAborted();
-    for (const o of objects)
-      saveShape(b, o, owners.get(sdkSource(o)), model.schema, {
-        availability: "unavailable",
-        parts: [],
-        diagnostics: [{ code: "ifc-backend", message: e.message }],
-      });
-  }
-}
-export async function bindIfcEvidence(reader, b, models, owners, options) {
-  const wanted = requestedTargets(b.project, options, "geometry"),
-    attributes = requestedTargets(b.project, options, "attribute");
+export function bindIfcEvidence(b, models, owners, options) {
+  const attributes = requestedTargets(b.project, options, "attribute");
   const components = new Set(
-    b.project.entities
-      .filter((entity) => entity.level === "component")
-      .map((entity) => entity.id),
+    b.project.entities.filter((e) => e.level === "component").map((e) => e.id),
   );
-  for (const m of models) {
-    const geometry = [];
-    const containers = new Map((m.nodes ?? []).map((node) => [node.key, node]));
-    for (const o of m.objects) {
-      const sid = sdkSource(o),
-        owner = owners.get(sid);
-      if (owner && /^IFCDOOR(?:STANDARDCASE)?$/.test(o.ifcType)) {
-        const building = o.spatialKeys.some((key) => {
-          const seen = new Set();
-          let n = containers.get(key);
-          while (n && !seen.has(n.key)) {
-            if (n.kind === "building") return true;
-            seen.add(n.key);
-            n = containers.get(n.parentKey);
-          }
-          return false;
-        });
-        if (building)
-          (b.project.context.objectContexts ??= []).push({
-            targetId: owner,
-            conditions: { buildingContext: true },
-            origin: sid,
-          });
-      }
-      const propertyOwner = components.has(sid) ? sid : owner;
-      if (attributes.has(propertyOwner))
-        emitIfcProperties(b, o, propertyOwner, m.schema, sid, address(o));
-      if (wanted.has(owner)) geometry.push(o);
+  for (const model of models) {
+    for (const object of model.objects) {
+      const sid = sdkSource(object);
+      const owner = components.has(sid) ? sid : owners.get(sid);
+      if (attributes.has(owner))
+        emitIfcProperties(b, object, owner, model.schema, sid, address(object));
     }
-    if (geometry.length)
-      await modelShapes(reader, b, m, geometry, owners, options);
   }
 }

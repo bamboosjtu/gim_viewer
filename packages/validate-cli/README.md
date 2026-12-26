@@ -29,7 +29,7 @@ node dist/command.js line.gim --stage preliminary --entity-type line:TOWER --dim
 | --- | --- |
 | `src/readers/` | 启动当前平台的归档读取进程，核对版本、进程发布回执及 manifest，再从工作目录读取条目。[Node 端协议](src/readers/process.js) |
 | `crates/gim-archive-reader/` | 复用 gim-native-core 解压 GIM，处理控制管道和临时清单发布。[Rust 端协议](../../crates/gim-archive-reader/src/protocol.rs) |
-| `src/adapters/` | 将变电、线路和 IFC 的原始字段、引用、几何与局部覆盖组装为校验快照。离线 IFC 几何求值使用构建时随包复制的本地 WASM。 |
+| `src/adapters/` | 读取变电和线路的清册、FAM 与 IFC STEP 属性，保留来源和局部诊断。 |
 | `src/report.js`、`src/output.js` | 从同一次判定生成 local-issues JSON 或 CSV，处理退出码和文件发布。 |
 
 规则执行与规则目录归 Validate Core。桌面工具栏可启动随包 CLI，在报告对话框中自动展示结果。[Validate Core](../validate-core/README.md) · [报告 Schema](../../contracts/validation-report-v1.schema.json) · [桌面面板](../../docs/desktop/ui.md#校验报告)

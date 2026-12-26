@@ -125,10 +125,9 @@ async function main() {
   for (const asset of [
     'node.exe',
     'command.js',
+    'plugin-runner.cjs',
     'package.json',
     'gim-archive-reader.exe',
-    'ifc/web-ifc-api-node.cjs',
-    'ifc/web-ifc-node.wasm',
     'NODE-LICENSE.txt',
     'runtime-v1.json',
   ]) {
@@ -139,10 +138,9 @@ async function main() {
   for (const asset of [
     'node.exe',
     'command.js',
+    'plugin-runner.cjs',
     'package.json',
     'gim-archive-reader.exe',
-    'ifc/web-ifc-api-node.cjs',
-    'ifc/web-ifc-node.wasm',
   ]) {
     if (inventory[asset] !== (await sha256(join(validationRuntime, asset))))
       throw Error('校验运行时与构建清单不符：' + asset);

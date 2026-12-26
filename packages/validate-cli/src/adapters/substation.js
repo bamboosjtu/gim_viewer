@@ -61,7 +61,7 @@ export async function substationEvidence(reader, project, options = {}) {
   project.modelHierarchy = substationHierarchy(originals);
   await addRecords(reader, b, project, graph, originals, owners);
   addReferences(b, graph, owners, ifcReferences);
-  await bindIfcEvidence(reader, b, ifc.models, owners, options);
+  bindIfcEvidence(b, ifc.models, owners, options);
   project.unidentifiedSourceIds = [...new Set(project.unidentifiedSourceIds)];
   return project;
 }

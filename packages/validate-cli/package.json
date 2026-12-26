@@ -17,8 +17,7 @@
     "@gim/validate-core": "file:../validate-core",
     "ajv": "8.17.1",
     "csv-parse": "5.6.0",
-    "esbuild": "0.21.5",
-    "web-ifc": "0.0.78"
+    "esbuild": "0.21.5"
   },
   "bin": {
     "validateCLI": "./dist/command.js"

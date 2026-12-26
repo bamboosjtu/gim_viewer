@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 // Stage the offline executable and its complete, platform-matched CLI payload for Tauri.
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, rmSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const desktop = fileURLToPath(new URL('..', import.meta.url));
@@ -23,7 +23,7 @@ function npmRun(cwd, args, env = process.env) {
 }
 for (const [name, dependency] of [
   ['validate-core', 'ajv'],
-  ['validate-cli', 'web-ifc'],
+  ['validate-cli', 'esbuild'],
   ['gim-sdk', 'earcut'],
   ['powerline-core', '@gim/gim-primitives'],
 ]) {
@@ -38,7 +38,7 @@ mkdirSync(dest, { recursive: true });
 const bin = process.platform === 'win32' ? '.exe' : '';
 for (const name of ['command.js', 'gim-archive-reader' + bin])
   copyFileSync(join(cli, 'dist', name), join(dest, name));
-cpSync(join(cli, 'dist/ifc'), join(dest, 'ifc'), { recursive: true });
+rmSync(join(dest, 'ifc'), { recursive: true, force: true });
 copyFileSync(
   join(desktop, 'scripts/plugin-runtime/plugin-runner.cjs'),
   join(dest, 'plugin-runner.cjs'),
@@ -60,8 +60,6 @@ const runtimeFiles = [
   'plugin-runner.cjs',
   'package.json',
   'gim-archive-reader' + bin,
-  'ifc/web-ifc-api-node.cjs',
-  'ifc/web-ifc-node.wasm',
 ];
 const digests = Object.fromEntries(
   runtimeFiles.map((name) => [

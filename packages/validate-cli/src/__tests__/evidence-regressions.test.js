@@ -36,7 +36,7 @@ const result = await build({
       JSON.stringify(import.meta.url) +
       ");",
   },
-  define: { IFC_ENGINE_VERSION: '"test"', GIM_SDK_VERSION: '"test"' },
+  define: { GIM_SDK_VERSION: '"test"' },
 });
 const bundle = join(
   await mkdtemp(join(tmpdir(), "validate-adapter-test-")),
@@ -585,4 +585,33 @@ test("a missing inventory version never selects a different assessment", () => {
   for (const recognitionVersion of [undefined, null, "", "   "]) {
     assert.throws(() => makeReport({ ...p, recognitionVersion }, {}), /实体清单/);
   }
+});
+
+test("IFC attribute validation reads STEP once and binds only the selected object", async () => {
+  const input = { ...identity, magic: "GIMPKGS" };
+  const file = "A/model.ifc";
+  const text = step("TARGET", [
+    "#2=IFCPROPERTYSINGLEVALUE('设备型号',$,IFCLABEL('T1'),$);",
+    "#3=IFCPROPERTYSET('PS',$,'Technical',$,(#2));",
+    "#4=IFCRELDEFINESBYPROPERTIES('REL',$,$,$,(#1),#3);",
+  ].join("\n"));
+  const model = readIfcMetadata(text, file);
+  const sid = "ifc:" + JSON.stringify([model.modelId, 1]);
+  const inventory = { ...input, recognitionVersion: "v1", complete: true,
+    entities:[{id:"main", level:"instance", name:"主变", entityTypeId:"equipment:oilimmersedtransformer", sourceIds:[sid]}],
+    ownership:[[sid,"main"]], families:[], pending:[], blockedSources:[], ifcPaths:[file] };
+  let reads = 0;
+  const p = await inventoryEvidence({input, readBytes:async path => {
+    assert.equal(path, file);
+    reads++;
+    return Buffer.from(text);
+  }}, snapshot(input,{discipline:"substation", defaults:{stage:"construction"}}), { inventory });
+  assert.equal(reads, 1);
+  assert.ok(p.attributes.some(a => a.entityId === "main" && a.normalizedValue === "T1"));
+  assert.ok(!p.scopeCoverage.some(s => s.selector.capability === "ifc-geometry"));
+  const report = makeReport(p, {});
+  assert.ok(report.summary.checkedRuleCount > 0);
+  assert.ok(report.failedEntities.length);
+  assert.ok(!report.failedEntities[0].missingAttributes.includes("设备型号"));
+  verifyIssueReport(report);
 });

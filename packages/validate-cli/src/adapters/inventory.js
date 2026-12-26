@@ -215,7 +215,7 @@ export async function inventoryEvidence(reader, project, options) {
     for (const [sid, id] of owners)
       if (sid.startsWith("ifc:") && !available.has(sid))
         project.blockedOwners.add(id);
-    await bindIfcEvidence(reader, b, ifc.models, owners, {
+    bindIfcEvidence(b, ifc.models, owners, {
       ...options,
       filters: { ...options.filters, dimensions: ["attribute"] },
     });

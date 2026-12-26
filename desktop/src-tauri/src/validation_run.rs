@@ -116,8 +116,6 @@ fn verify_runtime(dir: &Path) -> Result<(), NativeError> {
         } else {
             "gim-archive-reader"
         },
-        "ifc/web-ifc-api-node.cjs",
-        "ifc/web-ifc-node.wasm",
     ] {
         let expected = manifest.get(name).ok_or("校验运行时清单缺少必要文件")?;
         verify_file(&dir.join(name), expected)?;
