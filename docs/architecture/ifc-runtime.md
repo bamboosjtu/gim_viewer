@@ -59,7 +59,8 @@
 | LOD1 | IfcExtrudedAreaSolid 的矩形/闭合折线轮廓棱柱；IfcBooleanClippingResult 递归取 FirstOperand，明确省略裁剪 | 凹轮廓 earcut 封口；无法提供棱柱仍标 LOD0 |
 | LOD2 | 属性面板显式请求的单对象 web-ifc 精化 | 独立 Worker 读取原 IFC，成功后替换该对象 L1 区域表示 |
 
-- 冷转换只初始化一个 web-ifc API，打开一次派生模型；在 Worker 输入中留空 `IFCRELVOIDSELEMENT`，按类型排除机械紧固件。
+- 冷转换只打开一次完整派生模型。可选的首个连接构件子集使用独立 API，在完整模型打开前释放。转换时在 Worker 输入中留空 `IFCRELVOIDSELEMENT`，按类型排除机械紧固件。
+- [转换 Worker 的导入适配](../../desktop/scripts/ifc-import-reuse.mjs)只对内容摘要匹配的 Fragments 3.4.6 ESM 生效。按同一模型内的几何 ID 和分解缩放复用成功的壳体，保留每个实例的变换、材质及分配 ID 的顺序。版本或摘要不匹配时使用原始实现。升级依赖时复核上游的缩放登记及本地重复实例测试，上游修复后移除此适配。
 - 单位从派生模型读取；坐标使用 IfcProject 长度单位、representation context、递归 LocalPlacement（含 Site 父链）和 solid/profile 放置。
 - 矩阵列主序：先源放置、再单位缩放、再工程 source-to-viewer 锚点。metadata 原点只用于 Float32 精度，根矩阵抵消平移。
 - 不拟合研究 benchmark 的 T；MapConversion、mapped/BRep 主体和其他未覆盖轮廓保留诊断，交给 LOD2。

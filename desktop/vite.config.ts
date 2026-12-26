@@ -4,16 +4,19 @@ import { defineConfig, loadEnv } from 'vite';
 import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ifcImportReuse } from './scripts/ifc-import-reuse.mjs';
 import { startupChunkViolations } from './scripts/startup-chunks.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 // P2 评审 #7：读取实际安装版本（node_modules 内 package.json 的精确版本号）
-const fragmentsPkgVersion = JSON.parse(
-  readFileSync('./node_modules/@thatopen/fragments/package.json', 'utf-8'),
-).version as string;
-const webIfcPkgVersion = JSON.parse(readFileSync('./node_modules/web-ifc/package.json', 'utf-8'))
-  .version as string;
+function packageVersion(name: string) {
+  const file = resolve(__dirname, 'node_modules', name, 'package.json');
+  const manifest = JSON.parse(readFileSync(file, 'utf-8')) as { version: string };
+  return manifest.version;
+}
+const fragmentsPkgVersion = packageVersion('@thatopen/fragments');
+const webIfcPkgVersion = packageVersion('web-ifc');
 
 export default defineConfig(({ mode }) => {
   // npm 命令约定从 desktop/ 执行，但项目级配置文件位于仓库根目录。
@@ -35,6 +38,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [
+      ifcImportReuse(__dirname, fragmentsPkgVersion),
       {
         name: 'check-startup-chunks',
         apply: 'build',
@@ -45,7 +49,7 @@ export default defineConfig(({ mode }) => {
         },
       },
     ],
-    worker: { format: 'es' },
+    worker: { format: 'es', plugins: () => [ifcImportReuse(__dirname, fragmentsPkgVersion)] },
     clearScreen: false,
     // Vite 默认以 process.cwd()（desktop/）为 envDir；这里显式指向仓库根，
     // 让根目录 .env 成为文档和实际行为一致的唯一推荐位置。

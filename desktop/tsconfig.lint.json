@@ -3,6 +3,7 @@
   "compilerOptions": { "types": ["node"] },
   "include": [
     "scripts",
+    "vite.config.ts",
     "../app/scripts",
     "../app/vitest.config.ts",
     "../scripts/*.mjs",

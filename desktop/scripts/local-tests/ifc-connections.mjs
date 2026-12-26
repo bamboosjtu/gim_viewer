@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
+import { ifcImportReuse } from '../ifc-import-reuse.mjs';
 import { artifactDirectory } from '../benchmarks/batch-input.mjs';
 import { runNative } from '../benchmarks/native-run.mjs';
 import { sourceFingerprint } from '../benchmarks/acceptance-build.mjs';
@@ -78,7 +79,12 @@ try {
   } else {
     const require = createRequire(import.meta.url),
       { IfcAPI } = require('web-ifc');
+    const version = JSON.parse(
+      readFileSync(join(desktop, 'node_modules/@thatopen/fragments/package.json'), 'utf8'),
+    ).version;
+    const reuse = ifcImportReuse(desktop, version);
     server = await createServer({
+      plugins: [reuse],
       configFile: false,
       root: desktop,
       cacheDir: join(out, 'vite-cache'),
@@ -91,6 +97,13 @@ try {
     const { verifyIfcConnectionReader, IFC_CONNECTION_FIXTURE } = await server.ssrLoadModule(
       '/src/measurement/ifcConnectionVerification.ts',
     );
+    const { installWebIfcStreamCompatibility } = await server.ssrLoadModule(
+      '/src/viewer/webIfcCompatibility.ts',
+    );
+    installWebIfcStreamCompatibility();
+    const importer = reuse.resolveId('@thatopen/fragments', '/src/viewer/ifcConversionWorker.ts');
+    const variant = await server.ssrLoadModule(importer);
+    report.shellReuse = await verifyShellReuse(IfcAPI, IFC_CONNECTION_FIXTURE, variant.IfcImporter);
     writeFileSync(join(out, 'connection.private.ifc'), IFC_CONNECTION_FIXTURE);
     api = new IfcAPI();
     await api.Init((file) => join(desktop, 'node_modules/web-ifc', file));
@@ -117,3 +130,56 @@ console.log(
     error: report.error,
   }),
 );
+
+// One swept solid, with repeated unit, uniform, non-uniform and mirrored placements.
+async function verifyShellReuse(IfcAPI, fixture, PatchedImporter) {
+  const lines = [
+    fixture.split('#18=')[0],
+    '#21=IFCREPRESENTATIONMAP(#4,#16);',
+    '#22=IFCDIRECTION((-1.,0.,0.));',
+    '#23=IFCDIRECTION((0.,1.,0.));',
+  ];
+  const operators = [
+    '3D($,$,#P,1.,$)',
+    '3D($,$,#P,2.,$)',
+    '3DNONUNIFORM($,$,#P,1.,$,2.,3.)',
+    '3D(#22,#23,#P,1.,#2)',
+  ];
+  const instances = [0, 0, 1, 0, 1, 2, 2, 3, 3];
+  for (const [i, variant] of instances.entries()) {
+    const n = 100 + i * 10;
+    lines.push(
+      `#${n}=IFCCARTESIANPOINT((${i * 2}.,0.,0.));`,
+      `#${n + 1}=IFCCARTESIANTRANSFORMATIONOPERATOR${operators[variant].replace('#P', '#' + n)};`,
+      `#${n + 2}=IFCMAPPEDITEM(#21,#${n + 1});`,
+      `#${n + 3}=IFCSHAPEREPRESENTATION(#5,'Body','MappedRepresentation',(#${n + 2}));`,
+      `#${n + 4}=IFCPRODUCTDEFINITIONSHAPE($,$,(#${n + 3}));`,
+      `#${n + 5}=IFCBUILDINGELEMENTPROXY('${String(11 + i).padStart(22, '0')}',$,'item${i}',$,$,#11,#${n + 4},$,$);`,
+    );
+  }
+  const bytes = new TextEncoder().encode([...lines, 'ENDSEC;', 'END-ISO-10303-21;'].join('\n'));
+  const { IfcImporter } = await import('@thatopen/fragments');
+  const read = IfcAPI.prototype.GetVertexArray;
+  let reads = 0;
+  IfcAPI.prototype.GetVertexArray = function (...args) {
+    reads++;
+    return read.apply(this, args);
+  };
+  try {
+    const run = async (Importer) => {
+      const loader = new Importer();
+      loader.wasm = { path: join(desktop, 'node_modules/web-ifc/'), absolute: true };
+      return loader.process({ bytes: bytes.slice(), raw: true, id: 'fixed-scale-test' });
+    };
+    const baseline = await run(IfcImporter);
+    const before = reads;
+    reads = 0;
+    const result = await run(PatchedImporter);
+    assert.equal(before, instances.length);
+    assert.equal(reads, operators.length);
+    assert.deepEqual(result, baseline);
+    return { before, after: reads, sha256: sha(result) };
+  } finally {
+    IfcAPI.prototype.GetVertexArray = read;
+  }
+}

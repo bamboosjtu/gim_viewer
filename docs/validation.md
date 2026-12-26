@@ -171,6 +171,8 @@ Windows CI 仅运行 Skill 的 `tests/unit/` 纯值与协议测试。本地 `tes
 
 ### IFC 连接几何本地门禁
 
+桌面端 `npm run test:ifc-connections-local` 的 Node 分支还用九个放置、四种缩放（含非均匀缩放和镜像）的本地 IFC 用例对照原版与转换 Worker 使用的 Fragments 导入器，核对顶点读取次数和固定模型 ID 下的未压缩产物。远程 CI 仅检查构建适配的文件范围和内容摘要。
+
 Viewer 的连接分块单测使用模拟 API，验证协议、索引边界、分块及堆替换。`npm run test:ifc-connections-local` 用匿名最小 IFC4 和真实 Node web-ifc/WASM 对照完整扫描；追加 `-- --build <当前源码对应的隔离 Benchmark Release 清单>`，在控制器拥有的固定 WebView2 进程中执行同一案例和生产读取器。两者均覆盖六分量、三角形顺序、矩阵、颜色、包围盒、重复/非顺序索引、空对象、归一化、消费等待及真实堆增长。报告保存源、WASM、读取器/案例 SHA、逐部分结果；原生分支另保存浏览器版本、构建和固定运行时指纹。失败退出非零，`nativeWebView2Verified` 仅原生分支通过时为 true，Node 通过保持 false。入口不加入 CI；真实工程连接语义、冷暖及跨机器的完整门禁仍需下列额外证据，不能用一个引擎案例替代：
 
 - 固定本轮构建、`web-ifc` / WASM 哈希、WebView2 版本与源 SHA；选择确有连接构件和多块网格的来源，冷开、暖开各保留完整性与错误证据。

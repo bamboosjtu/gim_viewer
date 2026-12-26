@@ -37,7 +37,7 @@
     "test:watch": "vitest",
     "acceptance:build": "node scripts/benchmarks/acceptance-build.mjs",
     "acceptance:stage": "node scripts/benchmarks/acceptance-stage.mjs",
-    "test:acceptance-tools": "node ../scripts/with-workspace-temp.mjs --test scripts/benchmarks/acceptance-build.test.mjs scripts/benchmarks/acceptance-probe.test.mjs scripts/benchmarks/benchmark-build-attestation.test.mjs",
+    "test:acceptance-tools": "node ../scripts/with-workspace-temp.mjs --test scripts/ifc-import-reuse.test.mjs scripts/benchmarks/acceptance-build.test.mjs scripts/benchmarks/acceptance-probe.test.mjs scripts/benchmarks/benchmark-build-attestation.test.mjs",
     "test:coverage": "node scripts/check-coverage.mjs",
     "lint": "node scripts/lint.mjs",
     "sync:engineering-catalog": "python scripts/sync-engineering-catalog.py && node ../packages/gim-sdk/policy-fingerprints.mjs --write && node scripts/check-engineering-catalog.mjs --write",
