@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+from pathlib import Path
 from equipment_collision import bake_equipment
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -19,9 +20,9 @@ ASSETS = os.path.join(WEB, 'assets')
 RENDERS = os.environ.get('GIM_BLENDER_RENDERS', os.path.join(ROOT, 'renders'))
 os.makedirs(ASSETS, exist_ok=True)
 
-ifc = json.load(open(os.path.join(BUILD, 'ifc_scene.json'), encoding='utf-8'))
-nav = json.load(open(os.path.join(BUILD, 'nav.json'), encoding='utf-8'))
-gim = json.load(open(os.path.join(BUILD, 'gim_scene.json'), encoding='utf-8'))
+ifc = json.loads((Path(BUILD) / 'ifc_scene.json').read_text(encoding='utf-8'))
+nav = json.loads((Path(BUILD) / 'nav.json').read_text(encoding='utf-8'))
+gim = json.loads((Path(BUILD) / 'gim_scene.json').read_text(encoding='utf-8'))
 for meta in (ifc, gim, nav):
     if meta.get('coordinateSystem') != 'source-z-up-metres-v2':
         raise RuntimeError('Regenerate IFC and GIM extracts in the source Z-up frame')
@@ -34,7 +35,7 @@ nav['navigationVersion'] = 3
 profile_path = os.environ.get('GIM_BLENDER_PROFILE', os.path.join(BUILD, 'profile.json'))
 if not os.path.exists(profile_path):
     raise RuntimeError('Site profile missing: run derive_profile.py before publishing')
-profile = json.load(open(profile_path, encoding='utf-8'))
+profile = json.loads(Path(profile_path).read_text(encoding='utf-8'))
 if profile.get('coordinateSystem') != 'source-z-up-metres-v2':
     raise RuntimeError('Site profile has an incompatible coordinate frame')
 for required in ('slug', 'source', 'start'):
@@ -43,7 +44,7 @@ for required in ('slug', 'source', 'start'):
 slug = profile['slug']
 source = profile['source']
 identity_path=os.path.join(BUILD,'identity.json')
-identity=json.load(open(identity_path,encoding='utf-8')) if os.path.exists(identity_path) else {}
+identity=json.loads(Path(identity_path).read_text(encoding='utf-8')) if os.path.exists(identity_path) else {}
 title = identity.get('displayName') or profile.get('title') or '变电站 · 第一人称漫游'
 
 # Main entrance is a source-bound id from the generated or explicit profile.
@@ -154,13 +155,11 @@ scene = {
 with open(os.path.join(ASSETS, 'scene.json'), 'w', encoding='utf-8') as f:
     json.dump(scene, f, ensure_ascii=False, separators=(',', ':'))
 
-# The web template always loads a stable world.glb; the source-derived slug is
-# kept as a second copy for provenance.
+# Keep the standalone web export independent of the top-level GLB download.
 glb_src = os.path.join(BUILD, f'{slug}.glb')
 glb_world = os.path.join(ASSETS, 'world.glb')
 if os.path.exists(glb_src):
     shutil.copy2(glb_src, glb_world)
-    shutil.copy2(glb_src, os.path.join(ASSETS, f'{slug}.glb'))
 else:
     raise RuntimeError(f'GLB not found: {glb_src}')
 

@@ -10,7 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from library import Library, resources, read_json, write_json, now, remove_owned_tree, node_runtime, demo_runtime
+from library import Library, resources, read_json, write_json, now, not_linked, remove_owned_tree, node_runtime, demo_runtime
 
 SIG7Z = bytes.fromhex('377abcaf271c')
 
@@ -108,6 +108,23 @@ def nav_bounds(ifc, placements):
     result = [math.floor(lo[0]-20), math.floor(lo[1]-20), math.ceil(hi[0]+20), math.ceil(hi[1]+20)]
     return result
 
+def stage_exports(work, template):
+    # Prepare the self-contained HTML export directly in the unpublished directory.
+    result = work / 'result.staging'
+    web = result / 'web'
+    result.mkdir()
+    shutil.copytree(template, web)
+    os.environ['GIM_BLENDER_WEB'] = str(web)
+    python_stage('prepare_web_assets.py')
+    progress(7, '正在发布本地结果')
+    for name in ('project.blend', 'project.glb'):
+        generated = work / 'build' / name
+        not_linked(generated)
+        if not generated.is_file():
+            raise FileNotFoundError(f'转换结果缺少文件 {name}')
+        generated.rename(result / name)
+    return result
+
 def convert(home, source):
     library = Library(Path(home))
     progress(0, '正在缓存 GIM')
@@ -132,12 +149,12 @@ def convert(home, source):
         # A retry uses a fresh, owned work directory. No old format migration.
         if work.exists():
             remove_owned_tree(work)
-        for sub in ['temp', 'build', 'renders', 'web', 'blender/config', 'blender/scripts', 'blender/datafiles', 'blender/extensions']:
+        for sub in ['temp', 'build', 'renders', 'blender/config', 'blender/scripts', 'blender/datafiles', 'blender/extensions']:
             (work/sub).mkdir(parents=True, exist_ok=True)
         env = os.environ.copy()
         env.update({'TEMP': str(work/'temp'), 'TMP': str(work/'temp'), 'TMPDIR': str(work/'temp'),
                     'PYTHONDONTWRITEBYTECODE': '1', 'PYTHONIOENCODING': 'utf-8',
-                    'GIM_BLENDER_BUILD': str(work/'build'), 'GIM_BLENDER_WEB': str(work/'web'),
+                    'GIM_BLENDER_BUILD': str(work/'build'),
                     'GIM_BLENDER_RENDERS': str(work/'renders'), 'GIM_BLENDER_GIM_LOD': '0',
                     'GIM_BLENDER_SOURCE_NAME': rec['sourceName'], 'GIM_BLENDER_SOURCE_SHA': rec['id'], 'GIM_BLENDER_SKIP_RENDERS': '1',
                     'GIM_BLENDER_PROFILE': str(work/'build/profile.json'),
@@ -178,14 +195,7 @@ def convert(home, source):
         progress(5, '正在生成 Blender 与 GLB')
         run([blender, '-b', '--factory-startup', '--python', resources()/'scripts/build_scene.py'], env, work)
         progress(6, '正在生成 HTML 与设备碰撞')
-        shutil.copytree(template, work/'web', dirs_exist_ok=True)
-        python_stage('prepare_web_assets.py')
-        progress(7, '正在发布本地结果')
-        result = work/'result.staging'
-        result.mkdir()
-        for name in ['project.blend', 'project.glb']:
-            shutil.copy2(build/name, result/name)
-        shutil.copytree(work/'web', result/'web')
+        result = stage_exports(work, template)
         scene = read_json(result/'web/assets/scene.json')
         rec.update(status='partial' if scene['geometry']['status']=='partial' else 'ready',
                    updatedAt=now(), counts=scene['counts'], geometry=scene['geometry'], error=None,
