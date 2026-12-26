@@ -192,20 +192,18 @@ describe('openGimService AppState commit race', () => {
     expect(perfProductMomentSnapshot().firstUsableGeometryReady).toBeNull();
     expect(perfProductMomentSnapshot().interactive).toBeNull();
 
-    void prepared!.startSpatialSemantic();
-    spatialGate.resolve(makeSpatial('A'));
-    await vi.waitFor(() => {
-      expect(state.substationSpatialIndex?.models[0]?.modelId).toBe('model-A');
-    });
+    const spatial = prepared!.startSpatialSemantic();
+    try {
+      await prepared!.startStdSld();
+      expect(state.substationSpatialIndex).toBeNull();
+      expect(state.currentStdDoc).toMatchObject({sourcePath: 'A.std'});
+      expect(state.currentSldDoc).toMatchObject({sourcePath: 'A.sld'});
+    } finally {
+      spatialGate.resolve(makeSpatial('A'));
+      await spatial;
+    }
+    expect(state.substationSpatialIndex?.models[0]?.modelId).toBe('model-A');
     expect(perfProductMomentSnapshot().navigationUiReady).toBe(navigation);
-
-    // STD/SLD is also registered as a post-interactive starter.  It must not
-    // move back onto the core semantic path merely because CBM parsing ended.
-    await prepared!.startStdSld();
-    await vi.waitFor(() => {
-      expect((state.currentStdDoc as any)?.sourcePath).toBe('A.std');
-      expect((state.currentSldDoc as any)?.sourcePath).toBe('A.sld');
-    });
   });
 
   it.each(['cbm', 'relation', 'spatial', 'std'])('%s 结果迟到时只保留工程 B', async (delayStage) => {

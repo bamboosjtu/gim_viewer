@@ -155,3 +155,44 @@ it('isolates failed spatial and diagram results without reporting a successful t
   await tick();
   expect(c.snapshot().map(t=>t.state)).toEqual(['failed','failed']);
 });
+
+it('does not duplicate a drawing request when the IFC tail follows the first paint', async () => {
+  const { createDeferredIfcTasks } = await import('../substationIfcDeferred.js');
+  const slow = gate(), calls: string[] = [];
+  const c = new SubstationBackgroundCoordinator({session:{id:3}, isCurrent:()=>true});
+  const start = createDeferredIfcTasks({
+    startStdSld: async () => { calls.push('drawing'); await slow.promise; return true; },
+  }, c, ()=>true);
+  c.markInteractive();
+  start('interactive');
+  await tick();
+  expect(calls).toEqual(['drawing']);
+  c.markAllIfcReady();
+  start();
+  slow.resolve();
+  await tick();
+  start();
+  await tick();
+  expect(calls).toEqual(['drawing']);
+  expect(c.snapshot()).toMatchObject([{ task: 'stdSld', state: 'completed' }]);
+});
+
+it('retains completed DEV and spatial tasks when a drawing completes after a session change', async () => {
+  const { createDeferredIfcTasks } = await import('../substationIfcDeferred.js');
+  const slow = gate();
+  let current = true;
+  const c = new SubstationBackgroundCoordinator({session:{id:4},isCurrent:()=>current});
+  c.markInteractive();
+  c.enqueue({task:'devGeometry',priority:2,heavy:false,startAfter:'interactive',run:()=>{}});
+  const start = createDeferredIfcTasks({
+    startSpatialSemantic:async()=>true,
+    startStdSld:async()=>{await slow.promise;return true;},
+  },c,()=>current);
+  start('interactive');
+  await tick();
+  expect(c.snapshot().filter(t=>t.state==='completed').map(t=>t.task).sort()).toEqual(['devGeometry','spatialSemanticCacheRestore']);
+  current=false;
+  slow.resolve();
+  await tick();
+  expect(c.snapshot().find(t=>t.task==='stdSld')?.state).toBe('cancelled');
+});
