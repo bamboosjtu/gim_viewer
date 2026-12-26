@@ -1,5 +1,5 @@
 import catalog from "../catalog/v1/entity-coverage.json" with { type: "json" };
-import { evidenceIndex, attributeObservation } from "./evidence.js";
+import { evidenceIndex, missingAttributeEvidence } from "./evidence.js";
 import { fingerprint } from "./identity.js";
 import { EntityDescriptions } from "./entityAssessment.js";
 
@@ -13,11 +13,9 @@ export function presenceTargetTypes(stage) {
       .map((t) => t.entityTypeId),
   );
 }
-function checkField(state, entity, rule) {
-  const obs = attributeObservation(state.index, entity, rule);
-  if (obs.value !== undefined) return;
-  const unavailable =
-    !obs.complete || state.project.blockedOwners?.has(entity.id);
+function checkField(index, entity, rule) {
+  const missing = missingAttributeEvidence(index, entity, rule);
+  if (!missing) return;
   let label = rule.item;
   if (entity.level === "component" && entity.name) {
     const attribute = rule.item.split("／").at(-1);
@@ -25,7 +23,7 @@ function checkField(state, entity, rule) {
   }
   return {
     issueId: fingerprint([entity.id, entity.level, rule.id]),
-    failureKind: unavailable ? "EVIDENCE_UNAVAILABLE" : "RULE_VIOLATION",
+    failureKind: "RULE_VIOLATION",
     dimension: "attribute",
     item: label,
     message: "缺少属性：" + label,
@@ -33,9 +31,7 @@ function checkField(state, entity, rule) {
     sourceRef: { workbook: book, sheet: rule.sheet, row: rule.row },
     expected: "有值",
     actual: null,
-    scopeIds: obs.scopes.map((s) => s.scopeId),
-    evidence: obs.evidence,
-    referenceIds: obs.referenceIds ?? [],
+    ...missing,
     diagnosticIds: [],
     ...(entity.level === "component"
       ? {
@@ -53,7 +49,7 @@ function checkField(state, entity, rule) {
 
 function checkInventory(project, profile, types) {
   const byId = new Map(project.entities.map((e) => [e.id, e]));
-  const state = { index: evidenceIndex(project), project };
+  let index;
   const stage = project.context.defaults?.stage ?? "preliminary";
   const item = project.context.discipline + ".equipment";
   const active =
@@ -84,7 +80,8 @@ function checkInventory(project, profile, types) {
       )
         continue;
       checked++;
-      const issue = checkField(state, e, r);
+      index ??= evidenceIndex(project);
+      const issue = checkField(index, e, r);
       if (issue) {
         issues.push(issue);
         missing++;
@@ -115,7 +112,7 @@ export function evaluatePresence(
     failedEntities.push({
       ...row,
       missingAttributes: [...new Set(issues.map((i) => i.item))],
-      failureKinds: [...new Set(issues.map((i) => i.failureKind))],
+      failureKinds: ["RULE_VIOLATION"],
     });
   }
   return {

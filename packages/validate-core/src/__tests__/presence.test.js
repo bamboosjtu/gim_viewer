@@ -23,22 +23,63 @@ test("only enabled stage marks check presence, including zero, false and nonnume
     assert.equal(evaluatePresence(project(v,"preliminary")).summary.passedEntityCount,1);
   }
 });
-test("partially read and unreadable required attributes fail; no requirements pass",()=>{
-  const p=project(undefined);
-  p.entities.push({...p.entities[0],id:"other",entityTypeId:null});
-  p.blockedOwners=new Set(["equipment:A"]);
-  for (const i of [0,1]) {
-    if(i) {
-      p.blockedOwners.clear();
-      p.scopeCoverage.find(s=>s.scopeId==="技术属性").parseStatus="partial";
-    }
-    const r=evaluatePresence(p);
-    assert.equal(r.summary.candidateEntityCount,2);
-    assert.equal(r.summary.failedEntityCount,1);
-    assert.equal(r.summary.passedEntityCount,1);
-    assert.deepEqual(r.failedEntities[0].missingAttributes,["设备型号"]);
-    assert.deepEqual(r.failedEntities[0].failureKinds,["EVIDENCE_UNAVAILABLE"]);
-  }
+test("no triggered rule means pass, including an unknown type or an excluded profile", () => {
+  const p = project(undefined);
+  const [owner] = p.entities;
+  p.entities = [null, "equipment:controlcabinet"].map((entityTypeId, i) => ({
+    ...owner, id: "other-" + i, entityTypeId,
+  }));
+  let scans = 0;
+  const result = evaluatePresence({
+    ...p,
+    get attributes() {
+      scans++;
+      return p.attributes;
+    },
+  });
+  assert.equal(scans, 0);
+  assert.equal(result.summary.checkedRuleCount, 0);
+  assert.equal(result.summary.unidentifiedEntityCount, 1);
+  assert.equal(result.summary.passedEntityCount, 2);
+  assert.deepEqual(result.failedEntities, []);
+  const excluded = evaluatePresence(project(undefined), {
+    scope: { includedItems: [], excludedItems: ["substation.equipment"] },
+  });
+  assert.equal(excluded.summary.checkedRuleCount, 0);
+  assert.equal(excluded.summary.passedEntityCount, 1);
+});
+
+test("the same missing field is a violation with full, partial or absent source data", () => {
+  const p = project(undefined);
+  const full = evaluatePresence(p);
+  const [row] = full.failedEntities;
+  assert.deepEqual(row.missingAttributes, ["设备型号"]);
+  assert.deepEqual(row.failureKinds, ["RULE_VIOLATION"]);
+  const scope = p.scopeCoverage.find(s=>s.scopeId==="技术属性");
+  scope.parseStatus = "partial";
+  scope.readStatus = "failed";
+  assert.deepEqual(evaluatePresence(p), full);
+  p.scopeCoverage = [];
+  const empty = evaluatePresence(p);
+  assert.equal(empty.summary.failedEntityCount, 1);
+  assert.equal(empty.summary.failedRuleCount, empty.summary.checkedRuleCount);
+  assert.deepEqual(empty.failedEntities[0].failureKinds, ["RULE_VIOLATION"]);
+});
+
+test("a valid value still satisfies a rule if another source or the inventory is incomplete", () => {
+  const p = project(false);
+  const first = p.attributes.find(a => a.keys.includes("设备型号"));
+  let reads = 0;
+  p.attributes.push({...first, get raw() { reads++; return "duplicate"; }});
+  p.inventoryComplete = false;
+  p.scopeCoverage[0].parseStatus = "partial";
+  p.diagnostics.push({code:"fam-incomplete"});
+  const r = evaluatePresence(p);
+  assert.equal(reads, 0);
+  assert.equal(r.runStatus, "PARTIAL");
+  assert.equal(r.summary.passedEntityCount, 1);
+  assert.equal(r.summary.issueCount, 0);
+  assert.deepEqual(r.diagnostics, p.diagnostics);
 });
 test("a missing component field remains on that occurrence and keeps its engineering owner",()=>{
   const p=project("x"), owner=p.entities[0];
@@ -74,7 +115,6 @@ test("presence keeps source locations, stage filters and the issue identity inde
   p.attributes.reverse();
   assert.deepEqual(evaluatePresence(p).failedEntities[0], row);
   assert.equal(evaluatePresence(p, { filters:{entityTypes:["line:TOWER"]} }).summary.candidateEntityCount,0);
-  assert.equal(evaluatePresence(p,{scope:{includedItems:[],excludedItems:["substation.equipment"]}}).summary.checkedRuleCount,0);
 });
 
 test("presence distinguishes explicit IFC null from zero and accepts a second nonblank source", () => {
@@ -88,5 +128,27 @@ test("presence distinguishes explicit IFC null from zero and accepts a second no
   p.attributes.push({...field,normalizedValue:0});
   assert.equal(evaluatePresence(p).summary.failedEntityCount,0);
   scope.selector.propertyRole="unknown";
-  assert.ok(evaluatePresence(p).failedEntities[0].issues.every(i=>i.failureKind==="EVIDENCE_UNAVAILABLE"));
+  const row = evaluatePresence(p).failedEntities[0];
+  assert.deepEqual(row.failureKinds, ["RULE_VIOLATION"]);
+  const issue = row.issues.find(i=>i.item==="设备型号");
+  assert.deepEqual(issue.evidence, []);
+  assert.ok(issue.scopeIds.includes(scope.scopeId));
+  scope.selector.propertyRole = "technical";
+  scope.selector.applicability = "type";
+  assert.ok(evaluatePresence(p).failedEntities[0].missingAttributes.includes("设备型号"));
+});
+
+test("unresolved source links explain a missing field without affecting its verdict", () => {
+  const p = project(undefined);
+  p.references = [
+    {referenceId: "missing", status: "missing", rawValue: "missing.fam$"},
+    {referenceId: "resolved", status: "resolved", rawValue: "ok.fam"},
+    {referenceId: "other", status: "missing", rawValue: "other.mod"},
+  ];
+  p.scopeCoverage.push({...p.scopeCoverage[0], scopeId:"refs",
+    selector:{section:"references"}, referenceIds:p.references.map(r=>r.referenceId)});
+  const issue = evaluatePresence(p).failedEntities[0].issues[0];
+  assert.equal(issue.failureKind, "RULE_VIOLATION");
+  assert.deepEqual(issue.referenceIds, ["missing"]);
+  assert.ok(issue.scopeIds.includes("refs"));
 });

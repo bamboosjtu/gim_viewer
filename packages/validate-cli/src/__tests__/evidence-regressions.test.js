@@ -189,14 +189,14 @@ test("IFC property roles preserve set names and distinguish empty and deferred s
         s.parseStatus === "partial",
     ),
   );
-  for (const [project, kind] of [[empty, "RULE_VIOLATION"], [deferred, "EVIDENCE_UNAVAILABLE"]]) {
+  for (const project of [empty, deferred]) {
     project.context.defaults = {stage:"construction"};
     project.entities.push({
       id:"target", name:"主变", level:"instance", discipline:"substation",
       entityTypeId:"equipment:oilimmersedtransformer", sourceIds:["source"],
     });
     const row = evaluatePresence(project).failedEntities[0];
-    assert.equal(row.issues.find(i=>i.item==="设备型号").failureKind,kind);
+    assert.equal(row.issues.find(i=>i.item==="设备型号").failureKind, "RULE_VIOLATION");
   }
 });
 
@@ -271,9 +271,13 @@ test("required fields fail when absent, unreadable or truncated", async () => {
     const p = snapshot({...identity, magic:"GIMPKGS"}, {discipline:"substation", defaults:{stage:"construction"}});
     const inventory = {sha256:p.input.sha256, magic:p.input.magic, recognitionVersion:"sample", complete:true,
       entities:[{id:"main", name:"一号主变", level:"instance", entityTypeId:"equipment:oilimmersedtransformer", sourceIds:["dev:1"]}],
-      families:[{sourceId:"dev:1",path:"body.fam"}], ownership:[["dev:1","main"]], blockedSources:[], pending:[], ifcPaths:[]};
+      families:[{sourceId:"dev:1",path:"body.fam"}], ownership:[["dev:1","main"]], pending:[], ifcPaths:[]};
     await inventoryEvidence({input:p.input, readText},p,{inventory});
-    return evaluatePresence(p);
+    const report = makeReport(p, {});
+    verifyIssueReport(report);
+    assert.equal(exitStatus(report), 1);
+    assert.deepEqual(report.failedEntities[0].failureKinds, ["RULE_VIOLATION"]);
+    return report;
   }
   for (const text of ["", "[工程属性]\n工程中名称=PROJECTNAME=一号主变"]) {
     const r = await verify(async () => text);
@@ -283,7 +287,8 @@ test("required fields fail when absent, unreadable or truncated", async () => {
     const r = await verify(read);
     assert.equal(r.summary.failedEntityCount,1);
     assert.ok(r.failedEntities[0].missingAttributes.includes("设备型号"));
-    assert.deepEqual(r.failedEntities[0].failureKinds,["EVIDENCE_UNAVAILABLE"]);
+    assert.ok(r.diagnostics.some(d => d.code === "fam-incomplete"));
+    assert.ok(r.scopeCoverage.some(s => s.readStatus === "failed" || s.parseStatus === "partial"));
   }
 });
 
@@ -306,7 +311,7 @@ test("IFC attribute validation reads STEP once and binds only the selected objec
   const sid = "ifc:" + JSON.stringify([model.modelId, 1]);
   const inventory = { ...input, recognitionVersion: "v1", complete: true,
     entities:[{id:"main", level:"instance", name:"主变", entityTypeId:"equipment:oilimmersedtransformer", sourceIds:[sid]}],
-    ownership:[[sid,"main"]], families:[], pending:[], blockedSources:[], ifcPaths:[file] };
+    ownership:[[sid,"main"]], families:[], pending:[], ifcPaths:[file] };
   let reads = 0;
   const p = await inventoryEvidence({input, readBytes:async path => {
     assert.equal(path, file);

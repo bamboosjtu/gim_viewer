@@ -114,7 +114,6 @@ function applyInventory(b, inventory, discipline) {
   p.recognitionVersion = inventory.recognitionVersion;
   p.inventoryComplete = inventory.complete;
   p.pending = inventory.pending;
-  p.blockedOwners = new Set(inventory.blockedEntityIds);
   const owners = new Map(inventory.ownership);
   const ids = new Set();
   for (const e of inventory.entities) {
@@ -137,9 +136,7 @@ function applyInventory(b, inventory, discipline) {
       );
       b.diagnostic("line-inventory-incomplete", reason, undefined, paths);
     }
-  } else
-    for (const id of inventory.blockedSources)
-      p.blockedOwners.add(owners.get(id));
+  }
   return owners;
 }
 
@@ -162,9 +159,8 @@ async function readFamilies(reader, b, inventory, owners, station, signal) {
     const parsed = cache.get(path);
     const groups = [...(parsed?.values() ?? [])];
     const complete = !!parsed && groups.every((group) => group.complete);
-    if (!complete) b.project.blockedOwners.add(owner);
     if (station) {
-      b.scope(
+      const scope = b.scope(
         sourceId,
         path,
         "FAM",
@@ -173,6 +169,8 @@ async function readFamilies(reader, b, inventory, owners, station, signal) {
         owner,
         { capability: "fam-attributes" },
       );
+      if (!parsed)
+        b.diagnostic("fam-incomplete", "FAM 属性来源读取失败", scope);
       for (const [section, group] of parsed ?? [])
         recordFamily(
           b,
@@ -229,12 +227,6 @@ export async function inventoryEvidence(reader, project, options) {
   await readFamilies(reader, b, inventory, owners, station, options.signal);
   if (inventory.ifcPaths.length) {
     ifc ??= await collectIfcModels(reader, inventory.ifcPaths, b, options);
-    const available = new Set(
-      ifc.objects.map((o) => "ifc:" + JSON.stringify([o.modelId, o.expressId])),
-    );
-    for (const [sid, id] of owners)
-      if (sid.startsWith("ifc:") && !available.has(sid))
-        project.blockedOwners.add(id);
     bindIfcEvidence(b, ifc.models, owners, options.filters?.entityTypes);
   }
   return project;

@@ -28,13 +28,12 @@ export function evidenceIndex(snapshot) {
   );
   return { attributes, lineLabels, byOwner, scopes, refs };
 }
-const ok = (s) =>
-  s.readStatus === "complete" && s.parseStatus === "ok" && s.referencesComplete;
-function physicalSection(scope, rule) {
+
+function physicalSection(scope, rule, discipline) {
   const section = scope.selector.section;
   const expected = rule.section;
   if (section === expected) return true;
-  if (scope.carrier !== "FAM" || rule.discipline !== "substation") return false;
+  if (discipline !== "substation") return false;
   if (scope.selector.capability === "fam-attributes") return true;
   if (section === "工程信息") return expected === "工程属性";
   return (
@@ -60,27 +59,26 @@ function matchesIfcLevel(scope, rule) {
     scope.selector.applicability === entityLevel(rule)
   );
 }
-function allowed(s, rule) {
-  if (!s || !rule.carriers.includes(s.carrier)) return false;
-  if (s.carrier !== "IFC") return physicalSection(s, rule);
-  if (!matchesIfcLevel(s, rule)) return false;
-  const propertyRole = ifcAttributeRoles.get(rule.section);
+function allowed(scope, rule, discipline) {
+  if (!scope) return false;
+  if (scope.carrier === "FAM") return physicalSection(scope, rule, discipline);
+  if (discipline === "line" || !matchesIfcLevel(scope, rule)) return false;
+  const role = ifcAttributeRoles.get(rule.section);
   return (
-    propertyRole !== undefined &&
-    (s.selector.propertySetsEmpty === true ||
-      s.selector.propertyRole === propertyRole)
+    role !== undefined &&
+    (scope.selector.propertySetsEmpty === true ||
+      scope.selector.propertyRole === role)
   );
 }
 
-const hasAttributeValue = (value) =>
-  value != null && (typeof value !== "string" || !!value.trim());
+function hasValue(attribute) {
+  const value = Object.hasOwn(attribute, "normalizedValue")
+    ? attribute.normalizedValue
+    : attribute.raw;
+  return value != null && (typeof value !== "string" || !!value.trim());
+}
 
-export function attributeObservation(index, entity, field) {
-  const rule = {
-    ...field,
-    discipline: entity.discipline,
-    carriers: entity.discipline === "line" ? ["FAM"] : ["FAM", "IFC"],
-  };
+export function missingAttributeEvidence(index, entity, rule) {
   const input = index.attributes.get(bucket(entity.id, rule.key)) ?? [];
   // Line FAM preserves both display label and machine key. Only accept case variants
   // when the original standard label independently identifies the same field.
@@ -95,63 +93,54 @@ export function attributeObservation(index, entity, field) {
         )
       : [];
 
-  const owned = index.byOwner.get(entity.id) ?? [];
-  const scopes = owned.filter((s) => allowed(s, rule));
-  const relevant = [...new Set([...input, ...labelMatches])].filter((f) =>
-    allowed(index.scopes.get(f.scopeId), rule),
-  );
-  const blockers = owned.filter((s) => blocksRequirement(index, s, rule));
-  const unclassified = rule.carriers.includes("IFC")
-    ? owned.filter(
-        (s) =>
-          matchesIfcLevel(s, rule) &&
-          s.selector.propertyRole === "unknown" &&
-          !s.selector.propertySetsEmpty,
-      )
-    : [];
-  const dependencies = [...new Set([...scopes, ...blockers, ...unclassified])];
-  const referenceIds = [
-    ...new Set(
-      blockers
-        .flatMap((s) => s.referenceIds)
-        .filter((id) => isBlockingRef(index.refs.get(id), rule)),
-    ),
-  ].sort();
-  const closed =
-    scopes.length > 0 &&
-    !blockers.length &&
-    !unclassified.length &&
-    scopes.every(ok);
-  return {
-    value: relevant
-      .map((a) =>
-        Object.hasOwn(a, "normalizedValue") ? a.normalizedValue : a.raw,
-      )
-      .find(hasAttributeValue),
-    complete: closed,
-    scopes: dependencies,
-    referenceIds,
-    evidence: relevant.map((a) => ({
-      locationId: a.locationId,
-      key: a.keys.at(-1),
-      raw: a.raw,
-    })),
-  };
+  const candidates = labelMatches.length
+    ? new Set([...input, ...labelMatches])
+    : input;
+  const evidence = [];
+  for (const attribute of candidates) {
+    if (!allowed(index.scopes.get(attribute.scopeId), rule, entity.discipline))
+      continue;
+    if (hasValue(attribute)) return;
+    evidence.push({
+      locationId: attribute.locationId,
+      key: attribute.keys.at(-1),
+      raw: attribute.raw,
+    });
+  }
+
+  return { ...sourceLinks(index, entity, rule), evidence };
 }
 
-function blocksRequirement(index, scope, rule) {
-  if (scope.selector.section !== "references") return false;
-  if (!scope.referencesComplete) return true;
-  return scope.referenceIds.some((id) =>
-    isBlockingRef(index.refs.get(id), rule),
-  );
-}
-function isBlockingRef(ref, rule) {
-  if (!ref || ref.status === "resolved") return false;
-  const carrier = ref.rawValue
-    .replace(/\$$/, "")
-    .split(".")
-    .pop()
-    .toUpperCase();
-  return rule.carriers.includes(carrier);
+// Attach source context only for missing values. Neither unresolved references
+// nor unclassified IFC sets can satisfy the rule or change its verdict.
+function sourceLinks(index, entity, rule) {
+  const scopeIds = [];
+  const unknown = [];
+  const referenceIds = new Set();
+  for (const scope of index.byOwner.get(entity.id) ?? []) {
+    if (allowed(scope, rule, entity.discipline)) scopeIds.push(scope.scopeId);
+    else if (scope.selector.section === "references") {
+      for (const id of scope.referenceIds) {
+        const ref = index.refs.get(id);
+        if (!ref || ref.status === "resolved") continue;
+        if (
+          /\.fam\$?$/i.test(ref.rawValue) ||
+          (entity.discipline !== "line" && /\.ifc\$?$/i.test(ref.rawValue))
+        ) {
+          referenceIds.add(id);
+          if (scopeIds.at(-1) !== scope.scopeId) scopeIds.push(scope.scopeId);
+        }
+      }
+    } else if (
+      entity.discipline !== "line" &&
+      matchesIfcLevel(scope, rule) &&
+      scope.selector.propertyRole === "unknown" &&
+      !scope.selector.propertySetsEmpty
+    )
+      unknown.push(scope.scopeId);
+  }
+  return {
+    scopeIds: scopeIds.concat(unknown),
+    referenceIds: [...referenceIds].sort(),
+  };
 }
