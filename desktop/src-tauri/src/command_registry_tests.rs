@@ -188,6 +188,11 @@ impl<'ast> Visit<'ast> for ThreadBoundary<'_> {
             "cancel_all" => matches!(method.as_str(), "store" | "lock" | "values"),
             "prepare_project" => matches!(method.as_str(), "swap" | "store"),
             "own_cache_write_request" => method == "body",
+            "save_substation_semantic_rest" => {
+                method == "body"
+                    && node.args.is_empty()
+                    && matches!(node.receiver.as_ref(), Expr::Path(p) if p.path.is_ident("request"))
+            }
             _ => false,
         };
         if self.depth == 0
@@ -428,6 +433,27 @@ fn binary_request_handoff_remains_value_only() {
     visitor.visit_block(&function.block);
     assert!(visitor.errors.is_empty(), "{:?}", visitor.errors);
 }
+#[test]
+fn property_handoff_allows_only_the_borrowed_request_body_before_dispatch() {
+    let source = r#"async fn save_substation_semantic_rest() {
+        let body = request.body().clone();
+        tauri::async_runtime::spawn_blocking(move || decode_property_transfer(body)).await
+    }"#;
+    assert!(check(&syn::parse_str::<ItemFn>(source).unwrap()).is_empty());
+    for expression in [
+        "other.body().clone()",
+        "read_property_transfer(request)",
+        "decode_property_transfer(request.body().clone())",
+        "serde_json::from_value(request.body().clone())",
+    ] {
+        let invalid = source.replace(
+            "let body = request.body().clone()",
+            &format!("let body = {expression}"),
+        );
+        assert!(!check(&syn::parse_str::<ItemFn>(&invalid).unwrap()).is_empty());
+    }
+}
+
 #[test]
 fn rejects_sync_async_io_helper_and_macro_bypasses() {
     for source in [

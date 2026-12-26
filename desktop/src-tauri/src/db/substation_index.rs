@@ -897,31 +897,6 @@ pub(super) fn save_geometry_refs_connection(
 
 pub use gim_native_core::PropertyWriteMode;
 
-/// 两阶段发布的第二阶段负载：几何引用 + FAM/DEV 属性。
-
-// The property tables can exceed a WebView's single JSON string. The large
-// transport streams gzip JSON into the same v1 DTO before taking the DB lock.
-enum PropertyTransfer {
-    Plain(SubstationSemanticRestPayload),
-    Compressed(super::cache_protocol::CacheWritePacket),
-}
-
-fn read_property_transfer(
-    request: tauri::ipc::Request<'_>,
-) -> Result<PropertyTransfer, NativeError> {
-    if let tauri::ipc::InvokeBody::Json(serde_json::Value::Object(args)) = request.body() {
-        let body = args
-            .get("payload")
-            .ok_or_else(|| NativeError::new(NativeErrorCode::InvalidInput, "缺少属性补写内容"))?;
-        let payload = serde::Deserialize::deserialize(body)
-            .map_err(|_| NativeError::new(NativeErrorCode::InvalidInput, "属性补写内容无效"))?;
-        return Ok(PropertyTransfer::Plain(payload));
-    }
-    Ok(PropertyTransfer::Compressed(
-        super::cache_protocol::own_cache_write_request(request)?,
-    ))
-}
-
 fn decode_properties(
     bytes: &[u8],
     limit: u64,
@@ -945,24 +920,35 @@ fn decode_properties(
     payload.map_err(|_| NativeError::new(NativeErrorCode::InvalidInput, "属性补写压缩数据无效"))
 }
 
-impl PropertyTransfer {
-    fn decode(self) -> Result<SubstationSemanticRestPayload, NativeError> {
-        match self {
-            Self::Plain(payload) => Ok(payload),
-            Self::Compressed(packet) => {
-                const MAX_COMPRESSED: u64 = 256 * 1024 * 1024;
-                const MAX_PLAIN: u64 = 2 * 1024 * 1024 * 1024;
-                let bytes = packet.into_bytes(Some(MAX_COMPRESSED))?;
-                if bytes.len() as u64 > MAX_COMPRESSED {
-                    return Err(NativeError::new(
-                        NativeErrorCode::ResourceLimit,
-                        "属性补写压缩内容超过配额",
-                    ));
-                }
-                decode_properties(&bytes, MAX_PLAIN)
-            }
+// Both property formats are decoded on the blocking thread before taking the DB lock.
+fn decode_property_transfer(
+    body: tauri::ipc::InvokeBody,
+) -> Result<SubstationSemanticRestPayload, NativeError> {
+    use super::cache_protocol::CacheWritePacket;
+    use serde_json::Value;
+    use tauri::ipc::InvokeBody;
+    const MAX_COMPRESSED: u64 = 256 * 1024 * 1024;
+    const MAX_PLAIN: u64 = 2 * 1024 * 1024 * 1024;
+    let packet = match body {
+        InvokeBody::Json(Value::Object(mut args)) => {
+            let payload = args.remove("payload").ok_or_else(|| {
+                NativeError::new(NativeErrorCode::InvalidInput, "缺少属性补写内容")
+            })?;
+            return serde_json::from_value(payload)
+                .map_err(|_| NativeError::new(NativeErrorCode::InvalidInput, "属性补写内容无效"));
         }
+        InvokeBody::Raw(bytes) => CacheWritePacket::Raw(bytes),
+        InvokeBody::Json(Value::String(text)) => CacheWritePacket::Base64(text),
+        _ => return Err("缓存写入的 IPC 格式无效".to_string().into()),
+    };
+    let bytes = packet.into_bytes(Some(MAX_COMPRESSED))?;
+    if bytes.len() as u64 > MAX_COMPRESSED {
+        return Err(NativeError::new(
+            NativeErrorCode::ResourceLimit,
+            "属性补写压缩内容超过配额",
+        ));
     }
+    decode_properties(&bytes, MAX_PLAIN)
 }
 
 /// Tauri command：补写变电索引的几何引用与 FAM/DEV 属性。
@@ -976,9 +962,10 @@ pub async fn save_substation_semantic_rest(
     app_handle: tauri::AppHandle,
     request: tauri::ipc::Request<'_>,
 ) -> Result<(), NativeError> {
-    let transfer = read_property_transfer(request)?;
+    // Tauri lends the request to the command; the blocking closure needs owned data.
+    let body = request.body().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let payload = transfer.decode()?;
+        let payload = decode_property_transfer(body)?;
         let state = app_handle.state::<DbState>();
         let mut conn = state
             .0
@@ -1186,13 +1173,42 @@ fn replace_geometry_refs(
 #[cfg(test)]
 mod property_publication_tests {
     use super::*;
+    use tauri::ipc::InvokeBody;
+
+    #[test]
+    fn property_transfer_decodes_plain_payload_and_rejects_bad_envelopes() {
+        let body = serde_json::json!({"payload": payload("preserve")});
+        let value = decode_property_transfer(InvokeBody::Json(body)).unwrap();
+        assert_eq!(value.source_sha256.as_deref(), Some("source-a"));
+        assert_eq!(value.properties_mode, PropertyWriteMode::Preserve);
+        for invalid in [serde_json::json!({}), serde_json::json!({"payload": false})] {
+            assert!(matches!(
+                decode_property_transfer(InvokeBody::Json(invalid)),
+                Err(NativeError {
+                    code: NativeErrorCode::InvalidInput,
+                    ..
+                })
+            ));
+        }
+        assert!(decode_property_transfer(InvokeBody::Json(serde_json::json!("invalid!"))).is_err());
+    }
+
     #[test]
     fn compressed_property_transfer_requires_complete_bounded_snapshot() {
+        use base64::{engine::general_purpose::STANDARD, Engine};
         use std::io::Write;
         let data = serde_json::to_vec(&payload("replace")).unwrap();
         let mut writer = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
         writer.write_all(&data).unwrap();
         let mut bytes = writer.finish().unwrap();
+        for body in [
+            InvokeBody::Raw(bytes.clone()),
+            InvokeBody::Json(STANDARD.encode(&bytes).into()),
+        ] {
+            let value = decode_property_transfer(body).unwrap();
+            assert_eq!(value.source_sha256.as_deref(), Some("source-a"));
+            assert_eq!(value.properties_mode, PropertyWriteMode::Replace);
+        }
         let limit = data.len() as u64;
         let decoded = decode_properties(&bytes, limit).unwrap();
         assert_eq!(decoded.source_sha256.as_deref(), Some("source-a"));
