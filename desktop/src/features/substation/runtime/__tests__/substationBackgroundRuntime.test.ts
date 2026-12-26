@@ -146,3 +146,12 @@ it.each(['success', 'failure', 'switch'])('releases or cancels queued precision 
   expect(two.status).toBe(mode === 'switch' ? 'rejected' : 'fulfilled');
   expect(order).toEqual(mode === 'switch' ? ['A'] : ['A','B']);
 });
+
+it('isolates failed spatial and diagram results without reporting a successful task', async () => {
+  const { createDeferredIfcTasks } = await import('../substationIfcDeferred.js');
+  const c = new SubstationBackgroundCoordinator({session:{id:1},isCurrent:()=>true});
+  c.markInteractive();
+  createDeferredIfcTasks({startSpatialSemantic:async()=>false,startStdSld:async()=>false}, c, ()=>true)('interactive');
+  await tick();
+  expect(c.snapshot().map(t=>t.state)).toEqual(['failed','failed']);
+});

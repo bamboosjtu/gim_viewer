@@ -257,8 +257,8 @@ export function prepareSubstationColdPersistence({
             },
             perfSession,
           );
+          throw err;
         }
-        logger.error('[Tauri] 缓存/索引入库后台任务失败:', err);
       });
     return persistPromise;
   };

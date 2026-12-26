@@ -42,7 +42,7 @@ export function commitStdSldResult(state: AppState, result: StdSldParseResult | 
   state.currentStdSldIndex = result?.index ?? null;
 }
 
-async function parseAndIndexStdSld(
+export async function parseAndIndexStdSld(
   state: AppState,
   files: Map<string, File>,
   cacheProjectId?: number,
@@ -136,43 +136,4 @@ async function parseAndIndexStdSld(
   });
 
   return { schEntries: entries, entryResults, stdDoc, sldDoc, index };
-}
-
-/**
- * 在 GIM 解压完成后并行解析 STD/SLD（不阻塞主流程）。
- *
- * 失败时不抛错，仅输出警告（与 CBM 树构建失败时的处理方式一致）。返回的
- * 结果必须由调用方在会话校验通过后调用 commitStdSldResult 提交。
- */
-export async function parseStdSldOnGimExtracted(
-  state: AppState,
-  files: Map<string, File>,
-): Promise<StdSldParseResult | null> {
-  try {
-    return await parseAndIndexStdSld(state, files);
-  } catch (err) {
-    logger.warn('[STD/SLD] 后台解析失败:', err);
-    return null;
-  }
-}
-
-/**
- * 在缓存命中后从磁盘恢复 STD/SLD（不阻塞主流程）。
- *
- * 与 parseStdSldOnGimExtracted 的差异：
- * - files 为已恢复的惰性来源清单，图纸优先通过批读获取
- * - 必须在 state.currentProjectId 设置后调用
- * - 只返回局部结果，不直接写入 AppState
- */
-export async function restoreStdSldFromCache(
-  state: AppState,
-  files: Map<string, File>,
-): Promise<StdSldParseResult | null> {
-  try {
-    if (state.currentProjectId == null) return null;
-    return await parseAndIndexStdSld(state, files, state.currentProjectId);
-  } catch (err) {
-    logger.warn('[STD/SLD] 缓存恢复失败:', err);
-    return null;
-  }
 }

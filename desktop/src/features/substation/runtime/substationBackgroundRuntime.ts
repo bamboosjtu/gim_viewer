@@ -255,7 +255,8 @@ export class SubstationBackgroundCoordinator {
 
   private completeManual(task: SubstationBackgroundTaskName): void {
     const record = this.tasks.get(task);
-    if (!record || record.state !== 'running') return;
+    // The tail can finish without any usable model ever starting the marker.
+    if (!record || (record.state !== 'running' && record.state !== 'queued')) return;
     record.state = this.options.isCurrent() ? 'completed' : 'cancelled';
     this.emit(record);
   }
@@ -339,7 +340,10 @@ export class SubstationBackgroundCoordinator {
     const candidates = Array.from(this.tasks.values())
       .filter(
         (record) =>
-          record.state === 'queued' && !record.spec.heavy && this.gateReady(record.spec.startAfter),
+          record.state === 'queued' &&
+          !record.spec.manual &&
+          !record.spec.heavy &&
+          this.gateReady(record.spec.startAfter),
       )
       .sort((a, b) => a.spec.priority - b.spec.priority || a.queuedAt - b.queuedAt);
     const next = candidates[0];

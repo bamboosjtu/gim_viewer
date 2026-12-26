@@ -1,4 +1,3 @@
-import { logger } from '../utils/logger.js';
 /** Desktop SCH entry discovery. The index grammar lives in the SDK parser. */
 import { parseSch, type SchEntry } from '@gim/gim-sdk/parser';
 import { getFileEntryIndex } from './entryResolver.js';
@@ -53,7 +52,7 @@ export async function discoverStdSldFromSCH(
   const path = candidates[0];
   const file = files.get(path);
   if (!file) {
-    if (declared) logger.warn(`[SCH] 根 CBM 引用的入口不存在: ${declared}`);
+    if (declared) throw new Error(`[SCH] 根 CBM 引用的入口不存在: ${declared}`);
     return [];
   }
   return parseSch(await file.text(), path).map((entry) => {

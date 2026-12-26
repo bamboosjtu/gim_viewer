@@ -187,27 +187,21 @@ export async function tryOpenSubstationWarm(
       ).catch(reportBackgroundError);
     });
 
-    const startStdSld = (): Promise<boolean> =>
-      buildAndCommitSubstationStdSld(
-        state,
-        engineeringFiles,
-        session,
-        perfSession,
-        showMessage,
-        'warm',
-      );
     await openPreparedSubstation(
       context,
       scope,
       cachedIfcEntries,
       {
         startSpatialSemantic: startSourceSpatial,
-        startStdSld: async () => {
-          const ready = await startStdSld();
-          if (!ready && scope.isCurrent() && cachedIfcEntries.length)
-            throw new Error('STD/SLD 未生成可用结果');
-          return ready;
-        },
+        startStdSld: () =>
+          buildAndCommitSubstationStdSld(
+            state,
+            engineeringFiles,
+            session,
+            perfSession,
+            showMessage,
+            'warm',
+          ),
       },
       ifcSourceSizes,
     );

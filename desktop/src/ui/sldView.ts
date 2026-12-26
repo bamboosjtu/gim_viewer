@@ -29,7 +29,6 @@ let overlayInteractionsReady = false;
  *
  * 在以下场景被调用：
  * - buildAndCommitSubstationStdSld 提交当前会话图纸后
- * - restoreStdSldFromCache：缓存命中后从磁盘恢复
  * - projectCleanupService：state.currentSldDoc/currentStdDoc 为 null 时显示空状态
  */
 export function renderSldView(state: AppState): void {

@@ -6,6 +6,41 @@ import type { AppState, ProjectLoadSession } from '../../../app/state.js';
 import { perfBegin, perfMarkProductMoment, type PerfSession } from '../../../utils/perfTimings.js';
 import { setupSldGridIdInteraction } from '../presentation/substationPresentation.js';
 
+import type { StdSldParseResult } from './stdSldService.js';
+
+function diagramStatus(result: StdSldParseResult | null) {
+  if (!result) return 'absent';
+  const statuses = new Set(result.entryResults.map((entry) => entry.status));
+  const failed = statuses.has('failed') || statuses.has('unread');
+  if (statuses.has('ok'))
+    return failed || statuses.has('unsupported') || statuses.has('partial') ? 'partial' : 'ready';
+  if (statuses.has('partial')) return 'partial';
+  if (failed) return 'failed';
+  if (statuses.has('empty')) return 'empty';
+  return 'unsupported';
+}
+
+async function renderDiagram(
+  state: AppState,
+  session: ProjectLoadSession,
+  showMessage: (text: string) => void,
+  result: StdSldParseResult | null,
+  source: 'cold' | 'warm',
+) {
+  const current = () => state.isCurrentSession(session);
+  let rendered = false;
+  try {
+    await diagramPresentation().render(state, current);
+    rendered = true;
+  } catch (error) {
+    if (current()) logger.warn('[GIM] SLD 视图渲染失败', source, error);
+  }
+  if (current() && result)
+    void setupSldGridIdInteraction(state, showMessage, session).catch(reportBackgroundError);
+  return rendered;
+}
+
+/** The return value reports successful completion, including a project without drawings. */
 export async function buildAndCommitSubstationStdSld(
   state: AppState,
   files: Map<string, File>,
@@ -19,15 +54,16 @@ export async function buildAndCommitSubstationStdSld(
   perfMarkProductMoment('stdSldStart', { source }, perfSession);
   const endStdSld = perfBegin(label, undefined, perfSession);
   try {
-    const { commitStdSldResult, parseStdSldOnGimExtracted, restoreStdSldFromCache } =
-      await import('./stdSldService.js');
+    const { commitStdSldResult, parseAndIndexStdSld } = await import('./stdSldService.js');
     if (!state.isCurrentSession(session)) return false;
-
-    const result =
-      source === 'cold'
-        ? await parseStdSldOnGimExtracted(state, files)
-        : await restoreStdSldFromCache(state, files);
+    if (source === 'warm' && state.currentProjectId == null) throw Error('缺少图纸缓存工程身份');
+    const result = await parseAndIndexStdSld(
+      state,
+      files,
+      source === 'warm' ? state.currentProjectId! : undefined,
+    );
     if (!state.isCurrentSession(session)) return false;
+    const status = diagramStatus(result);
 
     // STD/SLD services return a local result and do not commit AppState.  The
     // session fence immediately before/after this commit is intentional:
@@ -35,47 +71,20 @@ export async function buildAndCommitSubstationStdSld(
     commitStdSldResult(state, result);
     if (!state.isCurrentSession(session)) return false;
 
-    let rendered = false;
-    try {
-      await diagramPresentation().render(state, () => state.isCurrentSession(session));
-      if (!state.isCurrentSession(session)) return false;
-      rendered = true;
-    } catch (err) {
-      if (state.isCurrentSession(session)) {
-        logger.warn(`[GIM] SLD 视图渲染失败（${source}）:`, err);
-      }
-    }
+    const rendered = await renderDiagram(state, session, showMessage, result, source);
     if (!state.isCurrentSession(session)) return false;
-
-    // Register the callback only after the corresponding documents/index have
-    // been committed.  The callback itself keeps a session guard for clicks
-    // that arrive while another project is opening.
-    if (result) {
-      void Promise.resolve(setupSldGridIdInteraction(state, showMessage, session)).catch(
-        reportBackgroundError,
-      );
-    }
-    endStdSld(undefined, {
+    const meta = {
       source,
-      available: result != null,
+      status,
+      available: status === 'ready' || status === 'partial',
       schEntries: result?.schEntries.length ?? 0,
       hasStd: result?.stdDoc != null,
       hasSld: result?.sldDoc != null,
       rendered,
-    });
-    perfMarkProductMoment(
-      'stdSldReady',
-      {
-        source,
-        available: result != null,
-        schEntries: result?.schEntries.length ?? 0,
-        hasStd: result?.stdDoc != null,
-        hasSld: result?.sldDoc != null,
-        rendered,
-      },
-      perfSession,
-    );
-    return result != null;
+    };
+    endStdSld(undefined, meta);
+    perfMarkProductMoment('stdSldReady', meta, perfSession);
+    return status !== 'failed';
   } catch (err) {
     if (!state.isCurrentSession(session)) return false;
     // Do not leave a partial document/index from a failed current-session
@@ -88,17 +97,11 @@ export async function buildAndCommitSubstationStdSld(
     } catch (clearErr) {
       logger.warn('[GIM] 清理失败的 STD/SLD 状态失败:', clearErr);
     }
-    endStdSld('（失败）', {
-      source,
-      error: err instanceof Error ? err.message : String(err),
-    });
+    const error = err instanceof Error ? err.message : String(err);
+    endStdSld('（失败）', { source, error });
     perfMarkProductMoment(
       'stdSldReady',
-      {
-        source,
-        available: false,
-        error: err instanceof Error ? err.message : String(err),
-      },
+      { source, status: 'failed', available: false, error },
       perfSession,
     );
     logger.warn(`[GIM] STD/SLD 后台任务失败（${source}），不影响 IFC interactive:`, err);

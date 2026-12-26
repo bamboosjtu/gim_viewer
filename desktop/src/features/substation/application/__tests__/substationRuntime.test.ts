@@ -492,3 +492,18 @@ it('does not queue completed native persistence again after paint', async () => 
   expect(m.core).toHaveBeenCalledOnce();
   expect(m.rest).toHaveBeenCalledOnce();
 });
+
+it('keeps a failed deferred cache publication isolated and reports its actual outcome', async () => {
+  const {context} = fixture();
+  m.native = true;
+  context.projectId = 1;
+  m.validate.mockResolvedValue({valid:false});
+  m.core.mockRejectedValueOnce(Error('index publication failed'));
+  await openSubstationProject(context);
+  const events = dispatchCurrentOpen();
+  await vi.waitFor(() => expect(m.documents).toHaveBeenCalledOnce());
+  await vi.waitFor(() => expect(events.some(x => x === 'cachePersistence:failed' || x === 'cachePersistence:completed')).toBe(true));
+  expect(events).toContain('cachePersistence:failed');
+  expect(m.rest).not.toHaveBeenCalled();
+  expect(m.load).toHaveBeenCalledOnce();
+});

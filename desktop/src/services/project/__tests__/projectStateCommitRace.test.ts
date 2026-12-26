@@ -21,8 +21,7 @@ const mocks = vi.hoisted(() => ({
   parseFileDevRelation: vi.fn(),
   buildAndRenderCbmTree: vi.fn(),
   renderFileDevPanel: vi.fn(),
-  parseStdSldOnGimExtracted: vi.fn(),
-  restoreStdSldFromCache: vi.fn(),
+  parseAndIndexStdSld: vi.fn(),
   commitStdSldResult: vi.fn((state: AppState, result: StdSldParseResult | null) => {
     state.currentStdDoc = result?.stdDoc ?? null;
     state.currentSldDoc = result?.sldDoc ?? null;
@@ -54,8 +53,7 @@ vi.mock('../../../gim/fileDevParser.js', () => ({ parseFileDevRelation: mocks.pa
 vi.mock('../../../ui/cbmTreeView.js', () => ({ buildAndRenderCbmTree: mocks.buildAndRenderCbmTree }));
 vi.mock('../../../ui/fileDevView.js', () => ({ renderFileDevPanel: mocks.renderFileDevPanel }));
 vi.mock('../../../features/substation/runtime/stdSldService.js', () => ({
-  parseStdSldOnGimExtracted: mocks.parseStdSldOnGimExtracted,
-  restoreStdSldFromCache: mocks.restoreStdSldFromCache,
+  parseAndIndexStdSld: mocks.parseAndIndexStdSld,
   commitStdSldResult: mocks.commitStdSldResult,
 }));
 vi.mock('../../../ui/sldView.js', () => ({
@@ -170,7 +168,7 @@ describe('openGimService AppState commit race', () => {
     mocks.buildCbmTree.mockResolvedValue(tree);
     mocks.parseFileDevRelation.mockResolvedValue(relation);
     mocks.buildSubstationSpatialIndexFromFiles.mockReturnValue(spatialGate.promise);
-    mocks.parseStdSldOnGimExtracted.mockResolvedValue(makeStdSldResult('A'));
+    mocks.parseAndIndexStdSld.mockResolvedValue(makeStdSldResult('A'));
 
     const state = new AppState();
     const session = state.activateProject(1, 'sha-a');
@@ -183,7 +181,7 @@ describe('openGimService AppState commit race', () => {
     expect(mocks.buildAndRenderCbmTree).toHaveBeenCalled();
     expect(mocks.renderFileDevPanel).toHaveBeenCalled();
     expect(mocks.buildSubstationSpatialIndexFromFiles).not.toHaveBeenCalled();
-    expect(mocks.parseStdSldOnGimExtracted).not.toHaveBeenCalled();
+    expect(mocks.parseAndIndexStdSld).not.toHaveBeenCalled();
     const navigation = perfProductMomentSnapshot().navigationUiReady;
     expect(navigation).toMatchObject({meta:{scope:'navigation-dom', inputLatencyVerified:false, cbmNodes:1, ifcEntries:1}});
     expect(perfSnapshot().spans.find(span => span.label === '变电 IFC discovery')?.meta).toEqual({
@@ -247,7 +245,7 @@ describe('openGimService AppState commit race', () => {
       const label = await readFileText(files, 'spatial');
       return makeSpatial(label);
     });
-    mocks.parseStdSldOnGimExtracted.mockImplementation(async (state: AppState, files: Map<string, File>) => {
+    mocks.parseAndIndexStdSld.mockImplementation(async (state: AppState, files: Map<string, File>) => {
       const label = await readFileText(files, 'std');
       // 与真实服务一样，解析器只返回局部结果，不触碰 state。
       void state;
@@ -318,7 +316,7 @@ describe('openGimService AppState commit race', () => {
       const label = await read(files, 'spatial');
       return makeSpatial(label);
     });
-    mocks.parseStdSldOnGimExtracted.mockImplementation(async (state: AppState, files: Map<string, File>) => {
+    mocks.parseAndIndexStdSld.mockImplementation(async (state: AppState, files: Map<string, File>) => {
       const label = await read(files, 'std');
       void state;
       return makeStdSldResult(label);

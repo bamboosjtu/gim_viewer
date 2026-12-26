@@ -338,6 +338,48 @@ describe('Substation Loading readiness lifecycle', () => {
     callbacks.onStage('cache-write-failed');progress(.5);expect(mocks.setIfcStatus).toHaveBeenCalledTimes(count);
   });
 
+  it.each(['empty', 'hidden', 'failed'])('finishes source work without a visible IFC (%s)', async mode => {
+    vi.clearAllMocks();
+    mocks.frames.length = 0;
+    const state = new AppState(), session = state.activateProject(7, 'no-frame');
+    const entry = { name: 'a', path: 'a.ifc', modelId: 'a' };
+    state.currentCbmTree = makeTree();
+    state.currentIfcEntries = [entry];
+    const list = new Map();
+    mocks.getViewerRuntimeWithUI.mockResolvedValue({
+      ctx: { fragments: { list }, world: { scene: { three: new THREE.Scene() } } }, modelCallbacks: {},
+    });
+    mocks.ensureEngineReady.mockResolvedValue(undefined);
+    mocks.buildIfcNameIndex.mockResolvedValue(undefined);
+    mocks.syncProjectSourceToViewerFromFragments.mockResolvedValue(undefined);
+    mocks.loadIfcEntry.mockImplementation(async () => {
+      if (mode === 'failed') throw Error('isolated file failure');
+      const id = state.ifc.getRuntimeModelId('a', session);
+      state.ifc.registerIfcRuntimeModel('a', id, session);
+      state.ifc.loadedModels.set('a', { modelId: 'a', runtimeModelId: id, visible: mode !== 'hidden' });
+      const object = new THREE.Group();
+      if (mode === 'hidden') {
+        object.add(new THREE.Mesh());
+        object.visible = false;
+      }
+      list.set(id, { object });
+    });
+    const spatial = vi.fn(async () => true), documents = vi.fn(async () => true);
+    const cache = vi.fn(async () => {});
+    perfReset({generation:session.generation, projectId:session.projectId, sourceSha256:session.sourceSha256});
+    await loadAllIfcFiles(state, [entry], vi.fn(), {session, startSpatialSemantic: spatial,
+      startStdSld: documents, startCachePersistence: cache, ifcSourceSizes: new Map([['a.ifc', 32]])});
+    const queue = state.substationFineQueue as import('../substationBackgroundRuntime.js').SubstationBackgroundCoordinator;
+    await vi.waitFor(() => expect(cache).toHaveBeenCalledOnce());
+    expect(documents).toHaveBeenCalledOnce();
+    expect(spatial).toHaveBeenCalledOnce();
+    expect(queue.snapshot().every(t => t.state === 'completed')).toBe(true);
+    expect(state.ifcLoading.pending).toBe(false);
+    expect(perfProductMomentSnapshot().interactive).toBeNull();
+    expect(perfProductMomentSnapshot().firstVisibleGeometryReady).toBeNull();
+    expect(isSubstationViewerInteractive(state)).toBe(false);
+  });
+
   it('continues after one IFC fails and records a later cache hit without reading its source', async () => {
     vi.clearAllMocks();
     vi.spyOn(console, 'error').mockImplementation(() => {});

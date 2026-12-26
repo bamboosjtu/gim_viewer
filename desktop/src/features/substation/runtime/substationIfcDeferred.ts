@@ -24,9 +24,9 @@ export function createDeferredIfcTasks(
         task: 'spatialSemanticCacheRestore',
         priority: 1,
         heavy: false,
-        startAfter: 'interactive',
+        startAfter: gate,
         run: async () => {
-          await startSpatialSemantic();
+          if (!(await startSpatialSemantic()) && isCurrent()) throw new Error('空间索引未生成');
         },
       });
     if (startStdSld)
@@ -36,7 +36,7 @@ export function createDeferredIfcTasks(
         heavy: false,
         startAfter: gate,
         run: async () => {
-          await startStdSld();
+          if (!(await startStdSld()) && isCurrent()) throw new Error('图纸读取或解析失败');
         },
       });
     if (startCachePersistence)
