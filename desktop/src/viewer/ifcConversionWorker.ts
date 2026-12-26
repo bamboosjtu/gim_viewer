@@ -109,6 +109,23 @@ async function sourceIdentity(
   }
   return sourceSha256;
 }
+function createImporter(input: IfcConversionInput) {
+  const importer = new IfcImporter();
+  importer.wasm = input.wasm;
+  importer.webIfcSettings = input.webIfcSettings;
+  if (input.openingPolicy === 'bim-lod') {
+    importer.classes.elements.delete(IFCMECHANICALFASTENER);
+    importer.classes.elements.delete(IFCFASTENER);
+    importer.classes.abstract.clear();
+    for (const type of [IFCPROJECT, IFCSITE, IFCBUILDING, IFCBUILDINGSTOREY, IFCSPACE])
+      importer.classes.abstract.add(type);
+    for (const type of [...importer.relations.keys()])
+      if (type !== IFCRELAGGREGATES && type !== IFCRELCONTAINEDINSPATIALSTRUCTURE)
+        importer.relations.delete(type);
+  }
+  return importer;
+}
+
 self.onmessage = createWorkerProbe().wrap(
   async (
     event: MessageEvent<IfcConversionInput | { type: 'connection-consumed'; sequence: number }>,
@@ -138,19 +155,7 @@ self.onmessage = createWorkerProbe().wrap(
       const sourceSha256 = await sourceIdentity(input, coldPipeline, takeStart);
       if (input.openingPolicy === 'omit-rel-voids')
         removedOpeningRelations = omitIfcOpeningRelations(input.bytes);
-      const importer = new IfcImporter();
-      importer.wasm = input.wasm;
-      importer.webIfcSettings = input.webIfcSettings;
-      if (input.openingPolicy === 'bim-lod') {
-        importer.classes.elements.delete(IFCMECHANICALFASTENER);
-        importer.classes.elements.delete(IFCFASTENER);
-        importer.classes.abstract.clear();
-        for (const type of [IFCPROJECT, IFCSITE, IFCBUILDING, IFCBUILDINGSTOREY, IFCSPACE])
-          importer.classes.abstract.add(type);
-        for (const type of [...importer.relations.keys()])
-          if (type !== IFCRELAGGREGATES && type !== IFCRELCONTAINEDINSPATIALSTRUCTURE)
-            importer.relations.delete(type);
-      }
+      const importer = createImporter(input);
       const started = performance.now();
       const process = () =>
         importer.process({
@@ -293,6 +298,9 @@ self.onmessage = createWorkerProbe().wrap(
             endpointEvidence,
           );
           stage = performance.now();
+          Object.assign(importer.geometryProcessSettings, {
+            gimGeometryBox: collector.geometryBox,
+          });
           converted = await withSharedIfcImport(
             api,
             model,

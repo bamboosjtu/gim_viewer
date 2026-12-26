@@ -82,8 +82,9 @@ export async function withSharedIfcImport<T>(
           if (rows.size > 2048) rows.delete(rows.keys().next().value!);
         }
         // Internal readers only inspect the row. The importer still receives its own copy.
-        observe(mesh, entity);
         callback(stationIfcMesh(this, model, mesh, false, entity), index, total);
+        // The synchronous shell reader has supplied any available local bounds.
+        observe(mesh, entity);
       },
       scale,
     );

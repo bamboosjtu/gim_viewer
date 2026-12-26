@@ -97,13 +97,16 @@ it.each(['standard', 'original'] as const)(
           reader.OpenModel(bytes, {});
           reader.StreamMeshes(0, [9], (view, i, n) => {
             expect([i, n]).toEqual([0, 1]);
-            expect(observe.mock.calls[0][0]).toBe(flat);
-            expect(observe.mock.calls[0][1]).toBe(product);
+            expect(observe).not.toHaveBeenCalled();
             expect(view.geometries.get(0).color === color).toBe(mode === 'original');
             const copy = reader.GetLine(0, 9);
             expect(copy).not.toBe(product);
             copy.type = 77;
             expect(reader.GetLine(0, 9).type).toBe(1);
+          });
+          expect(observe.mock.calls[0][0]).toBe(flat);
+          expect(observe.mock.calls[0][1]).toBe(product);
+          reader.StreamMeshes(0, [9], () => {
             throw Error('consumer failed');
           });
         }),

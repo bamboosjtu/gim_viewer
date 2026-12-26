@@ -29,7 +29,20 @@ export function reuseIfcShells(source) {
   const remember = `    if (!this._problematicGeometries.has(geometryData.id))
       this._previousGeometriesScales.set(shellKey, geometryData.id);
 `;
-  return source.slice(0, begin) + lookup + source.slice(end, done) + remember + source.slice(done);
+  const buffers = source.indexOf('  getGeometryBuffers(modelID, geometryRef) {', done);
+  const release = source.indexOf('    return { position, normals, index };', buffers);
+  // The engine handle has been released. vertexData is the owned six-float copy.
+  const measure =
+    '    this._serializer.geometryProcessSettings.gimGeometryBox?.(geometryRef.geometryExpressID, vertexData);\n';
+  return (
+    source.slice(0, begin) +
+    lookup +
+    source.slice(end, done) +
+    remember +
+    source.slice(done, release) +
+    measure +
+    source.slice(release)
+  );
 }
 
 // Only the conversion worker imports this variant. Never write to node_modules.

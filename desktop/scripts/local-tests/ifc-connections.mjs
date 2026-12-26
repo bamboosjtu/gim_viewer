@@ -166,8 +166,16 @@ async function verifyShellReuse(IfcAPI, fixture, PatchedImporter) {
     return read.apply(this, args);
   };
   try {
+    const seen = new Set();
+    let supplied = 0;
     const run = async (Importer) => {
       const loader = new Importer();
+      loader.geometryProcessSettings.gimGeometryBox = (geometryId, vertices) => {
+        assert.ok(vertices instanceof Float32Array && vertices.length > 0);
+        assert.equal(vertices.length % 6, 0);
+        seen.add(geometryId);
+        supplied++;
+      };
       loader.wasm = { path: join(desktop, 'node_modules/web-ifc/'), absolute: true };
       return loader.process({ bytes: bytes.slice(), raw: true, id: 'fixed-scale-test' });
     };
@@ -177,8 +185,10 @@ async function verifyShellReuse(IfcAPI, fixture, PatchedImporter) {
     const result = await run(PatchedImporter);
     assert.equal(before, instances.length);
     assert.equal(reads, operators.length);
+    assert.equal(supplied, reads);
+    assert.equal(seen.size, 1);
     assert.deepEqual(result, baseline);
-    return { before, after: reads, sha256: sha(result) };
+    return { before, after: reads, supplied, sha256: sha(result) };
   } finally {
     IfcAPI.prototype.GetVertexArray = read;
   }

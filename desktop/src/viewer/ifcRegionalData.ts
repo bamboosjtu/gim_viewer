@@ -75,6 +75,27 @@ export class RegionalIndexCollector {
     private onConnection?: (object: RegionalObject) => void,
     private connectionEndpoints?: ReadonlyMap<number, ConnectionEndpointEvidence[]>,
   ) {}
+  // Consume the importer's unscaled local vertices synchronously. Only six numbers survive.
+  geometryBox = (id: number, vertices?: Float32Array): number[] => {
+    let box = this.geometryBoxes.get(id);
+    if (!box) {
+      box = vertices ? ifcLocalMetreBox(vertices) : this.readGeometryBox(id);
+      this.geometryBoxes.set(id, box);
+    }
+    return box;
+  };
+
+  private readGeometryBox(id: number) {
+    const geometry = this.api.GetGeometry(this.model, id);
+    try {
+      return ifcLocalMetreBox(
+        this.api.GetVertexArray(geometry.GetVertexData(), geometry.GetVertexDataSize()),
+      );
+    } finally {
+      geometry.delete();
+    }
+  }
+
   observe = (flat: FlatMesh, row?: Readonly<IfcRow>): void => {
     const id = flat.expressID;
     if (this.seen.has(id)) return;
@@ -94,20 +115,9 @@ export class RegionalIndexCollector {
     if (!this.sourceInverse) return;
     for (let i = 0; i < flat.geometries.size(); i++) {
       const placed = flat.geometries.get(i);
-      let box = this.geometryBoxes.get(placed.geometryExpressID);
-      if (!box) {
-        const geometry = this.api.GetGeometry(this.model, placed.geometryExpressID);
-        try {
-          const v = this.api.GetVertexArray(geometry.GetVertexData(), geometry.GetVertexDataSize());
-          box = ifcLocalMetreBox(v);
-          this.geometryBoxes.set(placed.geometryExpressID, box);
-        } finally {
-          geometry.delete();
-        }
-      }
       includeIfcMetreBox(
         bounds,
-        box,
+        this.geometryBox(placed.geometryExpressID),
         composePlacement(this.sourceInverse, placed.flatTransformation),
       );
     }

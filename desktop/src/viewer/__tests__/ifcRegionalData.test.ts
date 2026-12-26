@@ -260,3 +260,35 @@ it('finish only streams omitted fasteners instead of replaying all imported geom
   expect(all).not.toHaveBeenCalled(); expect(streamed).toHaveBeenCalledOnce();
   expect(streamed.mock.calls[0][1]).toEqual([77,77]); expect(release).toHaveBeenCalledTimes(2);
 });
+
+it('indexes synchronous shell vertices once, keeps only local bounds and falls back for other parts', () => {
+  const vertices = new Float32Array([0, 1, 2, 1, 0, 0, 3, 4, 5, 0, 1, 0]);
+  const copy = vertices.slice();
+  const release = vi.fn();
+  const api: any = {
+    GetLine: (_model: number, id: number) => ({ GlobalId: { value: String(id) }, type: 4 }),
+    GetNameFromTypeCode: () => 'IFCMEMBER',
+    GetGeometry: vi.fn(() => ({ GetVertexData: () => 0, GetVertexDataSize: () => 12, delete: release })),
+    GetVertexArray: vi.fn(() => copy),
+    StreamAllMeshes: vi.fn(),
+  };
+  const collector = new RegionalIndexCollector(api, 0);
+  const place = (id: number, geo: number, x: number) => collector.observe({
+    expressID: id,
+    geometries: {
+      size: () => 1,
+      get: () => ({ geometryExpressID: geo, flatTransformation: new THREE.Matrix4().makeTranslation(x, 0, 0).elements }),
+    },
+  } as any);
+  collector.geometryBox(100, vertices);
+  vertices.fill(999);
+  collector.geometryBox(100, vertices);
+  place(1, 100, 0);
+  place(2, 100, 10);
+  place(3, 101, -1);
+  const index = collector.finish({ unitScale: 1, openingRelations: [] });
+  expect(index.objects.map(o => o.bounds)).toEqual([[0,1,2,3,4,5],[10,1,2,13,4,5],[-1,1,2,2,4,5]]);
+  expect(api.GetGeometry.mock.calls).toEqual([[0,101]]);
+  expect(api.GetVertexArray).toHaveBeenCalledOnce();
+  expect(release).toHaveBeenCalledOnce();
+});
