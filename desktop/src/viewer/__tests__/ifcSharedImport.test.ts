@@ -1,7 +1,8 @@
 import { expect, it, vi } from 'vitest';
 import { beginStationColors } from '@gim/gim-primitives/geometry/stationPalette.js';
 import { IfcAPI, type FlatMesh } from 'web-ifc';
-import { withSharedIfcImport } from '../ifcSharedImport.js';
+import { inflateSync } from 'node:zlib';
+import { importBimFragments, withSharedIfcImport } from '../ifcSharedImport.js';
 
 it('borrows one parsed model for both importer phases without releasing its owner, then restores the API', async () => {
   const owner = new IfcAPI(),
@@ -121,3 +122,74 @@ it.each(['standard', 'original'] as const)(
     }
   },
 );
+
+it.each(['native', 'missing', 'rejected'] as const)(
+  'delivers zlib-compatible IFC bytes with %s compression',
+  async (mode) => {
+    const input = new Uint8Array([5, 6]);
+    const result = new Uint8Array([90, 1, 3, 5, 91]).subarray(1, 4);
+    const progress: number[] = [];
+    let runs = 0;
+    let attempts = 0;
+    if (mode === 'native') {
+      const Native = CompressionStream;
+      vi.stubGlobal(
+        'CompressionStream',
+        class extends Native {
+          constructor(format: CompressionFormat) {
+            super(format);
+            attempts++;
+          }
+        },
+      );
+    }
+    if (mode === 'missing') vi.stubGlobal('CompressionStream', undefined);
+    if (mode === 'rejected')
+      vi.stubGlobal(
+        'CompressionStream',
+        class {
+          constructor() {
+            throw Error('unsupported compression');
+          }
+        },
+      );
+    try {
+      const bytes = await importBimFragments(
+        input,
+        (n) => progress.push(n),
+        async (options) => {
+          runs++;
+          expect(options.bytes).toBe(input);
+          expect(!!options.raw).toBe(mode !== 'missing');
+          const send = options.progressCallback as (fraction: number) => void;
+          send(0.4);
+          send(1);
+          if (options.raw) {
+            expect(progress).toEqual([0.4]);
+            return result;
+          }
+          return new Uint8Array([77]);
+        },
+      );
+      expect(runs).toBe(1);
+      if (mode === 'native') expect(attempts).toBe(1);
+      expect(progress).toEqual([0.4, 1]);
+      if (mode === 'missing') expect([...bytes]).toEqual([77]);
+      else expect([...inflateSync(bytes)]).toEqual([1, 3, 5]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  },
+);
+
+it('propagates importer errors without retrying the model or reporting completion', async () => {
+  const run = vi.fn(async () => {
+    throw Error('IFC read failed');
+  });
+  const progress = vi.fn();
+  await expect(importBimFragments(new Uint8Array(), progress, run)).rejects.toThrow(
+    'IFC read failed',
+  );
+  expect(run).toHaveBeenCalledOnce();
+  expect(progress).not.toHaveBeenCalled();
+});

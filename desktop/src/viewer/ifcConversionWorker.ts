@@ -6,7 +6,11 @@ import {
   type StationColorMode,
 } from '@gim/gim-primitives/geometry/stationPalette.js';
 import { stationIfcMesh } from '@gim/gim-primitives/geometry/ifcStationPalette.js';
-import { createWorkerProbe, sampleWasmCapacity } from '../measurement/workerProbe.js';
+import {
+  createWorkerProbe,
+  sampleWasmCapacity,
+  type WorkerTaskProbe,
+} from '../measurement/workerProbe.js';
 import type { LoaderSettings } from 'web-ifc';
 import { omitIfcOpeningRelations } from './ifcOpeningPolicy.js';
 import type { IfcOpeningPolicy } from '../config/features.js';
@@ -28,7 +32,7 @@ import {
   type RegionalIndex,
 } from './ifcRegionalData.js';
 import { installWebIfcStreamCompatibility } from './webIfcCompatibility.js';
-import { withSharedIfcImport } from './ifcSharedImport.js';
+import { importBimFragments, withSharedIfcImport } from './ifcSharedImport.js';
 import { streamConnectionGeometry, type ConnectionGeometryBatch } from './ifcConnectionBatches.js';
 import { streamEarlyConnection } from './ifcEarlyConnection.js';
 import { omitIndexedOpenings } from '../gim/ifcConnectionSubset.js';
@@ -109,6 +113,23 @@ async function sourceIdentity(
   }
   return sourceSha256;
 }
+async function openIfcApi(wasm: IfcConversionInput['wasm'], trace: WorkerTaskProbe) {
+  const api = new IfcAPI();
+  api.SetWasmPath(wasm.path, wasm.absolute);
+  try {
+    await trace.measure('ifc.wasm-init', () => api.Init(undefined, true));
+    sampleWasmCapacity(trace, api);
+    return api;
+  } catch (error) {
+    try {
+      api.Dispose();
+    } catch {
+      /* Preserve initialization failure. */
+    }
+    throw error;
+  }
+}
+
 function createImporter(input: IfcConversionInput) {
   const importer = new IfcImporter();
   importer.wasm = input.wasm;
@@ -157,16 +178,12 @@ self.onmessage = createWorkerProbe().wrap(
         removedOpeningRelations = omitIfcOpeningRelations(input.bytes);
       const importer = createImporter(input);
       const started = performance.now();
-      const process = () =>
-        importer.process({
-          bytes: input.bytes,
-          progressCallback: (progress) =>
-            self.postMessage({
-              type: 'progress',
-              ...takeStart(),
-              progress,
-            } satisfies IfcConversionOutput),
-        });
+      const progress = (progress: number) =>
+        self.postMessage({
+          type: 'progress',
+          ...takeStart(),
+          progress,
+        } satisfies IfcConversionOutput);
       let converted: Uint8Array;
       if (input.openingPolicy === 'bim-lod') {
         const openingRelations: RegionalIndex['openingRelations'] = [];
@@ -177,22 +194,7 @@ self.onmessage = createWorkerProbe().wrap(
           });
           await trace.measure('ifc.output-backpressure', () => ack);
         };
-        const createApi = async (): Promise<IfcAPI> => {
-          const api = new IfcAPI();
-          api.SetWasmPath(input.wasm.path, input.wasm.absolute);
-          try {
-            await trace.measure('ifc.wasm-init', () => api.Init(undefined, true));
-            sampleWasmCapacity(trace, api);
-            return api;
-          } catch (error) {
-            try {
-              api.Dispose();
-            } catch {
-              /* Preserve initialization failure. */
-            }
-            throw error;
-          }
-        };
+        const createApi = () => openIfcApi(input.wasm, trace);
         // The optional prefix owns and disposes its API. A fresh full-source API
         // must open model 0, as required by the installed Fragments importer.
         const early =
@@ -301,13 +303,15 @@ self.onmessage = createWorkerProbe().wrap(
           Object.assign(importer.geometryProcessSettings, {
             gimGeometryBox: collector.geometryBox,
           });
-          converted = await withSharedIfcImport(
-            api,
-            model,
-            input.bytes,
-            input.webIfcSettings,
-            collector.observe,
-            process,
+          converted = await importBimFragments(input.bytes, progress, (options) =>
+            withSharedIfcImport(
+              api,
+              model,
+              input.bytes,
+              input.webIfcSettings,
+              collector.observe,
+              () => importer.process(options),
+            ),
           );
           coldPipeline.importWithBoundsMs = performance.now() - stage;
           stage = performance.now();
@@ -318,7 +322,10 @@ self.onmessage = createWorkerProbe().wrap(
           sampleWasmCapacity(trace, api);
           api.Dispose();
         }
-      } else converted = await withImportColors(process);
+      } else
+        converted = await withImportColors(() =>
+          importer.process({ bytes: input.bytes, progressCallback: progress }),
+        );
       // The one-shot importer owns its result. Never transfer unused builder capacity.
       const bytes = transferBytes(converted, true);
       for (const [stage, ms] of Object.entries(coldPipeline))

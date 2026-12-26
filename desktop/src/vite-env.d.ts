@@ -15,3 +15,7 @@ interface ImportMeta {
 declare const __FRAGMENTS_PKG_VERSION__: string;
 /** 实际安装的 web-ifc 版本（构建期由 vite.config 注入） */
 declare const __WEB_IFC_PKG_VERSION__: string;
+
+declare module 'pako' {
+  export function deflate(data: Uint8Array): Uint8Array<ArrayBuffer>;
+}

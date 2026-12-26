@@ -1,3 +1,4 @@
+import type { ProcessData } from '@thatopen/fragments';
 import { stationIfcMesh } from '@gim/gim-primitives/geometry/ifcStationPalette.js';
 import { IfcAPI, type LoaderSettings, type FlatMesh, type IfcLineObject } from 'web-ifc';
 
@@ -95,4 +96,39 @@ export async function withSharedIfcImport<T>(
     for (const name of patched) Object.defineProperty(proto, name, original[name]);
     rows.clear();
   }
+}
+
+/** Both Fragments loaders and the cache consume zlib-wrapped bytes.
+ * Finish borrowing the model before starting asynchronous compression. */
+export async function importBimFragments(
+  bytes: Uint8Array,
+  progress: (value: number) => void,
+  run: (options: ProcessData) => Promise<Uint8Array>,
+): Promise<Uint8Array> {
+  if (typeof CompressionStream !== 'function') return run({ bytes, progressCallback: progress });
+
+  const raw = await run({
+    bytes,
+    raw: true,
+    progressCallback: (value) => {
+      if (value < 1) progress(value);
+    },
+  });
+  let packed: Uint8Array;
+  try {
+    const source = new ReadableStream<Uint8Array<ArrayBuffer>>({
+      start(controller) {
+        controller.enqueue(raw as Uint8Array<ArrayBuffer>);
+        controller.close();
+      },
+    });
+    const stream = source.pipeThrough(new CompressionStream('deflate'));
+    packed = new Uint8Array(await new Response(stream).arrayBuffer());
+  } catch {
+    // A stream may fail after conversion. Compress the same bytes without reopening the IFC.
+    const { deflate } = await import('pako');
+    packed = deflate(raw);
+  }
+  progress(1);
+  return packed;
 }

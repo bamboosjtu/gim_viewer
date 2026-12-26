@@ -770,6 +770,7 @@ export const architectureModules = [
   'scripts/prepare-validation-cli.mjs',
   'scripts/ifc-import-reuse.mjs',
   'vite.config.ts',
+  'src/vite-env.d.ts',
   'scripts/lint.mjs',
   'scripts/engineering/check-worker-browser.mjs',
   'scripts/engineering/devtools-port.mjs',
