@@ -348,7 +348,7 @@ export async function loadXmlModFromFiles(
     strict?: boolean;
     standardPaint?: import('@gim/gim-primitives/geometry/stationPalette.js').StationPaint;
     document?: XmlModDocument;
-    parseXml?: typeof parseXmlMod;
+    parseXml?: (text: string, path: string) => XmlModDocument;
     lod?: import('./xmlModGeometry.js').DeviceLod;
     timings?: Record<string, number>;
     outline?: import('./xmlModGeometry.js').OutlineGeometryOptions;

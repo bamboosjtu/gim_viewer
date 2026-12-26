@@ -14,7 +14,10 @@ import {
   type SourceDocument,
   type SourceField,
 } from "@gim/gim-primitives/sourceDocument.js";
-import { isUsableAffineMatrix } from "./affineMatrix.js";
+import {
+  SourceMatrixDecoder,
+  type SourceMatrixPolicy,
+} from "./sourceMatrix.js";
 import type { ParseResult } from "./types.js";
 import {
   fromSourceDiagnostic,
@@ -25,9 +28,14 @@ import { isGimEmptyValue } from "./values.js";
 
 const identity = () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
-export function parseDev(text: string, devPath: string): DevDocument {
+export function parseDev(
+  text: string,
+  devPath: string,
+  policy?: SourceMatrixPolicy,
+): DevDocument {
+  const decoder = new SourceMatrixDecoder(policy);
   const doc = parseSourceDocument(devPath, text),
-    value = parseDevDocument(doc);
+    value = parseDevDocument(doc, decoder);
   return {
     ...value,
     malformedLineCount: doc.malformedLineCount,
@@ -37,8 +45,39 @@ export function parseDev(text: string, devPath: string): DevDocument {
   };
 }
 
+function devMatrixReader(
+  doc: SourceDocument,
+  decoder: SourceMatrixDecoder,
+  diagnostics: SourceDiagnostic[],
+) {
+  return (index: number, block: "solid" | "sub"): number[] => {
+    const key = `TRANSFORMMATRIX${index}`,
+      result = sourceScalar(doc, key, block);
+    if (result.status === "ambiguous") {
+      diagnostics.push(sourceDiagnostic(doc, key, result.fields));
+      return identity();
+    }
+    if (result.status === "empty") {
+      if (result.fields.length)
+        diagnostics.push(
+          sourceDiagnostic(doc, key, result.fields, "invalid-source-matrix"),
+        );
+      return identity();
+    }
+    const values = decoder.read(result.value);
+    if (values) return values;
+    diagnostics.push(
+      sourceDiagnostic(doc, key, result.fields, "invalid-source-matrix"),
+    );
+    return identity();
+  };
+}
+
 /** Project DEV slots from the lossless document; block spelling stays on its fields. */
-function parseDevDocument(doc: SourceDocument): DevDocument {
+function parseDevDocument(
+  doc: SourceDocument,
+  decoder: SourceMatrixDecoder,
+): DevDocument {
   const diagnostics: SourceDiagnostic[] = [];
   const ambiguous = (key: string, fields: readonly SourceField[]) =>
     diagnostics.push(sourceDiagnostic(doc, key, fields));
@@ -55,29 +94,7 @@ function parseDevDocument(doc: SourceDocument): DevDocument {
     scalar("SUBDEVICES.NUM"),
     "SUBDEVICES.NUM",
   );
-  const matrix = (index: number, block: "solid" | "sub"): number[] => {
-    const key = `TRANSFORMMATRIX${index}`,
-      result = sourceScalar(doc, key, block);
-    if (result.status === "ambiguous") {
-      ambiguous(key, result.fields);
-      return identity();
-    }
-    if (result.status === "empty") {
-      if (result.fields.length)
-        diagnostics.push(
-          sourceDiagnostic(doc, key, result.fields, "invalid-source-matrix"),
-        );
-      return identity();
-    }
-    const parts = result.value.split(","),
-      values = parts.map((value) => Number(value.trim()));
-    if (parts.every((value) => value.trim()) && isUsableAffineMatrix(values))
-      return values;
-    diagnostics.push(
-      sourceDiagnostic(doc, key, result.fields, "invalid-source-matrix"),
-    );
-    return identity();
-  };
+  const matrix = devMatrixReader(doc, decoder, diagnostics);
   const solidSlots: Array<DevSolidModelEntry | undefined> = [],
     subSlots: Array<DevSubDeviceEntry | undefined> = [];
   for (const field of sourceReferenceFields(
@@ -100,6 +117,7 @@ function parseDevDocument(doc: SourceDocument): DevDocument {
         transformMatrix: matrix(index, "sub"),
       };
   }
+  decoder.finish();
   const solidModels = solidSlots.filter(
     (entry): entry is DevSolidModelEntry => entry !== undefined,
   );
@@ -125,8 +143,9 @@ function parseDevDocument(doc: SourceDocument): DevDocument {
 export function parseDevResult(
   text: string,
   devPath: string,
+  policy?: SourceMatrixPolicy,
 ): ParseResult<DevDocument> {
-  const value = parseDev(text, devPath);
+  const value = parseDev(text, devPath, policy);
   const hasValue =
     !value.isEmpty ||
     Boolean(value.type || value.baseFamily || value.symbolName);

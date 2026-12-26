@@ -1,3 +1,4 @@
+import { SourceMatrixDecoder, type SourceMatrixPolicy } from '@gim/gim-sdk/parser';
 import { logger } from '../../utils/logger.js';
 /**
  * 变电工程几何发现服务。
@@ -132,11 +133,12 @@ export async function discoverGeometriesFromNode(
   node: CbmNode,
   files: Map<string, File> | null,
   parentCbmTransform?: number[],
+  policy?: SourceMatrixPolicy,
 ): Promise<DiscoveredGeometries> {
   const empty: DiscoveredGeometries = { mods: [], stls: [] };
   if (!node.devPath || !files) return empty;
 
-  const localTransform = parseOptionalMatrix(node.transformMatrix);
+  const localTransform = nodeMatrix(node, policy);
   const rootTransform =
     parentCbmTransform && parentCbmTransform.length === 16
       ? multiplyMatrices(parentCbmTransform, localTransform)
@@ -145,7 +147,11 @@ export async function discoverGeometriesFromNode(
     sourcePath(files, node.devPath, node.path),
     files,
     rootTransform,
-    { rootOccurrence: node.path },
+    {
+      rootOccurrence: node.path,
+      parseDev: (text, path) => parseDev(text, path, policy),
+      parsePhm: (text, path) => parsePhm(text, path, policy),
+    },
   );
 }
 
@@ -332,15 +338,14 @@ export async function discoverGeometriesFromDevPath(
   return traversal.finish(path);
 }
 
-function parseOptionalMatrix(raw: string | undefined): number[] {
-  if (!raw) return IDENTITY_MATRIX.slice();
-  const parts = raw
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-  if (parts.length !== 16) return IDENTITY_MATRIX.slice();
-  const matrix = parts.map(Number);
-  return matrix.some((n) => !Number.isFinite(n)) ? IDENTITY_MATRIX.slice() : matrix;
+function nodeMatrix(node: CbmNode, policy?: SourceMatrixPolicy) {
+  // Virtual DEV children already contain a decoded transform from parseDev.
+  const decoder = new SourceMatrixDecoder(
+    node.entityName === 'DEV_SUBDEVICE' ? { mode: 'project-column-major' } : policy,
+  );
+  const matrix = node.transformMatrix && decoder.read(node.transformMatrix);
+  decoder.finish();
+  return matrix || IDENTITY_MATRIX.slice();
 }
 
 /**
@@ -353,11 +358,15 @@ function parseOptionalMatrix(raw: string | undefined): number[] {
  * @param targetPath 目标节点 path
  * @returns 父链累积矩阵（列主序，长度 16）；找不到返回单位矩阵
  */
-export function computeCbmParentTransform(root: CbmNode | null, targetPath: string): number[] {
+export function computeCbmParentTransform(
+  root: CbmNode | null,
+  targetPath: string,
+  policy?: SourceMatrixPolicy,
+): number[] {
   if (!root) return IDENTITY_MATRIX.slice();
 
   function walk(node: CbmNode, parentTransform: number[]): number[] | null {
-    const local = parseOptionalMatrix(node.transformMatrix);
+    const local = nodeMatrix(node, policy);
     const current = multiplyMatrices(parentTransform, local);
 
     if (node.path === targetPath) {

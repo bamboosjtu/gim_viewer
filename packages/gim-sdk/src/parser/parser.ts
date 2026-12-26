@@ -7,6 +7,7 @@
 export * from "./types.js";
 export * from "./values.js";
 export * from "./affineMatrix.js";
+export * from "./sourceMatrix.js";
 export * from "./fam.js";
 export * from "./dev.js";
 export * from "./phm.js";

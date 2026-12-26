@@ -76,7 +76,11 @@ vi.mock("../devTemplate", async (original) => ({
   },
 }));
 
-async function openWorker(sha: string, fingerprint: string) {
+async function openWorker(
+  sha: string,
+  fingerprint: string,
+  matrixLayout?: import("@gim/gim-sdk/parser").MatrixLayout,
+) {
   vi.resetModules();
   let next = 0;
   const pending = new Map<number, (output: DevOutput) => void>();
@@ -91,7 +95,7 @@ async function openWorker(sha: string, fingerprint: string) {
   vi.stubGlobal("__GIM_DEV_TEMPLATE_BUILD__", fingerprint);
   vi.stubGlobal("self", worker);
   await import("../dev.worker");
-  worker.onmessage!({ data: { type: "open", sha, entries: [] } });
+  worker.onmessage!({ data: { type: "open", sha, entries: [], matrixLayout } });
   return (path: string, lod: 0 | 1 | 2) =>
     new Promise<boolean>((resolve, reject) => {
       const id = ++next;
@@ -201,7 +205,13 @@ it("reuses the same built compiler and invalidates actual core or mobile LOD cha
   expect(await read("A.dev", 2)).toBe(false);
   expect(memory.size).toBe(3);
   expect([...memory.values()][0].policy).toBe(
-    [GEOMETRY_CACHE_VERSION, "mobile-dev-template-v1", first].join("|"),
+    [
+      GEOMETRY_CACHE_VERSION,
+      "mobile-dev-template-v1",
+      first,
+      "auto-matrix-v1",
+      "project-column-major",
+    ].join("|"),
   );
 
   await writeFile(ui, "export const label = 'new label';");
@@ -221,6 +231,15 @@ it("reuses the same built compiler and invalidates actual core or mobile LOD cha
   const newLod = await devTemplateFingerprint(entry);
   expect(await (await openWorker("sha", newLod))("A.dev", 0)).toBe(false);
   expect(await (await openWorker("sha", newLod))("A.dev", 0)).toBe(true);
+});
+
+it("isolates automatic template reuse by the inherited matrix layout", async () => {
+  const initial = await openWorker("sha", "release", "project-column-major");
+  expect(await initial("A.dev", 0)).toBe(false);
+  const changed = await openWorker("sha", "release", "a3-21-example");
+  expect(await changed("A.dev", 0)).toBe(false);
+  const repeated = await openWorker("sha", "release", "a3-21-example");
+  expect(await repeated("A.dev", 0)).toBe(true);
 });
 
 it("keeps hot-reloaded development workers out of the persistent production cache", async () => {

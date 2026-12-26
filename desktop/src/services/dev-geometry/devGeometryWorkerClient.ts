@@ -1,3 +1,4 @@
+import { matrixPolicy } from '../../shared/matrixPolicy.js';
 import { stationColorMode } from '@gim/gim-primitives/geometry/stationPalette.js';
 import { measurementRun } from '../../measurement/runtime.js';
 import { measureQueuedTask } from '../../measurement/taskScope.js';
@@ -155,6 +156,7 @@ export class DevGeometryPreprocessor {
     private files: Map<string, File>,
     private current: () => boolean,
     private sourceReader?: (path: string) => Promise<File | undefined>,
+    private readonly matrixReading?: import('@gim/gim-sdk/parser').SourceMatrixPolicy,
   ) {
     const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
     const cores = navigator.hardwareConcurrency || 4;
@@ -289,6 +291,7 @@ export class DevGeometryPreprocessor {
       worker.postMessage({
         kind: 'init',
         colorMode: stationColorMode(),
+        matrixPolicy: this.matrixReading,
         cacheDivisor: count,
         files: [...this.files]
           .filter(([p]) => /\.(dev|phm|mod|stl|gl)$/i.test(p))
@@ -1441,6 +1444,7 @@ export function createDevGeometryPreprocessor(
     files,
     () => state.isCurrentSession(session),
     sourceReader,
+    matrixPolicy(session, state.sourceGeometry),
   );
   clients.set(state, client);
   return client;

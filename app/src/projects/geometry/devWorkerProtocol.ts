@@ -6,7 +6,12 @@ import type { DevTemplate } from "./devTemplate";
 export const DEV_BUILD_WINDOW = 2;
 
 export type DevInput =
-  | { type: "open"; entries: SourceEntry[]; sha: string }
+  | {
+      type: "open";
+      matrixLayout?: import("@gim/gim-sdk/parser").MatrixLayout;
+      entries: SourceEntry[];
+      sha: string;
+    }
   | { type: "trim" }
   | {
       type: "build";

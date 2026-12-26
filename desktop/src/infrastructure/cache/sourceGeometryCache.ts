@@ -4,8 +4,11 @@ import { yieldEngineeringCodec } from './engineeringTableJson.js';
 
 const CONTRACT = 'source-geometry-v1';
 const MAX_BYTES = 32 * 1024 * 1024;
-const ENCODING = 'physical-occurrence-table-v1';
-export const sourceGeometryCacheEntry = (scope: string) => `__derived__/${CONTRACT}/${scope}.bin`;
+const ENCODING = 'physical-occurrence-matrix-table-v1';
+export const sourceGeometryCacheEntry = (
+  scope: string,
+  mode: import('@gim/gim-sdk/parser').MatrixReadMode = 'auto',
+) => `__derived__/${CONTRACT}/${scope}-${mode}.bin`;
 /** Source SHA and inventory bind this directory; no category/rule/tree versions. */
 export async function encodeSourceGeometryCache(
   scope: string,
@@ -57,7 +60,11 @@ export async function encodeSourceGeometryCache(
     chunks.push(bytes);
     return true;
   };
-  if (!append(`{"encoding":"${ENCODING}","strings":[`)) return;
+  const info = JSON.stringify({
+    matrixLayout: catalog.matrixLayout,
+    matrixEvidence: catalog.matrixEvidence,
+  });
+  if (!append(`{"encoding":"${ENCODING}","matrix":${info},"strings":[`)) return;
   for (const [name, rows] of [
     ['strings', strings],
     ['occurrences', occurrences],
@@ -80,6 +87,20 @@ export async function encodeSourceGeometryCache(
     offset += chunk.length;
   }
   return bytes;
+}
+type MatrixInfo = Pick<SourceGeometryOccurrenceCatalog, 'matrixLayout' | 'matrixEvidence'>;
+function validMatrixInfo(info?: MatrixInfo): info is MatrixInfo {
+  if (!info || typeof info !== 'object') return false;
+  const { matrixLayout: layout, matrixEvidence: evidence } = info;
+  if (layout !== undefined && layout !== 'project-column-major' && layout !== 'a3-21-example')
+    return false;
+  return (
+    evidence === undefined ||
+    (!!evidence &&
+      [evidence.project, evidence.appendix, evidence.ambiguous, evidence.invalid].every(
+        (n) => Number.isSafeInteger(n) && n >= 0,
+      ))
+  );
 }
 export function decodeSourceGeometryCache(
   bytes: Uint8Array,
@@ -104,12 +125,14 @@ export function decodeSourceGeometryCache(
     throw Error('Physical source cache identity / length mismatch');
   const table = JSON.parse(new TextDecoder().decode(body)) as {
     encoding?: unknown;
+    matrix?: MatrixInfo;
     strings?: unknown[];
     occurrences?: unknown[];
     diagnostics?: unknown[];
   } | null;
   if (
     table?.encoding !== ENCODING ||
+    !validMatrixInfo(table.matrix) ||
     !Array.isArray(table.strings) ||
     !Array.isArray(table.occurrences) ||
     !Array.isArray(table.diagnostics)
@@ -124,6 +147,8 @@ export function decodeSourceGeometryCache(
     return value;
   };
   const catalog: SourceGeometryOccurrenceCatalog = {
+    ...(table.matrix.matrixLayout ? { matrixLayout: table.matrix.matrixLayout } : {}),
+    ...(table.matrix.matrixEvidence ? { matrixEvidence: table.matrix.matrixEvidence } : {}),
     occurrences: occurrences.map((row) => {
       if (!Array.isArray(row) || row.length !== 6) throw Error('Invalid physical source row');
       return {
@@ -146,6 +171,14 @@ export function decodeSourceGeometryCache(
       };
     }),
   };
+  checkCatalog(catalog, entries);
+  return catalog;
+}
+
+function checkCatalog(
+  catalog: SourceGeometryOccurrenceCatalog,
+  entries: ReadonlyMap<string, unknown>,
+) {
   const ids = new Set<string>();
   for (const row of catalog.occurrences) {
     if (
@@ -167,5 +200,4 @@ export function decodeSourceGeometryCache(
       typeof row.reason !== 'string'
     )
       throw Error('Invalid physical source diagnostic');
-  return catalog;
 }

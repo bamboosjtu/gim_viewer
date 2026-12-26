@@ -1,5 +1,5 @@
 /**
- * GIM placements are column-major affine transforms. Reject projective or
+ * Decoded placements are column-major affine transforms. Reject projective or
  * collapsed bases before they reach Object3D.decompose / world placement.
  * Normalized columns preserve valid small unit scales and reflections.
  */

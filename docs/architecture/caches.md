@@ -61,7 +61,7 @@ SQLite 共享 `gim_project`；变电表使用 `substation_*`，线路表使用 `
 | DEV LOD 派生 | `geometry-cache-v1-source-bound-stl` 与 `dev-spatial-catalog-v1`；浏览器使用 IndexedDB `gim-dev-lod-v1` | [DEV 目录](../../desktop/src/services/dev-geometry/devSpatialCatalog.ts)、[LOD 缓存](../../desktop/bridge/devLodCache.ts) | 源 SHA、DEV 路径、几何版本与 LOD。L0 持久化、仅热点 L1 选择性持久化、L2 默认内存。模板和目录逐条原子提交并按需检查，节点点击复用同一 L0 键。 |
 | 变电 Spatial | `substation-spatial-semantic-v1` | [Spatial codec](../../desktop/src/infrastructure/cache/substationSpatialCodec.ts)、[缓存 I/O](../../desktop/src/features/substation/runtime/substationSpatialSemanticCache.ts) | 精确大小写身份、宿主链、原始 IFC Name；缺失/损坏重建 |
 | IFC Spatial parser | `gim-substation-parser-v1` | [Spatial codec](../../desktop/src/infrastructure/cache/substationSpatialCodec.ts) | 独立于变电语义域 |
-| 来源物理目录 | `source-geometry-v1` | [独立物理遍历](../../packages/gim-sdk/src/geometry/physicalOccurrences.ts)、[物理目录缓存](../../desktop/src/infrastructure/cache/sourceGeometryCache.ts) | 源 SHA、契约与载荷长度、实际 entry 路径及有效矩阵；字符串表复用身份/上下文/路径，按实际 UTF-8 字节判断 32 MiB 可选缓存上限；独立于分类/实体/导航，命中后不读完整语义图 |
+| 来源物理目录 | `source-geometry-v1` | [独立物理遍历](../../packages/gim-sdk/src/geometry/physicalOccurrences.ts)、[物理目录缓存](../../desktop/src/infrastructure/cache/sourceGeometryCache.ts) | 源 SHA、矩阵读取模式、契约与载荷长度、实际 entry 路径及有效矩阵，保留工程排列与判定计数供几何 Worker 暖恢复；字符串表复用身份/上下文/路径，按实际 UTF-8 字节判断 32 MiB 可选缓存上限；独立于分类/实体/导航，命中后不读完整语义图 |
 | 工程来源 | `engineering-source-v1` + 识别字段内容指纹 | [来源契约](../../packages/gim-sdk/src/source/buildSources.ts)、[编码](../../desktop/src/infrastructure/cache/engineeringCacheCodec.ts)、[来源表](../../desktop/src/infrastructure/cache/engineeringSourceCodec.ts) | 源 SHA、条目清单、来源/IFC parser 契约、完整性；识别字段清单变化仅经头契约失效，磁盘目录名保持稳定；保留实际 FAM 归属、属性对象/Pset/实例类型范围；独立原子文件 |
 | 工程实体 | `engineering-entity-v1` + `recognition-evidence-policy-v1` + 内部策略内容指纹 + 模型/部件词汇与来源兼容映射内容指纹 + 识别字段内容指纹 + `engineering-catalog-v1` | [实体编码](../../desktop/src/infrastructure/cache/engineeringCacheCodec.ts)、[识别版本](../../packages/gim-sdk/src/semantic/recognition/objectEvidenceDecision.ts)、[目录契约](../../packages/gim-sdk/src/semantic/catalog/catalog.json) | 绑定来源内容摘要、source scope、实体 schema、复合识别契约与词典内容指纹；单独修改识别词汇或字段清单只重建实体、导航 |
 | 工程导航 | `engineering-navigation-v1` + `engineering-composition-v1` + `engineering-source-tree-v1` + `engineering-inventory-v1` + 清册展示策略内容 + 系统用途词表指纹 + 展示目录内容指纹 + 目录版本 | [三视图投影](../../packages/gim-sdk/src/projection/navigation.ts)、[组成](../../packages/gim-sdk/src/projection/composition.ts)、[来源树](../../packages/gim-sdk/src/projection/sourceProjection.ts)、[清册](../../packages/gim-sdk/src/projection/inventoryTemplate.ts)、[导航缓存](../../desktop/src/infrastructure/cache/engineeringNavigationCache.ts) | 绑定来源摘要、实体快照指纹和空间投影策略版本；实体叶子与来源到整体行的映射分别校验，待归诊断随元数据保存；校验节点可达性、完整投影标记与覆盖率；展示策略变化只重建导航，部分范围不写导航缓存 |
@@ -121,7 +121,11 @@ Engineering 输入载体限制为每批 8 MiB / 256 文件，批次数不是会�
 - 导航只持久化具备全部 IFC 范围且投影完成的树；部分 IFC 范围、空间投影未完成或组成覆盖率不足时不写导航缓存。
 - 来源恢复后仍校验来源清单/IFC 清单与域版本；只有来源文件存在不足以证明完整命中。
 
-### 原子性与暖恢复顺序
+#矩阵读取选择在打开时固定。工程来源契约包含读取模式，使依赖放置的实体和导航结果同步失效。物理目录按读取模式隔离，DEV 范围、模板和巡视缓存使用包含矩阵策略的键。相同源 SHA 在自动模式下复用已确认的排列。IFC 自身的空间坐标和原始条目独立。开发缓存格式仍为 v1，开发者需清理旧开发缓存并重建。
+
+大批属性补写沿用同一个 `SubstationSemanticRestPayload` 和一次 SQLite 事务。FAM 与 DEV 属性合计达到 250,000 行时，[发布端](../../desktop/src/features/substation/runtime/substationIndexPublication.ts) 逐行组装有限长度的 JSON 文本块并以 gzip 压缩后传输，避免在 WebView 中一次性构造整表字符串。编码期间和提交前检查会话。[原生端](../../desktop/src-tauri/src/db/substation_index.rs) 在取得数据库锁前按流解码，压缩体上限 256 MiB，解压后上限 2 GiB。解码不完整、额外字节、超限或源身份错误不会标记属性完成。小表沿用对象调用。行顺序、原始属性、来源行、属性模式、完成凭据和 SQLite 结构不变。
+
+## 原子性与暖恢复顺序
 
 - **原子文件**：每个缓存文件有独立头、源 SHA 和完成凭据；先写临时文件，校验后 rename。工程来源、实体、导航各自独立，不能把部分写当成完整发布。
 - **来源域**：原值/字段形状去重表保留 FAM 原行、重复字段、occurrence 地址和 IFC 空间上下文；缺条目/解析失败时不写完整来源凭据。

@@ -1,6 +1,7 @@
 import type { EngineeringSourceGraph } from "../source/sourceGraph.js";
-import { composePlacement, isUsableAffineMatrix } from "./affineMatrix.js";
-import { sourceScalar } from "../source/sourceDocument.js";
+import { CbmPlacements } from "./cbmPlacements.js";
+import type { MatrixReadMode, MatrixEvidence } from "../parser/sourceMatrix.js";
+import type { MatrixLayout } from "../parser/xmlModValues.js";
 
 /** Physical placement input. Neither an engineering entity nor a UI node. */
 export interface SourceGeometryOccurrence {
@@ -16,6 +17,9 @@ export interface SourceGeometryOccurrence {
 export interface SourceGeometryOccurrenceCatalog {
   /** A traversal quota prevented inspection of one or more branches. */
   truncated?: true;
+  /** Chosen CBM layout inherited by geometry documents without decisive local evidence. */
+  matrixLayout?: MatrixLayout;
+  matrixEvidence?: MatrixEvidence;
   occurrences: SourceGeometryOccurrence[];
   diagnostics: Array<{
     sourceContextId: string;
@@ -41,12 +45,18 @@ const identity = () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
  * adapter. F tags, role/classification and design depth do not select seeds. */
 export function collectSourceGeometryOccurrences(
   graph: EngineeringSourceGraph,
+  matrixMode?: MatrixReadMode,
 ): SourceGeometryOccurrenceCatalog {
   const nodes = new Map(graph.cbmOccurrences.map((node) => [node.id, node]));
   const docs = new Map(graph.documents.map((doc) => [doc.path, doc]));
   const matrices = new Map<string, number[]>(),
     active = new Set<string>();
   const diagnostics: SourceGeometryOccurrenceCatalog["diagnostics"] = [];
+  const catalog: SourceGeometryOccurrenceCatalog = {
+    occurrences: [],
+    diagnostics,
+  };
+  const placements = new CbmPlacements(catalog, matrixMode);
   function placement(key: string): number[] {
     const cached = matrices.get(key);
     if (cached) return cached;
@@ -55,46 +65,12 @@ export function collectSourceGeometryOccurrences(
       throw Error("Invalid source occurrence graph for geometry placement");
     active.add(key);
     const parent = node.parentId ? placement(node.parentId) : identity();
-    const doc = docs.get(node.documentPath),
-      field = doc ? sourceScalar(doc, "TRANSFORMMATRIX") : undefined;
-    let local = identity();
-    if (field?.status === "ambiguous")
-      diagnostics.push({
-        sourceContextId: key,
-        documentPath: node.documentPath,
-        reason: "invalid-source-matrix",
-        field: "TRANSFORMMATRIX",
-        values: field.fields.map((row) => row.value),
-        lines: field.fields.flatMap((row) =>
-          row.line == null ? [] : [row.line],
-        ),
-      });
-    if (field?.value.trim()) {
-      const parts = field.value.split(","),
-        values = parts.map((part) => Number(part.trim()));
-      if (parts.every((part) => part.trim()) && isUsableAffineMatrix(values))
-        local = values;
-      else
-        diagnostics.push({
-          sourceContextId: key,
-          documentPath: node.documentPath,
-          reason: "invalid-source-matrix",
-        });
-    }
-    let result = composePlacement(parent, local);
-    if (!isUsableAffineMatrix(result)) {
-      diagnostics.push({
-        sourceContextId: key,
-        documentPath: node.documentPath,
-        reason: "invalid-cumulative-matrix",
-      });
-      result = identity();
-    }
+    const result = placements.place(docs.get(node.documentPath), parent, key);
     active.delete(key);
     matrices.set(key, result);
     return result;
   }
-  const occurrences: SourceGeometryOccurrence[] = [],
+  const occurrences = catalog.occurrences,
     seen = new Set<string>();
   for (const record of graph.records) {
     const address = record.devOccurrence;
@@ -108,7 +84,7 @@ export function collectSourceGeometryOccurrences(
       sourceContextId: address.cbmOccurrenceId,
       devPath: record.source,
       name: record.name,
-      placementMatrix: placement(address.cbmOccurrenceId).slice(),
+      placementMatrix: placement(address.cbmOccurrenceId),
     });
   }
   let truncated = false;
@@ -125,11 +101,9 @@ export function collectSourceGeometryOccurrences(
       reason: diagnostic.kind,
     });
   }
-  return {
-    occurrences,
-    diagnostics,
-    ...(truncated ? { truncated: true as const } : {}),
-  };
+  if (truncated) catalog.truncated = true;
+  placements.finish();
+  return catalog;
 }
 
 /** Source Z-up metres used by composition projection. */

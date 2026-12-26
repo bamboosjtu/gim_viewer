@@ -1,3 +1,4 @@
+import { matrixPolicy } from '../../../shared/matrixPolicy.js';
 import type { AppState, ProjectLoadSession } from '../../../app/state.js';
 import { discoverSubstationGlSidecars } from '../../../gim/substationEvidence.js';
 import { GlConnectionPortIndex } from '../../../gim/glConnectionPorts.js';
@@ -61,6 +62,7 @@ export async function prepareConnectionOwnership(
       state.currentCbmTree,
       state.substationEntryPaths,
       texts,
+      matrixPolicy(session, state.sourceGeometry),
     );
     perfMark(
       'Connection sidecar evidence ready',

@@ -1,3 +1,4 @@
+import { SourceMatrixDecoder, type MatrixReadMode } from "./sourceMatrix.js";
 import { isImageTextureDeclaration } from "@gim/gim-primitives/imageTextureReference.js";
 import type { XmlModNode } from "./substationMod.js";
 import type { ParseDiagnostic, ParseStatus } from "./types.js";
@@ -9,7 +10,8 @@ import {
 
 export interface XmlModReadContext {
   readonly sourcePath: string;
-  readonly matrixLayout: MatrixLayout;
+  readonly matrixLayout: MatrixReadMode;
+  readonly inheritedLayout?: MatrixLayout;
 }
 
 export interface XmlModDiagnostic extends ParseDiagnostic {
@@ -122,11 +124,61 @@ function entityFields(
   };
 }
 
+function readPlacement(
+  fields: ReturnType<typeof entityFields>,
+  decoder: SourceMatrixDecoder,
+  report: (issue: XmlModDiagnostic, sourceTag: string) => XmlModDiagnostic,
+) {
+  const { matrixNode } = fields;
+  let ambiguousMatrix = fields.ambiguousMatrix;
+  if (matrixNode) {
+    for (const issue of attributeConflicts(matrixNode)) {
+      report(issue, matrixNode.tagName);
+      if (
+        issue.code === "conflicting-field" &&
+        issue.field?.toUpperCase() === "VALUE"
+      )
+        ambiguousMatrix = true;
+    }
+  }
+  const rawTransformMatrix = matrixNode
+    ? (value(matrixNode, "Value") ?? "")
+    : undefined;
+  const placement = decodeXmlModMatrix(
+    ambiguousMatrix ? "" : rawTransformMatrix,
+    decoder,
+  );
+  if (placement.diagnostic)
+    report(
+      { ...placement.diagnostic, field: "Value", rawValue: rawTransformMatrix },
+      matrixNode!.tagName,
+    );
+  return { placement, rawTransformMatrix };
+}
+
+function documentDecoder(context: XmlModReadContext) {
+  if (
+    context?.matrixLayout !== "auto" &&
+    context?.matrixLayout !== "a3-21-example" &&
+    context?.matrixLayout !== "project-column-major"
+  ) {
+    throw Object.assign(
+      new TypeError("An explicit MOD matrix layout is required"),
+      { code: "matrix-layout-required" },
+    );
+  }
+  return new SourceMatrixDecoder({
+    mode: context.matrixLayout,
+    inherited: context.inheritedLayout,
+  });
+}
+
 function readEntity(
   raw: XmlModNode,
   ordinal: number,
   context: XmlModReadContext,
   diagnostics: XmlModDiagnostic[],
+  decoder: SourceMatrixDecoder,
 ): RawXmlModEntity {
   const attributeIssues = attributeConflicts(raw);
   const conflictsWith = (field: string) =>
@@ -165,30 +217,12 @@ function readEntity(
       raw.tagName,
     );
   const fields = entityFields(raw, report);
-  const { matrixNode, colorNode, primitiveNode, ambiguousPrimitive } = fields;
-  let ambiguousMatrix = fields.ambiguousMatrix;
-  if (matrixNode) {
-    for (const issue of attributeConflicts(matrixNode)) {
-      report(issue, matrixNode.tagName);
-      if (
-        issue.code === "conflicting-field" &&
-        issue.field?.toUpperCase() === "VALUE"
-      )
-        ambiguousMatrix = true;
-    }
-  }
-  const rawTransformMatrix = matrixNode
-    ? (value(matrixNode, "Value") ?? "")
-    : undefined;
-  const placement = decodeXmlModMatrix(
-    ambiguousMatrix ? "" : rawTransformMatrix,
-    context.matrixLayout,
+  const { colorNode, primitiveNode, ambiguousPrimitive } = fields;
+  const { placement, rawTransformMatrix } = readPlacement(
+    fields,
+    decoder,
+    report,
   );
-  if (placement.diagnostic)
-    report(
-      { ...placement.diagnostic, field: "Value", rawValue: rawTransformMatrix },
-      matrixNode!.tagName,
-    );
   if (colorNode) {
     for (const issue of attributeConflicts(colorNode))
       report(issue, colorNode.tagName);
@@ -268,15 +302,7 @@ export function parseRawXmlModRoot(
   device: XmlModNode,
   context: XmlModReadContext,
 ): RawXmlModDocument {
-  if (
-    context?.matrixLayout !== "a3-21-example" &&
-    context?.matrixLayout !== "project-column-major"
-  ) {
-    throw Object.assign(
-      new TypeError("An explicit MOD matrix layout is required"),
-      { code: "matrix-layout-required" },
-    );
-  }
+  const decoder = documentDecoder(context);
   const diagnostics: XmlModDiagnostic[] = [];
   const entities: RawXmlModEntity[] = [];
   const entitiesById = new Map<number, RawXmlModEntity>();
@@ -308,6 +334,7 @@ export function parseRawXmlModRoot(
         entities.length + 1,
         context,
         diagnostics,
+        decoder,
       );
       entities.push(entity);
       if (entity.id === undefined) continue;
@@ -353,7 +380,8 @@ export function parseRawXmlModRoot(
           ? "ok"
           : "empty";
   return {
-    ...context,
+    sourcePath: context.sourcePath,
+    matrixLayout: decoder.finish(),
     entities,
     entitiesById,
     declaredEntityCount: entities.length,

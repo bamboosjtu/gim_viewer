@@ -33,7 +33,9 @@ export function readXmlMod(text, context = {}) {
     });
   }
   if (
-    !["project-column-major", "a3-21-example"].includes(context?.matrixLayout)
+    !["auto", "project-column-major", "a3-21-example"].includes(
+      context?.matrixLayout,
+    )
   ) {
     reject("matrix-layout-required", "Specify the source matrix layout");
   }

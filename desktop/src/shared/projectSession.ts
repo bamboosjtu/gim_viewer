@@ -1,5 +1,7 @@
 /** 工程异步任务携带的不可变身份快照。 */
 export interface ProjectSessionIdentity {
+  /** Undefined uses automatic source-matrix detection for this entire session. */
+  readonly matrixMode?: import('@gim/gim-sdk/parser').MatrixReadMode;
   readonly generation: number;
   readonly projectId: number | null;
   readonly sourceSha256: string | null;

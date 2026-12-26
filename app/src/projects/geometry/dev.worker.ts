@@ -201,9 +201,15 @@ self.onmessage = ({ data }: MessageEvent<DevInput>) => {
       },
       data.sha,
       createDevCsgBackend,
+      data.matrixLayout,
     );
     cache = policy
-      ? new DevTemplateCache(createSemanticCache(data.sha), policy)
+      ? new DevTemplateCache(
+          createSemanticCache(data.sha),
+          policy +
+            "|auto-matrix-v1|" +
+            (data.matrixLayout ?? "project-column-major"),
+        )
       : undefined;
   } else if (data.type === "bytes") {
     const reply = reads.get(data.id);

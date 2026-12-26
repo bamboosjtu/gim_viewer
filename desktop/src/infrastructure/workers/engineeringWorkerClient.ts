@@ -52,6 +52,7 @@ const cancelled = () => new DOMException('Engineering build cancelled', 'AbortEr
 
 /** Session-scoped RPC; close rejects all pending requests and releases the Worker. */
 export class EngineeringWorkerClient {
+  private matrixMode?: import('@gim/gim-sdk/parser').MatrixReadMode;
   private sequence = 0;
   private closed = false;
   private graphCache: TransportGraphCache = {};
@@ -226,6 +227,7 @@ export class EngineeringWorkerClient {
       await this.send({
         type: 'init',
         scope: checkpoint.snapshot.scope,
+        ...(this.matrixMode ? { matrixMode: this.matrixMode } : {}),
         paths: checkpoint.snapshot.entries.map((e) => e.path),
         graphReferences: true,
       });
@@ -304,9 +306,20 @@ export class EngineeringWorkerClient {
       coverage: coverage as EvidenceInventory['coverage'],
     });
   }
-  async init(scope: string, paths: string[]): Promise<void> {
+  async init(
+    scope: string,
+    paths: string[],
+    matrixMode?: import('@gim/gim-sdk/parser').MatrixReadMode,
+  ): Promise<void> {
     this.graphCache = {};
-    await this.request({ type: 'init', scope, paths, graphReferences: true });
+    this.matrixMode = matrixMode;
+    await this.request({
+      type: 'init',
+      scope,
+      paths,
+      graphReferences: true,
+      ...(matrixMode ? { matrixMode } : {}),
+    });
   }
   private decodeModel(payload: EngineeringWorkerPayload): Promise<EngineeringBuildResult> {
     const next = this.decodeQueue.then(() =>

@@ -1,3 +1,4 @@
+import { matrixPolicy, matrixPolicySuffix } from '../../../shared/matrixPolicy.js';
 import { PatrolBarriers } from './patrolBarriers.js';
 import { PatrolWindows } from './patrolWindows.js';
 import { DoorAnimation } from '../../../viewer/patrol/doorAnimation.js';
@@ -138,7 +139,7 @@ export class PatrolNavigationRuntime implements NavigationQueryPort {
     this.cachePrefix = patrolCachePrefix(
       session.sourceSha256 ?? '',
       session.projectId ?? null,
-      DEV_SHAPE_POLICY,
+      DEV_SHAPE_POLICY + matrixPolicySuffix(matrixPolicy(session, state.sourceGeometry)),
     );
     this.key = this.cachePrefix + codec;
   }

@@ -1,3 +1,4 @@
+import { SourceMatrixDecoder } from "./sourceMatrix.js";
 /** Substation XML MOD grammar. DOM/worker parsing adapters live in the host. */
 import type {
   XmlModColor,
@@ -88,22 +89,8 @@ function parseLegacyXmlModRoot(
   }
 
   const entitiesNode = device.children.find((n) => n.tagName === "Entities");
-  if (!entitiesNode) {
-    return {
-      modPath,
-      entities: [],
-      isEmpty: true,
-      declaredEntityCount: 0,
-      malformedEntityCount: 0,
-      colorMaxA: 0,
-      diagnostics: [],
-      status: "empty",
-    };
-  }
-
-  const entityNodes = entitiesNode.children.filter(
-    (n) => n.tagName === "Entity",
-  );
+  const entityNodes =
+    entitiesNode?.children.filter((n) => n.tagName === "Entity") ?? [];
   if (entityNodes.length === 0) {
     return {
       modPath,
@@ -117,6 +104,7 @@ function parseLegacyXmlModRoot(
     };
   }
 
+  const decoder = new SourceMatrixDecoder();
   let entities: XmlModEntity[] = [];
   const diagnostics: ParseDiagnostic[] = [];
   const seenIds = new Set<number>();
@@ -155,10 +143,12 @@ function parseLegacyXmlModRoot(
       mapPrimitive,
       diagnostics,
       modPath,
+      decoder,
     );
     if (entity) entities.push(entity);
   }
   // Boolean operands must never bind to one arbitrarily chosen declaration.
+  decoder.finish();
   if (duplicateIds) {
     entities = entities.filter((entity) => !duplicateIds.has(entity.id));
   }
@@ -194,6 +184,7 @@ function parseEntity(
   mapPrimitive: XmlPrimitiveMapper,
   diagnostics: ParseDiagnostic[],
   modPath: string,
+  decoder: SourceMatrixDecoder,
 ): XmlModEntity | null {
   // 当前样本 Entity.Type 全部为 "simple"，XmlModEntity.type 字段类型亦锁为 "simple" 字面量。
   // Unknown Entity.Type remains a non-fatal source fact; the parser keeps the
@@ -202,7 +193,7 @@ function parseEntity(
   const visible =
     visibleAttr === undefined ? true : visibleAttr.toLowerCase() === "true";
 
-  const placement = parseTransformMatrix(node);
+  const placement = parseTransformMatrix(node, decoder);
   if (placement.diagnostic)
     diagnostics.push({
       ...placement.diagnostic,
@@ -257,7 +248,10 @@ function parseEntity(
 }
 
 /** 解析 <TransformMatrix Value="..." />。Missing and invalid are distinct. */
-function parseTransformMatrix(entityNode: XmlModNode): {
+function parseTransformMatrix(
+  entityNode: XmlModNode,
+  decoder: SourceMatrixDecoder,
+): {
   matrix: number[];
   diagnostic?: ParseDiagnostic;
   rawValue?: string;
@@ -267,7 +261,7 @@ function parseTransformMatrix(entityNode: XmlModNode): {
   );
   return decodeXmlModMatrix(
     tmNode ? (tmNode.attrs.Value ?? "") : undefined,
-    "project-column-major",
+    decoder,
   );
 }
 

@@ -47,6 +47,7 @@ function publishPhysical(
   input.publishPhysical?.({
     kind: "substation",
     roots: catalog.occurrences,
+    matrixLayout: catalog.matrixLayout,
     ifcPaths,
   });
 }
@@ -146,6 +147,7 @@ export async function buildStation(
     input.kind,
     input.rootEntry,
     "mobile-source-v1",
+    "auto-matrix-v1",
     ENGINEERING_SOURCE_VERSION,
     "ifc-spatial-v1",
   ].join("|");
@@ -205,6 +207,7 @@ export async function buildStation(
         nav,
         catalog.occurrences,
         catalog.diagnostics.map((d) => d.documentPath + " · " + d.reason),
+        catalog.matrixLayout,
       );
     },
   };

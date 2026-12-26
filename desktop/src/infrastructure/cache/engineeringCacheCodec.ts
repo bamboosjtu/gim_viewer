@@ -36,6 +36,7 @@ export const MAX_ENGINEERING_CACHE_BYTES = 384 * 1024 * 1024;
 export const MAX_ENGINEERING_CACHE_PLAIN_BYTES = 1024 * 1024 * 1024;
 const CACHE_PART_BYTES = 64 * 1024 * 1024;
 export interface EngineeringCacheIdentity {
+  matrixMode?: import('@gim/gim-sdk/parser').MatrixReadMode;
   sourceSha256: string;
   /** Source decoding / IFC semantic parser contracts, independent of geometry. */
   parserVersion: string;

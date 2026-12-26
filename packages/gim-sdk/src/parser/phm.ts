@@ -17,7 +17,10 @@ import {
   sourceDiagnostic,
   sourceScalar,
 } from "@gim/gim-primitives/sourceDocument.js";
-import { isUsableAffineMatrix } from "./affineMatrix.js";
+import {
+  SourceMatrixDecoder,
+  type SourceMatrixPolicy,
+} from "./sourceMatrix.js";
 import { isGimEmptyValue } from "./values.js";
 
 import type { ParseResult } from "./types.js";
@@ -30,7 +33,12 @@ const IDENTITY_MATRIX: number[] = [
   1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1,
 ];
 
-export function parsePhm(text: string, phmPath: string): PhmDocument {
+export function parsePhm(
+  text: string,
+  phmPath: string,
+  policy?: SourceMatrixPolicy,
+): PhmDocument {
+  const decoder = new SourceMatrixDecoder(policy);
   const doc = parseSourceDocument(phmPath, text),
     sourceDiagnostics = sourceConflicts(doc);
   const solidModels: PhmSolidModelEntry[] = [];
@@ -49,13 +57,8 @@ export function parsePhm(text: string, phmPath: string): PhmDocument {
         color = sourceScalar(doc, "COLOR" + i, block);
       let matrix = [...IDENTITY_MATRIX];
       if (placement.fields.length && placement.status !== "ambiguous") {
-        const parts = placement.value.split(","),
-          values = parts.map((value) => Number(value.trim()));
-        if (
-          parts.every((value) => value.trim()) &&
-          isUsableAffineMatrix(values)
-        )
-          matrix = values;
+        const values = decoder.read(placement.value);
+        if (values) matrix = values;
         else
           sourceDiagnostics.push(
             sourceDiagnostic(
@@ -73,6 +76,7 @@ export function parsePhm(text: string, phmPath: string): PhmDocument {
       });
     }
   }
+  decoder.finish();
   return {
     phmPath,
     solidModels,
@@ -105,8 +109,9 @@ function parseColor(raw: string | undefined): XmlModColor | undefined {
 export function parsePhmResult(
   text: string,
   phmPath: string,
+  policy?: SourceMatrixPolicy,
 ): ParseResult<PhmDocument> {
-  const value = parsePhm(text, phmPath);
+  const value = parsePhm(text, phmPath, policy);
   const diagnostics = [
     ...(value.sourceDiagnostics ?? []).map(fromSourceDiagnostic),
     ...(value.malformedLineCount

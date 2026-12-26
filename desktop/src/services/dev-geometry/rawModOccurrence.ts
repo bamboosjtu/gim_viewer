@@ -1,3 +1,4 @@
+import type { SourceMatrixPolicy } from '@gim/gim-sdk/parser';
 import type { Group } from 'three';
 import { stationModAppearance } from '../../geometry-compiler/stationModAppearance.js';
 import {
@@ -20,8 +21,13 @@ import {
 import type { DiscoveredModGeometry } from './modGeometryDiscovery.js';
 
 /** Raw inspection uses local SDK buffers for standard solids. Composite/compatibility documents keep their browser evaluator. */
-export async function readStandardMod(file: File, path: string, sourceVersion: string) {
-  const raw = readDomXmlMod(await file.text(), path, 'project-column-major');
+export async function readStandardMod(
+  file: File,
+  path: string,
+  sourceVersion: string,
+  policy?: SourceMatrixPolicy,
+) {
+  const raw = readDomXmlMod(await file.text(), path, policy?.mode ?? 'auto', policy?.inherited);
   const doc = projectXmlMod(raw);
   if (
     !doc.entities.length ||
@@ -104,16 +110,17 @@ export async function prepareBrowserMod(
   path: string,
   version: string,
   current: () => boolean,
+  policy?: SourceMatrixPolicy,
 ): Promise<BrowserMod> {
   try {
-    return await readStandardMod(file, path, version);
+    return await readStandardMod(file, path, version, policy);
   } catch (error) {
     const fallback = String(error);
     if (!current()) return { fallback };
     if (error instanceof Error && 'code' in error && error.code === 'invalid-xml')
       return { failure: `${path}：${error.message}` };
     try {
-      return { doc: parseXmlMod(await file.text(), path), fallback };
+      return { doc: parseXmlMod(await file.text(), path, policy), fallback };
     } catch (hostError) {
       return {
         failure: `${path}：G0 读取失败（${fallback}），宿主读取失败（${String(hostError)}）。`,

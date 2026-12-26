@@ -6,7 +6,11 @@ import { logger } from '../utils/logger.js';
 import { resolveIfcModelId } from './modelIdentity.js';
 import { stripIfcExtension } from './modelIdentity.js';
 import { parseDev } from './geometry/devParser.js';
-import { parseCbmDocument } from '@gim/gim-sdk/parser';
+import {
+  parseCbmDocument,
+  SourceMatrixDecoder,
+  type SourceMatrixPolicy,
+} from '@gim/gim-sdk/parser';
 import { normalizeEntityName } from '@gim/gim-primitives/entityName.js';
 import { PARSER_LIMITS, parseBoundedCount } from '@gim/gim-primitives/parserLimits.js';
 import { getFileByPath } from './fileLookup.js';
@@ -179,24 +183,14 @@ function enhanceF3Name(baseName: string, children: CbmNode[]): string {
   return `${baseName}（含${suffix}）`;
 }
 
-/** 从文件集合递归构建 CBM 层级树（含 DEV SYMBOLNAME 回填与 SUBDEVICES 展开） */
-export async function buildCbmTree(
+function createDevReader(
   files: Map<string, File>,
-  projectTypeName?: string,
-  equipmentEntry?: string,
-): Promise<CbmNode | null> {
-  const resolve = getFileEntryResolver(files);
-  const reference = (ref: string, owner = ''): string => {
-    const path = resolve(ref, owner);
-    if (!path) logger.warn('[CBM] 引用缺失或歧义', { ref, owner });
-    return path ?? '';
-  };
-  const visited = new Set<string>();
-  const nodeBudget = { count: 0 };
+  policy: () => SourceMatrixPolicy,
+): DevDocumentReader {
   // A DEV source may occur under many CBMs/assemblies. Share the in-flight
   // read/parse as well as the completed document for this tree build only.
   const devDocuments = new Map<string, Promise<DevDocument | null>>();
-  const readDevDocument: DevDocumentReader = (path) => {
+  return (path) => {
     const key = path.replace(/\\/g, '/').toLowerCase();
     let pending = devDocuments.get(key);
     if (!pending) {
@@ -204,7 +198,7 @@ export async function buildCbmTree(
         const file = getFileByPath(files, path);
         if (!file) return null;
         try {
-          return parseDev(await readGimText(file), path);
+          return parseDev(await readGimText(file), path, policy());
         } catch {
           return null;
         }
@@ -213,6 +207,56 @@ export async function buildCbmTree(
     }
     return pending;
   };
+}
+
+function collectCbmConflicts(
+  document: ReturnType<typeof parseSourceDocument>,
+  devEntry: boolean,
+  sourceDiagnostics: SourceDiagnostic[],
+) {
+  // Report every conflicting scalar once, preserving the rows for inspection.
+  for (const key of new Set(document.fields.map((field) => field.keys[0].toUpperCase()))) {
+    if (key === 'SUBSYSTEM') continue;
+    if (devEntry && /^TRANSFORMMATRIX\d+$/.test(key)) continue;
+    const scalar = sourceScalar(document, key);
+    if (scalar.status === 'ambiguous')
+      sourceDiagnostics.push(sourceDiagnostic(document, key, scalar.fields));
+  }
+}
+
+function childCbmReferences(
+  document: ReturnType<typeof parseSourceDocument>,
+  devEntry: boolean,
+  kv: Parameters<typeof getFirstNonEmptyKv>[0],
+) {
+  // Counts still enforce quotas; actual source rows define the edges in all consumers.
+  parseBoundedCount(getFirstNonEmptyKv(kv, ['SUBSYSTEMS.NUM']), 'SUBSYSTEMS.NUM');
+  if (!devEntry) parseBoundedCount(getFirstNonEmptyKv(kv, ['SUBDEVICES.NUM']), 'SUBDEVICES.NUM');
+  return sourceReferenceFields(
+    document,
+    devEntry ? /^SUBSYSTEM\d*$/i : /^(?:SUBSYSTEM\d*|SUBDEVICE\d+)$/i,
+  )
+    .filter((field) => /\.cbm$/i.test(field.value))
+    .map((field) => field.value);
+}
+
+/** 从文件集合递归构建 CBM 层级树（含 DEV SYMBOLNAME 回填与 SUBDEVICES 展开） */
+export async function buildCbmTree(
+  files: Map<string, File>,
+  projectTypeName?: string,
+  equipmentEntry?: string,
+  matrixMode?: SourceMatrixPolicy['mode'],
+): Promise<CbmNode | null> {
+  const resolve = getFileEntryResolver(files);
+  const reference = (ref: string, owner = ''): string => {
+    const path = resolve(ref, owner);
+    if (!path) logger.warn('[CBM] 引用缺失或歧义', { ref, owner });
+    return path ?? '';
+  };
+  let policy: SourceMatrixPolicy = { mode: matrixMode };
+  const visited = new Set<string>();
+  const nodeBudget = { count: 0 };
+  const readDevDocument = createDevReader(files, () => policy);
 
   async function resolveNodeDisplayMetadata(
     p: string,
@@ -320,13 +364,11 @@ export async function buildCbmTree(
     const record = parseCbmDocument(document);
     const kv = record.properties;
     const devEntry = p === equipmentEntry && /\.dev$/i.test(p);
-    // Report every conflicting scalar once, preserving the rows for inspection.
-    for (const key of new Set(document.fields.map((field) => field.keys[0].toUpperCase()))) {
-      if (key === 'SUBSYSTEM') continue;
-      if (devEntry && /^TRANSFORMMATRIX\d+$/.test(key)) continue;
-      const scalar = sourceScalar(document, key);
-      if (scalar.status === 'ambiguous')
-        sourceDiagnostics.push(sourceDiagnostic(document, key, scalar.fields));
+    collectCbmConflicts(document, devEntry, sourceDiagnostics);
+    if (p === equipmentEntry && !devEntry && kv.TRANSFORMMATRIX) {
+      const decoder = new SourceMatrixDecoder(policy);
+      decoder.read(kv.TRANSFORMMATRIX);
+      policy = { mode: matrixMode, inherited: decoder.finish() };
     }
     const en = devEntry ? 'Device' : record.entityName;
     const devPath = devEntry ? normalizedPath : record.objectModelPointer;
@@ -358,15 +400,7 @@ export async function buildCbmTree(
       return results.filter((node): node is CbmNode => node != null);
     };
 
-    // Counts still enforce quotas; actual source rows define the edges in all consumers.
-    parseBoundedCount(getFirstNonEmptyKv(kv, ['SUBSYSTEMS.NUM']), 'SUBSYSTEMS.NUM');
-    if (!devEntry) parseBoundedCount(getFirstNonEmptyKv(kv, ['SUBDEVICES.NUM']), 'SUBDEVICES.NUM');
-    const refs = sourceReferenceFields(
-      document,
-      devEntry ? /^SUBSYSTEM\d*$/i : /^(?:SUBSYSTEM\d*|SUBDEVICE\d+)$/i,
-    )
-      .filter((field) => /\.cbm$/i.test(field.value))
-      .map((field) => field.value);
+    const refs = childCbmReferences(document, devEntry, kv);
     children.push(...(await buildSiblings(refs)));
 
     // 4. 方向 B：若此节点有 devPath，展开 DEV SUBDEVICES 块为虚拟子节点

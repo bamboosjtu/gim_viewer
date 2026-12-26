@@ -68,7 +68,13 @@ export interface EngineeringBuildResult {
   cacheDisabled?: string;
 }
 export type EngineeringWorkerCommand =
-  | { type: 'init'; scope: string; paths: string[]; graphReferences?: boolean }
+  | {
+      type: 'init';
+      matrixMode?: import('@gim/gim-sdk/parser').MatrixReadMode;
+      scope: string;
+      paths: string[];
+      graphReferences?: boolean;
+    }
   | {
       type: 'files';
       files: Array<{ path: string; blob?: Blob; bytes?: Uint8Array }>;

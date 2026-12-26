@@ -37,7 +37,7 @@ const views = projection.projectEngineeringNavigation(inputs, snapshot);
 ```js
 const raw = parser.parseXmlModRoot(rootNode, {
   sourcePath: 'MOD/unit.mod',
-  matrixLayout: 'project-column-major', // A.3.21 示例使用 'a3-21-example'
+  matrixLayout: 'auto', // 可指定 'project-column-major' 或 'a3-21-example'
 });
 const result = geometry.compileXmlModDocument(raw, { lod: 2 });
 const range = geometry.queryXmlModBounds(raw, { purpose: 'analytical' });

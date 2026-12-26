@@ -27,6 +27,7 @@ export class DevWorker {
   constructor(
     private readonly session: MobileSourceSession,
     entries: SourceEntry[],
+    matrixLayout?: import("@gim/gim-sdk/parser").MatrixLayout,
   ) {
     this.worker.onmessage = ({ data }: MessageEvent<DevOutput>) => {
       this.receive(data).catch((error: Error) => this.dispose(error));
@@ -39,6 +40,7 @@ export class DevWorker {
       type: "open",
       entries,
       sha: session.sourceSha256,
+      matrixLayout,
     } satisfies DevInput);
   }
   private async receive(data: DevOutput) {

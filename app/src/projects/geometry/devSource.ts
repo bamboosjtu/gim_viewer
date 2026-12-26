@@ -33,10 +33,14 @@ export function geometryColor(r: number, g: number, b: number) {
     : undefined;
 }
 
-export function readAssemblyEdges(text: string, path: string) {
+export function readAssemblyEdges(
+  text: string,
+  path: string,
+  inherited?: import("@gim/gim-sdk/parser").MatrixLayout,
+) {
   const doc = /\.dev$/i.test(path)
-    ? parseDev(text, path)
-    : parsePhm(text, path);
+    ? parseDev(text, path, { inherited })
+    : parsePhm(text, path, { inherited });
   const edges: DevEdge[] = doc.solidModels.map((solid, i) => {
     const color = "color" in solid ? solid.color : undefined;
     return {
@@ -76,9 +80,10 @@ export function compileDevSource(
   input: string | Uint8Array,
   lod: GeometryLod,
   createBackend?: () => SyncBooleanBackend,
+  inherited?: import("@gim/gim-sdk/parser").MatrixLayout,
 ): DevCompiledSource {
   if (typeof input === "string") {
-    const document = readXmlMod(input, path);
+    const document = readXmlMod(input, path, inherited);
     const compiled = composeDevMod(
       document,
       compileGeometrySource(

@@ -62,7 +62,9 @@ export async function publishSubstationColdCore(
     });
 
     const endCbmCore = perfBegin('变电 CBM/FAM/DEV/FileDevRelation', undefined, perfSession);
-    const cbmTree = await scope.read(async () => buildCbmTree(files, projectTypeName));
+    const cbmTree = await scope.read(async () =>
+      buildCbmTree(files, projectTypeName, undefined, scope.session?.matrixMode),
+    );
     if (!cbmTree) return null;
     scope.withSession(() => {
       state.currentCbmTree = cbmTree;
@@ -80,18 +82,12 @@ export async function publishSubstationColdCore(
 
     scope.withSession(() => {
       state.fileDevRelations = fileDevRelations;
-    });
-    scope.withSession(() => {
       state.deviceToIfcFile.clear();
-    });
-    for (const entry of fileDevRelations) {
-      if (!entry.modelId || !/\.ifc$/i.test(entry.ifcFile)) continue;
-      for (const devCbm of entry.deviceCbms) {
-        scope.withSession(() => {
-          state.deviceToIfcFile.set(devCbm, entry.modelId);
-        });
+      for (const entry of fileDevRelations) {
+        if (!entry.modelId || !/\.ifc$/i.test(entry.ifcFile)) continue;
+        for (const devCbm of entry.deviceCbms) state.deviceToIfcFile.set(devCbm, entry.modelId);
       }
-    }
+    });
     endCbmCore(undefined, {
       cbmNodes: collectCbmNodeCount(cbmTree),
       fileDevRelations: fileDevRelations.length,

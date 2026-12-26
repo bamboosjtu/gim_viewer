@@ -1,3 +1,6 @@
+import type { SubstationSemanticRestPayload } from '@gim/contracts-native';
+import { StaleSessionError } from '../../shared/sessionScope.js';
+
 import { GimError } from '@desktop/contracts.js';
 
 // Tauri sends the typed array directly over the custom protocol. Its postMessage
@@ -299,4 +302,56 @@ export function parseBatchCachePayload(
   }
   if (offset !== bytes.byteLength) throw new Error('批量缓存读取响应存在尾随数据');
   return { items: results, profile };
+}
+
+// A full FAM row contains both original JSON and indexed fields. Large stations
+// can exceed the renderer's single-string limit in the default JSON bridge.
+export function needsPropertyTransfer(payload: SubstationSemanticRestPayload) {
+  return payload.fam_properties.length + payload.dev_properties.length >= 250_000;
+}
+
+function* propertyChunks(payload: SubstationSemanticRestPayload) {
+  const { fam_properties, dev_properties, ...metadata } = payload;
+  yield JSON.stringify(metadata).slice(0, -1);
+  for (const [name, rows] of [
+    ['fam_properties', fam_properties],
+    ['dev_properties', dev_properties],
+  ] as const) {
+    yield ',"' + name + '":[';
+    let buffer = '';
+    for (let i = 0; i < rows.length; i++) {
+      buffer += (i === 0 ? '' : ',') + JSON.stringify(rows[i]);
+      if (buffer.length >= 256 * 1024) {
+        yield buffer;
+        buffer = '';
+      }
+    }
+    yield buffer + ']';
+  }
+  yield '}';
+}
+
+/** Same v1 payload and single atomic commit. Only bounded UTF-8 pages reach
+ * the compressor; never form an archive-sized JS string or numeric array. */
+export async function encodePropertyTransfer(
+  payload: SubstationSemanticRestPayload,
+  isCurrent?: () => boolean,
+) {
+  const chunks = propertyChunks(payload);
+  const encoder = new TextEncoder();
+  let lastYield = performance.now();
+  const input = new ReadableStream<Uint8Array<ArrayBuffer>>({
+    async pull(controller) {
+      if (performance.now() - lastYield >= 12) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        lastYield = performance.now();
+      }
+      if (isCurrent && !isCurrent()) throw new StaleSessionError();
+      const next = chunks.next();
+      if (next.done) controller.close();
+      else controller.enqueue(encoder.encode(next.value));
+    },
+  });
+  const compressed = input.pipeThrough(new CompressionStream('gzip'));
+  return new CacheWritePacket(await new Response(compressed).arrayBuffer());
 }

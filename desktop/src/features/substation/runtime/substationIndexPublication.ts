@@ -1,3 +1,7 @@
+import {
+  encodePropertyTransfer,
+  needsPropertyTransfer,
+} from '../../../infrastructure/native/projectFileEnvelope.js';
 import type { CbmNode, FileDevEntry, IfcEntry } from '../../../gim/types.js';
 import type { GimIndexPayload, GeometryRefsPayload } from '@desktop/database.js';
 import {
@@ -28,7 +32,7 @@ export interface CoreDependencies {
 
 export interface RestDependencies {
   isCurrent: () => boolean;
-  saveRest: (payload: SubstationRestPayload) => Promise<void>;
+  saveRest: (payload: SubstationRestPayload | Uint8Array) => Promise<void>;
   onPhase?: (phase: string, counts?: Record<string, number>) => void;
   onPublished?: (payload: SubstationRestPayload) => void;
 }
@@ -124,7 +128,11 @@ export async function publishSubstationRest(
     dev: payload.dev_properties.length,
     refs: payload.refs.dev_solid_models.length + payload.refs.phm_solid_models.length,
   });
-  await deps.saveRest(payload);
+  const body = needsPropertyTransfer(payload)
+    ? await encodePropertyTransfer(payload, current)
+    : payload;
+  if (!current()) return false;
+  await deps.saveRest(body);
   if (!current()) return false;
   deps.onPublished?.(payload);
   deps.onPhase?.('saveRestReady', {

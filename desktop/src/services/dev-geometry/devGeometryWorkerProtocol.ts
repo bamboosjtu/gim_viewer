@@ -39,6 +39,7 @@ export type DevGeometryWorkerRequest =
   | {
       kind: 'init';
       cacheDivisor: number;
+      matrixPolicy?: import('@gim/gim-sdk/parser').SourceMatrixPolicy;
       colorMode?: import('@gim/gim-primitives/geometry/stationPalette.js').StationColorMode;
       files: FileRow<File | null>[];
     }

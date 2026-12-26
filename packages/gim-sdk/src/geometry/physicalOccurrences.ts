@@ -10,7 +10,8 @@ import {
   type SourceField,
 } from "../source/sourceDocument.js";
 import type { SourceGeometryOccurrenceCatalog } from "./geometryOccurrences.js";
-import { composePlacement, isUsableAffineMatrix } from "./affineMatrix.js";
+import { CbmPlacements } from "./cbmPlacements.js";
+import type { MatrixReadMode } from "../parser/sourceMatrix.js";
 
 const identity = () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 interface DevTree {
@@ -37,6 +38,7 @@ export async function extractPhysicalOccurrences(
     onProgress?: (count: number) => void;
     maxOccurrences?: number;
     maxDepth?: number;
+    matrixMode?: MatrixReadMode;
   } = {},
 ): Promise<SourceGeometryOccurrenceCatalog> {
   const catalog: SourceGeometryOccurrenceCatalog = {
@@ -213,46 +215,7 @@ export async function extractPhysicalOccurrences(
     }
     return scope.matches.get(path) ?? [];
   };
-  const placement = (
-    doc: SourceDocument,
-    parent: number[],
-    context: string,
-  ) => {
-    const matrixField = sourceScalar(doc, "TRANSFORMMATRIX"),
-      raw = matrixField.value;
-    let local = identity();
-    if (matrixField.status === "ambiguous")
-      catalog.diagnostics.push({
-        sourceContextId: context,
-        documentPath: doc.path,
-        reason: "invalid-source-matrix",
-        field: "TRANSFORMMATRIX",
-        values: matrixField.fields.map((field) => field.value),
-        lines: matrixField.fields.flatMap((field) =>
-          field.line == null ? [] : [field.line],
-        ),
-      });
-    if (raw.trim()) {
-      const parts = raw.split(","),
-        values = parts.map((part) => Number(part.trim()));
-      if (parts.every((part) => part.trim()) && isUsableAffineMatrix(values))
-        local = values;
-      else
-        catalog.diagnostics.push({
-          sourceContextId: context,
-          documentPath: doc.path,
-          reason: "invalid-source-matrix",
-        });
-    }
-    const result = composePlacement(parent, local);
-    if (isUsableAffineMatrix(result)) return result;
-    catalog.diagnostics.push({
-      sourceContextId: context,
-      documentPath: doc.path,
-      reason: "invalid-cumulative-matrix",
-    });
-    return identity();
-  };
+  const placements = new CbmPlacements(catalog, options.matrixMode);
   const visit = async (
     path: string,
     id: string,
@@ -284,7 +247,7 @@ export async function extractPhysicalOccurrences(
     ).filter((p) => /\.cbm$/i.test(p.value));
     if (depth < maxDepth) prefetch(path, edges);
     let matrix: number[] | undefined;
-    const placed = () => (matrix ??= placement(doc, parent, id));
+    const placed = () => (matrix ??= placements.place(doc, parent, id));
     const omp = scalar(doc, "OBJECTMODELPOINTER");
     let childScopes = scopes;
     if (omp) {
@@ -353,5 +316,6 @@ export async function extractPhysicalOccurrences(
   await visit(root, `cbm:${root}`, new Set(), [], identity(), 0);
   checkAbort();
   options.onProgress?.(count);
+  placements.finish();
   return catalog;
 }

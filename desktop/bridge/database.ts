@@ -87,9 +87,10 @@ export async function saveGimIndex(payload: GimIndexPayload): Promise<void> {
  * 单事务替换并重算 receipt，成功后置 `substation_properties_complete=1`。
  */
 export async function saveSubstationSemanticRest(
-  payload: import('./contracts.js').SubstationSemanticRestPayload,
+  payload: import('./contracts.js').SubstationSemanticRestPayload | Uint8Array,
 ): Promise<void> {
-  await invokeTimed<void>(DESKTOP_COMMANDS.save_substation_semantic_rest, { payload });
+  const body = payload instanceof Uint8Array ? payload : { payload };
+  await invokeTimed<void>(DESKTOP_COMMANDS.save_substation_semantic_rest, body);
 }
 
 /**

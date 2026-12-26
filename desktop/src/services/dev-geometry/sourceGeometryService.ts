@@ -26,7 +26,9 @@ export async function getSourceGeometryOccurrences(
     const resolve = state.currentFiles
       ? getFileEntryResolver(state.currentFiles)
       : createEntryResolver(state.substationEntryPaths);
-    return collectEquipmentGeometryOccurrences(state.currentCbmTree).map((row) => ({
+    return collectEquipmentGeometryOccurrences(state.currentCbmTree, {
+      mode: session.matrixMode,
+    }).map((row) => ({
       ...row,
       devPath: resolve(row.devPath, row.sourceContextId) ?? row.devPath,
     }));

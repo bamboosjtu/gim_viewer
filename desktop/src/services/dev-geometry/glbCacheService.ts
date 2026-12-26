@@ -1,3 +1,4 @@
+import type { XmlModDocument } from '../../gim/geometry/xmlModParser.js';
 /**
  * 方案 C v2：DEV 粒度 → glTF 离线预序列化缓存服务。
  *
@@ -524,7 +525,7 @@ export async function serializeDevToGlbDetailed(
   devPath: string,
   files: Map<string, File>,
   options: {
-    parseXml?: typeof import('../../gim/geometry/xmlModParser.js').parseXmlMod;
+    parseXml?: (text: string, path: string) => XmlModDocument;
     discovery?: import('./modGeometryDiscovery.js').GeometryDiscoveryOptions;
     lod?: import('../../geometry-compiler/xmlModGeometry.js').DeviceLod;
     timings?: Record<string, number>;

@@ -69,7 +69,7 @@ export class EngineeringCacheStore {
     const { sourceSha256 } = this.identity;
     const bytes = await readCachedEntry(
       this.projectId,
-      sourceGeometryCacheEntry(sourceSha256),
+      sourceGeometryCacheEntry(sourceSha256, this.identity.matrixMode),
       this.isCurrent,
     );
     try {
@@ -130,7 +130,11 @@ export class EngineeringCacheStore {
     }
     try {
       await this.waitForSourceCommit();
-      await this.write(sourceGeometryCacheEntry(this.identity.sourceSha256), bytes, this.isCurrent);
+      await this.write(
+        sourceGeometryCacheEntry(this.identity.sourceSha256, this.identity.matrixMode),
+        bytes,
+        this.isCurrent,
+      );
       return true;
     } finally {
       releaseOwnedBytes(bytes);

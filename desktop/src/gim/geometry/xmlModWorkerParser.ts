@@ -1,5 +1,11 @@
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
-import { parseXmlModRoot, type MatrixLayout, type XmlModNode } from '@gim/gim-sdk/parser';
+import {
+  parseXmlModRoot,
+  type MatrixReadMode,
+  type MatrixLayout,
+  type SourceMatrixPolicy,
+  type XmlModNode,
+} from '@gim/gim-sdk/parser';
 import { invalidXml, projectXmlMod } from './xmlModDocument.js';
 
 const parser = new XMLParser({
@@ -33,8 +39,9 @@ function nodes(rows: Array<Record<string, unknown>>): XmlModNode[] {
 export function readWorkerXmlMod(
   text: string,
   path: string,
-  matrixLayout: MatrixLayout,
+  matrixLayout: MatrixReadMode,
   timings?: Record<string, number>,
+  inheritedLayout?: MatrixLayout,
 ) {
   if (/<!DOCTYPE\b/i.test(text)) throw invalidXml(path, 'DOCTYPE is not supported');
   const validationStarted = performance.now();
@@ -45,11 +52,18 @@ export function readWorkerXmlMod(
   const parseStarted = performance.now();
   const roots = nodes(parser.parse(text) as Array<Record<string, unknown>>);
   if (roots.length !== 1) throw invalidXml(path, 'Expected one XML root');
-  const doc = parseXmlModRoot(roots[0], { sourcePath: path, matrixLayout });
+  const doc = parseXmlModRoot(roots[0], { sourcePath: path, matrixLayout, inheritedLayout });
   if (timings) timings.parseMs = (timings.parseMs ?? 0) + performance.now() - parseStarted;
   return doc;
 }
 
-export function parseWorkerXmlMod(text: string, path: string, timings?: Record<string, number>) {
-  return projectXmlMod(readWorkerXmlMod(text, path, 'project-column-major', timings));
+export function parseWorkerXmlMod(
+  text: string,
+  path: string,
+  timings?: Record<string, number>,
+  policy?: SourceMatrixPolicy,
+) {
+  return projectXmlMod(
+    readWorkerXmlMod(text, path, policy?.mode ?? 'auto', timings, policy?.inherited),
+  );
 }

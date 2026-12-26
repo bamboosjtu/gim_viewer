@@ -46,8 +46,9 @@ const assemblies = new ByteLru<{
   text: string;
   doc: ReturnType<typeof parseDev> | ReturnType<typeof parsePhm>;
 }>(12 * 1024 * 1024);
+let matrixReading: import('@gim/gim-sdk/parser').SourceMatrixPolicy | undefined;
 function assemblyParser<T>(
-  parser: (text: string, path: string) => T,
+  parser: (text: string, path: string, policy?: typeof matrixReading) => T,
   name: string,
 ): (text: string, path: string) => T {
   return (text, path) => {
@@ -58,7 +59,7 @@ function assemblyParser<T>(
       return old.doc as T;
     }
     const started = performance.now(),
-      doc = parser(text, path);
+      doc = parser(text, path, matrixReading);
     const elapsed = performance.now() - started;
     activeTrace.observe(name, elapsed, { files: 1 });
     stages.assemblyParseMs = (stages.assemblyParseMs ?? 0) + elapsed;
@@ -164,7 +165,7 @@ function parse(text: string, path: string): XmlModDocument {
     return cached.doc;
   }
   const started = performance.now(),
-    doc = parseWorkerXmlMod(text, path, stages);
+    doc = parseWorkerXmlMod(text, path, stages, matrixReading);
   const elapsed = performance.now() - started;
   stats.validateParseMs += elapsed;
   activeTrace.observe('dev.parse-mod', elapsed, { files: 1 });
@@ -172,6 +173,10 @@ function parse(text: string, path: string): XmlModDocument {
   return doc;
 }
 function initializeWorker(data: Extract<DevGeometryWorkerRequest, { kind: 'init' }>) {
+  // The parse LRUs may only contain documents interpreted in this worker session.
+  documents.clear();
+  assemblies.clear();
+  matrixReading = data.matrixPolicy;
   beginStationColors(data.colorMode ?? 'original');
   const divisor = Math.min(2, Math.max(1, Number(data.cacheDivisor) || 1));
   bytesCache.budget /= divisor;

@@ -1,3 +1,4 @@
+import { matrixPolicy } from '../../shared/matrixPolicy.js';
 import type { CompiledGeometrySource, GeometryTemplate } from '@gim/gim-sdk/geometry';
 import * as THREE from 'three';
 import type { AppState, ProjectLoadSession } from '../../app/state.js';
@@ -113,8 +114,9 @@ async function loadModOccurrences(
     await import('../../geometry-compiler/xmlModLoader.js');
   const { prepareBrowserMod, placeBrowserMod } = await import('./rawModOccurrence.js');
   const sources = new Map<string, ReturnType<typeof prepareBrowserMod>>();
-  const sourceVersion =
-    state.captureProjectSession().sourceSha256 ?? String(state.projectGeneration);
+  const session = state.captureProjectSession();
+  const policy = matrixPolicy(session, state.sourceGeometry);
+  const sourceVersion = session.sourceSha256 ?? String(state.projectGeneration);
   if (!current()) return;
   for (const geo of evidence.mods) {
     if (state.loadedXmlModGroups.has(geo.instanceKey)) {
@@ -127,7 +129,7 @@ async function loadModOccurrences(
     if (file) {
       let pending = sources.get(geo.modPath);
       if (!pending) {
-        pending = prepareBrowserMod(file, geo.modPath, sourceVersion, current);
+        pending = prepareBrowserMod(file, geo.modPath, sourceVersion, current, policy);
         sources.set(geo.modPath, pending);
       }
       prepared = await pending;

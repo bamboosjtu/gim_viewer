@@ -24,7 +24,12 @@ export interface GlConnectionPortOwner {
 export class GlConnectionPortIndex {
   readonly byGuid = new Map<string, GlConnectionPortOwner[]>();
   readonly diagnostics = { files: 0, ports: 0, guids: 0, unlinked: 0, failed: 0 };
-  constructor(root: CbmNode | null, paths: readonly string[], texts: ReadonlyMap<string, string>) {
+  constructor(
+    root: CbmNode | null,
+    paths: readonly string[],
+    texts: ReadonlyMap<string, string>,
+    policy?: import('@gim/gim-sdk/parser').SourceMatrixPolicy,
+  ) {
     const nodes = new Map<string, CbmNode>();
     const visit = (node: CbmNode): void => {
       nodes.set(node.path, node);
@@ -39,7 +44,7 @@ export class GlConnectionPortIndex {
         continue;
       }
       try {
-        const document = parseWorkerXmlMod(text, sidecar.path);
+        const document = parseWorkerXmlMod(text, sidecar.path, undefined, policy);
         this.diagnostics.files++;
         for (const entity of document.entities) {
           if (

@@ -2,9 +2,21 @@ import type { GimRuntimeOpenContext } from '../project/gimOpenCore.js';
 import { hideLoading } from '../project/gimOpenCore.js';
 import { setDeviceStatus } from '../presentation/shell_statusBar.js';
 import { perfCurrentSession, perfMarkProductMoment } from '../../utils/perfTimings.js';
-import { isUsableAffineMatrix } from '../../gim/geometry/affineMatrix.js';
+import { SourceMatrixDecoder } from '@gim/gim-sdk/parser';
 import { observeFirstGeometry } from '../presentation/geometryPresentationService.js';
 import { logger } from '../../utils/logger.js';
+
+function entryWarning(
+  state: GimRuntimeOpenContext['state'],
+  session: GimRuntimeOpenContext['session'],
+) {
+  const rawPlacement = state.currentCbmTree?.transformMatrix;
+  const decoder = new SourceMatrixDecoder({ mode: session.matrixMode });
+  const root = rawPlacement && decoder.read(rawPlacement);
+  const matrixLayout = decoder.finish();
+  if (state.currentProjectType === 'equipment') state.sourceGeometry.equipmentLayout = matrixLayout;
+  return rawPlacement && !root ? '入口变换矩阵无效，按单位阵浏览；源矩阵保留，位置未经确认。' : '';
+}
 
 /** Start shared DEV geometry from a source tree already published by its feature. */
 export async function startGeometryOnlyView({
@@ -52,11 +64,7 @@ export async function startGeometryOnlyView({
     });
     let interactive = false,
       fitted = false;
-    const rawPlacement = state.currentCbmTree?.transformMatrix;
-    const placementWarning =
-      rawPlacement && !isUsableAffineMatrix(rawPlacement.split(',').map(Number))
-        ? '入口变换矩阵无效，按单位阵浏览；源矩阵保留，位置未经确认。'
-        : '';
+    const placementWarning = entryWarning(state, session);
     const publishStatus = (text: string, detail?: string) => {
       if (!active) return;
       scope.withSession(() => {

@@ -6,6 +6,7 @@ import type { EngineeringSnapshot } from "@gim/gim-sdk/semantic";
 import type { Selected } from "../semanticLayout";
 
 export interface MobilePhysicalPlan {
+  matrixLayout?: import("@gim/gim-sdk/parser").MatrixLayout;
   kind: string;
   roots: SourceGeometryOccurrence[];
   ifcPaths: string[];
@@ -33,6 +34,7 @@ export function stationScenePlan(
   nav: EngineeringNavigationData,
   roots: SourceGeometryOccurrence[],
   diagnostics: string[],
+  matrixLayout?: import("@gim/gim-sdk/parser").MatrixLayout,
 ): MobileScenePlan {
   const bindings: SourceRepresentation[] = [];
   for (const record of source.graph.records) {
@@ -81,6 +83,7 @@ export function stationScenePlan(
   }
   return {
     kind: "substation",
+    matrixLayout,
     roots,
     ifcPaths: source.graph.ifcPaths,
     bindings,

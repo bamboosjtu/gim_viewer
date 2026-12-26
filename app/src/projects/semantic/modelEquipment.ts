@@ -1,10 +1,15 @@
-import { parseCbmText, parseDev, parseFamDocument } from "@gim/gim-sdk/parser";
+import {
+  parseCbmText,
+  SourceMatrixDecoder,
+  parseDev,
+  parseFamDocument,
+} from "@gim/gim-sdk/parser";
 import {
   createEntryIndex,
   resolveBaseFamilyReferences,
 } from "@gim/gim-sdk/source";
 import { PARSER_LIMITS } from "@gim/gim-primitives/parserLimits.js";
-import { identityPlacement, isUsableAffineMatrix } from "@gim/gim-sdk/geometry";
+import { identityPlacement } from "@gim/gim-sdk/geometry";
 import {
   cachedDomain,
   checkModelSignal,
@@ -29,6 +34,7 @@ interface Assembly {
   issues: number;
   retry: boolean;
   rootMatrix?: number[];
+  matrixLayout?: import("@gim/gim-sdk/parser").MatrixLayout;
 }
 
 class EquipmentAssembly {
@@ -66,7 +72,11 @@ class EquipmentAssembly {
   private read(path: string) {
     let task = this.docs.get(path);
     if (!task) {
-      task = this.input.readText(path).then((text) => parseDev(text, path));
+      task = this.input
+        .readText(path)
+        .then((text) =>
+          parseDev(text, path, { inherited: this.result.matrixLayout }),
+        );
       this.docs.set(path, task);
     }
     return task;
@@ -77,12 +87,12 @@ class EquipmentAssembly {
     const roots: string[] = [];
     if (/\.cbm$/i.test(root)) {
       const cbm = parseCbmText(await this.input.readText(root), root);
-      const values = cbm.properties.TRANSFORMMATRIX?.split(",");
-      if (values) {
-        const matrix = values.map((value) =>
-          value.trim() ? Number(value) : NaN,
-        );
-        if (isUsableAffineMatrix(matrix)) this.result.rootMatrix = matrix;
+      const raw = cbm.properties.TRANSFORMMATRIX;
+      if (raw !== undefined) {
+        const decoder = new SourceMatrixDecoder();
+        const matrix = decoder.read(raw);
+        this.result.matrixLayout = decoder.finish();
+        if (matrix) this.result.rootMatrix = matrix;
         else this.warn(root + " · 无效放置矩阵");
       }
       for (const f of resolveBaseFamilyReferences(cbm.properties)) {
@@ -197,7 +207,7 @@ export async function buildEquipment(
   const key = [
     input.sourceSha256,
     root,
-    "equipment-assembly-source-v1-placement",
+    "equipment-assembly-source-v1-auto-matrix",
   ].join("|");
   const source = await cachedDomain(
     input,
@@ -239,6 +249,7 @@ function equipmentScenePlan(source: Assembly): MobileScenePlan {
   const root = source.nodes.get(source.root)!;
   const plan: MobileScenePlan = {
     kind: "equipment",
+    matrixLayout: source.matrixLayout,
     roots: [],
     ifcPaths: [],
     bindings: [],

@@ -137,6 +137,17 @@ function bindValidationCommand(state: AppState, open?: (chooseStage: boolean) =>
   refresh();
 }
 
+function bindSettingsMenu(state: AppState, closeMenu: () => void) {
+  document.getElementById('menu-settings')?.addEventListener('click', () => {
+    closeMenu();
+    void Promise.resolve(
+      import('../settingsPanel.js').then(({ openSettingsPanel }) =>
+        openSettingsPanel(state.currentSourceSha256, state.sourceGeometry.catalog),
+      ),
+    ).catch(reportBackgroundError);
+  });
+}
+
 function bindPluginMenu(state: AppState, closeMenu: () => void): void {
   const native = isTauri();
   const openSettings = bindProjectDataWorkspace(state, native);
@@ -261,12 +272,7 @@ export function setupViewerShell(
       import('../ifcDetailPanel.js').then(({ openIfcDetailPanel }) => openIfcDetailPanel()),
     ).catch(reportBackgroundError);
   });
-  document.getElementById('menu-settings')?.addEventListener('click', () => {
-    closeMenu();
-    void Promise.resolve(
-      import('../settingsPanel.js').then(({ openSettingsPanel }) => openSettingsPanel()),
-    ).catch(reportBackgroundError);
-  });
+  bindSettingsMenu(state, closeMenu);
   bindPluginMenu(state, closeMenu);
   document.getElementById('menu-previous-view')?.addEventListener('click', () => {
     closeMenu();

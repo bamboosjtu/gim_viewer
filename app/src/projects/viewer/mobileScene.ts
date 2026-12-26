@@ -131,6 +131,7 @@ export class MobileScene {
       this.activity,
       (event) => this.changed(event),
       this.viewer.renderer.capabilities.maxTextureSize,
+      plan.matrixLayout,
     );
     this.viewer.scene.add(this.layer.object);
     if (plan.roots.length) {

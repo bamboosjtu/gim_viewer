@@ -1,3 +1,4 @@
+import { matrixPolicy } from '../../shared/matrixPolicy.js';
 import { deviceTemplateCacheKey } from '../../infrastructure/cache/devLodIdentity.js';
 import type { CachedTemplate } from './devLodTypes.js';
 import {
@@ -114,11 +115,12 @@ export async function readRawNodeGeometry(
   const { discoverGeometriesFromNode, computeCbmParentTransform } =
     await import('./modGeometryDiscovery.js');
   if (!current()) return;
+  const policy = matrixPolicy(session, state.sourceGeometry);
   const parentTransform =
     node.entityName === 'DEV_SUBDEVICE'
-      ? computeCbmParentTransform(state.currentCbmTree, node.path)
+      ? computeCbmParentTransform(state.currentCbmTree, node.path, policy)
       : undefined;
-  const discovered = await discoverGeometriesFromNode(node, files, parentTransform);
+  const discovered = await discoverGeometriesFromNode(node, files, parentTransform, policy);
   if (!current()) return;
   if (!memoryFiles && projectId != null) {
     await hydrateGeometryLeaves(
@@ -153,7 +155,7 @@ export async function readNodeDevGlb(
     if (!current()) return;
     const artifact = await readDevArtifactResult<CachedTemplate>(
       'templates',
-      deviceTemplateCacheKey(sourceIdentity, path, 0),
+      deviceTemplateCacheKey(sourceIdentity, path, 0, matrixPolicy(session, state.sourceGeometry)),
       session,
     );
     if (!current() || artifact.status !== 'hit') return;

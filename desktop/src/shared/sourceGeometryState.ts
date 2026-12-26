@@ -5,6 +5,7 @@ import type {
 
 /** Physical source publication is independent of semantic/entity readiness. */
 export class SourceGeometryState {
+  equipmentLayout?: import('@gim/gim-sdk/parser').MatrixLayout;
   catalog: SourceGeometryOccurrenceCatalog | null = null;
   ready: Promise<SourceGeometryOccurrenceCatalog | null> | null = null;
   cachePending = false;
@@ -19,6 +20,7 @@ export class SourceGeometryState {
   }
 
   reset(): void {
+    this.equipmentLayout = undefined;
     this.catalog = null;
     this.ready = null;
     this.cachePending = false;

@@ -1,3 +1,4 @@
+import { matrixPolicy, matrixPolicySuffix } from '../../shared/matrixPolicy.js';
 /** Owns the derived DEV catalog: one bounds read/compile and cache write per source. */
 import * as THREE from 'three';
 import type { AppState, ProjectLoadSession } from '../../app/state.js';
@@ -87,7 +88,10 @@ export class DevLodCatalogRuntime {
   }
 
   catalogKey(dev: string): string {
-    return `${DEV_SPATIAL_CATALOG_VERSION}|${DEV_GEOMETRY_VERSION}|${this.host.sourceIdentity()}|${DEV_SHAPE_POLICY}:${dev.toLowerCase()}`;
+    const suffix = matrixPolicySuffix(
+      matrixPolicy(this.host.session, this.host.state.sourceGeometry),
+    );
+    return `${DEV_SPATIAL_CATALOG_VERSION}|${DEV_GEOMETRY_VERSION}|${this.host.sourceIdentity()}|${DEV_SHAPE_POLICY}${suffix}:${dev.toLowerCase()}`;
   }
 
   /** A catalog read started before the directory loop reaches this DEV also

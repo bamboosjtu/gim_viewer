@@ -1,3 +1,4 @@
+import { matrixPolicy } from '../../shared/matrixPolicy.js';
 /** Session owner for catalog, templates and camera-driven occurrence representations. */
 import * as THREE from 'three';
 import type { AppState, ProjectLoadSession } from '../../app/state.js';
@@ -437,7 +438,12 @@ export class DevLodRuntime {
     this.applyMemoryPressure();
   }
   private key(dev: string, lod: DeviceLod) {
-    return deviceTemplateCacheKey(this.sourceIdentity, dev, lod);
+    return deviceTemplateCacheKey(
+      this.sourceIdentity,
+      dev,
+      lod,
+      matrixPolicy(this.session, this.state.sourceGeometry),
+    );
   }
   /** Persistence tier: L0 is the durable whole-station baseline; L1 is a hot
    * near-view cache written only for selected or repeatedly requested

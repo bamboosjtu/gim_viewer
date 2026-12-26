@@ -1,7 +1,7 @@
-import { isUsableAffineMatrix } from "./affineMatrix.js";
+import type { SourceMatrixDecoder } from "./sourceMatrix.js";
 import type { ParseDiagnostic } from "./types.js";
 
-export type MatrixLayout = "a3-21-example" | "project-column-major";
+export type { MatrixLayout } from "./sourceMatrix.js";
 
 const decimal = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 export function xmlModNumber(value: string | undefined): number {
@@ -20,7 +20,7 @@ export function parseXmlModEntityId(
 
 export function decodeXmlModMatrix(
   rawValue: string | undefined,
-  layout: MatrixLayout,
+  decoder: SourceMatrixDecoder,
 ): {
   matrix: number[];
   diagnostic?: ParseDiagnostic;
@@ -32,11 +32,8 @@ export function decodeXmlModMatrix(
   let message =
     "TransformMatrix must contain exactly 16 complete finite numbers";
   if (values.length === 16 && values.every(Number.isFinite)) {
-    const matrix =
-      layout === "project-column-major"
-        ? values
-        : values.map((_, i) => values[(i % 4) * 4 + Math.floor(i / 4)]);
-    if (isUsableAffineMatrix(matrix)) return { matrix };
+    const matrix = decoder.decode(values);
+    if (matrix) return { matrix };
     message = "TransformMatrix is not a usable affine placement";
   }
   return {

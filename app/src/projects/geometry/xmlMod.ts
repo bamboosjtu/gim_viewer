@@ -27,14 +27,19 @@ function readNodes(rows: Record<string, unknown>[]): XmlModNode[] {
   return nodes;
 }
 
-export function readXmlMod(text: string, path: string) {
+export function readXmlMod(
+  text: string,
+  path: string,
+  inheritedLayout?: import("@gim/gim-sdk/parser").MatrixLayout,
+) {
   if (/<!DOCTYPE\b/i.test(text)) throw new Error("MOD 含不支持的 DOCTYPE");
   const valid = XMLValidator.validate(text);
   if (valid !== true) throw new Error(valid.err.msg);
-  const roots = readNodes(reader.parse(text));
+  const roots = readNodes(reader.parse(text) as Record<string, unknown>[]);
   if (roots.length !== 1) throw new Error("MOD 缺少唯一 XML 根");
   return parseXmlModRoot(roots[0], {
     sourcePath: path,
-    matrixLayout: "project-column-major",
+    matrixLayout: "auto",
+    inheritedLayout,
   });
 }

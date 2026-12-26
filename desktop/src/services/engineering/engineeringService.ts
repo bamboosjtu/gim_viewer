@@ -515,6 +515,42 @@ async function restoreEngineeringCache(
   return false;
 }
 
+function createEngineeringCache(
+  session: ProjectLoadSession,
+  files: Map<string, File>,
+  ownsJob: () => boolean,
+  options: EngineeringBuildOptions,
+) {
+  const { projectId, sourceSha256 } = session;
+  return isTauri() && projectId != null && sourceSha256 && /^[a-f\d]{64}$/i.test(sourceSha256)
+    ? new EngineeringCacheStore(
+        projectId,
+        {
+          sourceSha256,
+          matrixMode: session.matrixMode,
+          parserVersion:
+            ENGINEERING_PARSER_CONTRACT + '|matrix-v1-' + (session.matrixMode ?? 'auto'),
+          entries: [...files.keys()],
+        },
+        ownsJob,
+        options.beforeCacheWrite,
+      )
+    : undefined;
+}
+
+function initializeEngineeringWorker(job: EngineeringJob, files: Map<string, File>) {
+  const { client, session } = job;
+  const initialized = client
+    .init(
+      session.sourceSha256 || `session:${session.generation}`,
+      [...files.keys()],
+      session.matrixMode,
+    )
+    .then(() => job.resolveEvidence());
+  void initialized.catch(() => {});
+  return initialized;
+}
+
 /** Start from actual source files, never the old tree's object/grain projection.
  * Cold File blobs and warm lazy sources share one extraction protocol.
  */
@@ -590,16 +626,7 @@ export function beginEngineeringBuild(
     state.notifyEngineeringChanged();
     if (ownsJob()) options.onUpdate?.();
   };
-  const { projectId, sourceSha256 } = session;
-  const cache =
-    isTauri() && projectId != null && sourceSha256 && /^[a-f\d]{64}$/i.test(sourceSha256)
-      ? new EngineeringCacheStore(
-          projectId,
-          { sourceSha256, parserVersion: ENGINEERING_PARSER_CONTRACT, entries: [...files.keys()] },
-          ownsJob,
-          options.beforeCacheWrite,
-        )
-      : undefined;
+  const cache = createEngineeringCache(session, files, ownsJob, options);
   const job: EngineeringJob = {
     session,
     isSessionCurrent: scope.isCurrent,
@@ -651,10 +678,7 @@ export function beginEngineeringBuild(
   update();
   if (!ownsJob()) return job.ready;
   const run = async () => {
-    const initialized = client
-      .init(session.sourceSha256 || `session:${session.generation}`, [...files.keys()])
-      .then(() => job.resolveEvidence());
-    void initialized.catch(() => {});
+    const initialized = initializeEngineeringWorker(job, files);
     const preparedPaths = new Set<string>();
     const readInputs = async (paths: readonly string[]) => {
       const wanted = paths.filter((path) => !preparedPaths.has(path));

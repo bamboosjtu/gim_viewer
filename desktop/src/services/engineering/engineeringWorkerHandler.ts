@@ -34,11 +34,38 @@ import type { EvidenceStatus, EvidenceInventory } from '../../engineering/eviden
 import type { SourceGeometryOccurrenceCatalog } from '../../gim/engineering/geometryOccurrences.js';
 import { encodeSourceGeometryCache } from '../../infrastructure/cache/sourceGeometryCache.js';
 
+type SourceGraphProgress = (
+  stage: 'source-index' | 'source-traverse' | 'source-sort',
+  completed: number,
+) => void;
+
+function extractPhysicalCatalog(
+  inputs: ReturnType<typeof createEngineeringWorkerSources>,
+  paths: string[],
+  matrixMode: import('@gim/gim-sdk/parser').MatrixReadMode | undefined,
+  trace: WorkerTaskProbe,
+  reportProgress: SourceGraphProgress,
+) {
+  inputs.useTrace(trace);
+  return trace.measure('engineering.physical-index', () => {
+    const entryIndex = inputs.resolveIndex(paths);
+    return extractPhysicalOccurrences(
+      {
+        entryIndex,
+        readDocument: (path) => inputs.documents.read(path),
+        prefetchDocuments: inputs.prefetchPhysical,
+      },
+      { matrixMode, onProgress: (count) => reportProgress('source-traverse', count) },
+    );
+  });
+}
+
 /** Display and persistence have separate requests. Only the latest immutable
  * build is retained; one cache buffer is encoded and transferred at a time. */
 export function createEngineeringWorkerHandler(
   loadSources?: (paths: string[]) => Promise<EngineeringSourceInput>,
 ) {
+  let matrixMode: import('@gim/gim-sdk/parser').MatrixReadMode | undefined;
   let scope = '',
     paths: string[] = [],
     graph: EngineeringSourceGraph | null = null,
@@ -161,11 +188,6 @@ export function createEngineeringWorkerHandler(
       result: encodeEngineeringWorkerResult(result, graphReferences ? wireGraph : undefined),
     };
   }
-  type SourceGraphProgress = (
-    stage: 'source-index' | 'source-traverse' | 'source-sort',
-    completed: number,
-  ) => void;
-
   async function extractSourceGraph(
     trace: WorkerTaskProbe,
     reportProgress: SourceGraphProgress,
@@ -266,7 +288,15 @@ export function createEngineeringWorkerHandler(
     );
     inputs.discardCarriers();
     const built = trace.sync('engineering.normalize', () =>
-      assembleEngineeringView(scope, graph!, request.objects, request.models, request.nodes),
+      assembleEngineeringView(
+        scope,
+        graph!,
+        request.objects,
+        request.models,
+        request.nodes,
+        undefined,
+        matrixMode,
+      ),
     );
     lastSources = built.sources;
     return publish(
@@ -351,6 +381,7 @@ export function createEngineeringWorkerHandler(
       return { type: 'ready' };
     }
     if (request.type === 'init') {
+      matrixMode = request.matrixMode;
       scope = request.scope;
       paths = request.paths;
       physicalCache = undefined;
@@ -432,18 +463,13 @@ export function createEngineeringWorkerHandler(
       return { type: 'ready' };
     }
     if (request.type === 'extract-geometry') {
-      inputs.useTrace(trace);
-      const catalog = await trace.measure('engineering.physical-index', () => {
-        const entryIndex = inputs.resolveIndex(paths);
-        return extractPhysicalOccurrences(
-          {
-            entryIndex,
-            readDocument: (path) => inputs.documents.read(path),
-            prefetchDocuments: inputs.prefetchPhysical,
-          },
-          { onProgress: (count) => reportProgress('source-traverse', count) },
-        );
-      });
+      const catalog = await extractPhysicalCatalog(
+        inputs,
+        paths,
+        matrixMode,
+        trace,
+        reportProgress,
+      );
       physicalCache =
         request.retainForCache &&
         !catalog.truncated &&

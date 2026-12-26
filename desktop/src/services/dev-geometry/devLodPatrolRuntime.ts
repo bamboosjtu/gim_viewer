@@ -1,3 +1,4 @@
+import { matrixPolicy, matrixPolicySuffix } from '../../shared/matrixPolicy.js';
 /** Owns the patrol collision directory and its lazy DEV mesh transport. */
 import * as THREE from 'three';
 import type { PatrolDirectory, PatrolPart, PatrolSource } from '@gim/patrol-core/navigation';
@@ -161,7 +162,7 @@ export class DevLodPatrolRuntime {
     const prefix = patrolCachePrefix(
       host.session.sourceSha256 ?? '',
       host.session.projectId ?? null,
-      DEV_SHAPE_POLICY,
+      DEV_SHAPE_POLICY + matrixPolicySuffix(matrixPolicy(host.session, host.state.sourceGeometry)),
     );
     const key = prefix + host.key(dev, 2) + '/patrol-source-envelope-v1';
     const cached = await readPatrolCache<DevSourceBounds['sourceBounds']>('coverage', key);

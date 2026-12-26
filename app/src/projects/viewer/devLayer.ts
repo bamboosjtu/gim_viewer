@@ -68,6 +68,7 @@ export class DevLayer {
     private readonly activity: WorkActivity,
     private changed: (event: "geometry" | "status" | "settled") => void,
     private maxTextureSize: number,
+    matrixLayout?: import("@gim/gim-sdk/parser").MatrixLayout,
   ) {
     for (const root of roots) {
       const set = this.byPath.get(root.devPath) ?? {
@@ -101,7 +102,7 @@ export class DevLayer {
       empty: 0,
       diagnostics: [],
     };
-    this.worker = new DevWorker(session, entries);
+    this.worker = new DevWorker(session, entries, matrixLayout);
     this.object.rotation.x = -Math.PI / 2;
     this.object.scale.setScalar(0.001);
     freezeContainerLocalMatrix(this.object);

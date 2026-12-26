@@ -26,6 +26,7 @@ export function assembleEngineeringView(
     scope: string,
     sources: EngineeringSources,
   ) => EngineeringSnapshot = normalizeEngineeringSources,
+  matrixMode?: import('@gim/gim-sdk/parser').MatrixReadMode,
 ) {
   return assembleStoredEngineeringView(
     scope,
@@ -34,7 +35,7 @@ export function assembleEngineeringView(
       objects,
       models,
       nodes,
-      sourceGeometryLocations(collectSourceGeometryOccurrences(graph)),
+      sourceGeometryLocations(collectSourceGeometryOccurrences(graph, matrixMode)),
     ),
     normalize,
   );

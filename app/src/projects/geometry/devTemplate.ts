@@ -132,6 +132,7 @@ export class DevTemplateCompiler {
     private reads: DevReads,
     private sha: string,
     private createBackend?: () => SyncBooleanBackend,
+    private matrixLayout?: import("@gim/gim-sdk/parser").MatrixLayout,
   ) {
     this.index = createEntryIndex(entries.map((e) => e.path));
     for (const entry of entries)
@@ -218,6 +219,7 @@ export class DevTemplateCompiler {
     const { edges, diagnostics, paint } = readAssemblyEdges(
       await this.reads.read(path),
       path,
+      this.matrixLayout,
     );
     const parsed = {
       paint,
@@ -365,6 +367,7 @@ export class DevTemplateCompiler {
       input,
       lod,
       this.createBackend,
+      this.matrixLayout,
     );
     let bytes = 0;
     for (const row of source.templates.values())
