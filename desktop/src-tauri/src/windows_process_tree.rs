@@ -197,6 +197,12 @@ fn unavailable_with_root(root_pid: u32, reason: String) -> Snapshot {
 }
 
 pub(super) fn snapshot(root_pid: u32) -> Snapshot {
+    snapshot_with(root_pid, |_, _| {})
+}
+
+/// The benchmark can retain the counters already read for each owned process.
+/// Callers must discard all per-process data when the snapshot is incomplete.
+pub(super) fn snapshot_with(root_pid: u32, mut observe: impl FnMut(u32, u64)) -> Snapshot {
     // SAFETY: Toolhelp32 APIs write only to the initialized entry and
     // return a handle that is closed on every completed enumeration path.
     let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) };
@@ -270,6 +276,7 @@ pub(super) fn snapshot(root_pid: u32) -> Snapshot {
         };
         live_count += 1;
         process_instances.push((*pid, created.to_string()));
+        observe(*pid, private);
         if *pid == root_pid {
             root_private = Some(private);
         }
@@ -297,6 +304,23 @@ pub(super) fn snapshot(root_pid: u32) -> Snapshot {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn detail_matches_the_same_owned_snapshot() {
+        let mut rows = std::collections::HashMap::new();
+        let root = std::process::id();
+        let result = super::snapshot_with(root, |pid, bytes| {
+            assert!(rows.insert(pid, bytes).is_none());
+        });
+        assert!(result.available, "{:?}", result.reason);
+        assert_eq!(result.process_instances.len(), rows.len());
+        assert!(result
+            .process_instances
+            .iter()
+            .all(|(pid, _)| rows.contains_key(pid)));
+        assert_eq!(result.root_private_bytes, rows.get(&root).copied());
+        assert_eq!(result.private_bytes, Some(rows.values().sum()));
+    }
+
     #[test]
     fn old_parent_pid_links_do_not_claim_unrelated_processes() {
         let children = std::collections::HashMap::from([

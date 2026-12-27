@@ -385,3 +385,39 @@ test('dual-track measurements preserve nulls and distinguish cache restore, conv
   assert.equal(fallback.ifcFirstDrawSubmittedMs,null);
   assert.equal(fallback.devBaseSettledMs,null);
 });
+
+import { attachProcessRoles, readProcessRoles } from './process-sampler.mjs';
+
+test('process attribution uses bracketed creation times and conserves the private total', async () => {
+  const before = {
+    availability: 'available', controllerReceivedMs: 0, processCount: 4, bytes: 100,
+    processInstances: [[11, '11'], [12, '134428317785149040'], [13, '13'], [14, '14']],
+    privateByPid: {11: 1, 12: 42, 13: 27, 14: 30},
+  };
+  const roles = await readProcessRoles({send: async (method) => {
+    assert.equal(method, 'SystemInfo.getProcessInfo');
+    return {processInfo: [{id:12,type:'renderer'}, {id:13,type:'GPU'}, {id:14,type:'utility'}, {id:101,type:'browser'}]};
+  }}, before);
+  const after = {...before, controllerReceivedMs: roles.at + 1,
+    processInstances: [[11,'11'],[12,'134428317785149040'],[13,'13'],[14,'15']]};
+  const incomplete = {...before, privateByPid: {11:1}};
+  attachProcessRoles([before, after, incomplete], 11, roles);
+  for (const row of [before, after]) {
+    assert.deepEqual(row.privateByRole, {host:1,renderer:42,GPU:27,unknown:30});
+    assert.equal(row.bytes, 100);
+  }
+  assert.equal(incomplete.privateByRole, undefined);
+});
+
+test('unavailable browser roles, late exits and old samples do not manufacture data', async () => {
+  const sample = {availability:'available', controllerReceivedMs:1, processCount:2, bytes:7,
+    processInstances:[[9,'abc'],[10,'def']], privateByPid:{9:1,10:6}};
+  const roles = await readProcessRoles({send: async () => {throw Error('not supported');}}, sample);
+  const unavailable = {...sample,availability:'unavailable'};
+  attachProcessRoles([sample,unavailable,{}],9,roles);
+  assert.deepEqual(sample.privateByRole,{host:1,unknown:6});
+  assert.equal(unavailable.privateByRole,undefined);
+  const late = {...sample};
+  attachProcessRoles([late],9,{at:2,before:new Map(sample.processInstances),types:new Map([[10,'GPU']])});
+  assert.deepEqual(late.privateByRole,{host:1,unknown:6});
+});

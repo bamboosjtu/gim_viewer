@@ -60,6 +60,11 @@ fn main() {
             }
         }
     });
+    let interval = if args.get(3).is_some_and(|arg| arg == "--diagnostic") {
+        Duration::from_millis(250)
+    } else {
+        Duration::from_secs(1)
+    };
     let origin = Instant::now();
     let mut checkpoint = "start".to_string();
     loop {
@@ -67,13 +72,20 @@ fn main() {
             break;
         }
         let started = Instant::now();
-        let mut sample = windows_process_tree::snapshot(pid);
+        let mut private_by_pid = std::collections::BTreeMap::new();
+        let mut take = || {
+            private_by_pid.clear();
+            windows_process_tree::snapshot_with(pid, |id, bytes| {
+                private_by_pid.insert(id, bytes);
+            })
+        };
+        let mut sample = take();
         for _ in 0..2 {
             if sample.available {
                 break;
             }
             std::thread::sleep(Duration::from_millis(50));
-            sample = windows_process_tree::snapshot(pid);
+            sample = take();
         }
         let (mut qpc, mut frequency) = (0i64, 0i64);
         unsafe {
@@ -82,6 +94,7 @@ fn main() {
         }
         let row = serde_json::json!({"scope":"process-tree","method":"native-independent-private-bytes","quality":"runtime-sampled",
             "availability":if sample.available{"available"}else{"unavailable"},"bytes":sample.private_bytes,"workingSetBytes":sample.rss_bytes,
+            "privateByPid":sample.available.then_some(private_by_pid),
             "processCount":sample.process_count,"processInstances":sample.process_instances,
             "creationTimeUnit":"windows-filetime-100ns","qpc":qpc,"qpcFrequency":frequency,"rootPrivateBytes":sample.root_private_bytes,
             "reason":sample.reason,"source":sample.source,"atMs":origin.elapsed().as_secs_f64()*1000.0,
@@ -90,7 +103,7 @@ fn main() {
             break;
         }
         let _ = io::stdout().flush();
-        match receive.recv_timeout(Duration::from_secs(1)) {
+        match receive.recv_timeout(interval) {
             Ok(value) if value == "stop" => break,
             Ok(value) => checkpoint = value,
             Err(mpsc::RecvTimeoutError::Timeout) => checkpoint = "periodic".into(),

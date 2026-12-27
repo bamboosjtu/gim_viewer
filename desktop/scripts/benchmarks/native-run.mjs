@@ -32,7 +32,7 @@ import { bareContainerKind } from './container-magic.mjs';
 import { checkedWebviewProfile } from './cache-roots.mjs';
 import { digest, runReadiness } from './compare.mjs';
 import { workspacePath, sha256 } from './samples.mjs';
-import { startProcessSampler } from './process-sampler.mjs';
+import { attachProcessRoles, readProcessRoles, startProcessSampler } from './process-sampler.mjs';
 import { cachePublicationAssessment } from './profiles.mjs';
 import {
   createSettleWindow,
@@ -366,11 +366,19 @@ export async function runNative({
   };
   let templateDiagnostics = [],
     templateDiagnosticsStatus = 'not-applicable';
-  const processSampler = startProcessSampler(samplerExecutable, child, executable, env, (row) => {
-    processSamples.push(row);
-    if (row.availability === 'available' && Number.isFinite(row.bytes))
-      processPeak = Math.max(processPeak ?? 0, row.bytes);
-  });
+  let processRoles;
+  const processSampler = startProcessSampler(
+    samplerExecutable,
+    child,
+    executable,
+    env,
+    (row) => {
+      processSamples.push(row);
+      if (row.availability === 'available' && Number.isFinite(row.bytes))
+        processPeak = Math.max(processPeak ?? 0, row.bytes);
+    },
+    mode === 'diagnostic',
+  );
   const acknowledgements = new Map();
   let ackRunning = false,
     ackTimer,
@@ -602,7 +610,8 @@ export async function runNative({
         manifest.nonce,
         { runId, sourceSha256: sample.sourceSha256, buildId: build.sourceFingerprint, mode },
       ];
-      await processSampler.checkpoint('open-start');
+      const opening = await processSampler.checkpoint('open-start');
+      processRoles = readProcessRoles(gcCdp, opening);
       if (plan?.gpu) await cdp.evaluate('globalThis.__GIM_GPU_DIAGNOSTICS__=true');
       await captures?.start();
       if (signal?.aborted) throw Error('run-cancelled');
@@ -1019,6 +1028,7 @@ export async function runNative({
       ),
     );
   }
+  attachProcessRoles(processSamples, child.pid, await processRoles);
   writeFileSync(join(out, 'process-memory.json'), JSON.stringify(processSamples, null, 2));
   writeFileSync(
     join(out, 'settlement-window.private.json'),

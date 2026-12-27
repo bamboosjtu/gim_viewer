@@ -116,12 +116,12 @@ test('public output drops raw identity, URLs, paths, business strings and approv
 
 test('public projections omit process instances and root memory while retaining approved memory aggregates',()=>{
   const instance={pid:929292,tid:939393,created:'2026-11-12T01:02:03.456Z',processStartedAt:'2026-11-12T01:02:03.456Z'};
-  const sample={processInstances:[instance],rootPrivateBytes:987654321,processPrivatePeakBytes:2345678901,
+  const sample={privateByPid:{929292:987654321},privateByRole:{renderer:987654321},processInstances:[instance],rootPrivateBytes:987654321,processPrivatePeakBytes:2345678901,
     processSampling:{samples:4,maxSampleGapMs:20},system:{processInstances:[instance],rows:[{...instance,value:12,unit:'ms'}]}};
   const raw={...sample,runs:[sample],startup:{...sample},system:{...sample}},before=JSON.stringify(raw);
   for(const anonymize of [true,false]){
     const view=publicView(raw,{anonymize}),json=JSON.stringify(view);
-    for(const token of ['processInstances','rootPrivateBytes','pid','tid','created','processStartedAt','929292','939393','987654321','2026-11-12'])
+    for(const token of ['privateByPid','privateByRole','processInstances','rootPrivateBytes','pid','tid','created','processStartedAt','929292','939393','987654321','2026-11-12'])
       assert.ok(!json.includes(token),token);
     assert.equal(view.processPrivatePeakBytes,2345678901);assert.equal(view.runs[0].processSampling.samples,4);
     assert.equal(view.system.system.rows[0].value,12);

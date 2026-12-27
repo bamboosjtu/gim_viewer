@@ -1,7 +1,63 @@
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
-export function startProcessSampler(executable, ownedChild, ownedExecutable, env, emit) {
-  const child = spawn(executable, [String(ownedChild.pid), ownedExecutable], {
+// Take a single role inventory on the owned browser connection. Propagate
+// roles only to instances alive on both sides of the CDP response.
+export async function readProcessRoles(browser, before) {
+  if (!browser || !before?.processInstances?.length) return;
+  try {
+    const { processInfo } = await browser.send('SystemInfo.getProcessInfo', {}, undefined, 1500);
+    return {
+      at: performance.now(),
+      before: new Map(before.processInstances),
+      types: new Map(processInfo.map(({ id, type }) => [id, type])),
+    };
+  } catch {
+    // Older runtimes can still provide exact process counters.
+    return;
+  }
+}
+
+export function attachProcessRoles(samples, root, roles) {
+  const after = roles && samples.find((row) => row.controllerReceivedMs >= roles.at);
+  const births = new Map(after?.processInstances);
+  for (const row of samples) {
+    if (row.availability !== 'available' || !row.privateByPid || !row.processInstances) continue;
+    const parts = {};
+    let sum = 0;
+    for (const [pid, born] of row.processInstances) {
+      const bytes = row.privateByPid[pid];
+      if (!Number.isSafeInteger(bytes) || bytes < 0) {
+        sum = NaN;
+        break;
+      }
+      const stable =
+        typeof born === 'string' && roles?.before.get(pid) === born && births.get(pid) === born;
+      const type = stable ? roles.types.get(pid) : undefined;
+      const role =
+        pid === root
+          ? 'host'
+          : ['browser', 'renderer', 'GPU', 'utility'].includes(type)
+            ? type
+            : 'unknown';
+      parts[role] = (parts[role] ?? 0) + bytes;
+      sum += bytes;
+    }
+    if (sum === row.bytes && row.processInstances.length === row.processCount)
+      row.privateByRole = parts;
+  }
+}
+
+export function startProcessSampler(
+  executable,
+  ownedChild,
+  ownedExecutable,
+  env,
+  emit,
+  diagnostic = false,
+) {
+  const args = [String(ownedChild.pid), ownedExecutable];
+  if (diagnostic) args.push('--diagnostic');
+  const child = spawn(executable, args, {
     env,
     windowsHide: true,
     stdio: ['pipe', 'pipe', 'ignore'],
