@@ -1,3 +1,4 @@
+import { readDevResidency } from './dev-residency.mjs';
 import { geometryTrackMetrics } from './geometry-track-metrics.mjs';
 import { CaptureController, diagnosticPlan } from './diagnostics.mjs';
 import { SystemCapture, systemCapabilities } from './system-diagnostics.mjs';
@@ -968,6 +969,13 @@ export async function runNative({
       }
     }
     if (mode === 'diagnostic' && cdp && !cdp.closed) {
+      if (evidence?.geometry?.available && !finalEvidenceFailure) {
+        const detail = await readDevResidency(
+          () => cdp.evaluate('globalThis.__gimBenchmark.takeDevResidency?.() ?? null'),
+          evidence,
+        ).catch(() => ({ unavailable: true }));
+        writeFileSync(join(out, 'dev-residency.private.json'), JSON.stringify(detail));
+      }
       await cdp
         .evaluate(
           'globalThis.__gimBenchmark.finishOperation(' + JSON.stringify(settledObservedAtMs) + ')',

@@ -192,7 +192,43 @@ function hashGeometryRows(rows: GeometryFingerprintRow[]) {
   rows.length = 0;
   return hashBytes(bytes);
 }
-async function geometryEvidence(state: AppState) {
+// Only explicit diagnostics keep references to the canonical bytes already
+// produced for the structural fingerprint. Drain them after settlement.
+export class DevResidencyPages {
+  private rows: Array<{ bytes: Uint8Array; template: string; decision: string; cost: number }> = [];
+  private used = 0;
+  private omitted = 0;
+
+  add(bytes: Uint8Array, template?: string, decision = 'unknown') {
+    const cost = bytes.length + (template?.length ?? 0) * 3;
+    if (
+      !template ||
+      cost > 512 * 1024 ||
+      this.used + cost > 48 * 1024 * 1024 ||
+      this.rows.length >= 65536
+    ) {
+      this.omitted++;
+      return;
+    }
+    this.rows.push({ bytes, template, decision, cost });
+    this.used += cost;
+  }
+
+  take() {
+    const rows: [string, string, string][] = [];
+    let size = 0;
+    while (this.rows.length && rows.length < 512) {
+      const row = this.rows[this.rows.length - 1];
+      if (size + row.cost > 512 * 1024) break;
+      size += row.cost;
+      rows.push([row.template, decoder.decode(row.bytes), row.decision]);
+      this.rows.pop();
+    }
+    return { rows, remaining: this.rows.length, omitted: this.omitted };
+  }
+}
+
+async function geometryEvidence(state: AppState, capture?: DevResidencyPages) {
   const rows: GeometryFingerprintRow[] = [];
   const geometries = new Set<BufferGeometry>(),
     materials = new Set<Material>(),
@@ -207,7 +243,7 @@ async function geometryEvidence(state: AppState) {
       if (!Number.isFinite(v)) finite = false;
       return Math.round(v * 1e6) / 1e6;
     });
-  state.deviceLodRuntime?.forEachLoadedRoot?.((id, root, lod) => {
+  state.deviceLodRuntime?.forEachLoadedRoot?.((id, root, lod, template, decision) => {
     roots++;
     const parts: unknown[] = [];
     root.traverse((object) => {
@@ -247,10 +283,9 @@ async function geometryEvidence(state: AppState) {
         round(object.matrixWorld.elements),
       ]);
     });
-    rows.push({
-      orderPrefix: `${id},${lod},`,
-      bytes: encoder.encode(JSON.stringify([id, lod, parts])),
-    });
+    const bytes = encoder.encode(JSON.stringify([id, lod, parts]));
+    rows.push({ orderPrefix: `${id},${lod},`, bytes });
+    capture?.add(bytes, template, decision);
   });
   let bytes = 0;
   for (const buffer of buffers) bytes += buffer.byteLength;
@@ -282,7 +317,7 @@ async function geometryEvidence(state: AppState) {
     quantizationMetres: 1e-6,
   };
 }
-export async function benchmarkEvidence(state: AppState) {
+export async function benchmarkEvidence(state: AppState, capture?: DevResidencyPages) {
   const session = state.captureProjectSession(),
     snapshot = state.engineering.snapshot,
     progress = benchmarkProgress(state);
@@ -450,7 +485,7 @@ export async function benchmarkEvidence(state: AppState) {
           .sort(),
       )
     : null;
-  const geometry = await geometryEvidence(state);
+  const geometry = await geometryEvidence(state, capture);
   const baseRows = state.deviceLodRuntime?.baseRepresentationEvidence?.() ?? [];
   const quantize = (values: number[]) => values.map((v) => Math.round(v * 1e6) / 1e6);
   const baseGeometryDigest = baseRows.length

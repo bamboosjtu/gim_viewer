@@ -36,6 +36,7 @@ export interface CacheDecision {
 export type MemoryPressure = 'unknown' | 'normal' | 'high' | 'critical';
 
 export interface Occurrence {
+  residencyDecision?: string;
   baseEvidence?: import('../../shared/deviceRuntime.js').DevBaseEvidence;
   /** Catalog bounds were resolved, including an explicit unknown result. */
   catalogResolved?: boolean;

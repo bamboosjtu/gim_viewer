@@ -1,5 +1,6 @@
 /** Owns the visible DEV occurrence: view LOD policy, render tasks and scene placement commits. */
 import * as THREE from 'three';
+import { measurementRun } from '../../measurement/runtime.js';
 import type { AppState, ProjectLoadSession } from '../../app/state.js';
 import { isDevInstanceBatchesEnabled } from '../../config/features.js';
 import { logger } from '../../utils/logger.js';
@@ -263,18 +264,21 @@ export class DevLodPlacementRuntime {
     // action (refine()); camera proximity and an ordinary click must stay in
     // the inexpensive browser representation.  This is the key boundary
     // between browsing and the fine-model workflow.
-    const browseLod: DeviceLod =
-      !row.group || !host.firstModelPresented()
-        ? 0
-        : host.diagnostics.autoLodSuppressed
-          ? row.inView
-            ? (Math.min(1, row.displayed) as DeviceLod)
-            : 0
-          : metrics
-            ? chooseDeviceLod(row.displayed, metrics.visible, metrics.pixels)
-            : 0;
+    const needsBase = !row.group || !host.firstModelPresented();
+    const suppressed = host.diagnostics.autoLodSuppressed;
+    const browseLod: DeviceLod = needsBase
+      ? 0
+      : suppressed
+        ? row.inView
+          ? (Math.min(1, row.displayed) as DeviceLod)
+          : 0
+        : metrics
+          ? chooseDeviceLod(row.displayed, metrics.visible, metrics.pixels)
+          : 0;
     row.browseDesired = browseLod;
     const lod = fine ? 2 : browseLod;
+    if (import.meta.env.VITE_GIM_BENCHMARK === '1')
+      recordLodDecision(row, fine, needsBase, suppressed, metrics?.visible);
     row.desired = lod;
     host.updateReadiness(row);
     this.rememberView(row, selected, fine);
@@ -474,4 +478,18 @@ export class DevLodPlacementRuntime {
     host.requestReady();
     host.schedule(); // Reconsider detail only after a base representation exists.
   }
+}
+
+function recordLodDecision(
+  row: Occurrence,
+  fine: boolean,
+  needsBase: boolean,
+  suppressed: boolean,
+  visible?: boolean,
+) {
+  if (measurementRun().collector.mode !== 'diagnostic') return;
+  if (fine) row.residencyDecision = 'explicit';
+  else if (needsBase) row.residencyDecision = 'base';
+  else if (suppressed) row.residencyDecision = 'pressure';
+  else row.residencyDecision = visible ? 'projected' : 'outside';
 }

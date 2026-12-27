@@ -421,3 +421,26 @@ test('unavailable browser roles, late exits and old samples do not manufacture d
   attachProcessRoles([late],9,{at:2,before:new Map(sample.processInstances),types:new Map([[10,'GPU']])});
   assert.deepEqual(late.privateByRole,{host:1,unknown:6});
 });
+
+import { readDevResidency, compareResidency } from './dev-residency.mjs';
+
+test('resident comparisons join by source and root, with distinct levels, templates and structures', async () => {
+  const evidence = {sourceSha256:'a'.repeat(64), geometry:{roots:4},geometryStructuralFingerprint:'b'.repeat(64)};
+  const row = (id, lod=0, key='private.dev', n=1) =>
+    [key,JSON.stringify(['private-root-'+id,lod,[[n]]]),'projected'];
+  const collect = async (rows) => {
+    let i=0;
+    return readDevResidency(async()=>({rows:[rows[i++]],remaining:rows.length-i,omitted:0}),evidence);
+  };
+  const old = await collect([row(1),row(2),row(3),row(4)]);
+  const next = await collect([row(3,0,'private.dev',2),row(2,0,'sensitive'),row(1,1),row(5)]);
+  next.fingerprint='d'.repeat(64);
+  assert.doesNotMatch(JSON.stringify([old,next]),/private-root|private.dev|sensitive/);
+  assert.deepEqual(compareResidency(old,next).counts,{added:1,removed:1,level:1,template:1,structure:1});
+  assert.equal(compareResidency(old,{...old,rows:old.rows.slice().reverse()}).changes.length,0);
+  assert.throws(()=>compareResidency(old,{...next,source:'c'.repeat(64)}),/source-mismatch/);
+  assert.throws(()=>compareResidency(old,{...next,omitted:1}),/incomplete/);
+  assert.throws(()=>compareResidency(old,{...next,rows:old.rows.map(()=>old.rows[0])}),/invalid/);
+  await assert.rejects(collect([row(1),row(2),row(3),row(3)]),/invalid/);
+  await assert.rejects(readDevResidency(async()=>null,evidence),/invalid/);
+});

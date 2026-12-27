@@ -1,3 +1,4 @@
+import { compareResidency } from './dev-residency.mjs';
 import { analyzeRun, exportRunTrace } from './observability.mjs';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -68,7 +69,10 @@ const registeredSamples = async () =>
 try {
   artifactDirectory(root, home);
   for (const name of ['TEMP', 'TMP', 'TMPDIR']) process.env[name] = home;
-  if (command === 'analyze' || command === 'export-trace') {
+  if (command === 'analyze' && option('against')) {
+    if (!option('input')) throw Error('--input required');
+    writeComparison(compareResidency(read(option('against')), read(option('input'))));
+  } else if (command === 'analyze' || command === 'export-trace') {
     if (!option('input')) throw Error('--input required');
     const input = workspacePath(root, resolve(option('input')));
     console.log(

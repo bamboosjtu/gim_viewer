@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {BoxGeometry,Group,Mesh,MeshBasicMaterial} from 'three';
 import {AppState} from '../../app/state.js';
 import {perfMarkProductMoment,perfReset} from '../../utils/perfTimings.js';
-import {benchmarkEvidence,benchmarkProgress} from '../modelEvidence.js';
+import {benchmarkEvidence,benchmarkProgress,DevResidencyPages} from '../modelEvidence.js';
 it('progress freezes mutable LOD counters across asynchronous evidence collection',()=>{
   const state=new AppState(),hits=[1,0,0],misses=[0,2,0];
   state.deviceLodRuntime={diagnostics:{lodHits:hits,lodMisses:misses},release(){}} as never;
@@ -82,8 +82,8 @@ it('keeps the original geometry digest when roots have overlapping sort prefixes
   });
   state.deviceLodRuntime = {
     diagnostics: { shown: rows.length },
-    forEachLoadedRoot(visit: (occurrence: string, root: Group, lod: number) => void) {
-      for (const {id, root, lod} of rows) visit(id, root, lod);
+    forEachLoadedRoot(visit: (occurrence: string, root: Group, lod: number, key?: string, decision?: string) => void) {
+      for (const {id, root, lod} of rows) visit(id, root, lod, 'key-'+id, 'projected');
     },
     release() {},
   } as unknown as typeof state.deviceLodRuntime;
@@ -92,7 +92,17 @@ it('keeps the original geometry digest when roots have overlapping sort prefixes
     id, lod, [[24, 36, [-1,-1,-1,1,1,1], matrices[i]]],
   ]).sort();
   const digest = createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
-  const evidence = await benchmarkEvidence(state);
+  const capture = new DevResidencyPages();
+  const evidence = await benchmarkEvidence(state, capture);
+  const page = capture.take();
+  expect(page).toMatchObject({ remaining: 0, omitted: 0 });
+  expect(page.rows.map(([key, text, decision]) => {
+    const row = JSON.parse(text);
+    expect(key).toBe('key-'+row[0]);
+    expect(decision).toBe('projected');
+    return row;
+  }).sort()).toEqual(canonical);
+  expect(capture.take().rows).toHaveLength(0);
   expect(evidence.geometry).toMatchObject({ roots: 3, meshes: 3, geometries: 1, materials: 1 });
   expect(evidence.geometryStructuralFingerprint).toBe(digest);
   geometry.dispose();
@@ -116,4 +126,16 @@ it('preserves canonical semantic evidence bytes across serialization pages', asy
   const canonical = {entities: [], pending: [], memberships: membershipRows, relationships: []};
   const digest = createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
   expect((await benchmarkEvidence(state)).semanticDigest).toBe(digest);
+});
+
+it('bounds diagnostic pages and marks incomplete roots without truncating the main digest', () => {
+  const pages = new DevResidencyPages();
+  const row = new TextEncoder().encode('["同名",0,[]]');
+  for (let i=0; i<513; i++) pages.add(row, 'key');
+  pages.add(row);
+  pages.add(new Uint8Array(512 * 1024), 'key');
+  const first = pages.take();
+  expect(first).toMatchObject({remaining:1,omitted:2});
+  expect(first.rows).toHaveLength(512);
+  expect(pages.take().rows[0][1]).toBe('["同名",0,[]]');
 });

@@ -94,6 +94,7 @@ export const architectureModules = [
   'scripts/benchmarks/batch.mjs',
   'scripts/benchmarks/native-run.mjs',
   'scripts/benchmarks/process-sampler.mjs',
+  'scripts/benchmarks/dev-residency.mjs',
   'scripts/benchmarks/observability.mjs',
   'src/geometry-compiler/geometryBounds.ts',
   'src/shared/formatEngineering.ts',

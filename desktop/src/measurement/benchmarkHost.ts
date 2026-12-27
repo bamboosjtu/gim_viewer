@@ -15,7 +15,7 @@ import { perfProductMomentSnapshot, perfCurrentSession } from '../utils/perfTimi
 import { createMeasuredWorker, measurementWorkerUrl } from './hostWorker.js';
 import { resetMeasurementRun, captureMeasurementResourceCheck } from './runtime.js';
 import { installMeasurementStream } from './stream.js';
-import { benchmarkEvidence, benchmarkProgress } from './modelEvidence.js';
+import { benchmarkEvidence, benchmarkProgress, DevResidencyPages } from './modelEvidence.js';
 import { scenarioTargets, runScenarioAction, projectResourceState } from './scenarios.js';
 
 /** Only loaded by an explicit benchmark build; normal release does not expose this API. */
@@ -61,7 +61,33 @@ function createCapabilityProbe() {
   };
 }
 
+function evidenceProbe(state: AppState) {
+  let readPage: (() => ReturnType<DevResidencyPages['take']> | null) | undefined;
+  return {
+    async evidence(this: void) {
+      readPage = undefined;
+      const session = state.captureProjectSession();
+      const capture =
+        measurementRun().collector.mode === 'diagnostic' ? new DevResidencyPages() : undefined;
+      const evidence = await benchmarkEvidence(state, capture);
+      if (capture && state.isCurrentSession(session)) {
+        readPage = () => (state.isCurrentSession(session) ? capture.take() : null);
+      }
+      return { ...evidence, evidenceAtMs: performance.now() };
+    },
+    takeDevResidency(this: void) {
+      const page = readPage?.();
+      if (!page?.remaining) readPage = undefined;
+      return page ?? null;
+    },
+    reset() {
+      readPage = undefined;
+    },
+  };
+}
+
 export function installBenchmarkHost(state: AppState): void {
+  const probe = evidenceProbe(state);
   let opening = false,
     openError = false,
     openErrorCode: string | null = null,
@@ -99,6 +125,7 @@ export function installBenchmarkHost(state: AppState): void {
         mode: 'off' | 'summary' | 'benchmark' | 'diagnostic';
       },
     ) {
+      probe.reset();
       const sequence = ++openSequence;
       opening = true;
       openError = false;
@@ -180,17 +207,9 @@ export function installBenchmarkHost(state: AppState): void {
         );
       finishMeasurementOperation();
     },
-    async evidence() {
-      const evidence = await benchmarkEvidence(state);
-      return { ...evidence, evidenceAtMs: performance.now() };
-    },
-    templateDiagnostics() {
-      return (
-        (
-          state.deviceLodRuntime as { templateDiagnostics?: () => unknown[] } | null
-        )?.templateDiagnostics?.() ?? []
-      );
-    },
+    evidence: probe.evidence,
+    takeDevResidency: probe.takeDevResidency,
+    templateDiagnostics: () => state.deviceLodRuntime?.templateDiagnostics?.() ?? [],
     privateSources() {
       return measurementPrivateSources(measurementRun().collector.identity.runId);
     },
@@ -205,6 +224,7 @@ export function installBenchmarkHost(state: AppState): void {
     },
     drain: drainMeasurementEvents,
     async close() {
+      probe.reset();
       openSequence++;
       opening = false;
       closedResources = captureMeasurementResourceCheck();

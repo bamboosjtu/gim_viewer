@@ -41,7 +41,16 @@ export type DeviceRuntime = {
     sharedMaterialCount: number;
     sharedTextureCount: number;
   };
-  forEachLoadedRoot?(visit: (occurrence: string, root: THREE.Group, lod: number) => void): void;
+  forEachLoadedRoot?(
+    visit: (
+      occurrence: string,
+      root: THREE.Group,
+      lod: number,
+      template?: string,
+      decision?: string,
+    ) => void,
+  ): void;
+  templateDiagnostics?(): unknown[];
   baseRepresentationEvidence?(): readonly DevBaseEvidence[];
   catalogMissSources?(): readonly string[];
   diagnostics: Record<string, unknown>;

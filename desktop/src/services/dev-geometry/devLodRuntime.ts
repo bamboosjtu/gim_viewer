@@ -640,9 +640,18 @@ export class DevLodRuntime {
     return this.current() ? this.rows.get(rootOccurrence)?.group : undefined;
   }
   /** Explicit diagnostic checkpoint; no source IO or representation creation. */
-  forEachLoadedRoot(visit: (occurrence: string, root: THREE.Group, lod: number) => void): void {
+  forEachLoadedRoot(
+    visit: (
+      occurrence: string,
+      root: THREE.Group,
+      lod: number,
+      template?: string,
+      decision?: string,
+    ) => void,
+  ): void {
     if (!this.current()) return;
-    for (const [id, row] of this.rows) if (row.group) visit(id, row.group, row.displayed);
+    for (const [id, row] of this.rows)
+      if (row.group) visit(id, row.group, row.displayed, row.key, row.residencyDecision);
   }
   baseRepresentationEvidence(): readonly import('../../shared/deviceRuntime.js').DevBaseEvidence[] {
     return this.current()
