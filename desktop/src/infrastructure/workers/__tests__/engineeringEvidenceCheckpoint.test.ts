@@ -35,8 +35,14 @@ async function fixture(cache=true){
   await client.init(identity.sourceSha256,paths);
   await client.addFiles([{path:paths[0],blob:new Blob(['OBJECTMODELPOINTER=a.dev'])},{path:paths[1],blob:new Blob(['TYPE=GIS\nBASEFAMILY=a.fam'])},{path:paths[2],blob:new Blob(['[设计]\n额定电压=RATEDVOLTAGE=220 kV'])}]);
   await client.extract();const model=await client.assemble([],[],cache?identity:undefined);
-  if(cache)for(const domain of model.cachePlan??[])await client.encodeCache(model.buildId!,domain);
-  return {client,ports,model,identity};
+  const encoded = new Map<string, Uint8Array>();
+  if (cache) {
+    for (const domain of model.cachePlan ?? []) {
+      const { bytes } = await client.encodeCache(model.buildId!, domain);
+      if (bytes) encoded.set(domain, bytes);
+    }
+  }
+  return {client,ports,model,identity,encoded};
 }
 it('rejects a checkpoint entry whose coverage row is missing',async()=>{
   const {client,model}=await fixture();
@@ -129,4 +135,69 @@ it('serializes queries and concurrent detail requests across checkpoint ownershi
   expect(ports).toHaveLength(2);expect(ports[0].terminate).toHaveBeenCalledOnce();
   expect(ports[1].commands.filter(c=>c==='restore-evidence-checkpoint')).toHaveLength(1);
   await vi.advanceTimersByTimeAsync(1501);
+});
+
+async function warmFixture() {
+  const { identity, encoded } = await fixture();
+  const ports: LocalPort[] = [];
+  const factory = () => {
+    const port = new LocalPort();
+    ports.push(port);
+    return port;
+  };
+  const client = new EngineeringWorkerClient(factory(), () => true, undefined, undefined, factory);
+  clients.push(client);
+  await client.init(identity.sourceSha256, identity.entries);
+  const restore = (withNavigation = true) => client.restore(
+    encoded.get('sources')!, encoded.get('entities'), identity,
+    withNavigation ? encoded.get('navigation') : undefined,
+  );
+  return { client, ports, restore };
+}
+
+it('releases a complete warm build during hydration without waiting for the checkpoint to publish', async () => {
+  const { client, ports, restore } = await warmFixture();
+  let finish!: () => void;
+  ports[0].checkpointGate = new Promise<void>((resolve) => { finish = resolve; });
+  const view = await restore();
+  expect(view.entityCacheHit && view.navigationCacheHit).toBe(true);
+  expect(ports[0].commands).toContain('release-model');
+  const release = client.releaseModel(view.buildId);
+  const query = client.getEvidenceSnapshot(['a.fam']);
+  finish();
+  await release;
+  expect((await query).entries[0].path).toBe('a.fam');
+  expect(ports[0].commands.filter((name) => name === 'release-model')).toHaveLength(1);
+  expect(ports[0].terminate).toHaveBeenCalledOnce();
+  const loaded = await client.ensureEvidence({entryIds:['a.fam'],kinds:['attributes']});
+  const page = await client.queryEvidence({
+    range:{entryIds:['a.fam'],kinds:['attributes']},revision:loaded.revision,limit:1,
+  });
+  expect(page.attributes).toHaveLength(1);
+  expect(ports).toHaveLength(2);
+});
+
+it('retains a partial warm build until the missing domain is repaired', async () => {
+  const { client, ports, restore } = await warmFixture();
+  const view = await restore(false);
+  expect(view.cachePlan).toEqual(['navigation']);
+  expect(ports[0].commands).toEqual(['init', 'restore']);
+  expect((await client.encodeCache(view.buildId!, 'navigation')).bytes?.byteLength).toBeGreaterThan(0);
+  await client.releaseModel(view.buildId);
+  expect(ports[0].terminate).toHaveBeenCalledOnce();
+});
+
+it('cancels a warm checkpoint and queued metadata when the project closes', async () => {
+  const { client, ports, restore } = await warmFixture();
+  let finish!: () => void;
+  ports[0].checkpointGate = new Promise<void>((resolve) => { finish = resolve; });
+  const view = await restore();
+  await expect.poll(() => ports[0].commands.includes('checkpoint-evidence')).toBe(true);
+  const release = expect(client.releaseModel(view.buildId)).rejects.toMatchObject({ name: 'AbortError' });
+  const metadata = expect(client.getEvidenceSnapshot(['a.fam'])).rejects.toMatchObject({ name: 'AbortError' });
+  client.close();
+  finish();
+  await Promise.all([release, metadata]);
+  expect(ports[0].terminate).toHaveBeenCalledOnce();
+  expect(ports).toHaveLength(1);
 });

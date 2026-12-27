@@ -60,6 +60,26 @@ function extractPhysicalCatalog(
   });
 }
 
+function modelReply(
+  result: EngineeringBuildResult,
+  cache?: TransportGraphCache,
+): EngineeringWorkerReply {
+  const reply: EngineeringWorkerReply = {
+    type: 'model',
+    result: encodeEngineeringWorkerResult(result, cache),
+  };
+  // A partial restore still owns the only result that can repair its cache.
+  if (
+    result.entityCacheHit &&
+    result.navigationCacheHit &&
+    result.sources.complete &&
+    result.cachePlan?.length === 0
+  ) {
+    reply.releasableBuildId = result.buildId;
+  }
+  return reply;
+}
+
 /** Display and persistence have separate requests. Only the latest immutable
  * build is retained; one cache buffer is encoded and transferred at a time. */
 export function createEngineeringWorkerHandler(
@@ -183,10 +203,7 @@ export function createEngineeringWorkerHandler(
       transportBytes: 0,
     };
     latest = { result, identity, digest, entityToken, repairedEntityBytes, plan: [...plan] };
-    return {
-      type: 'model',
-      result: encodeEngineeringWorkerResult(result, graphReferences ? wireGraph : undefined),
-    };
+    return modelReply(result, graphReferences ? wireGraph : undefined);
   }
   async function extractSourceGraph(
     trace: WorkerTaskProbe,

@@ -127,7 +127,7 @@ export type EngineeringWorkerReply =
   | { type: 'geometry'; catalog: SourceGeometryOccurrenceCatalog }
   | { type: 'geometry-cache'; bytes?: Uint8Array }
   | { type: 'graph'; summary: EngineeringExtractSummary }
-  | { type: 'model'; result: EngineeringWorkerPayload }
+  | { type: 'model'; result: EngineeringWorkerPayload; releasableBuildId?: number }
   | { type: 'cache'; result: EngineeringCacheResult }
   | { type: 'error'; message: string };
 export type EngineeringWorkerResponse = EngineeringWorkerReply & { requestId: number };

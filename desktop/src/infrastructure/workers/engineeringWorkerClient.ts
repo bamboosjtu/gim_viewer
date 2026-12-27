@@ -250,13 +250,15 @@ export class EngineeringWorkerClient {
       .catch(() => {});
     return task;
   }
-  private park(): Promise<void> {
+  private park(releasableBuildId?: number): Promise<void> {
     if (this.parking) return this.parking;
     if (!this.restart || !this.port || this.closed || this.resuming || this.pending.size)
       return Promise.resolve();
     clearTimeout(this.idleTimer);
     const port = this.port;
     const task = (async () => {
+      if (releasableBuildId !== undefined)
+        await this.send({ type: 'release-model', buildId: releasableBuildId });
       const response = await this.send({ type: 'checkpoint-evidence' });
       if (response.type !== 'evidence-checkpoint') throw Error('Evidence checkpoint expected');
       if (!response.checkpoint) return; // Partial/unencoded facts must stay in their original Worker.
@@ -390,6 +392,12 @@ export class EngineeringWorkerClient {
     return r.bytes;
   }
   async releaseModel(buildId?: number): Promise<void> {
+    if (this.parking) await this.parking;
+    this.assertCurrent();
+    if (buildId !== undefined && !this.port && this.checkpoint?.buildSequence === buildId) {
+      this.sourceReader = undefined;
+      return;
+    }
     await this.request({ type: 'release-model', buildId });
     this.sourceReader = undefined;
     await this.park();
@@ -463,6 +471,10 @@ export class EngineeringWorkerClient {
       [...new Set(transfer)],
     );
     if (response.type !== 'model') throw Error('Engineering model response expected');
+    // The transferred pages are already owned by this client. Start parking
+    // while they decode. releaseModel joins the same work after publication.
+    if (response.releasableBuildId !== undefined)
+      void this.park(response.releasableBuildId).catch(() => {});
     return this.decodeModel(response.result);
   }
 }
