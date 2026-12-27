@@ -11,12 +11,13 @@ vi.mock("three", async (load) => ({
       render: { calls: 1, triangles: 1 },
     };
     setPixelRatio() {}
+    private readonly gl = {
+      isContextLost: vi.fn(() => false),
+      getError: vi.fn(() => 0),
+      OUT_OF_MEMORY: 1285,
+    };
     getContext() {
-      return {
-        isContextLost: () => false,
-        getError: () => 0,
-        OUT_OF_MEMORY: 1285,
-      };
+      return this.gl;
     }
     getSize(size: { set(x: number, y: number): unknown }) {
       return size.set(360, 640);
@@ -143,3 +144,48 @@ it("preserves a saved orbit when new geometry extends the scene and restores an 
   expect(host.camera.position.y).toBeGreaterThan(host.controls.target.y);
   host.dispose();
 });
+
+it.each(["geometry", "texture", "release", "lost"])(
+  "checks a %s transition before announcing the frame and stops on GPU failure",
+  (kind) => {
+    const first = vi.fn(),
+      rendered = vi.fn(),
+      unavailable = vi.fn();
+    const host = new ViewerHost(
+      { clientWidth: 360, clientHeight: 640 } as HTMLCanvasElement,
+      first,
+      rendered,
+      unavailable,
+    );
+    const gl = host.renderer.getContext();
+    const memory = host.renderer.info.memory;
+    const step = () => {
+      host.invalidate();
+      vi.advanceTimersByTime(16);
+    };
+    if (kind === "release") {
+      step();
+      step();
+      expect(rendered).toHaveBeenCalledTimes(2);
+      expect(gl.getError).toHaveBeenCalledOnce();
+      memory.geometries = 0;
+    } else if (kind === "lost") {
+      vi.mocked(gl.isContextLost).mockReturnValue(true);
+    } else {
+      memory.geometries = 0;
+      render.mockImplementationOnce(() => {
+        if (kind === "geometry") memory.geometries++;
+        else memory.textures++;
+      });
+    }
+    vi.mocked(gl.getError).mockReturnValue(gl.OUT_OF_MEMORY);
+    step();
+    expect(unavailable).toHaveBeenCalledOnce();
+    expect(gl.getError).toHaveBeenCalledTimes(
+      kind === "lost" ? 0 : kind === "release" ? 2 : 1,
+    );
+    expect(first).toHaveBeenCalledTimes(kind === "release" ? 1 : 0);
+    expect(rendered).toHaveBeenCalledTimes(kind === "release" ? 2 : 0);
+    host.dispose();
+  },
+);
