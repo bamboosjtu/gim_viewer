@@ -862,3 +862,69 @@ it('admits a partially labelled L2 collision source only when empty siblings exp
     material.dispose();
   }
 });
+
+it('releases a stale L1 cache miss before source reads and compilation', async () => {
+  const {internal} = fixture();
+  const dev = 'DEV/stale.dev', key = internal.key(dev, 1);
+  const release = vi.fn();
+  internal.wanted.add(key);
+  internal.worker = createDevWorkerMock({compile:vi.fn()});
+  internal.catalogHint = vi.fn(async () => ({status:'miss'}));
+  internal.templateStore.cacheReader.read = vi.fn(async () => {
+    internal.wanted.delete(key);
+    return {status:'miss',release};
+  });
+  internal.prepareMissingTemplateSources = vi.fn();
+  await expect(internal.template(dev,1,2)).rejects.toMatchObject({name:'AbortError'});
+  expect(internal.prepareMissingTemplateSources).not.toHaveBeenCalled();
+  expect(internal.worker.compile).not.toHaveBeenCalled();
+  expect(release).toHaveBeenCalledOnce();
+  expect(internal.templateStore.pending.size).toBe(0);
+  expect(internal.templateStore.nullResults.size).toBe(0);
+});
+
+it('does not decode a stale L1 hit and allows renewed demand for the same key', async () => {
+  const {internal} = fixture();
+  const dev = 'DEV/cached.dev', key = internal.key(dev, 1);
+  const release = vi.fn();
+  internal.wanted.add(key);
+  internal.worker = createDevWorkerMock({compile:vi.fn()});
+  const service = await import('../glbCacheService.js');
+  const parse = vi.spyOn(service,'parseDevGlbAsset');
+  const value = {result:{status:'complete',bytes:new Uint8Array(12),diagnostics:{status:'complete'}}};
+  internal.templateStore.cacheReader.read = vi.fn(async () => {
+    internal.wanted.delete(key);
+    return {status:'hit',value,release};
+  });
+  try {
+    await expect(internal.template(dev,1,2)).rejects.toMatchObject({name:'AbortError'});
+    expect(parse).not.toHaveBeenCalled();
+    expect(internal.diagnostics.cacheInvalidCount).toBe(0);
+    expect(release).toHaveBeenCalledOnce();
+    internal.wanted.add(key);
+    internal.templateStore.cacheReader.read.mockResolvedValueOnce({
+      status:'hit',value:{result:{status:'empty',diagnostics:{status:'empty'}}}, release,
+    });
+    expect(await internal.template(dev,1,2)).toBeNull();
+    expect(internal.templateStore.cacheReader.read).toHaveBeenCalledTimes(2);
+    expect(release).toHaveBeenCalledTimes(2);
+  } finally {
+    parse.mockRestore();
+  }
+});
+
+it('preserves a source failure reported by a cache hit after the camera moves', async () => {
+  const {internal} = fixture();
+  const dev = 'DEV/invalid.dev', key = internal.key(dev, 1);
+  const release = vi.fn();
+  internal.wanted.add(key);
+  internal.worker = createDevWorkerMock({compile:vi.fn()});
+  internal.templateStore.cacheReader.read = vi.fn(async () => {
+    internal.wanted.delete(key);
+    return {status:'hit', value:{sourceInvalid:{message:'bad source', evidence:'bad matrix'}}, release};
+  });
+  await expect(internal.template(dev,1,2)).rejects.toBeInstanceOf(InvalidDevGeometryError);
+  expect(release).toHaveBeenCalledOnce();
+  expect(internal.templateStore.sourceFailures.has(dev)).toBe(true);
+  expect(internal.worker.compile).not.toHaveBeenCalled();
+});

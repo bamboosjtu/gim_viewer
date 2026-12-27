@@ -279,6 +279,11 @@ export class DevLodTemplateStore {
     return artifact;
   }
 
+  private requireWanted(key: string): void {
+    if (!this.options.isWanted(key))
+      throw new DOMException('DEV request left the view', 'AbortError');
+  }
+
   private async compileSource(
     dev: string,
     lod: DeviceLod,
@@ -433,6 +438,8 @@ export class DevLodTemplateStore {
           try {
             if (artifact.result.bytes.byteLength > this.inputBudget.limit)
               throw Error('DEV cached input exceeds quota');
+            // The view may have moved while the shared cache read was in flight.
+            if (lod === 1) this.requireWanted(key);
             parsed = await perfMeasureTaskPhase(
               identity,
               'deserialize',
@@ -492,15 +499,13 @@ export class DevLodTemplateStore {
             this.options.recordCacheDecision(dev, lod, 'hit', 'catalog-empty');
             return null;
           }
-          if (!this.options.isWanted(key))
-            throw new DOMException('DEV request left the view', 'AbortError');
+          this.requireWanted(key);
           generated = true;
           releaseInput();
           releaseInput = undefined;
           await this.options.prepareMissingTemplateSources(dev);
           if (!this.options.current()) return null;
-          if (!this.options.isWanted(key))
-            throw new DOMException('DEV request left the view', 'AbortError');
+          this.requireWanted(key);
           identity.cacheSource = 'compiled';
           const workerAt = performance.now();
           let result: Awaited<ReturnType<DevGeometryPreprocessor['compile']>>;
