@@ -1,3 +1,4 @@
+import { geographicPaths } from '@gim/powerline-core/linePaths.js';
 import type {
   LineRenderOptions,
   LineProjectViewHandle,
@@ -442,6 +443,7 @@ function handleLinePropertyReference(
 }
 
 function setInspectorSource(view: LineViewResources, node: GimGraphNode) {
+  view.lineMapHandle?.setCrossPaths?.([]);
   view.currentLineInspectorNode = node;
   view.currentLineInspectorSourcePaths = new Set([
     node.path,
@@ -473,6 +475,12 @@ function showLineNodeProperties(
     .then((entries) => {
       if (generation !== view.inspectorGeneration || view.currentLineState !== state) return;
       for (const entry of entries) view.currentLineInspectorSourcePaths.add(entry.path);
+      if (node.entityName.toUpperCase() === 'CROSS')
+        view.lineMapHandle?.setCrossPaths?.(
+          entries.flatMap(({ source }) =>
+            source && 'pointNum' in source.records ? geographicPaths(source.records) : [],
+          ),
+        );
       const buckets = buildLineNodeBuckets(node, buildLineAttributeIndex(state), entries);
       showLineInspector(title, buckets, activeInspectorTab());
       attachLineModelButton(view, node, entries, state, generation);

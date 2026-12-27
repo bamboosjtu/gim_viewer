@@ -51,6 +51,11 @@ export function linePreviewBatch(
       source = compileSelectedLineAssembly(entry.path, version, selected);
       caption = selected.confirmed ? '已选接身接腿' : '选型不完整 · 已知骨架';
     }
+  } else if ('signature' in records && records.signature === 'stepped-footing') {
+    const selected = stepPreview(records);
+    if (!selected) return;
+    source = compileSelectedLineAssembly(entry.path, version, selected);
+    caption = selected.confirmed ? '台阶底板基础' : '台阶底板 · 柱坡度待核';
   } else if ('signature' in records && 'H1' in records) {
     const profile = readSinglePile(records);
     if (!profile) return;
@@ -140,4 +145,32 @@ function wirePreview(
   }).source;
   const caption = resolved.length ? '分裂导体端点弦线 · 预览' : '塔位中心弦线 · 预览';
   return { source, caption };
+}
+
+function stepPreview(doc: import('../../../gim/geometry/ir.js').SteppedFootingModFile) {
+  const { b, H, steps } = doc;
+  if (doc.diagnostics.length || !b || !H || H < 0 || b < 0 || !steps.length || steps.length > 1024)
+    return;
+  const solids: import('@gim/gim-sdk/geometry').SelectedSolid[] = [];
+  const slab = (key: string, x: number, y: number, h: number, z: number) =>
+    solids.push({
+      key,
+      shape: { kind: 'Cuboid', length: x, width: y, height: h },
+      placement: [...identityPlacement.slice(0, 12), 0, 0, z, 1],
+    });
+  let depth = H;
+  for (const s of steps) {
+    if (!s.H || !s.B || !s.L || Math.min(s.H, s.B, s.L) <= 0) return;
+    depth += s.H;
+    slab('step/' + s.index, s.B, s.L, s.H, -depth);
+  }
+  const straight = doc.slopeX === 0 && doc.slopeY === 0;
+  if (straight) slab('column', b, b, H, -H);
+  return {
+    selectionKey: 'stepped-footing',
+    confirmed: straight,
+    sections: [],
+    solids,
+    missing: straight ? [] : ['column-slope'],
+  };
 }

@@ -61,21 +61,38 @@ async function reap(root) {
     }
   }
 }
-export async function withArchive(input, consume, options = {}) {
+async function privateRun(options) {
   const parent = await realpath(options.tempRoot ?? tmpdir());
   const root = join(parent, "gim-validate-cli-v1");
   await mkdir(root, { recursive: true, mode: 0o700 });
   if (!(await lstat(root)).isDirectory() || (await realpath(root)) !== root)
     throw new Error("Invalid archive temporary root");
   await reap(root);
-  const dir = await mkdtemp(join(root, "run-")),
-    runId = randomUUID();
+  return mkdtemp(join(root, "run-"));
+}
+function failure(error, runId, operation, pathKind) {
+  return Object.assign(error, {
+    runId,
+    stage: "work",
+    operation,
+    pathKind,
+    osCode: error.errno,
+  });
+}
+export async function withArchive(input, consume, options = {}) {
+  const runId = randomUUID();
+  const dir = await privateRun(options).catch((e) => {
+    throw failure(e, runId, "prepare-run", "work");
+  });
+  let failed = false;
   try {
     await writeFile(
       join(dir, "owner.json"),
       JSON.stringify({ kind: "validate-cli-v1", pid: process.pid, runId }),
       { flag: "wx", mode: 0o600 },
-    );
+    ).catch((e) => {
+      throw failure(e, runId, "create-owner", "owner");
+    });
     const executable =
       "gim-archive-reader" + (process.platform === "win32" ? ".exe" : "");
     const binary =
@@ -89,13 +106,28 @@ export async function withArchive(input, consume, options = {}) {
       options,
     );
     options.signal?.throwIfAborted();
-    const reader = await archiveFiles(dir, runId, receipt);
+    const reader = await archiveFiles(dir, runId, receipt).catch((error) => {
+      throw Object.assign(error, {
+        runId,
+        stage: "manifest",
+        operation: "verify-manifest",
+        pathKind: "manifest",
+      });
+    });
     const value = await consume(reader, runId);
     reader.assertIntegrity();
     options.signal?.throwIfAborted();
     return value;
+  } catch (error) {
+    failed = true;
+    throw error;
   } finally {
-    if ((await realpath(dir)) === dir)
-      await rm(dir, { recursive: true, force: true, maxRetries: 3 });
+    try {
+      if ((await realpath(dir)) === dir)
+        await rm(dir, { recursive: true, force: true, maxRetries: 3 });
+    } catch (error) {
+      // Keep the original operation if cleanup also failed.
+      if (!failed) throw failure(error, runId, "release-run", "work");
+    }
   }
 }

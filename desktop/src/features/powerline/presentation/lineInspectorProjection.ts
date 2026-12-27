@@ -310,6 +310,15 @@ function appendLineModSource(
   options: LineModRenderOptions,
 ): string {
   const kind = entry.dependencyKind ?? 'mod';
+  const doc = entry.source?.records;
+  if (doc && 'diagnostics' in doc && doc.diagnostics?.length)
+    html +=
+      '<div class="props-note warning">' +
+      doc.diagnostics
+        .slice(0, 16)
+        .map((d) => escapeHtml(d.path + ' · ' + d.line + ' · ' + d.reason))
+        .join('<br>') +
+      '</div>';
   const label = kind.toUpperCase();
   return options.includeSourceLink === false
     ? html
@@ -325,6 +334,8 @@ function renderCorridorSummary(pointLine: PointLineModFile): string {
     { key: '通道地物类型（表 D.1）', value: corridorFeatureType(pointLine.code) ?? '未收录' },
     { key: 'pointNum', value: pointLine.pointNum },
     { key: 'lineNum', value: pointLine.lineNum },
+    { key: '源连线记录', value: pointLine.lines.length },
+    { key: '可解析相邻边', value: pointLine.edges.length },
   ]);
 }
 
@@ -361,7 +372,8 @@ export function renderLineModSource(
       { key: 'hLegs', value: hnum.hLegs.length },
     ];
     return appendLineModSource(
-      renderPropertySection('杆塔骨架', 'line-hnum', rows, { allowReferences: false }),
+      renderPropertySection('杆塔骨架', 'line-hnum', rows, { allowReferences: false }) +
+        (hnum.connectionPoints?.length ? renderContacts(hnum.connectionPoints, entry) : ''),
       entry,
       options,
     );
@@ -402,48 +414,9 @@ export function renderLineModSource(
         '<div class="props-note">螺栓记录较多，仅显示前 64 条；完整来源仍可通过“查看 MOD”打开。</div>';
     return appendLineModSource(html, entry, options);
   }
-  if ('pointNum' in records) {
-    const pointLine = records;
-    let html = renderCorridorSummary(pointLine);
-    const pointSections = pointLine.points
-      .slice(0, 64)
-      .map((point) =>
-        renderPropertySection(`跨越点 ${point.id}`, 'line-point-line', [
-          { key: 'id', value: point.id },
-          {
-            key: 'BLHA',
-            value: [
-              formatNumber(point.lat, 8),
-              formatNumber(point.lon, 8),
-              formatNumber(point.alt, 3),
-              '—',
-            ].join(','),
-            definition: {
-              key: 'BLHA',
-              label: '坐标',
-              description: '跨越点纬度、经度、高程',
-              group: '跨越点',
-              priority: 0,
-              dataType: 'coordinate',
-            },
-          },
-          { key: 'type', value: point.type },
-        ]),
-      )
-      .join('');
-    if (pointSections)
-      html += `<div class="props-note">跨越点（前 ${Math.min(pointLine.points.length, 64)} 个）</div>${pointSections}`;
-    const lineRows = pointLine.lines
-      .slice(0, 64)
-      .map(
-        (line, index) =>
-          `<tr><td class="prop-key">LINE${index + 1}</td><td class="prop-val">${line.fromId} → ${line.toId}</td></tr>`,
-      )
-      .join('');
-    if (lineRows)
-      html += `<div class="props-section"><div class="props-section-title">跨越边（前 ${Math.min(pointLine.lines.length, 64)} 条）</div><table class="props-table">${lineRows}</table></div>`;
-    return appendLineModSource(html, entry, options);
-  }
+  if ('pointNum' in records) return renderPointTable(records, entry, options);
+  if ('connectionPoints' in records && records.connectionPoints)
+    return appendLineModSource(renderContacts(records.connectionPoints, entry), entry, options);
   const kv = records;
   if ('signature' in kv && kv.signature === 'unknown') {
     const unknown = kv;
@@ -474,7 +447,7 @@ export function renderLineModSource(
   }
   if ('type' in kv) {
     const tower = kv;
-    const rows: PropertyRow[] = Object.entries(tower)
+    const rows: PropertyRow[] = Object.entries(tower.raw ?? tower)
       .filter(([key]) => key !== 'signature')
       .map(([key, value]) => ({ key, value: value as string }));
     return appendLineModSource(
@@ -869,4 +842,144 @@ export function buildLineNodeBuckets(
     renderLineSourceRefs(node, modEntries) +
     renderLineTowerShapeSource(node, modEntries, { includeSourceLink: false });
   return { overview, params, relations, source };
+}
+
+function renderPointTable(
+  records: PointLineModFile,
+  entry: LineModRuntimeEntry,
+  options: LineModRenderOptions,
+) {
+  const pointLine = records;
+  if (pointLine.space !== 'geographic') {
+    const label =
+      pointLine.space === 'local' ? '防护设施 · 相对塔中心桩' : '四列局部坐标 · 参考系待确认';
+    const rows = pointLine.localPoints
+      .slice(0, 64)
+      .map((p) => ['点 ' + p.id, [p.x, p.y, p.z].join(', ')] as [string, string]);
+    return appendLineModSource(
+      sectionHtml(label, rows) + pointLinePreview(pointLine) + lineSummary(pointLine),
+      entry,
+      options,
+    );
+  }
+  let html = renderCorridorSummary(pointLine);
+  const pointSections = pointLine.points
+    .slice(0, 64)
+    .map((point) =>
+      renderPropertySection(`跨越点 ${point.id}`, 'line-point-line', [
+        { key: 'id', value: point.id },
+        {
+          key: 'BLHA',
+          value: [
+            formatNumber(point.lat, 8),
+            formatNumber(point.lon, 8),
+            formatNumber(point.alt, 3),
+            '—',
+          ].join(','),
+          definition: {
+            key: 'BLHA',
+            label: '坐标',
+            description: '跨越点纬度、经度、高程',
+            group: '跨越点',
+            priority: 0,
+            dataType: 'coordinate',
+          },
+        },
+        { key: 'type', value: point.type },
+      ]),
+    )
+    .join('');
+  if (pointSections)
+    html += `<div class="props-note">跨越点（前 ${Math.min(pointLine.points.length, 64)} 个）</div>${pointSections}`;
+  return appendLineModSource(
+    html + pointLinePreview(pointLine) + lineSummary(pointLine),
+    entry,
+    options,
+  );
+}
+
+function lineSummary(doc: PointLineModFile) {
+  const rows = doc.lines
+    .slice(0, 64)
+    .map(
+      (r) =>
+        [
+          'LINE' + r.index + ' · 行 ' + r.sourceLine,
+          r.nodeIds.slice(0, 128).join(' → ') + (r.nodeIds.length > 128 ? ' …' : ''),
+        ] as [string, string],
+    );
+  return sectionHtml(
+    '源连线 ' + doc.lines.length + ' / ' + doc.lineNum + ' · 可解析边 ' + doc.edges.length,
+    rows,
+  );
+}
+function pointLinePreview(doc: PointLineModFile) {
+  if (doc.space === 'ambiguous') return '';
+  const points =
+    doc.space === 'geographic'
+      ? doc.points.map((p) => ({ id: p.id, x: p.lon, y: p.lat }))
+      : doc.localPoints;
+  if (!points.length || points.length > 10000 || doc.edges.length > 10000) return '';
+  const xs = points.map((p) => p.x),
+    ys = points.map((p) => p.y);
+  const left = Math.min(...xs),
+    top = Math.max(...ys),
+    s = Math.min(
+      280 / Math.max(1e-12, Math.max(...xs) - left),
+      142 / Math.max(1e-12, top - Math.min(...ys)),
+    );
+  const coords = new Map(points.map((p) => [p.id, [10 + s * (p.x - left), 9 + s * (top - p.y)]]));
+  const paths = doc.edges
+    .map((e) => 'M' + coords.get(e.fromId)!.join(' ') + 'L' + coords.get(e.toId)!.join(' '))
+    .join(' ');
+  const dots = [...coords.values()]
+    .map(([x, y]) => '<circle cx="' + x + '" cy="' + y + '" r="2"/>')
+    .join('');
+  return (
+    '<svg viewBox="0 0 300 160" aria-label="点线拓扑示意" fill="currentColor"><path d="' +
+    paths +
+    '" fill="none" stroke="currentColor"/>' +
+    dots +
+    '</svg>'
+  );
+}
+function renderContacts(
+  points: import('../../../gim/geometry/ir.js').LocalLinePoint[],
+  entry: LineModRuntimeEntry,
+) {
+  const local = points
+    .slice(0, 64)
+    .map(
+      (p) =>
+        ['G ' + p.id + ' · 行 ' + p.sourceLine, [p.x, p.y, p.z].join(', ')] as [string, string],
+    );
+  let html = sectionHtml('串接线点 · 局部坐标（共 ' + points.length + '）', local);
+  for (const placement of entry.placements?.slice(0, 12) ?? []) {
+    const m = placement.matrix;
+    const label = (id: number) => {
+      if (placement.stringKind === '耐张串') return id % 2 ? ' · 导线挂点' : ' · 跳线挂点';
+      if (placement.stringKind === '分裂线夹') return id % 2 ? ' · 奇数组' : ' · 偶数组';
+      return '';
+    };
+    const rows = points
+      .slice(0, 64)
+      .map(
+        (p) =>
+          [
+            'G ' + p.id + label(p.id),
+            [0, 1, 2]
+              .map((i) => formatNumber(m[i] * p.x + m[i + 4] * p.y + m[i + 8] * p.z + m[i + 12], 3))
+              .join(', '),
+          ] as [string, string],
+      );
+    html += sectionHtml(
+      (placement.stringKind ?? '') + '装配坐标' + (placement.uncertain ? '（位置待核）' : ''),
+      [
+        ['声明', escapeHtml(placement.owner)],
+        ['路径', escapeHtml(placement.route.join(' → '))],
+        ...rows,
+      ],
+    );
+  }
+  return html;
 }

@@ -1,3 +1,5 @@
+import { withCrossingCode } from "./crossingClassification.js";
+import { geographicPaths } from "./linePaths.js";
 import type { BusinessObject, ObjectKind } from "./domain.js";
 import type { GimGraphNode } from "./gimGraphTypes.js";
 import { coordinateFromBlha } from "./projectCoordinates.js";
@@ -94,6 +96,13 @@ export function indexTowers(sources: ProjectSources, { make }: ProjectObjects) {
         owners.add(obj.id);
         stringTowers.set(path, owners);
       }
+    if (!obj.coordinate && obj.geometry?.length) {
+      const n = obj.geometry.length;
+      obj.coordinate = [
+        obj.geometry.reduce((sum, p) => sum + p[0], 0) / n,
+        obj.geometry.reduce((sum, p) => sum + p[1], 0) / n,
+      ];
+    }
     if (!obj.coordinate)
       findings.push({
         severity: "WARNING",
@@ -152,10 +161,12 @@ export function indexMemberships(
 
 export function projectCrossings(
   { nodes, cache, evidence, findings }: ProjectSources,
-  { make, objects }: ProjectObjects,
+  { make }: ProjectObjects,
   nodeMembership: ReturnType<typeof indexMemberships>,
 ) {
+  let ordinal = 0;
   for (const n of nodes.filter((n) => entity(n) === "CROSS")) {
+    ordinal++;
     const obj = make(n, "cross");
     const membership = nodeMembership.get(pathKey(n.path));
     obj.lineIds = membership?.lines ?? [];
@@ -164,9 +175,7 @@ export function projectCrossings(
     obj.crossing = identifyCrossing(n, ev.attrs);
     obj.type = obj.crossing.label;
     obj.businessCode = pick(ev.attrs, ["CODE"]);
-    obj.name =
-      obj.crossing.name ??
-      `${obj.crossing.label} ${objects.filter((o) => o.kind === "cross").length}`;
+    obj.name = obj.crossing.name ?? `${obj.crossing.label} ${ordinal}`;
     if (obj.crossing.status !== "identified")
       findings.push({
         severity: "WARNING",
@@ -183,21 +192,8 @@ export function projectCrossings(
       const text = cache.getText(mod);
       if (!text || classifyLineMod(text) !== "text-point-line") continue;
       try {
-        const data = parsePointLine(text, mod);
-        const pts = data.points.filter(
-          (p) =>
-            Number.isFinite(p.lon) &&
-            Number.isFinite(p.lat) &&
-            Math.abs(p.lon) <= 180 &&
-            Math.abs(p.lat) <= 90,
-        );
-        obj.geometry = pts.map((p) => [p.lon, p.lat, p.alt]);
-        if (pts.length)
-          obj.coordinate ??= [
-            pts.reduce((s, p) => s + p.lon, 0) / pts.length,
-            pts.reduce((s, p) => s + p.lat, 0) / pts.length,
-          ];
-        obj.businessCode ??= data.code;
+        const data = parsePointLine(text, mod, "CROSS");
+        appendCrossing(obj, mod, data, findings);
       } catch {
         findings.push({
           severity: "WARNING",
@@ -207,6 +203,13 @@ export function projectCrossings(
           objectId: obj.id,
         });
       }
+    }
+    if (!obj.coordinate && obj.geometry?.length) {
+      const n = obj.geometry.length;
+      obj.coordinate = [
+        obj.geometry.reduce((sum, p) => sum + p[0], 0) / n,
+        obj.geometry.reduce((sum, p) => sum + p[1], 0) / n,
+      ];
     }
     if (!obj.coordinate)
       findings.push({
@@ -225,5 +228,48 @@ export function projectCrossings(
       code: "empty-cross-group",
       message: "空跨越组保留为源结构，不生成跨越物",
       source: n.path,
+    });
+}
+
+function appendCrossing(
+  obj: BusinessObject,
+  mod: string,
+  data: ReturnType<typeof parsePointLine>,
+  findings: ProjectSources["findings"],
+) {
+  for (const d of data.diagnostics)
+    findings.push({
+      severity: "WARNING",
+      code: "cross-" + d.reason,
+      message: "点线声明异常，第 " + d.line + " 行",
+      source: mod,
+      objectId: obj.id,
+    });
+  if (data.space !== "geographic") return;
+  const all = (obj.geometry ??= []);
+  for (const p of data.points) all.push([p.lon, p.lat, p.alt]);
+  const paths = (obj.crossingPaths ??= []);
+  for (const part of geographicPaths(data))
+    paths.push({ source: mod, ...part });
+  obj.businessCode ??= data.code;
+  const c = obj.crossing;
+  if (!c || !data.code) return;
+  if (c.feature && c.feature.code !== data.code) {
+    obj.crossing = {
+      ...c,
+      installation: "unknown",
+      label: c.kind === "communication" ? "通信线（敷设方式未定）" : c.label,
+      feature: { ...c.feature, conflict: true },
+    };
+  } else if (!c.feature?.conflict)
+    obj.crossing = withCrossingCode(c, data.code, mod);
+  obj.type = obj.crossing!.label;
+  if (obj.crossing!.feature?.conflict)
+    findings.push({
+      severity: "WARNING",
+      code: "cross-code-conflict",
+      message: "地物代码与另一来源冲突",
+      source: mod,
+      objectId: obj.id,
     });
 }

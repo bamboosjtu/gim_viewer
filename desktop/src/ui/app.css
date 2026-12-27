@@ -914,3 +914,10 @@
 @media(max-width:700px){#validation-report-panel[open]{width:96vw}}
 
 @media(max-width:940px) {#validation-report-panel[open] > header {flex-wrap:wrap} #validation-report-panel header > .validation-config {order:4;width:100%}}
+
+.validation-metrics {grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.validation-metrics small {grid-column:1/-1;line-height:1.5;color:var(--text-2)}
+.validation-problems details {margin-top:6px;font-size:12px}
+.validation-problems summary {cursor:pointer;color:var(--text-2)}
+.validation-problems ol {padding-left:1.5em;line-height:1.55}
+.validation-problems li {padding:6px 0;border-top:1px solid var(--border)}

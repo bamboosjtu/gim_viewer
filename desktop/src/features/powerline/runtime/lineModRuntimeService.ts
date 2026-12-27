@@ -14,11 +14,23 @@ import {
 import { parseDev } from '../../../gim/geometry/devParser.js';
 import { parsePhm } from '../../../gim/geometry/phmParser.js';
 import { StaleSessionError, type SessionScope } from '../../../shared/sessionScope.js';
-import { logger } from '../../../utils/logger.js';
+import { composePlacement, identityPlacement, isUsableAffineMatrix } from '@gim/gim-sdk/geometry';
+import { SourceMatrixDecoder } from '@gim/gim-sdk/parser';
+import { PARSER_LIMITS } from '@gim/gim-primitives/parserLimits.js';
+import type { LineModPlacement } from '../presentation/lineModSourcePort.js';
 
 import type { LineModRuntimeEntry } from '../presentation/lineModSourcePort.js';
 
+type Link = {
+  stringKind?: LineModPlacement['stringKind'];
+  path: string;
+  slot: string;
+  matrix: readonly number[];
+  role: string;
+  uncertain?: boolean;
+};
 interface LineModTraversal {
+  links: Map<string, Link[]>;
   paths: string[];
   failures: LineModRuntimeEntry[];
 }
@@ -125,19 +137,25 @@ function loadSource(runtime: LineModSession, path: string): Promise<LineModRunti
 }
 
 /** Collect the actual paths already resolved by the line graph builder. */
-function collectLineGeometryRefs(node: GimGraphNode): string[] {
+function collectLineGeometryRefs(node: GimGraphNode) {
   const paths = new Set<string>();
+  const owners: Array<{ node: GimGraphNode; path: string }> = [];
   const visited = new Set<string>();
   const walk = (current: GimGraphNode): void => {
     if (visited.has(current.path)) return;
     visited.add(current.path);
-    for (const path of current.refs.modFiles) paths.add(path);
-    for (const path of current.refs.devFiles) paths.add(path);
-    for (const path of current.refs.phmFiles) paths.add(path);
+    for (const path of [
+      ...current.refs.modFiles,
+      ...current.refs.devFiles,
+      ...current.refs.phmFiles,
+    ]) {
+      paths.add(path);
+      owners.push({ node: current, path });
+    }
     for (const child of current.children) walk(child);
   };
   walk(node);
-  return [...paths];
+  return { roots: [...paths], owners };
 }
 
 async function resolveLineModPaths(
@@ -158,6 +176,7 @@ async function resolveLineModPaths(
   const pending: string[] = [];
   const visited = new Set<string>();
   const mods: string[] = [];
+  const links = new Map<string, Link[]>();
   const failures: LineModRuntimeEntry[] = [];
   const counts = { DEV: 0, PHM: 0, MOD: 0 };
 
@@ -191,27 +210,17 @@ async function resolveLineModPaths(
       continue;
     }
     if (text == null) continue;
-    let references: string[];
+    let edges: Link[];
     try {
-      if (dependencyKind === 'dev') {
-        const doc = parseDev(text, path);
-        references = [
-          ...doc.solidModels.map((row) => row.solidModelPath),
-          ...doc.subDevices.map((row) => row.devPath),
-        ];
-      } else {
-        const doc = parsePhm(text, path);
-        if (doc.sourceDiagnostics?.length) {
-          logger.warn('[Line PHM] 来源字段或矩阵存在歧义:', doc.sourceDiagnostics);
-        }
-        references = doc.solidModels.map((row) => row.solidModelPath);
-      }
-    } catch {
+      edges = assemblyLinks(text, path, dependencyKind, lookup);
+    } catch (error) {
+      failures.push({ ...sourceReadFailure(runtime, path, error), dependencyKind });
       continue;
     }
-    for (const reference of references) enqueue(resolveLineReference(reference, path, lookup));
+    links.set(path, edges);
+    for (const edge of edges) enqueue(edge.path);
   }
-  return { paths: mods, failures };
+  return { paths: mods, failures, links };
 }
 
 /** Reuse a traversal for objects that reference the same set of sources. */
@@ -221,7 +230,7 @@ export async function loadLineModSourcesForNode(
 ): Promise<LineModRuntimeEntry[]> {
   const runtime = getSession(state);
   return runtime.scope.read(async () => {
-    const roots = collectLineGeometryRefs(node);
+    const { roots, owners } = collectLineGeometryRefs(node);
     if (!roots.length) return [];
     const key = JSON.stringify(roots.slice().sort());
     let pending = runtime.paths.get(key);
@@ -240,11 +249,125 @@ export async function loadLineModSourcesForNode(
         );
       runtime.paths.set(key, pending);
     }
-    const { paths, failures } = await pending;
+    const { paths, failures, links } = await pending;
+    const placements = projectPlacements(owners, links);
     const entries = [...failures];
     for (const path of paths) {
-      entries.push(await runtime.scope.read(() => loadSource(runtime, path)));
+      const entry = await runtime.scope.read(() => loadSource(runtime, path));
+      entries.push(withPlacements(entry, placements.get(path)));
     }
     return entries;
   });
+}
+
+function assemblyLinks(
+  text: string,
+  path: string,
+  kind: 'dev' | 'phm',
+  lookup: LineEntryLookup,
+): Link[] {
+  const doc = kind === 'dev' ? parseDev(text, path) : parsePhm(text, path);
+  const role = 'type' in doc ? doc.type.toUpperCase() : '';
+  const result: Link[] = [];
+  const stringKind =
+    role === 'STRING' && 'symbolName' in doc
+      ? (doc.symbolName
+          ?.trim()
+          .match(/(?:^|\s)(耐张串|悬垂串|跳线串|分裂线夹)$/)?.[1] as Link['stringKind'])
+      : undefined;
+  const append = (ref: string, slot: string, matrix: number[]) => {
+    const target = resolveLineReference(ref, path, lookup);
+    if (target)
+      result.push({
+        path: target,
+        slot,
+        matrix,
+        role,
+        stringKind,
+        uncertain: !!doc.sourceDiagnostics?.length,
+      });
+  };
+  for (const edge of doc.solidModels)
+    append(edge.solidModelPath, edge.sourceSlot ?? 'solid', edge.transformMatrix);
+  if ('subDevices' in doc)
+    for (const edge of doc.subDevices)
+      append(edge.devPath, 'SUBDEVICE' + edge.sourceIndex, edge.transformMatrix);
+  return result;
+}
+
+function projectPlacements(
+  owners: Array<{ node: GimGraphNode; path: string }>,
+  links: Map<string, Link[]>,
+) {
+  const result = new Map<string, LineModPlacement[]>(),
+    trail = new Set<string>();
+  let count = 0;
+  const walk = (path: string, placement: LineModPlacement) => {
+    if (trail.has(path)) return;
+    if (
+      ++count > PARSER_LIMITS.maxGeometryInstances ||
+      trail.size > PARSER_LIMITS.maxRecursionDepth
+    )
+      throw new RangeError('线路装配超过遍历上限');
+    if (/\.mod$/i.test(path)) {
+      const group = result.get(path) ?? [];
+      group.push(placement);
+      result.set(path, group);
+      return;
+    }
+    trail.add(path);
+    for (const edge of links.get(path) ?? []) {
+      const matrix = composePlacement(placement.matrix, edge.matrix);
+      if (!isUsableAffineMatrix(matrix)) continue;
+      walk(edge.path, {
+        owner: placement.owner,
+        route: [...placement.route, edge.slot, edge.path],
+        matrix,
+        role: edge.role || placement.role,
+        stringKind: edge.stringKind ?? placement.stringKind,
+        uncertain: placement.uncertain || edge.uncertain,
+      });
+    }
+    trail.delete(path);
+  };
+  for (const { node, path } of owners) {
+    const raw = node.rawProps.TRANSFORMMATRIX;
+    const decoder = new SourceMatrixDecoder();
+    const matrix = raw ? decoder.read(raw) : identityPlacement;
+    decoder.finish();
+    walk(path, {
+      owner: node.path,
+      route: [path],
+      matrix: matrix ?? identityPlacement,
+      role: node.entityName.toUpperCase(),
+      uncertain: !matrix,
+    });
+  }
+  return result;
+}
+
+function withPlacements(entry: LineModRuntimeEntry, placements?: LineModPlacement[]) {
+  const source = entry.source;
+  if (!source || !placements?.length) return entry;
+  const t = source.records;
+  if (
+    'pointNum' in t &&
+    t.localPoints.length &&
+    !t.points.length &&
+    placements.every((p) => ['DRAINAGE_CANALS', 'SLOPE_PROTECTION'].includes(p.role))
+  ) {
+    return {
+      ...entry,
+      placements,
+      source: {
+        ...source,
+        records: {
+          ...t,
+          space: 'local' as const,
+          diagnostics: t.diagnostics.filter((d) => d.reason !== 'unconfirmed-coordinate-space'),
+        },
+      },
+    };
+  }
+  return { ...entry, placements };
 }

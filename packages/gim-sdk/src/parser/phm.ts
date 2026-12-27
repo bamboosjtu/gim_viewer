@@ -71,6 +71,7 @@ export function parsePhm(
       }
       solidModels.push({
         solidModelPath: path.value,
+        sourceSlot: reference + i,
         transformMatrix: matrix,
         color: parseColor(color.value),
       });

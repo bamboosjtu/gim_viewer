@@ -118,3 +118,27 @@ test("Rust exits on control EOF even while waiting for start", async () => {
     lines.close();
   }
 });
+
+test("reader keeps stage, system error, category and exit status without source path disclosure", async()=>{
+  const parent=await realpath(await mkdtemp(join(tmpdir(),"读档 空格-")));
+  const src=join(parent,"not-present.gim");
+  await assert.rejects(extractProcess(binary,src,parent,"native-stage"),err=>{
+    assert.equal(err.code,"IO");assert.equal(err.operation,"open-input");
+    assert.equal(err.pathKind,"input");assert.equal(err.stage,"extract");
+    assert.equal(err.runId,"native-stage");assert.equal(err.entriesWritten,0);
+    assert.ok(Number.isInteger(err.osCode));assert.equal(err.exitCode,2);
+    assert.ok(!err.message.includes(parent));return true;
+  });
+  await assert.rejects(extractProcess(binary,src,parent,"collision"),{operation:"create-pid",pathKind:"pid",exitCode:2});
+  await assert.rejects(lstat(join(parent,"manifest.json")), {code:"ENOENT"});
+});
+test("packed members preserve boundaries and reject overlapping offsets",async()=>{
+ const packed=({entries})=>entries.forEach((e,i)=>Object.assign(e,{storagePath:"page-0",offset:i}));
+ const {dir,receipt}=await fixture(packed);
+ await writeFile(join(dir,"page-0"),"xy");
+ const a=await archiveFiles(dir,"test",receipt);
+ assert.equal(await a.readText("B/model.ifc"),"y");
+ assert.equal(await a.readText("A/model.ifc"),"x");
+ const bad=await fixture(rows=>{packed(rows);rows.entries[1].offset=0;});
+ await assert.rejects(archiveFiles(bad.dir,"test",bad.receipt),/page/);
+});

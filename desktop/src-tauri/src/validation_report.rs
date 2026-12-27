@@ -9,7 +9,7 @@ use std::sync::{Mutex, OnceLock};
 use tauri::{Emitter, Manager};
 use tauri_plugin_dialog::DialogExt;
 
-const MAX_MIB: u64 = 96;
+const MAX_MIB: u64 = 160;
 pub(super) const MAX_BYTES: u64 = MAX_MIB * 1024 * 1024;
 #[derive(Default)]
 struct ReportSession {

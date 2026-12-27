@@ -193,3 +193,19 @@ describe("source-based line inventory", () => {
     ).toBe(false);
   });
 });
+
+it("separates declared generic, missing, conflicting, unresolved and mismatched placements",async()=>{
+ const {graph,reader}=fixture({...lineFiles,"Dev/spacer.dev":"DEVICETYPE=OTHERS","Dev/base.dev":"DEVICETYPE=OTHERS"});
+ const r=await lineInventory(graph,reader);
+ const generic=r.entities.filter(e=>e.recognitionStatus==="generic");
+ expect(generic.filter(e=>e.level==="template")).toHaveLength(2);
+ expect(generic.filter(e=>e.level==="instance")).toHaveLength(2);
+ expect(r.entities.some(e=>e.recognitionStatus==="slot-mismatch")).toBe(true);
+ expect(r.complete).toBe(false);
+ for(const [dev,status] of [["NAME=x","missing-type"],["DEVICETYPE=OTHERS\nDEVICETYPE=DAMPER","type-conflict"]]){
+  const a=fixture({...lineFiles,"Dev/spacer.dev":dev});
+  expect((await lineInventory(a.graph,a.reader)).entities.some(e=>e.recognitionStatus===status)).toBe(true);
+ }
+ const lost=fixture({...lineFiles,"Cbm/spacer.cbm":"ENTITYNAME=Wire_Device\nOBJECTMODELPOINTER=absent.dev"});
+ expect((await lineInventory(lost.graph,lost.reader)).entities.some(e=>e.recognitionStatus==="unresolved-reference")).toBe(true);
+});

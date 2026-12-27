@@ -1,4 +1,9 @@
 import {
+  attachmentReasons,
+  attachmentStatus,
+  crossingReader,
+} from "./inventoryRecognition.js";
+import {
   classifyCrossing,
   crossingTypeId,
   type CrossingFamAttribute,
@@ -60,6 +65,7 @@ function familyReader(
           path,
           fields?.map((f) => ({
             source: path,
+            raw: f.raw_line,
             key: f.prop_key,
             label: f.display_key ?? undefined,
             value: f.prop_value ?? "",
@@ -83,6 +89,7 @@ class LineInstances {
     private readonly models: Map<string, ModelFacts>,
     private readonly templates: LineTemplates,
     private readonly attrs: FamilyReader,
+    private readonly code: ReturnType<typeof crossingReader>,
   ) {}
   private modelType = (node: GimGraphNode) => {
     const types = new Set(
@@ -121,8 +128,15 @@ class LineInstances {
       null,
       attachedTo ?? null,
     );
-    if (!target.entityTypeId)
-      this.rows.gap(n.path, "DEVICETYPE", "附件类型缺失或与所属槽位冲突");
+    const models = this.bindings.get(n)!.models.map((m) => m.path);
+    const types = models.map((path) => this.models.get(path)?.type ?? "");
+    target.declaration = { slot: field, types, models, expected };
+    if (!target.entityTypeId || !type) {
+      const status = attachmentStatus(type, expected, models.length);
+      target.recognitionStatus = status;
+      if (status === "generic") target.entityTypeId = "line:OTHERS";
+      else this.rows.gap(n.path, "DEVICETYPE", attachmentReasons[status]);
+    }
     if (attachedTo)
       this.rows.relations.push({
         kind: "attached-to",
@@ -203,7 +217,8 @@ class LineInstances {
     if (this.claimed.has(n) || isTowerGroup(n)) return;
     const kind = entity(n);
     if (kind === "CROSS") {
-      const c = classifyCrossing(await this.attrs(n));
+      const family = classifyCrossing(await this.attrs(n));
+      const c = await this.code(n, family);
       const e = this.rows.add(
         lineSourceId("cross", n.path),
         c.name ?? c.label,
@@ -211,6 +226,9 @@ class LineInstances {
         "instance",
         n.path,
       );
+      e.crossing = c;
+      if (c.feature?.conflict)
+        this.rows.gap(n.path, "CODE", "地物代码与属性证据冲突");
       if (!e.entityTypeId)
         this.rows.gap(n.path, "BASEFAMILY", "跨越物属性未能唯一识别类型");
       this.assign(e, n, "地物属性");
@@ -287,6 +305,7 @@ export async function lineInventory(
       models,
       templates,
       familyReader(reader, bindings, signal),
+      crossingReader(reader, bindings, models, signal),
     );
   for (const n of bindings.keys()) {
     signal?.throwIfAborted();

@@ -108,6 +108,7 @@ function parseDevDocument(
     if (key.startsWith("SOLIDMODEL") && index < solidCount)
       solidSlots[index] = {
         solidModelPath: field.value,
+        sourceSlot: key,
         transformMatrix: matrix(index, "solid"),
       };
     if (key.startsWith("SUBDEVICE") && index < subCount)

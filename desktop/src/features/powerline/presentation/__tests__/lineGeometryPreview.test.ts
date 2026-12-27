@@ -85,3 +85,11 @@ it('renders one preview per proven split lane and retains the unlocated bundle a
   expect(simple.batch.templates.size).toBe(1);
   expect([...simple.batch.templates.values()][0].kind).toBe('line-segments');
 });
+
+it("draws only known footing steps until the column slope is confirmed",()=>{
+ const path="a.mod", text="type=台阶底板基础\nH=3000\nb=1200\nH1=300\nB1=3300\nL1=3200\nN=1";
+ const preview=(s:string)=>linePreviewBatch(node,{source:parseLineMod(s,path),path},"sha");
+ expect(preview(text)?.caption).toContain("坡度待核");
+ expect(preview(text+"\nα1=0\nα2=0")?.caption).toBe("台阶底板基础");
+ expect(preview(text.replace("3300","3x"))).toBeUndefined();
+});

@@ -10,7 +10,7 @@ describe('CROSS own FAM key families', () => {
     ['road', '公路等级=GRADE=\n车道数=='],
     ['railway', '铁路等级=铁路等级=一级\n接触网高=接触网高=\n路基宽=WIDE=10'],
     ['river', '是否通航=BOART=\n水位高=WATERLEVEL='],
-    ['underground-communication-cable', '等级=GRADE=\n权属=OWNERSHIP='],
+    ['communication', '等级=GRADE=\n权属=OWNERSHIP='],
   ])('identifies %s by keys including empty values', (kind, text) => {
     const result = classifyCrossing(fields(text));
     expect(result.kind).toBe(kind); expect(result.status).toBe('identified'); expect(result.evidence.length).toBeGreaterThan(0);
@@ -58,4 +58,14 @@ describe('CROSS own FAM key families', () => {
     expect(cache.resolveOriginalPath('shared.fam','DEV/device.dev')).toBe('Dev/shared.fam');
     expect(cache.resolveOriginalPath('shared.fam')).toBeNull();
   });
+});
+
+it('classifies only a same-source communication family and keeps unknown installation separate',async()=>{
+  const {withCrossingCode}=await import('../crossingClassification.js');
+  const c=classifyCrossing(parseLineFam('[设计参数]\n等级=GRADE=\n权属=OWNERSHIP=\n[运检参数]').map(r=>({key:r.prop_key,label:r.display_key,value:r.prop_value,raw:r.raw_line,source:'a.fam'})));
+  expect(c).toMatchObject({kind:'communication',installation:'unknown'});
+  for(const code of ['41','42','9012'])expect(withCrossingCode(c,code,'x.mod').installation).toBe('unknown');
+  expect(withCrossingCode(c,'523','x.mod').installation).toBe('underground');
+  expect(withCrossingCode(c,'65','x.mod').feature?.conflict).toBe(true);
+  expect(withCrossingCode(classifyCrossing([]),'85','x.mod').kind).toBe('unknown');
 });

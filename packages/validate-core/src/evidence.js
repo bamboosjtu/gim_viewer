@@ -144,3 +144,31 @@ function sourceLinks(index, entity, rule) {
     referenceIds: [...referenceIds].sort(),
   };
 }
+
+/** Only read evidence owned by the exact subject, at a permitted level.
+ * Reject incomplete values as positive proof of an applicability exception. */
+export function fieldEvidence(index, entity, section, keys) {
+  const rows = new Set();
+  for (const key of keys) {
+    for (const row of index.attributes.get(bucket(entity.id, key)) ?? []) {
+      const scope = index.scopes.get(row.scopeId);
+      if (
+        allowed(scope, { section, level: entity.level }, entity.discipline) &&
+        hasValue(row)
+      )
+        rows.add(row);
+    }
+  }
+  return [...rows].map((row) => {
+    const scope = index.scopes.get(row.scopeId);
+    return {
+      locationId: row.locationId,
+      key: row.keys.find((k) => keys.includes(k)),
+      raw: row.raw,
+      complete:
+        scope.readStatus === "complete" &&
+        scope.parseStatus === "ok" &&
+        scope.referencesComplete !== false,
+    };
+  });
+}

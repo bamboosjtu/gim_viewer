@@ -19,6 +19,7 @@
     "./lineSourceBindings.js": "./src/lineSourceBindings.ts",
     "./lineSourceRelations.js": "./src/lineSourceRelations.ts",
     "./lineMapData.js": "./src/lineMapData.ts",
+    "./linePaths.js": "./src/linePaths.ts",
     "./linePathNormalize.js": "./src/linePathNormalize.ts"
   },
   "files": [

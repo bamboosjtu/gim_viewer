@@ -22,3 +22,5 @@ export * from "./foundationSelection.js";
 export * from "./crossingClassification.js";
 export { corridorFeatureType } from "./corridorFeatureCodes.js";
 export { identifyLineSources } from "./entityIdentity.js";
+
+export { geographicPaths } from "./linePaths.js";

@@ -265,3 +265,18 @@ it.each(['DEV', 'PHM'] as const)('ends an over-budget %s traversal without readi
   await expect(loadLineModSourcesForNode(state, root)).resolves.toEqual([]);
   expect(childRead).toHaveBeenCalledTimes(count - 1);
 });
+
+it('reads one contact template once for distinct placed paths and applies the PHM edge once',async()=>{
+ const state=new AppState();
+ const files=filesFrom(new Map([
+ ['A/a.dev','DEVICETYPE=STRING\nSOLIDMODELS.NUM=2\nSOLIDMODEL0=b.phm\nTRANSFORMMATRIX0=1,0,0,0,0,1,0,0,0,0,1,0,15,0,0,1\nSOLIDMODEL1=b.phm\nTRANSFORMMATRIX1=1,0,0,0,0,1,0,0,0,0,1,0,25,0,0,1'],
+ ['A/b.phm','SOLIDMODELS.NUM=1\nSOLIDMODEL0=c.mod\nTRANSFORMMATRIX0=1,0,0,0,0,1,0,0,0,0,1,0,3,0,0,1'],
+ ['A/c.mod','G,0,0,0,-300\nG,1,1,0,-300']
+ ]));
+ state.currentFiles=files;
+ const spy=vi.spyOn(files.get('A/c.mod')!,'arrayBuffer');
+ const [entry]=await loadLineModSourcesForNode(state,references('A/a.dev'));
+ expect(entry.placements?.map(p=>p.matrix[12])).toEqual([18,28]);
+ expect(entry.placements?.[0].route).not.toEqual(entry.placements?.[1].route);
+ expect(spy).toHaveBeenCalledOnce();
+});

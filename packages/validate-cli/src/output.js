@@ -19,6 +19,13 @@ export const columns = [
   "parentEntityKey",
   "parentName",
   "subject",
+  "directEntityId",
+  "ownerEntityId",
+  "directSourceIds",
+  "attributeSources",
+  "evidenceState",
+  "applicability",
+  "conditionReason",
   "verdict",
   "issueId",
   "failureKind",
@@ -35,6 +42,12 @@ export const columns = [
 ];
 export function* csvLines(r) {
   yield columns.join(",") + "\r\n";
+  const conditions = new Map(
+    (r.applicability?.rows ?? [])
+      .filter((x) => x.issueId)
+      .map((x) => [x.issueId, x]),
+  );
+  const scopes = new Map((r.scopeCoverage ?? []).map((x) => [x.scopeId, x]));
   const locations = new Map(r.locations.map((l) => [l.locationId, l])),
     refs = new Map(r.references.map((x) => [x.referenceId, x]));
   for (const e of r.failedEntities)
@@ -46,6 +59,25 @@ export function* csvLines(r) {
         parentName: e.relationships.parentName,
         ...issue,
         entityId: e.identity.id,
+        ownerEntityId: e.identity.id,
+        directEntityId: issue.subject?.id ?? e.identity.id,
+        applicability: conditions.get(issue.issueId)?.state,
+        conditionReason: conditions.get(issue.issueId)?.reason,
+        directSourceIds: issue.subject?.sourceIds ?? e.identity.sourceIds,
+        attributeSources: issue.scopeIds
+          .map((id) => scopes.get(id))
+          .filter(Boolean)
+          .map((s) => ({
+            path: s.sourcePath,
+            section: s.selector.section,
+            read: s.readStatus,
+            parse: s.parseStatus,
+          })),
+        evidenceState: issue.evidence.length
+          ? "empty"
+          : issue.referenceIds.length
+            ? "unresolved"
+            : "not-found",
         locations: [
           ...new Set([
             ...e.identity.locationIds,

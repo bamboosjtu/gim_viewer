@@ -1,3 +1,5 @@
+import { reviewValue, valueFingerprint } from "./valueReview.js";
+import { reviewCondition, reviewFingerprint } from "./applicability.js";
 import catalog from "../catalog/v1/entity-coverage.json" with { type: "json" };
 import { evidenceIndex, missingAttributeEvidence } from "./evidence.js";
 import { fingerprint } from "./identity.js";
@@ -57,7 +59,14 @@ function checkInventory(project, profile, types) {
     (profile.includedItems.includes(item) &&
       !profile.excludedItems.includes(item));
   // The navigation inventory counts whole entities. Parts contribute findings to their published owner.
-  const groups = new Map();
+  const groups = new Map(),
+    reviews = [],
+    valueReview = {
+      checked: 0,
+      rows: [],
+      fingerprint: valueFingerprint,
+      advisory: true,
+    };
   let checked = 0,
     missing = 0;
   for (const e of project.entities) {
@@ -69,8 +78,8 @@ function checkInventory(project, profile, types) {
       !types.has(e.entityTypeId)
     )
       continue;
-    if (!groups.has(owner)) groups.set(owner, []);
-    const issues = groups.get(owner);
+    if (!groups.has(owner)) groups.set(owner, { issues: [], checked: 0 });
+    const group = groups.get(owner);
     if (!active) continue;
     for (const r of catalog[e.entityTypeId]?.requirements ?? []) {
       if (
@@ -80,15 +89,19 @@ function checkInventory(project, profile, types) {
       )
         continue;
       checked++;
+      group.checked++;
       index ??= evidenceIndex(project);
       const issue = checkField(index, e, r);
+      const review = reviewCondition(index, e, owner, r, issue);
+      if (review) reviews.push(review);
+      if (!issue) reviewValue(index, e, owner, r, review, valueReview);
       if (issue) {
-        issues.push(issue);
+        group.issues.push(issue);
         missing++;
       }
     }
   }
-  return { groups, checked, missing, byId };
+  return { groups, checked, missing, byId, active, reviews, valueReview };
 }
 
 export function evaluatePresence(
@@ -96,15 +109,23 @@ export function evaluatePresence(
   { scope: profile, filters = {} } = {},
 ) {
   const types = new Set(filters.entityTypes ?? []);
-  const { groups, checked, missing, byId } = checkInventory(
-    project,
-    profile,
-    types,
-  );
+  const { groups, checked, missing, byId, active, reviews, valueReview } =
+    checkInventory(project, profile, types);
   let descriptions;
   const failedEntities = [];
-  let unidentified = 0;
-  for (const [owner, issues] of groups) {
+  let unidentified = 0,
+    checkedEntityCount = 0,
+    noType = 0,
+    unconfigured = 0,
+    genericEntityCount = 0;
+  for (const [owner, group] of groups) {
+    const { issues } = group;
+    if (group.checked) checkedEntityCount++;
+    else if (active) {
+      if (!owner.entityTypeId) noType++;
+      else unconfigured++;
+    }
+    genericEntityCount += Number(owner.recognitionStatus === "generic");
     if (!owner.entityTypeId) unidentified++;
     if (!issues.length) continue;
     descriptions ??= new EntityDescriptions(project, byId);
@@ -122,10 +143,31 @@ export function evaluatePresence(
     catalogFingerprint,
     filters: { entityTypes: [...types], dimensions: ["attribute"] },
     failedEntities,
+    ...(valueReview.checked ? { valueReview } : {}),
+    ...(reviews.length
+      ? {
+          applicability: {
+            advisory: true,
+            fingerprint: reviewFingerprint,
+            rows: reviews,
+          },
+        }
+      : {}),
     diagnostics: project.diagnostics,
     runStatus: project.inventoryComplete ? "COMPLETE" : "PARTIAL",
     summary: {
       candidateEntityCount: groups.size,
+      checkedEntityCount,
+      checkedPassedEntityCount: checkedEntityCount - failedEntities.length,
+      uncheckedEntityCount: groups.size - checkedEntityCount,
+      uncheckedUnidentifiedCount: noType,
+      uncheckedNoRuleCount: unconfigured,
+      scopeExcludedCount: active ? 0 : groups.size,
+      genericEntityCount,
+      unidentifiedTemplateCount: project.entities.filter(
+        (e) => e.level === "template" && !e.entityTypeId,
+      ).length,
+      ruleCoverageRate: groups.size ? checkedEntityCount / groups.size : null,
       identifiedEntityCount: groups.size - unidentified,
       unidentifiedEntityCount: unidentified,
       passedEntityCount: groups.size - failedEntities.length,

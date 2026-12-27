@@ -82,33 +82,32 @@ export async function archiveFiles(dir, runId, receipt) {
     receipt.totalBytes !== m.totalBytes
   )
     throw new Error("Invalid archive manifest");
-  const entries = new Map();
-  let total = 0;
-  for (const [index, e] of m.entries.entries()) {
-    if (
-      e.entryId !== index ||
-      e.storagePath !== "entry-" + index ||
-      !safeLogicalPath(e.path) ||
-      entries.has(e.path) ||
-      !Number.isSafeInteger(e.size) ||
-      e.size < 0
-    )
-      throw new Error("Invalid archive entry");
-    entries.set(e.path, e);
-    total += e.size;
-  }
-  if (!Number.isSafeInteger(total) || total !== m.totalBytes)
-    throw new Error("Archive manifest byte count mismatch");
+  const { entries, pages } = indexedEntries(m);
   const paths = [...entries.keys()],
     docs = new Map(),
     texts = new Map();
+  // Pages may end early at a standalone member. Budget actual retained bytes,
+  // not just the number of pages, to avoid reloading the same metadata for each entity.
+  const readPage = pageReader(dir);
   let integrityError;
   async function readBytes(path) {
     const e = entries.get(path);
     if (!e) throw new Error("Unknown archive entry: " + path);
     try {
+      if (e.offset !== undefined) {
+        const page = await readPage(pages.get(e.storagePath));
+        return Buffer.from(page.subarray(e.offset, e.offset + e.size));
+      }
       return await readPrivateFile(dir, e.storagePath, e.size, e.size);
     } catch (error) {
+      Object.assign(error, {
+        runId,
+        stage: "read",
+        operation: "read-member",
+        pathKind: "member",
+        entryId: e.entryId,
+        osCode: error.errno,
+      });
       integrityError ??= error;
       throw error;
     }
@@ -146,4 +145,67 @@ export async function archiveFiles(dir, runId, receipt) {
       if (integrityError) throw integrityError;
     },
   };
+}
+
+function indexedEntries(m) {
+  const entries = new Map(),
+    pages = new Map();
+  let currentPage;
+  let total = 0;
+  for (const [index, e] of m.entries.entries()) {
+    if (
+      e.entryId !== index ||
+      !safeLogicalPath(e.path) ||
+      entries.has(e.path) ||
+      !Number.isSafeInteger(e.size) ||
+      e.size < 0
+    )
+      throw new Error("Invalid archive entry");
+    if (e.offset === undefined) {
+      if (e.storagePath !== "entry-" + index)
+        throw Error("Invalid archive entry");
+      currentPage = undefined;
+    } else {
+      if (e.storagePath === "page-" + index) {
+        currentPage = { name: e.storagePath, size: 0 };
+        pages.set(e.storagePath, currentPage);
+      }
+      if (
+        !currentPage ||
+        currentPage.name !== e.storagePath ||
+        e.offset !== currentPage.size ||
+        e.size > 65536 ||
+        currentPage.size + e.size > 4 * 1024 * 1024
+      )
+        throw Error("Invalid archive entry page");
+      currentPage.size += e.size;
+    }
+    entries.set(e.path, e);
+    total += e.size;
+  }
+  if (!Number.isSafeInteger(total) || total !== m.totalBytes)
+    throw new Error("Archive manifest byte count mismatch");
+  return { entries, pages };
+}
+
+function pageReader(dir) {
+  const recent = new Map();
+  let retained = 0;
+  const maxPageBytes = 256 * 1024 * 1024;
+  function readPage(page) {
+    let task = recent.get(page.name);
+    if (task) recent.delete(page.name);
+    else {
+      task = readPrivateFile(dir, page.name, page.size, 4 * 1024 * 1024);
+      retained += page.size;
+    }
+    recent.set(page.name, task);
+    while (retained > maxPageBytes || recent.size > 512) {
+      const oldest = recent.keys().next().value;
+      recent.delete(oldest);
+      retained -= pages.get(oldest).size;
+    }
+    return task;
+  }
+  return readPage;
 }

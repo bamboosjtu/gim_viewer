@@ -38,6 +38,10 @@ function issueEvidence(project, evaluation) {
     diagnostics,
     evaluation.diagnostics.map((d) => d.diagnosticId),
   );
+  for (const item of evaluation.valueReview?.rows ?? [])
+    locations.add(item.locationId);
+  for (const review of evaluation.applicability?.rows ?? [])
+    for (const item of review.evidence) locations.add(item.locationId);
   for (const e of evaluation.failedEntities) {
     add(locations, e.identity.locationIds);
     for (const issue of e.issues) {
@@ -90,6 +94,9 @@ export function makeReport(project, options) {
     recognitionVersion,
     assessment: "attribute-presence",
     pendingCount: project.pending.length,
+    ...(project.lineRecognition
+      ? { lineRecognition: project.lineRecognition }
+      : {}),
     evaluatorVersion,
     readerVersion,
     protocolVersion,
@@ -103,6 +110,8 @@ export function makeReport(project, options) {
     ...(project.ifcProvider ? { ifcProvider: project.ifcProvider } : {}),
     runStatus: q.runStatus,
     summary: q.summary,
+    ...(q.valueReview ? { valueReview: q.valueReview } : {}),
+    ...(q.applicability ? { applicability: q.applicability } : {}),
     ...issueEvidence(project, q),
     failedEntities: q.failedEntities,
     modelHierarchy: usedHierarchy(project, q.failedEntities),

@@ -13,6 +13,7 @@ type MaybePromise<T> = T | Promise<T>;
 export interface LineInventoryReader {
   resolve: ResolveLineFile;
   modelFields(path: string): MaybePromise<readonly LineDevProperty[] | null>;
+  modCode?(path: string): MaybePromise<string | undefined>;
   familyFields(path: string): MaybePromise<readonly LineFamProperty[] | null>;
 }
 export const conductorTypes = new Set([
@@ -35,6 +36,7 @@ export const standardType = (code: string) =>
 export interface ModelFacts {
   path: string;
   type: string;
+  modPaths?: string[];
   families: FileEdge[];
   children: FileEdge[];
   blockedFamilies: boolean;
@@ -114,7 +116,22 @@ function modelFacts(
     resolve,
     gap,
   );
-  return { path, type, families, children, blockedFamilies };
+  const modPaths: string[] = [];
+  for (const [key, targets] of fields) {
+    if (!physicalField.test(key) || !targets.some((x) => /\.mod$/i.test(x)))
+      continue;
+    const target = targets.length === 1 ? resolve(targets[0], path) : null;
+    if (target) modPaths.push(target);
+    else modPaths.push("");
+  }
+  return {
+    path,
+    type,
+    families,
+    children,
+    blockedFamilies,
+    ...(modPaths.length ? { modPaths } : {}),
+  };
 }
 
 /** File facts are read once even for cyclic or multiply placed compound templates. */

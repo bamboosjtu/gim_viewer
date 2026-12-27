@@ -62,6 +62,15 @@ async function offlineLine(reader, signal, sourceGraph) {
       resolve: (ref, owner) => cache.resolveOriginalPath(ref, owner),
       modelFields: (path) => readFields(path, parseLineDev),
       familyFields: (path) => readFields(path, parseLineFam),
+      modCode: async (path) => {
+        const text = await structureText(reader, path, signal);
+        const values = new Set(
+          Array.from(text.matchAll(/^\s*CODE\s*=\s*([^\r\n]*)/gim), (m) =>
+            m[1].trim(),
+          ),
+        );
+        return values.size === 1 ? [...values][0] : undefined;
+      },
     },
     signal,
   );
@@ -130,6 +139,36 @@ function applyInventory(b, inventory, discipline) {
   }
   for (const relation of inventory.relations ?? []) p.relations.push(relation);
   if (discipline === "line") {
+    p.lineRecognition = inventory.entities
+      .filter(
+        (e) =>
+          e.recognitionStatus ||
+          e.crossing?.feature ||
+          e.crossing?.kind === "communication",
+      )
+      .map((e) => ({
+        id: e.id,
+        level: e.level,
+        source: e.sourceIds[0],
+        status: e.recognitionStatus ?? e.crossing.status,
+        ...(e.declaration ? { ...e.declaration } : {}),
+        ...(e.crossing
+          ? {
+              family: e.crossing.kind,
+              familySources: [
+                ...new Set(
+                  e.crossing.evidence.map((x) => x.source).filter(Boolean),
+                ),
+              ],
+            }
+          : {}),
+        ...(e.crossing?.feature
+          ? {
+              feature: e.crossing.feature,
+              installation: e.crossing.installation,
+            }
+          : {}),
+      }));
     for (const { sourceIds, field, reason } of inventory.pending) {
       const paths = sourceIds.map((path) =>
         b.locate(path, path, { kind: "record", field }),

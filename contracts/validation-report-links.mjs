@@ -77,7 +77,19 @@ export function verifyIssueReport(r) {
     )
       throw Error("缺少识别失败原因");
   }
+  if (r.valueReview?.rows.length > r.valueReview?.checked)
+    throw Error("值型检查计数不一致");
+  for (const row of r.valueReview?.rows ?? [])
+    resolve([row.locationId], locations);
+  for (const row of r.applicability?.rows ?? []) {
+    if (row.issueId) resolve([row.issueId], ids);
+    resolve(
+      row.evidence.map((e) => e.locationId),
+      locations,
+    );
+  }
   const s = r.summary;
+  verifyCoverage(s);
   if (
     s.failedEntityCount !== r.failedEntities.length ||
     (!r.assessment && s.unidentifiedEntityCount !== unidentified) ||
@@ -89,4 +101,33 @@ export function verifyIssueReport(r) {
   )
     throw Error("实体报告汇总不一致");
   return r;
+}
+
+function verifyCoverage(s) {
+  const fields = [
+    "checkedEntityCount",
+    "uncheckedEntityCount",
+    "checkedPassedEntityCount",
+    "uncheckedNoRuleCount",
+    "scopeExcludedCount",
+    "uncheckedUnidentifiedCount",
+    "ruleCoverageRate",
+  ];
+  if (!fields.some((k) => Object.hasOwn(s, k))) return;
+  if (
+    fields.some((k) => !Object.hasOwn(s, k)) ||
+    s.checkedEntityCount + s.uncheckedEntityCount !== s.candidateEntityCount ||
+    s.checkedPassedEntityCount + s.failedEntityCount !== s.checkedEntityCount ||
+    s.checkedEntityCount > s.checkedRuleCount ||
+    (s.genericEntityCount ?? 0) > s.candidateEntityCount ||
+    s.uncheckedNoRuleCount +
+      s.scopeExcludedCount +
+      s.uncheckedUnidentifiedCount !==
+      s.uncheckedEntityCount ||
+    s.ruleCoverageRate !==
+      (s.candidateEntityCount
+        ? s.checkedEntityCount / s.candidateEntityCount
+        : null)
+  )
+    throw Error("实体报告覆盖汇总不一致");
 }

@@ -1,4 +1,5 @@
-export const reportMaxBytes = 96 * 1024 * 1024;
+// Full linked presence reports for large stations can exceed 110 MiB.
+export const reportMaxBytes = 160 * 1024 * 1024;
 export interface ReportLocation {
   locationId: string;
   sourceId: string;
@@ -111,6 +112,14 @@ export interface ValidationReport {
   locations: ReportLocation[];
   diagnostics: ReportDiagnostic[];
   references: ReportReference[];
+  scopeCoverage: Array<{
+    scopeId: string;
+    sourceId: string;
+    sourcePath: string;
+    selector: { section?: string };
+    readStatus: string;
+    parseStatus: string;
+  }>;
   context: {
     defaults?: { stage?: string; modelType?: string };
     deliveryProfile: { id: string } | null;
@@ -120,8 +129,64 @@ export interface ValidationReport {
   modelHierarchy?: ValidationHierarchyNode[];
   failedEntities: FailedEntity[];
   assessment?: 'attribute-presence';
+  lineRecognition?: Array<{
+    id: string;
+    level: string;
+    source: string;
+    status: string;
+    slot?: string;
+    types?: string[];
+    expected?: string;
+    models?: string[];
+    family?: string;
+    familySources?: string[];
+    installation?: 'unknown' | 'underground';
+    feature?: { code: string; source: string; label?: string; conflict: boolean };
+  }>;
+  valueReview?: {
+    advisory: true;
+    fingerprint: string;
+    checked: number;
+    rows: Array<{
+      entityId: string;
+      ownerId: string;
+      ruleId: string;
+      field: string;
+      reason: string;
+      locationId: string;
+      raw: unknown;
+      state?: 'review';
+      expected?: string;
+      parsed?: number;
+      unit?: string | null;
+      components?: string[];
+    }>;
+  };
+  applicability?: {
+    advisory: true;
+    fingerprint: string;
+    rows: Array<{
+      entityId: string;
+      ownerId: string;
+      ruleId: string;
+      field: string;
+      issueId?: string;
+      state: 'pending' | 'not-applicable' | 'applicable';
+      reason: string;
+      evidence: Array<{ locationId: string; key?: string; raw: unknown; complete: boolean }>;
+    }>;
+  };
   summary: {
     candidateEntityCount: number;
+    checkedEntityCount?: number;
+    checkedPassedEntityCount?: number;
+    uncheckedEntityCount?: number;
+    uncheckedUnidentifiedCount?: number;
+    uncheckedNoRuleCount?: number;
+    scopeExcludedCount?: number;
+    genericEntityCount?: number;
+    unidentifiedTemplateCount?: number;
+    ruleCoverageRate?: number | null;
     identifiedEntityCount: number;
     passedEntityCount: number;
     failedEntityCount: number;

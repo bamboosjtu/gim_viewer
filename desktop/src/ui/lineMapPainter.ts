@@ -89,14 +89,6 @@ export function createLineMapPainter(
     return geoToScreenPoint(getRuntimePoint(lat, lng));
   }
 
-  function drawEmptyHint(text: string): void {
-    paintEmptyHint(ctx, viewport.cssW, viewport.cssH, text);
-  }
-
-  function drawBorder(): void {
-    paintBorder(ctx, viewport.cssW, viewport.cssH);
-  }
-
   function drawGrid(): void {
     paintGrid(ctx, bbox, viewport.cssW, viewport.cssH, projectGridPoint);
   }
@@ -248,6 +240,7 @@ export function createLineMapPainter(
 
   function drawCrossRange(start: number, end: number): void {
     if (!layerState.cross) return;
+    if (start === 0) drawSelectedPaths(ctx, geometry.selectedCrossPaths, geoToScreenPoint);
     for (let index = start; index < end; index++) {
       const runtimeCross = runtimeCrosses[index];
       if (!runtimeCross?.point) continue;
@@ -308,8 +301,8 @@ export function createLineMapPainter(
   }
 
   return {
-    drawEmptyHint,
-    drawBorder,
+    drawEmptyHint: (text: string) => paintEmptyHint(ctx, viewport.cssW, viewport.cssH, text),
+    drawBorder: () => paintBorder(ctx, viewport.cssW, viewport.cssH),
     drawGrid,
     drawLegend,
     drawScaleBar,
@@ -325,4 +318,27 @@ export function createLineMapPainter(
     labelCount: () => (labelsVisible() ? labelQueue.length : 0),
     drawnTowers: () => towerScreen,
   };
+}
+
+function drawSelectedPaths(
+  ctx: CanvasRenderingContext2D,
+  paths: RuntimeGeoPoint[][],
+  toScreen: (point: RuntimeGeoPoint) => { x: number; y: number },
+) {
+  for (const path of paths ?? []) {
+    if (!path.length) continue;
+    const a = toScreen(path[0]);
+    ctx.beginPath();
+    ctx.strokeStyle = '#b45309';
+    ctx.lineWidth = 2;
+    if (path.length === 1) ctx.arc(a.x, a.y, 3, 0, Math.PI * 2);
+    else {
+      ctx.moveTo(a.x, a.y);
+      for (let i = 1; i < path.length; i++) {
+        const p = toScreen(path[i]);
+        ctx.lineTo(p.x, p.y);
+      }
+    }
+    ctx.stroke();
+  }
 }

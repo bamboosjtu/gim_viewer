@@ -387,7 +387,7 @@ export class MapWorkspace {
             [e.point.x - 14, e.point.y - 14],
             [e.point.x + 14, e.point.y + 14],
           ],
-          { layers: ["towers", "crosses", "spans"] },
+          { layers: ["towers", "crosses", "cross-paths", "spans"] },
         )
         .sort(
           (a, b) =>
@@ -474,33 +474,116 @@ export class MapWorkspace {
     const attribution = document.getElementById("fallback-attribution");
     if (attribution) attribution.textContent = "工程坐标 · 无底图";
   }
+  private drawCrossPaths(
+    c: CanvasRenderingContext2D,
+    obj: import("@gim/powerline-core").BusinessObject,
+    selected: boolean,
+  ) {
+    c.strokeStyle = selected ? "#f6a31f" : "#b45309";
+    c.lineWidth = selected ? 3 : 1.5;
+    for (const part of obj.crossingPaths ?? []) {
+      const pts = part.points.map((point) => this.xy(point));
+      if (!pts.length) continue;
+      c.beginPath();
+      c.moveTo(...pts[0]);
+      if (pts.length === 1) {
+        c.arc(...pts[0], 3, 0, 2 * Math.PI);
+        this.hit.push({ id: obj.id, point: pts[0] });
+      }
+      for (let i = 1; i < pts.length; i++) {
+        c.lineTo(...pts[i]);
+        this.hit.push({ id: obj.id, segment: [...pts[i - 1], ...pts[i]] });
+      }
+      c.stroke();
+    }
+  }
+  private overlayFeatures() {
+    const result: import("geojson").Feature[] = [];
+    for (const o of this.project?.objects ?? []) {
+      if (!["tower", "span", "cross"].includes(o.kind) || !o.coordinate)
+        continue;
+      const properties = {
+        id: o.id,
+        kind: o.kind,
+        selected: o.id === this.selected ? 1 : 0,
+      };
+      result.push({
+        type: "Feature",
+        properties,
+        geometry:
+          o.kind === "span" && o.geometry
+            ? {
+                type: "LineString",
+                coordinates: o.geometry.map(([x, y]) => [x, y]),
+              }
+            : {
+                type: "Point",
+                coordinates: [o.coordinate[0], o.coordinate[1]],
+              },
+      });
+      for (const part of o.crossingPaths ?? []) {
+        const points = part.points.map(([x, y]) => [x, y]);
+        if (points.length > 1)
+          result.push({
+            type: "Feature",
+            properties,
+            geometry: { type: "LineString", coordinates: points },
+          });
+        else if (points.length)
+          result.push({
+            type: "Feature",
+            properties,
+            geometry: { type: "Point", coordinates: points[0] },
+          });
+      }
+    }
+    return result;
+  }
+
+  private addCrossLayers(map: GLMap) {
+    map.addLayer({
+      id: "cross-paths",
+      type: "line",
+      source: "engineering",
+      filter: [
+        "all",
+        ["==", ["get", "kind"], "cross"],
+        ["==", ["geometry-type"], "LineString"],
+      ],
+      paint: {
+        "line-color": "#d58b17",
+        "line-width": ["case", ["==", ["get", "selected"], 1], 4, 2],
+      },
+    });
+    map.addLayer({
+      id: "crosses",
+      type: "circle",
+      source: "engineering",
+      filter: [
+        "all",
+        ["==", ["get", "kind"], "cross"],
+        ["==", ["geometry-type"], "Point"],
+      ],
+      paint: {
+        "circle-radius": ["case", ["==", ["get", "selected"], 1], 9, 4],
+        "circle-color": "#ffae35",
+        "circle-stroke-width": 1.5,
+        "circle-stroke-color": "#7d541b",
+      },
+    });
+  }
   private updateOverlay() {
     const map = this.map;
     if (!map?.isStyleLoaded()) return;
-    const features = (this.project?.objects ?? [])
-      .filter(
-        (o) => ["tower", "span", "cross"].includes(o.kind) && o.coordinate,
-      )
-      .map((o) => {
-        const kind: string = o.kind;
-        return {
-          type: "Feature" as const,
-          properties: {
-            id: o.id,
-            kind,
-            selected: o.id === this.selected ? 1 : 0,
-          },
-          geometry:
-            o.kind === "span" && o.geometry
-              ? { type: "LineString" as const, coordinates: o.geometry }
-              : { type: "Point" as const, coordinates: o.coordinate! },
-        };
-      });
+    const features = this.overlayFeatures();
     if (this.gps)
       features.push({
         type: "Feature",
         properties: { id: "gps", kind: "gps", selected: 0 },
-        geometry: { type: "Point", coordinates: this.gps.coordinate },
+        geometry: {
+          type: "Point",
+          coordinates: [this.gps.coordinate[0], this.gps.coordinate[1]],
+        },
       });
     const data = { type: "FeatureCollection" as const, features };
     const source =
@@ -542,18 +625,7 @@ export class MapWorkspace {
         "circle-stroke-width": 2,
       },
     });
-    map.addLayer({
-      id: "crosses",
-      type: "circle",
-      source: "engineering",
-      filter: ["==", ["get", "kind"], "cross"],
-      paint: {
-        "circle-radius": ["case", ["==", ["get", "selected"], 1], 9, 4],
-        "circle-color": "#ffae35",
-        "circle-stroke-width": 1.5,
-        "circle-stroke-color": "#7d541b",
-      },
-    });
+    this.addCrossLayers(map);
     map.addLayer({
       id: "selected-object",
       type: "circle",
@@ -582,6 +654,63 @@ export class MapWorkspace {
         "circle-stroke-color": "#ffffff",
       },
     });
+  }
+  private drawMarker(
+    c: CanvasRenderingContext2D,
+    obj: import("@gim/powerline-core").BusinessObject,
+    coordinate: Coordinate,
+    w: number,
+    h: number,
+    selected: boolean,
+  ) {
+    const [x, y] = this.xy(coordinate);
+    if (x < -50 || y < -50 || x > w + 50 || y > h + 50) return;
+    c.beginPath();
+    c.arc(x, y, selected ? 11 : obj.kind === "cross" ? 4 : 5, 0, Math.PI * 2);
+    c.fillStyle = selected
+      ? "#177ce5"
+      : obj.kind === "cross"
+        ? "#ecad4a"
+        : "#fff";
+    c.fill();
+    c.strokeStyle = selected ? "#fff" : "#1761bd";
+    c.lineWidth = selected ? 3 : 1.8;
+    c.stroke();
+    this.hit.push({ id: obj.id, point: [x, y] });
+    if (selected || (this.camera.zoom > 13 && obj.kind === "tower")) {
+      c.font = selected ? "600 13px sans-serif" : "11px sans-serif";
+      const label =
+        obj.name.length > 18 ? obj.name.slice(0, 18) + "…" : obj.name;
+      const tw = c.measureText(label).width;
+      c.fillStyle = selected ? "#1761bd" : "rgba(255,255,255,.94)";
+      c.fillRect(x + 10, y - 26, tw + 12, 23);
+      c.fillStyle = selected ? "#fff" : "#214259";
+      c.fillText(label, x + 16, y - 10);
+    }
+  }
+  private drawObjects(c: CanvasRenderingContext2D, w: number, h: number) {
+    const ordered = [...(this.project?.objects ?? [])].sort(
+      (a, b) => (a.kind === "span" ? 0 : 1) - (b.kind === "span" ? 0 : 1),
+    );
+    for (const obj of ordered) {
+      const selected = obj.id === this.selected;
+      if (obj.crossingPaths?.length) this.drawCrossPaths(c, obj, selected);
+      if (obj.kind === "span" && obj.geometry?.length) {
+        const [a, b] = obj.geometry.map((p) => this.xy(p));
+        c.beginPath();
+        c.moveTo(...a);
+        c.lineTo(...b);
+        c.strokeStyle = selected ? "#f6a31f" : "#247de0";
+        c.lineWidth = selected ? 5 : 2.5;
+        c.stroke();
+        this.hit.push({ id: obj.id, segment: [...a, ...b] });
+      } else if (
+        (obj.kind === "tower" || obj.kind === "cross") &&
+        obj.coordinate
+      ) {
+        this.drawMarker(c, obj, obj.coordinate, w, h, selected);
+      }
+    }
   }
   private draw() {
     this.updateLabel();
@@ -614,56 +743,7 @@ export class MapWorkspace {
     }
     this.raster?.draw(c, this.camera, w, h);
     this.hit = [];
-    const ordered = [...(this.project?.objects ?? [])].sort(
-      (a, b) => (a.kind === "span" ? 0 : 1) - (b.kind === "span" ? 0 : 1),
-    );
-    for (const obj of ordered) {
-      const selected = obj.id === this.selected;
-      if (obj.kind === "span" && obj.geometry?.length) {
-        const [a, b] = obj.geometry.map((p) => this.xy(p));
-        c.beginPath();
-        c.moveTo(...a);
-        c.lineTo(...b);
-        c.strokeStyle = selected ? "#f6a31f" : "#247de0";
-        c.lineWidth = selected ? 5 : 2.5;
-        c.stroke();
-        this.hit.push({ id: obj.id, segment: [...a, ...b] });
-      } else if (
-        (obj.kind === "tower" || obj.kind === "cross") &&
-        obj.coordinate
-      ) {
-        const [x, y] = this.xy(obj.coordinate);
-        if (x < -50 || y < -50 || x > w + 50 || y > h + 50) continue;
-        c.beginPath();
-        c.arc(
-          x,
-          y,
-          selected ? 11 : obj.kind === "cross" ? 4 : 5,
-          0,
-          Math.PI * 2,
-        );
-        c.fillStyle = selected
-          ? "#177ce5"
-          : obj.kind === "cross"
-            ? "#ecad4a"
-            : "#fff";
-        c.fill();
-        c.strokeStyle = selected ? "#fff" : "#1761bd";
-        c.lineWidth = selected ? 3 : 1.8;
-        c.stroke();
-        this.hit.push({ id: obj.id, point: [x, y] });
-        if (selected || (this.camera.zoom > 13 && obj.kind === "tower")) {
-          c.font = selected ? "600 13px sans-serif" : "11px sans-serif";
-          const label =
-            obj.name.length > 18 ? obj.name.slice(0, 18) + "…" : obj.name;
-          const tw = c.measureText(label).width;
-          c.fillStyle = selected ? "#1761bd" : "rgba(255,255,255,.94)";
-          c.fillRect(x + 10, y - 26, tw + 12, 23);
-          c.fillStyle = selected ? "#fff" : "#214259";
-          c.fillText(label, x + 16, y - 10);
-        }
-      }
-    }
+    this.drawObjects(c, w, h);
     if (this.gps) {
       const [x, y] = this.xy(this.gps.coordinate);
       c.beginPath();

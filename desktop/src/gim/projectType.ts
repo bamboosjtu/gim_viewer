@@ -136,6 +136,7 @@ function isSubstationDir(path: string): boolean {
  */
 export async function detectGimProjectType(
   files: Map<string, File>,
+  probe?: (files: { path: string; file: File }[]) => AsyncIterable<{ file: File; text?: string }>,
 ): Promise<GimProjectTypeResult> {
   let ifcCount = 0;
   let cbmCount = 0;
@@ -196,15 +197,7 @@ export async function detectGimProjectType(
 
   // hasIfc 判定 1：存在 IFC 文件
   let hasIfc = ifcCount > 0;
-  const scannedText = new Map<File, Promise<string>>();
-  const readText = (file: File): Promise<string> => {
-    let text = scannedText.get(file);
-    if (!text) {
-      text = file.text();
-      scannedText.set(file, text);
-    }
-    return text;
-  };
+  const readText = cachedTextReader();
   const equipmentEntry = !hasIfc ? await findEquipmentEntry(files, readText) : null;
 
   // 路径 casing 只用于决定“是否需要检查线路语义”，不能单独把带 IFC
@@ -250,25 +243,20 @@ export async function detectGimProjectType(
   }
 
   // 扫描文本文件（KEY=VALUE 级别匹配，避免裸子串误判）
-  for (const { file } of textFilesToScan) {
+  // The host can prefetch packed records. Keep exactly the same order, stop condition
+  // and fallback for absent records as individual File.text() probes.
+  const source = probe && textFilesToScan.length ? probe(textFilesToScan) : textFilesToScan;
+  for await (const item of source) {
     let text: string;
     try {
-      text = await readText(file);
+      text = 'text' in item && item.text !== undefined ? item.text : await readText(item.file);
     } catch {
       continue;
     }
     // 解析为 KEY=VALUE 映射，避免裸子串匹配
     const kv = parseKeyValue(text);
 
-    // IFC 信号：精确键存在
-    if (!hasIfc) {
-      for (const key of IFC_TEXT_SIGNAL_KEYS) {
-        if (kv[key] !== undefined) {
-          hasIfc = true;
-          break;
-        }
-      }
-    }
+    if (!hasIfc) hasIfc = IFC_TEXT_SIGNAL_KEYS.some((key) => kv[key] !== undefined);
 
     // 线路信号：仅在尚未完全命中时继续扫描
     if (!hasLineArtifacts || lineSignals.size < TOTAL_LINE_SIGNALS) {
@@ -350,4 +338,17 @@ export async function detectGimProjectType(
 
   debugLog(DEBUG_RUNTIME_LOGS, '[GIM] project type:', result);
   return result;
+}
+
+function cachedTextReader() {
+  const scannedText = new Map<File, Promise<string>>();
+  const readText = (file: File): Promise<string> => {
+    let text = scannedText.get(file);
+    if (!text) {
+      text = file.text();
+      scannedText.set(file, text);
+    }
+    return text;
+  };
+  return readText;
 }

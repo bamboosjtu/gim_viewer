@@ -4,7 +4,7 @@ import issues from '../../../../contracts/validation-report-v1.example.json';
 import { mountValidationPanel } from '../validationReportPanel.js';
 import { decodeValidationReport } from '../../infrastructure/workers/validationReportReader.js';
 
-it('shows two totals and each entity’s missing attributes once, with model location', () => {
+it('keeps historical summary semantics and exposes every finding with model location', () => {
   const e=issues.failedEntities[0], item=e.issues[0].item;
   const fields=[item,'相序'];
   const second={...e.issues[0],issueId:'second-field',item:fields[1]};
@@ -15,11 +15,11 @@ it('shows two totals and each entity’s missing attributes once, with model loc
   try {
     panel.show(report,{projectId:1,generation:1,sha256:report.input.sha256,magic:report.input.magic});
     const view=document.querySelector('#validation-report-panel')!;
-    expect([...view.querySelectorAll('.issue-metric span')].map(x=>x.textContent)).toEqual(['通过实体','问题实体']);
+    expect([...view.querySelectorAll('.issue-metric span')].map(x=>x.textContent)).toEqual(['未发现属性缺值','问题实体','未识别实例']);
     const row=view.querySelector('.validation-problems tbody tr')!;
     expect(row.querySelector('th')?.textContent).toBe(e.identity.displayName);
     expect([...row.children].map(cell => cell.textContent)).toEqual([
-      '1', e.identity.displayTypeName, e.identity.displayName, fields.join('、'), '定位模型',
+      '1', e.identity.displayTypeName, e.identity.displayName, fields.join('、')+'逐项查看（2）', '定位模型',
     ]);
     expect(view.textContent).not.toMatch(/依据与证据|技术来源|技术诊断|全部维度|无适用检查/);
     row.querySelector('button')?.click();expect(locate).toHaveBeenCalledOnce();
@@ -67,4 +67,39 @@ it('orders categories before pagination and locates the selected entity after fi
     expect(locate).toHaveBeenCalledWith(expect.objectContaining({ id: '开关柜2' }));
     expect(entities[0].identity.id).toBe('开关柜10');
   } finally { panel.dispose(); }
+});
+
+it('retains two same-name parts and binds their actions to the matching source',async()=>{
+ const report=decodeValidationReport(new TextEncoder().encode(JSON.stringify(issues)));
+ const e=report.failedEntities[0];
+ e.issues=['left','right'].map(id=>({...e.issues[0],issueId:id,subject:{id,name:'同名',level:'component',sourceIds:[id]}}));
+ const locate=vi.fn(),panel=mountValidationPanel({choose:vi.fn(),close:vi.fn(),run:vi.fn(),cancel:vi.fn(),locate});
+ try{
+ panel.show(report,{projectId:1,generation:1,sha256:report.input.sha256,magic:report.input.magic});
+ const open=()=>{const d=document.querySelector('tbody details') as HTMLDetailsElement;d.open=true;d.dispatchEvent(new Event('toggle'));return d};
+ const d=open();
+ expect(d.querySelectorAll('li')).toHaveLength(2);
+ d.querySelectorAll('button')[1].click();expect(locate).toHaveBeenCalledWith(expect.objectContaining({id:'right',level:'component'}));
+ panel.source(null);expect(open().querySelector('button')!.disabled).toBe(true);
+ }finally{panel.dispose()}
+});
+
+it('pages advisory values separately from missing attributes, and returns to the original report',()=>{
+ const r=decodeValidationReport(new TextEncoder().encode(JSON.stringify(issues)));
+ const item={ruleId:'probe',ownerId:'owner',field:'孔数',reason:'范围待核',raw:5,locationId:'source',state:'review' as const,expected:'(0,4]'};
+ r.valueReview={checked:51,fingerprint:'v1',advisory:true,rows:Array.from({length:51},(_,i)=>({...item,entityId:'socket-'+i}))};
+ r.applicability={fingerprint:'v1',advisory:true,rows:[{...item,entityId:'battery',state:'not-applicable',evidence:[]}]};
+ const panel=mountValidationPanel({choose:vi.fn(),close:vi.fn(),run:vi.fn(),cancel:vi.fn(),locate:vi.fn()});
+ try{
+  panel.show(r,null);
+  const view=document.querySelector('#validation-report-panel')!;
+  const click=(label:string)=>[...view.querySelectorAll('button')].find(b=>b.textContent===label)!.click();
+  click('值型提示 51');
+  expect(view.textContent).toContain('孔数 · 值型待核');
+  expect(view.textContent).toContain('约定 (0,4]');
+  expect(view.textContent).not.toContain('socket-50');
+  click('下一页');expect(view.textContent).toContain('socket-50');
+  click('条件复核 1');expect(view.textContent).toContain('建议不适用');
+  click('属性缺值');expect(view.querySelector('.validation-problems')).not.toBeNull();
+ }finally{panel.dispose()}
 });

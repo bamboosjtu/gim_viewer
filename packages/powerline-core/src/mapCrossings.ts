@@ -18,6 +18,7 @@ function buildCrossFamResolver(attrs?: LineAttributeIndex) {
       return [...(rows ?? [])].flatMap(([key, records]) =>
         records.map((row) => ({
           key,
+          raw: "raw_line" in row ? String(row.raw_line ?? key) : key,
           label: row.display_key,
           value: row.prop_value,
           source: row.source_path,

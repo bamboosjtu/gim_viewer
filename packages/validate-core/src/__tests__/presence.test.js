@@ -152,3 +152,16 @@ test("unresolved source links explain a missing field without affecting its verd
   assert.deepEqual(issue.referenceIds, ["missing"]);
   assert.ok(issue.scopeIds.includes("refs"));
 });
+
+test("actual coverage separates excluded, unknown, unchecked and evaluated owners",()=>{
+ const p=project("ok");
+ p.entities.push({id:"other",level:"instance",entityTypeId:null},{id:"generic",level:"instance",entityTypeId:"unused",recognitionStatus:"generic"},{id:"template",level:"template",entityTypeId:null});
+ const s=evaluatePresence(p).summary;
+ assert.equal(s.checkedEntityCount,1);assert.equal(s.checkedPassedEntityCount,1);
+ assert.equal(s.passedEntityCount,3);assert.equal(s.uncheckedEntityCount,2);
+ assert.equal(s.uncheckedUnidentifiedCount,1);assert.equal(s.uncheckedNoRuleCount,1);
+ assert.equal(s.genericEntityCount,1);assert.equal(s.unidentifiedTemplateCount,1);
+ assert.equal(s.ruleCoverageRate,1/3);
+ assert.equal(evaluatePresence(p,{filters:{entityTypes:["absent"]}}).summary.ruleCoverageRate,null);
+ assert.equal(evaluatePresence(p,{scope:{includedItems:[],excludedItems:[]}}).summary.scopeExcludedCount,3);
+});

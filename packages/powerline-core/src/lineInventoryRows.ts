@@ -7,6 +7,20 @@ export interface LineInventoryEntity {
   id: string;
   name: string;
   entityTypeId: string | null;
+  recognitionStatus?:
+    | "generic"
+    | "missing-type"
+    | "type-conflict"
+    | "slot-mismatch"
+    | "unresolved-reference"
+    | "unknown-type";
+  declaration?: {
+    types: string[];
+    slot: string;
+    expected?: string;
+    models: string[];
+  };
+  crossing?: import("./crossingClassification.js").CrossingClassification;
   level: "instance" | "component" | "template";
   sourceIds: string[];
   ownerId: string | null;
@@ -42,7 +56,7 @@ export class InventoryRows {
     ownerId: string | null = null,
     parentId: string | null = null,
   ) {
-    const entity = {
+    const entity: LineInventoryEntity = {
       id,
       name,
       entityTypeId: type,
@@ -98,6 +112,15 @@ export class LineTemplates {
         "template",
         model.path,
       );
+      if (model.type === "OTHERS") {
+        entity.entityTypeId = "line:OTHERS";
+        entity.recognitionStatus = "generic";
+        entity.declaration = {
+          types: [model.type],
+          slot: "DEVICETYPE",
+          models: [model.path],
+        };
+      }
       this.templates.set(model.path, entity);
       rows.bind(
         entity,
@@ -192,8 +215,21 @@ export class LineTemplates {
     for (const [path, entity] of this.templates) {
       const types = this.inferred.get(path);
       if (types?.size === 1) entity.entityTypeId = [...types][0];
-      if (!entity.entityTypeId)
-        this.rows.gap(path, "DEVICETYPE", "物理模板类型未确认");
+      if (!entity.entityTypeId) {
+        const declared = this.models.get(path)!.type;
+        entity.recognitionStatus =
+          declared === "?"
+            ? "type-conflict"
+            : declared
+              ? "unknown-type"
+              : "missing-type";
+        if (declared !== "?")
+          this.rows.gap(
+            path,
+            "DEVICETYPE",
+            declared ? "模板类型未收录" : "模板缺少类型声明",
+          );
+      }
     }
   }
 }

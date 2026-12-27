@@ -63,7 +63,7 @@ export interface XmlModGeometrySource {
  * 线路 MOD 文本格式族（4 类）。
  *
  * 详见 docs/schema/powerline-mod.md。
- * 四类格式族使用对应 IR；未知 R 记录保留 raw 和可解析端点。
+ * 线路格式族使用对应 IR；未知 R 记录保留 raw 和可解析端点。
  */
 export interface LineTextModGeometrySource {
   kind: "line-text-mod";
@@ -79,9 +79,13 @@ export interface LineTextModGeometrySource {
   records: LineModRecords;
 }
 
-/** 线路 MOD 4 类格式族解析结果联合类型 */
+/** 线路 MOD 5 类格式族解析结果联合类型 */
 export type LineModRecords =
-  HNumModFile | PointLineModFile | BoltModFile | KeyValueModFile;
+  | HNumModFile
+  | StringConnectionModFile
+  | PointLineModFile
+  | BoltModFile
+  | KeyValueModFile;
 
 /**
  * STL 三角网格几何来源（ASCII 或二进制）。
@@ -130,12 +134,13 @@ export type NoneReason =
   | "unknown"; // 未分类
 
 /**
- * 线路 MOD 4 类文本格式族（docs/schema/powerline-mod.md）。
+ * 线路 MOD 5 类文本格式族（docs/schema/powerline-mod.md）。
  *
- * 4 类格式族已落地 parser（src/gim/geometry/lineModParser.ts）。
+ * 5 类格式族已落地 parser（src/gim/geometry/lineModParser.ts）。
  */
 export type LineModFormat =
   | "text-hnum-comma-record" // 杆塔主体分段构件
+  | "text-string-connection"
   | "text-point-line" // 经纬度点线（CROSS）
   | "text-section-kv-record" // 螺栓参数表
   | "text-key-value"; // 杆塔基础参数 / 导线参数
@@ -267,7 +272,7 @@ export interface XmlModColor {
 }
 
 // ============================================================================
-// §4b line-text-mod 详细子类型（4 类格式族）
+// §4b line-text-mod 详细子类型（5 类格式族）
 // ============================================================================
 
 // ─── TEXT_HNUM_COMMA_RECORD：杆塔主体分段构件 ─────────────────────────────
@@ -384,7 +389,26 @@ export interface BodySection {
 }
 
 /** TEXT_HNUM_COMMA_RECORD 解析结果（杆塔主体分段构件） */
+export interface LineModDiagnostic {
+  path: string;
+  line: number;
+  reason: string;
+  raw?: string;
+}
+export interface LocalLinePoint {
+  id: number;
+  x: number;
+  y: number;
+  z: number;
+  sourceLine: number;
+}
+export interface StringConnectionModFile {
+  connectionPoints: LocalLinePoint[];
+  diagnostics: LineModDiagnostic[];
+}
 export interface HNumModFile {
+  diagnostics?: LineModDiagnostic[];
+  connectionPoints?: LocalLinePoint[];
   /** 档位总数 */
   hNum: number;
   /** H 记录列表（长度等于 hNum） */
@@ -412,8 +436,17 @@ export interface PointRecord {
   type: string;
 }
 
-/** LINE 记录：有向边（引用 POINT.id） */
+/** One declaration, never flattened across independent LINEs. */
 export interface LineRecord {
+  index: number;
+  nodeIds: (number | null)[];
+  path: string;
+  sourceLine: number;
+  raw: string;
+}
+export interface LineEdge {
+  lineIndex: number;
+  segmentIndex: number;
   fromId: number;
   toId: number;
 }
@@ -426,6 +459,10 @@ export interface PointLineModFile {
   lineNum: number;
   points: PointRecord[];
   lines: LineRecord[];
+  space: "geographic" | "local" | "ambiguous";
+  localPoints: LocalLinePoint[];
+  edges: LineEdge[];
+  diagnostics: LineModDiagnostic[];
 }
 
 // ─── TEXT_SECTION_KV_RECORD：螺栓参数表 ───────────────────────────────────
@@ -473,7 +510,19 @@ export interface BoltModFile {
 
 /** TEXT_KEY_VALUE 联合类型（按签名分发，未识别签名走 UnknownKvModFile 兜底） */
 export type KeyValueModFile =
-  TowerDeviceModFile | WireModFile | UnknownKvModFile;
+  TowerDeviceModFile | SteppedFootingModFile | WireModFile | UnknownKvModFile;
+export interface SteppedFootingModFile {
+  signature: "stepped-footing";
+  type: string;
+  H?: number;
+  b?: number;
+  slopeX?: number;
+  slopeY?: number;
+  Number?: number;
+  steps: Array<{ index: number; H?: number; B?: number; L?: number }>;
+  raw: Record<string, string>;
+  diagnostics: LineModDiagnostic[];
+}
 
 /** Tower_Device 基础参数（签名 1：全小写 key） */
 export interface TowerDeviceModFile {
@@ -488,8 +537,21 @@ export interface TowerDeviceModFile {
   d: number;
   /** 基础直径（大写，可能表示顶径；未在签名中但实测全部出现，可选） */
   D?: number;
-  e1: number;
-  e2: number;
+  e1?: number;
+  e2?: number;
+  pileCap?: {
+    b?: number;
+    B1?: number;
+    L1?: number;
+    cs?: number;
+    ZCOUNT?: number;
+    positions: Array<[number, number, number]>;
+  };
+  H5?: number;
+  H6?: number;
+  foundationKind?: "single-pile" | "pile-cap";
+  raw?: Record<string, string>;
+  diagnostics?: LineModDiagnostic[];
 }
 
 /** WIRE 导线参数（签名 2：全大写 key） */
@@ -518,6 +580,7 @@ export interface WireModFile {
  * 未知签名保留原始字段，不通过强行分类隐藏来源。
  */
 export interface UnknownKvModFile {
+  diagnostics?: LineModDiagnostic[];
   signature: "unknown";
   /** 原始 key 集合（排序后逗号拼接，用于诊断） */
   keySignature: string;
@@ -535,6 +598,7 @@ export interface UnknownKvModFile {
  * SOLIDMODELn / TRANSFORMMATRIXn / COLORn 三者通过 index 一一对应。
  */
 export interface PhmSolidModelEntry {
+  sourceSlot?: string;
   /** 引用的几何模型文件名（如 "abc.mod" / "xyz.stl"） */
   solidModelPath: string;
   /** 4×4 变换矩阵，列主序，长度 16；缺失时回退单位矩阵 */
@@ -573,6 +637,7 @@ export interface PhmDocument {
  * 变电工程 SOLIDMODELn 仅指向 .phm；线路工程可指向 .phm 或 .dev（递归）。
  */
 export interface DevSolidModelEntry {
+  sourceSlot?: string;
   /** 引用的文件名（如 "abc.phm" / "xyz.dev"） */
   solidModelPath: string;
   /** 4×4 变换矩阵，列主序 / Three.js Matrix4.elements 布局，长度 16；缺失时回退单位矩阵 */

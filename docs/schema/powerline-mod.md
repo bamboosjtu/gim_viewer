@@ -1,6 +1,6 @@
 # 线路文本 MOD 与 WIRE 来源
 
-线路 MOD 采用四类内容 grammar。它不是变电 Device XML，也不是所有文件都可用 KEY=VALUE Map 读取。
+线路 MOD 按五类记录语法解析。变电 Device XML 由独立入口处理。
 分型与类型定义以 [lineModParser](../../packages/gim-primitives/src/geometry/lineModParser.ts) 和[IR](../../desktop/src/gim/geometry/ir.ts) 为准。
 
 ## 目录
@@ -19,8 +19,9 @@
 |---|---|---|
 | 1 | TEXT_POINT_LINE | 同时存在 CODE、POINTNUM、LINENUM |
 | 2 | TEXT_HNUM_COMMA_RECORD | HNum 逗号记录 |
-| 3 | TEXT_SECTION_KV_RECORD | 独立 Bolt 节与键值记录 |
-| 4 | TEXT_KEY_VALUE | ASCII 键名的 KEY=VALUE 行 |
+| 3 | TEXT_STRING_CONNECTION | G、原编号、x、y、z 五列接线点 |
+| 4 | TEXT_SECTION_KV_RECORD | 独立 Bolt 节与键值记录 |
+| 5 | TEXT_KEY_VALUE | ASCII 键名的 KEY=VALUE 行 |
 
 处理 UTF-8 BOM、CRLF/LF 和空行。无法分类时不能默认当 HNum。
 声明数和实际有效记录分别保留，数量上限不能被文件声明绕过。
@@ -74,7 +75,9 @@ POINT2=2,0.002,0.003,12,42
 LINE1=1,2
 ```
 
-合成地理示例不代表真实位置。POINT 值为 id,lat,lon,alt,type 五 token，LINE 值为 fromId,toId 两 token，通过 POINT.id 建立局部点线拓扑。
+表 B.73 的地理 POINT 按 id、纬度、经度、高程、节点代码存储。表 B.66 的四列点保留局部 x、y、z，须由排水沟或护坡引用确认角色。局部和坐标系待判的点不进地图。LINE 按原编号、行号、原文和有序点号保存。按相邻点号生成分段，重号、空槽、缺点只隔离相关边。开放线不闭合，各 LINE 和 MOD 独立。地图和检查器均保留孤立点。
+
+表 B.9 五列 G 保留从 0 开始的编号，可与表 B.22 六列杆塔挂点分别读取。按引用路径累计放置矩阵，模板复用时分别投影。明确耐张串的奇数号为导线挂点，偶数号为跳线挂点。分裂线夹按奇偶分组，悬垂串不推定此角色。
 索引 n 与 POINT.id 是不同字段，不能假定等同。
 
 CODE 保留通道地物源码，POINT 的 type 保留节点源码。查看器用共享词典在点线 MOD 摘要及移动端跨越物详情展示 Q/GDW 11810.2—2023 表 D.1 的类型名称，含 PDF 第 54 页续表。未收录的码仍可查阅。跨越物的业务分类沿用自身 FAM 键族。
@@ -98,7 +101,9 @@ restFields 的工程含义没有充分证据时保持原值，不把猜测字段
 
 | 家族 | 字段/来源 | 当前识别 |
 |---|---|---|
-| Tower_Device | type、H1..H4、d、e1/e2 等 | 当前签名要求 type、H1、d；保留数值和扩展参数 |
+| 单桩 | type、H1..H4、d、D | 表 B.28，非适用偏心距允许缺省 |
+| 承台桩 | H1..H6、d、D、e1/e2、b、B1、L1、cs、ZCOUNT、ZPOSTARRAY | 表 B.29，保留桩位三元组和数量诊断 |
+| 台阶底板 | H、b、N 或 Number、逐阶 H/B/L、两轴坡度 | 表 B.36，坡度未确认时仅预览已知台阶 |
 | WIRE | TYPE、SECTIONALAREA、OUTSIDEDIAMETER、WIREWEIGHT、COEFFICIENTOFELASTICITY、EXPANSIONCOEFFICIENTOFWIRE、RATEDSTRENGTH | 根据实际字段集合识别，不能只看 TYPE 大小写 |
 | Unknown KV | 其他键值 | 原始集合与 key 顺序保留 |
 

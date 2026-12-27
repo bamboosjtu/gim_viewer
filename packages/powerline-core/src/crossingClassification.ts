@@ -1,3 +1,4 @@
+import { corridorFeatureType } from "./corridorFeatureCodes.js";
 /** CROSS classification uses its own FAM keys; values, DEV tags and MOD codes do not select a kind. */
 export const CROSSING_LABELS = {
   powerline: "电力线",
@@ -6,7 +7,7 @@ export const CROSSING_LABELS = {
   road: "公路",
   railway: "铁路",
   river: "河流",
-  "underground-communication-cable": "地下通信电缆",
+  communication: "通信线（敷设方式未定）",
   unknown: "未分类跨越物",
 } as const;
 export type CrossingKind = keyof typeof CROSSING_LABELS;
@@ -15,6 +16,7 @@ export interface CrossingFamAttribute {
   label?: string | null;
   value?: string | null;
   source?: string;
+  raw?: string | null;
 }
 export interface CrossingDetail {
   label: string;
@@ -26,6 +28,8 @@ export interface CrossingClassification {
   kind: CrossingKind;
   label: string;
   status: "identified" | "unknown" | "conflict";
+  installation?: "unknown" | "underground";
+  feature?: { code: string; source: string; label?: string; conflict: boolean };
   matchedKinds: CrossingKind[];
   evidence: CrossingFamAttribute[];
   name?: string;
@@ -109,19 +113,13 @@ const detailKeys: Partial<Record<CrossingKind, [string, string[]][]>> = {
     ["宽度", ["宽度", "WIDE"]],
     ["水位高", ["水位高", "WATERLEVEL"]],
   ],
-  "underground-communication-cable": [["等级", ["等级", "GRADE"]]],
+  communication: [["等级", ["等级", "GRADE"]]],
 };
 
 export function classifyCrossing(
   attributes: readonly CrossingFamAttribute[],
 ): CrossingClassification {
-  // Do not combine two incomplete FAMs into a fabricated signature. Duplicate sources remain evidence.
-  const groups = new Map<string, CrossingFamAttribute[]>();
-  for (const a of attributes) {
-    const bucket = groups.get(a.source ?? "") ?? [];
-    bucket.push(a);
-    groups.set(a.source ?? "", bucket);
-  }
+  const groups = familyGroups(attributes);
   const matched = new Map<CrossingKind, CrossingFamAttribute[]>();
   for (const rows of groups.values()) {
     for (const [kind, keys] of Object.entries(distinctiveKeys)) {
@@ -144,14 +142,14 @@ export function classifyCrossing(
         ]);
     }
     // GRADE alone also belongs to roads. Only the exact two-field family with the generic Chinese
-    // "等级" label is evidence for the registered underground communication cable samples.
+    // "等级" label is evidence for the communication family. The installation requires independent evidence.
     const cable =
       rows.every((a) => matches(a, ["等级", "GRADE", "权属", "OWNERSHIP"])) &&
       rows.some((a) => normalize(a.label ?? a.key) === "等级") &&
       rows.some((a) => matches(a, ["权属", "OWNERSHIP"]));
     if (cable)
-      matched.set("underground-communication-cable", [
-        ...(matched.get("underground-communication-cable") ?? []),
+      matched.set("communication", [
+        ...(matched.get("communication") ?? []),
         ...rows,
       ]);
   }
@@ -167,10 +165,12 @@ export function classifyCrossing(
     kind,
     label: status === "conflict" ? "类型冲突" : CROSSING_LABELS[kind],
     status,
+    ...(kind === "communication" ? { installation: "unknown" as const } : {}),
     matchedKinds,
     evidence: [...matched.values()].flat(),
     details: [],
   };
+
   if (status !== "identified") return result;
   const sources = new Set(result.evidence.map((a) => a.source ?? ""));
   const rows = attributes.filter((a) => sources.has(a.source ?? ""));
@@ -228,7 +228,7 @@ const annexNames = {
   tree: "树木/林木区",
   river: "河流",
   powerline: "与线路相交的架空输电线路",
-  "underground-communication-cable": "通信线、地下通信线",
+  communication: "通信线、地下通信线",
 } as const;
 export function crossingTypeId(
   c: Pick<CrossingClassification, "kind" | "status">,
@@ -236,4 +236,57 @@ export function crossingTypeId(
   return c.status === "identified" && c.kind !== "unknown"
     ? "line:annex:" + annexNames[c.kind]
     : null;
+}
+
+/** Only a uniquely bound geographic MOD can refine the installation.
+ * The property classification is retained even when feature evidence conflicts. */
+export function withCrossingCode(
+  c: CrossingClassification,
+  code: string,
+  source: string,
+): CrossingClassification {
+  const label = corridorFeatureType(code);
+  const family: Record<string, string> = {
+    "41": "communication",
+    "42": "communication",
+    "523": "communication",
+    "85": "road",
+    "65": "pipeline",
+    "66": "pipeline",
+    "201": "building",
+    "1019": "tree",
+    "191": "river",
+  };
+  const conflict =
+    c.status === "conflict" ||
+    !!(c.status === "identified" && family[code] && family[code] !== c.kind);
+  const underground = c.kind === "communication" && code === "523" && !conflict;
+  return {
+    ...c,
+    feature: { code, source, label, conflict },
+    ...(underground
+      ? { installation: "underground" as const, label: "地下通信线" }
+      : {}),
+    ...(c.kind === "unknown" && label && !conflict
+      ? { label: label + "（仅代码）" }
+      : {}),
+  };
+}
+
+function familyGroups(attributes: readonly CrossingFamAttribute[]) {
+  // Do not combine two incomplete FAMs into a fabricated signature. Duplicate sources remain evidence.
+  const groups = new Map<string, CrossingFamAttribute[]>();
+  for (const a of attributes) {
+    // Blank values remain attributes. Only a complete physical section header is metadata.
+    if (
+      /^\[[^\]\r\n]+\]$/.test((a.raw ?? a.key).trim()) &&
+      !a.label &&
+      !a.value
+    )
+      continue;
+    const bucket = groups.get(a.source ?? "") ?? [];
+    bucket.push(a);
+    groups.set(a.source ?? "", bucket);
+  }
+  return groups;
 }

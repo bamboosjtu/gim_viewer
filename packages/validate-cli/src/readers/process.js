@@ -5,17 +5,7 @@ export const readerVersion = "0.1.0";
 export function extractProcess(binary, input, directory, runId, options = {}) {
   return new Promise((resolve, reject) => {
     options.signal?.throwIfAborted();
-    const args = [
-      "extract",
-      "--input",
-      input,
-      "--work-dir",
-      directory,
-      "--run-id",
-      runId,
-      "--protocol-version",
-      "1",
-    ];
+    const args = argumentsForReader(input, directory, runId);
     const child = spawn(binary, args, {
       stdio: ["pipe", "pipe", "pipe"],
       windowsHide: true,
@@ -41,11 +31,7 @@ export function extractProcess(binary, input, directory, runId, options = {}) {
       force = setTimeout(() => child.kill("SIGKILL"), options.grace ?? 1500);
     }
     function consume(line) {
-      const msg = JSON.parse(line);
-      if (msg.runId !== runId || msg.protocolVersion !== protocolVersion)
-        throw new Error("Archive protocol identity mismatch");
-      if (msg.type === "error")
-        throw Object.assign(new Error(msg.message), { code: msg.code });
+      const msg = protocolMessage(line, runId);
       if (
         state === "starting" &&
         msg.type === "ready" &&
@@ -82,8 +68,10 @@ export function extractProcess(binary, input, directory, runId, options = {}) {
       }
     });
     child.stderr.on("data", (chunk) => options.onLog?.(chunk.toString()));
+    // Drain stdout first: EPIPE during shutdown must not replace a structured reader error.
+    let pipeError;
     child.stdin.on("error", (reason) => {
-      if (state !== "published") stop(reason);
+      pipeError ??= reason;
     });
     child.once("error", stop);
     child.once("close", (code, signal) => {
@@ -92,10 +80,50 @@ export function extractProcess(binary, input, directory, runId, options = {}) {
       clearTimeout(force);
       options.signal?.removeEventListener("abort", cancel);
       if (error || code !== 0 || buffer.length || state !== "published") {
-        reject(
-          error ?? new Error("Archive reader failed: " + (signal ?? code)),
-        );
+        reject(readerFailure(error ?? pipeError, runId, code, signal, state));
       } else resolve(receipt);
     });
+  });
+}
+
+function protocolMessage(line, runId) {
+  const msg = JSON.parse(line);
+  if (msg.runId !== runId || msg.protocolVersion !== protocolVersion)
+    throw new Error("Archive protocol identity mismatch");
+  if (msg.type === "error")
+    throw Object.assign(new Error(msg.message), {
+      code: msg.code,
+      stage: msg.stage,
+      operation: msg.operation,
+      pathKind: msg.pathKind,
+      osCode: msg.osCode,
+      entriesWritten: msg.entriesWritten,
+    });
+  return msg;
+}
+
+function argumentsForReader(input, directory, runId) {
+  const args = [
+    "extract",
+    "--input",
+    input,
+    "--work-dir",
+    directory,
+    "--run-id",
+    runId,
+    "--protocol-version",
+    "1",
+  ];
+  return args;
+}
+
+function readerFailure(error, runId, code, signal, state) {
+  const failure =
+    error ?? new Error("Archive reader failed: " + (signal ?? code));
+  return Object.assign(failure, {
+    runId,
+    exitCode: code,
+    signal,
+    stage: failure.stage ?? state,
   });
 }

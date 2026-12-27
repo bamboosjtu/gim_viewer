@@ -50,7 +50,7 @@ it.each([
       kind: 'line-text-mod',
       format: 'text-point-line',
       modPath: 'Mod/cross.mod',
-      records: { code, pointNum: 0, lineNum: 0, points: [], lines: [] },
+      records: { code, pointNum: 0, lineNum: 0, points: [], lines: [],space:"geographic",localPoints:[],edges:[],diagnostics:[] },
     },
   });
   expect(html).toContain(code);
@@ -294,3 +294,13 @@ describe('线路螺栓表格', () => {
 });
 
 it('labels the count of HLeg as common/non-common height records',()=>{const html=renderLineModSource({path:'t.mod',source:{kind:'line-text-mod',format:'text-hnum-comma-record',modPath:'t.mod',records:hnum}});expect(html).toContain('接腿高度记录');expect(html).not.toContain('腿顶坐标');});
+
+it('applies contact parity only within the confirmed attachment role and preserves the original G number',async()=>{
+ const {parseLineMod}=await import('@gim/powerline-core');
+ const source=parseLineMod('G,0,0,0,1\nG,1,1,1,2','c.mod');
+ const show=(stringKind:'分裂线夹'|'耐张串'|'悬垂串')=>renderLineModSource({path:'c.mod',source,placements:[{role:'STRING',stringKind,owner:'a.cbm',route:['d.dev'],matrix:[1,0,0,0,0,1,0,0,0,0,1,0,3,0,0,1]}]});
+ expect(show('分裂线夹')).toContain('G 0 · 偶数组');
+ expect(show('耐张串')).toContain('G 0 · 跳线挂点');
+ expect(show('耐张串')).toContain('G 1 · 导线挂点');
+ expect(show('悬垂串')).not.toMatch(/跳线挂点|导线挂点|偶数组/);
+});

@@ -199,6 +199,46 @@
           "type": "integer",
           "minimum": 0
         },
+        "checkedEntityCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "checkedPassedEntityCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "uncheckedEntityCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "uncheckedUnidentifiedCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "uncheckedNoRuleCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "scopeExcludedCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "genericEntityCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unidentifiedTemplateCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ruleCoverageRate": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
         "passedEntityCount": {
           "type": "integer",
           "minimum": 0
@@ -234,6 +274,16 @@
         "checkedRuleCount",
         "failedRuleCount"
       ],
+      "dependencies": {
+        "uncheckedEntityCount": [
+          "checkedEntityCount",
+          "checkedPassedEntityCount",
+          "ruleCoverageRate",
+          "uncheckedNoRuleCount",
+          "uncheckedUnidentifiedCount",
+          "scopeExcludedCount"
+        ]
+      },
       "additionalProperties": false
     },
     "failedEntities": {
@@ -277,6 +327,252 @@
     "recognitionVersion": {
       "type": "string",
       "minLength": 1
+    },
+    "applicability": {
+      "type": "object",
+      "properties": {
+        "advisory": {
+          "const": true
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "entityId": {
+                "type": "string"
+              },
+              "ownerId": {
+                "type": "string"
+              },
+              "ruleId": {
+                "type": "string"
+              },
+              "field": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "issueId": {
+                "type": "string"
+              },
+              "state": {
+                "enum": [
+                  "pending",
+                  "applicable",
+                  "not-applicable"
+                ]
+              },
+              "evidence": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "locationId": {
+                      "type": "string"
+                    },
+                    "key": {
+                      "type": "string"
+                    },
+                    "complete": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "locationId",
+                    "complete"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "entityId",
+              "ownerId",
+              "ruleId",
+              "field",
+              "reason",
+              "state",
+              "evidence"
+            ]
+          }
+        }
+      },
+      "required": [
+        "advisory",
+        "fingerprint",
+        "rows"
+      ]
+    },
+    "lineRecognition": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "instance",
+              "component",
+              "template"
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "slot": {
+            "type": "string"
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expected": {
+            "type": "string"
+          },
+          "family": {
+            "type": "string"
+          },
+          "familySources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "installation": {
+            "enum": [
+              "unknown",
+              "underground"
+            ]
+          },
+          "feature": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "conflict": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "code",
+              "source",
+              "conflict"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "level",
+          "source",
+          "status"
+        ]
+      }
+    },
+    "valueReview": {
+      "type": "object",
+      "properties": {
+        "advisory": {
+          "const": true
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "checked": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "entityId": {
+                "type": "string"
+              },
+              "ownerId": {
+                "type": "string"
+              },
+              "ruleId": {
+                "type": "string"
+              },
+              "field": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "locationId": {
+                "type": "string"
+              },
+              "state": {
+                "const": "review"
+              },
+              "row": {
+                "type": "integer"
+              },
+              "sheet": {
+                "type": "string"
+              },
+              "expected": {
+                "type": "string"
+              },
+              "unit": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "parsed": {
+                "type": "number"
+              },
+              "components": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "entityId",
+              "ownerId",
+              "ruleId",
+              "field",
+              "reason",
+              "locationId"
+            ]
+          }
+        }
+      },
+      "required": [
+        "advisory",
+        "fingerprint",
+        "rows",
+        "checked"
+      ]
     }
   },
   "required": [

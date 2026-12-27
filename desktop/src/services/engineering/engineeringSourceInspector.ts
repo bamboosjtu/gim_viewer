@@ -15,34 +15,13 @@ import {
   queryEngineeringEvidence,
 } from './engineeringService.js';
 
-/** Reads a source document on explicit request; never opens an IFC STEP
- * definition tree or promotes a document to an engineering entity.
- */
-export async function inspectEngineeringDocument(
+async function sourceDocument(
   state: AppState,
   path: string,
-  cbmOccurrenceId?: string,
-  existing?: SelectionRequest,
-): Promise<void> {
+  guard: ReturnType<AppState['selection']['selectionGuard']>,
+) {
   const sources = state.engineering.sources;
   if (!sources) return;
-  const inventory = new Set([
-    ...state.substationEntryPaths,
-    ...sources.graph.documents.map((doc) => doc.path),
-    ...sources.graph.ifcPaths,
-  ]);
-  if (!inventory.has(path)) return;
-  const request =
-      existing ??
-      state.selection.beginSelection({
-        kind: 'engineering-source',
-        key: cbmOccurrenceId ?? `document:${path}`,
-      }),
-    guard = state.selection.selectionGuard(request);
-  if (!guard.isCurrent()) return;
-  await selectionPresentation().sourceTree(state, guard.isCurrent);
-  if (!guard.isCurrent()) return;
-
   let doc = sources.graph.documents.find((doc) => doc.path === path);
   const isIfc = /\.ifc$/i.test(path);
   if (!doc && !isIfc && /\.(?:cbm|dev|fam|phm|mod|sch|std)$/i.test(path)) {
@@ -93,6 +72,41 @@ export async function inspectEngineeringDocument(
       return;
     }
   }
+
+  return { doc, isIfc };
+}
+
+/** Reads a source document on explicit request; never opens an IFC STEP
+ * definition tree or promotes a document to an engineering entity.
+ */
+export async function inspectEngineeringDocument(
+  state: AppState,
+  path: string,
+  cbmOccurrenceId?: string,
+  existing?: SelectionRequest,
+): Promise<void> {
+  const sources = state.engineering.sources;
+  if (!sources) return;
+  const inventory = new Set([
+    ...state.substationEntryPaths,
+    ...sources.graph.documents.map((doc) => doc.path),
+    ...sources.graph.ifcPaths,
+  ]);
+  if (!inventory.has(path)) return;
+  const request =
+      existing ??
+      state.selection.beginSelection({
+        kind: 'engineering-source',
+        key: cbmOccurrenceId ?? `document:${path}`,
+      }),
+    guard = state.selection.selectionGuard(request);
+  if (!guard.isCurrent()) return;
+  await selectionPresentation().sourceTree(state, guard.isCurrent);
+  if (!guard.isCurrent()) return;
+
+  const loaded = await sourceDocument(state, path, guard);
+  if (!loaded) return;
+  const { doc, isIfc } = loaded;
   if (!guard.isCurrent()) return;
   const candidateIds = new Set<string>();
   const occurrenceIds = new Set(
@@ -155,6 +169,23 @@ export async function inspectEngineeringDocument(
         ] as [string, string][])
       : []),
   ];
+  if (doc && /\.mod$/i.test(path)) {
+    try {
+      const { describeModQuality } = await import('./modQuality.js');
+      if (!guard.isCurrent()) return;
+      rows.push(
+        ...describeModQuality(
+          doc.rawLines.join('\n'),
+          path,
+          state.captureProjectSession().matrixMode,
+          state.sourceGeometry.catalog?.matrixLayout,
+        ),
+      );
+    } catch {
+      rows.push(['图元质量', '不能确认，保留来源原文']);
+    }
+  }
+  if (!guard.isCurrent()) return;
   await sourceInspectorPresentation().document({
     path,
     doc,

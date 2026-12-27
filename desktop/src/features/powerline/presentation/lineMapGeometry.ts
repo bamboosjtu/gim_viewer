@@ -85,18 +85,6 @@ export function prepareLineMapGeometry(mapData: LineMapData, enableCatenary: boo
   const centerLat = valid ? (bbox.minLat + bbox.maxLat) / 2 : 0;
   const centerLng = valid ? (bbox.minLng + bbox.maxLng) / 2 : 0;
   const centerLatRad = (centerLat * Math.PI) / 180;
-  /** 纬度 → Web Mercator y（单位对齐经度度数） */
-  const mercY = (latDeg: number): number => {
-    // Web Mercator 有效域 ±85.0511°
-    const clamped = Math.max(-85.0511, Math.min(85.0511, latDeg));
-    const rad = (clamped * Math.PI) / 180;
-    return (Math.log(Math.tan(Math.PI / 4 + rad / 2)) * 180) / Math.PI;
-  };
-  /** Web Mercator y → 纬度 */
-  const invMercY = (y: number): number => {
-    const rad2 = 2 * Math.atan(Math.exp((y * Math.PI) / 180)) - Math.PI / 2;
-    return (rad2 * 180) / Math.PI;
-  };
   const centerWYAbs = mercY(centerLat); // centerLat 对应的 Mercator y
 
   // world bbox（仅 valid 时有意义）
@@ -173,6 +161,14 @@ export function prepareLineMapGeometry(mapData: LineMapData, enableCatenary: boo
     runtimeTowers,
     runtimeWires,
     runtimeCrosses,
+    selectedCrossPaths: [] as RuntimeGeoPoint[][],
+    crossingPoint: (lat: number, lng: number) => ({
+      key: coordinateKey(lat, lng),
+      lat,
+      lng,
+      worldX: lng - centerLng,
+      worldY: mercY(lat) - centerWYAbs,
+    }),
   };
 }
 
@@ -315,3 +311,16 @@ export function pointToSegmentDist(
   const dpy = py - projY;
   return Math.sqrt(dpx * dpx + dpy * dpy);
 }
+
+/** 纬度 → Web Mercator y（单位对齐经度度数） */
+const mercY = (latDeg: number): number => {
+  // Web Mercator 有效域 ±85.0511°
+  const clamped = Math.max(-85.0511, Math.min(85.0511, latDeg));
+  const rad = (clamped * Math.PI) / 180;
+  return (Math.log(Math.tan(Math.PI / 4 + rad / 2)) * 180) / Math.PI;
+};
+/** Web Mercator y → 纬度 */
+const invMercY = (y: number): number => {
+  const rad2 = 2 * Math.atan(Math.exp((y * Math.PI) / 180)) - Math.PI / 2;
+  return (rad2 * 180) / Math.PI;
+};

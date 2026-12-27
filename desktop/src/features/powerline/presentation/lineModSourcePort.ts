@@ -3,7 +3,16 @@ import type { GimGraphNode } from '@gim/powerline-core/gimGraphTypes.js';
 import type { LineTextModGeometrySource } from '../../../gim/geometry/ir.js';
 import { createPortBinding } from '../../../shared/portBinding.js';
 
+export interface LineModPlacement {
+  owner: string;
+  route: string[];
+  role: string;
+  stringKind?: '耐张串' | '悬垂串' | '跳线串' | '分裂线夹';
+  matrix: readonly number[];
+  uncertain?: boolean;
+}
 export interface LineModRuntimeEntry {
+  placements?: LineModPlacement[];
   path: string;
   source: LineTextModGeometrySource | null;
   error?: string;

@@ -12,15 +12,12 @@ fn main() {
     if protocol::send(&request.id, "ready", ready).is_err() || start.recv().is_err() {
         std::process::exit(2);
     }
-    match extract::extract(&request) {
+    let mut progress = extract::Progress::default();
+    match extract::extract(&request, &mut progress) {
         Ok(receipt) if protocol::send(&request.id, "published", receipt.clone()).is_ok() => (),
         Ok(_) => std::process::exit(2),
         Err(error) => {
-            let _ = protocol::send(
-                &request.id,
-                "error",
-                json!({"stage":"extract","code":error.code,"message":error.message}),
-            );
+            let _ = protocol::send(&request.id, "error", progress.failure(error));
             std::process::exit(2);
         }
     }

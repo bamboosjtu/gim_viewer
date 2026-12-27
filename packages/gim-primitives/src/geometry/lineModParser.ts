@@ -1,16 +1,19 @@
+import { pointTable, stringContacts } from "./lineTopology.js";
+import { foundation } from "./lineFoundation.js";
 /**
- * 线路 MOD 文本格式族解析器（4 类格式族）。
+ * 线路 MOD 文本格式族解析器（5 类格式族）。
  *
  * 详见 docs/schema/powerline-mod.md。
  *
- * 4 类格式族（按线路 MOD 文档分类规则）：
+ * 5 类格式族（按线路 MOD 文档分类规则）：
  * - text-hnum-comma-record：杆塔主体分段构件（HNum → H → Body → P/R/G）
+ * - text-string-connection：五列串接线点
  * - text-point-line：经纬度点线表（CODE/POINTNUM/LINENUM + POINTn/LINEn）
  * - text-section-kv-record：螺栓参数表（Bolt/BoltNum/BoltN）
  * - text-key-value：Tower_Device 基础参数 / WIRE 导线参数（按字段集合识别）
  *
  * 设计原则：
- * - 强类型优先：四类格式族投影为对应 IR，未知记录保留来源
+ * - 强类型优先：五类格式族投影为对应 IR，未知记录保留来源
  * - 弱 schema 兜底：R 9 token 罕见变体 + 未识别 KV 签名保留原始字符串
  * - 数值字段可保留 NaN；结构不符合、计数越限或缺少必要值时可以抛错
  * - 数值字段缺失或解析失败时：float → NaN, int → NaN
@@ -31,11 +34,7 @@ import type {
   LineTextModGeometrySource,
   PRecord,
   PointLineModFile,
-  PointRecord,
-  LineRecord,
   RRecord,
-  TowerDeviceModFile,
-  UnknownKvModFile,
   WireModFile,
 } from "./ir.js";
 import { PARSER_LIMITS, parseBoundedCount } from "../parserLimits.js";
@@ -57,7 +56,7 @@ import { PARSER_LIMITS, parseBoundedCount } from "../parserLimits.js";
  * @param text MOD 文件原始文本
  * @returns 格式族标识，无法识别返回 null
  */
-export function classifyLineMod(text: string): LineModFormat | null {
+export function classifyLineMod(text: string, role = ""): LineModFormat | null {
   // 去除 BOM + 统一换行
   const normalized = normalizeText(text);
   // 多行模式（m 标志）
@@ -68,8 +67,18 @@ export function classifyLineMod(text: string): LineModFormat | null {
   ) {
     return "text-point-line";
   }
-  if (/^HNum\s*,/im.test(normalized)) {
+  if (/^[ \t]*HNum\s*,/im.test(normalized)) {
     return "text-hnum-comma-record";
+  }
+  if (/^[ \t]*G\s*,/im.test(normalized)) {
+    const rows = normalized
+      .split("\n")
+      .map((s) => s.trim())
+      .filter((s) => s && !/^(?:#|;|\/\/)/.test(s));
+    if (rows.some((s) => /^G\s*,/i.test(s) && s.split(",", 7).length === 6))
+      return "text-hnum-comma-record";
+    if (role.toUpperCase() === "STRING" || rows.every((s) => /^G\s*,/i.test(s)))
+      return "text-string-connection";
   }
   // section header：行首为 Bolt（独立行，非 BoltN=...）
   if (/^Bolt\s*$/im.test(normalized)) {
@@ -95,8 +104,9 @@ export function classifyLineMod(text: string): LineModFormat | null {
 export function parseLineMod(
   text: string,
   modPath: string,
+  role = "",
 ): LineTextModGeometrySource {
-  const format = classifyLineMod(text);
+  const format = classifyLineMod(text, role);
   if (format === null) {
     throw new Error(`Unrecognized line MOD format in ${modPath}`);
   }
@@ -105,8 +115,11 @@ export function parseLineMod(
     case "text-hnum-comma-record":
       records = parseHNumCommaRecord(text, modPath);
       break;
+    case "text-string-connection":
+      records = stringContacts(splitLines(text), modPath);
+      break;
     case "text-point-line":
-      records = parsePointLine(text, modPath);
+      records = parsePointLine(text, modPath, role);
       break;
     case "text-section-kv-record":
       records = parseSectionKvRecord(text, modPath);
@@ -313,16 +326,10 @@ export function parseHNumCommaRecord(
         throw new Error(
           `G 记录数超过安全上限 ${PARSER_LIMITS.maxGeometryInstances}`,
         );
-      const g: GRecord = {
-        type: m[1],
-        name: m[2],
-        x: parseFloat(m[3]),
-        y: parseFloat(m[4]),
-        z: parseFloat(m[5]),
-      };
       if (!currentBody) {
         currentBody = { name: "Body0", points: [], rods: [], groundPoints: [] };
       }
+      const g = groundPoint(m);
       currentBody.groundPoints.push(g);
       continue;
     }
@@ -361,7 +368,8 @@ export function parseHNumCommaRecord(
     throw new Error(`Empty HNum MOD file: ${modPath}`);
   }
 
-  return { hNum, hRecords, bodySections, hSubLegs, hLegs };
+  const mixed = mixedContacts(lines, modPath);
+  return { hNum, hRecords, bodySections, hSubLegs, hLegs, ...mixed };
 }
 
 /**
@@ -424,89 +432,14 @@ function parseRRecord(line: string): RRecord | null {
 // §3 TEXT_POINT_LINE 解析
 // ============================================================================
 
-/** CODE 行正则：CODE=201 */
-const RE_CODE = /^CODE\s*=\s*(.*)$/i;
-/** POINTNUM 行正则 */
-const RE_POINTNUM = /^POINTNUM\s*=\s*(\d+)\s*$/i;
-/** LINENUM 行正则 */
-const RE_LINENUM = /^LINENUM\s*=\s*(\d+)\s*$/i;
-/** POINTn 行正则：POINT1=id,lat,lon,alt,type */
-const RE_POINT =
-  /^POINT(\d+)\s*=\s*(\d+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(\S+)\s*$/i;
-/** LINEn 行正则：LINE1=fromId,toId */
-const RE_LINE = /^LINE(\d+)\s*=\s*(\d+)\s*,\s*(\d+)\s*$/i;
-
-/**
- * 解析 TEXT_POINT_LINE 文本为 PointLineModFile。
- *
- * POINT 恒为 5 token (id,lat,lon,alt,type)，LINE 恒为 2 token (fromId,toId)。
- * 字段结构见 docs/schema/powerline-mod.md，适用范围限于在册样本。
- */
 export function parsePointLine(
   text: string,
-  _modPath: string,
+  modPath: string,
+  role = "",
 ): PointLineModFile {
-  void _modPath;
-  const lines = splitLines(text);
-  let code = "";
-  let pointNum = 0;
-  let lineNum = 0;
-  const points: PointRecord[] = [];
-  const lines_: LineRecord[] = [];
-
-  for (const rawLine of lines) {
-    const line = rawLine.trim();
-    if (line === "") continue;
-
-    let m = RE_CODE.exec(line);
-    if (m) {
-      code = m[1].trim();
-      continue;
-    }
-    m = RE_POINTNUM.exec(line);
-    if (m) {
-      pointNum = parseBoundedCount(m[1], "POINTNUM");
-      continue;
-    }
-    m = RE_LINENUM.exec(line);
-    if (m) {
-      lineNum = parseBoundedCount(m[1], "LINENUM");
-      continue;
-    }
-    m = RE_POINT.exec(line);
-    if (m) {
-      if (points.length >= PARSER_LIMITS.maxGeometryInstances)
-        throw new Error(
-          `POINT 记录数超过安全上限 ${PARSER_LIMITS.maxGeometryInstances}`,
-        );
-      points.push({
-        id: parseInt(m[2], 10),
-        lat: parseFloat(m[3]),
-        lon: parseFloat(m[4]),
-        alt: parseFloat(m[5]),
-        type: m[6],
-      });
-      continue;
-    }
-    m = RE_LINE.exec(line);
-    if (m) {
-      if (lines_.length >= PARSER_LIMITS.maxGeometryInstances)
-        throw new Error(
-          `LINE 记录数超过安全上限 ${PARSER_LIMITS.maxGeometryInstances}`,
-        );
-      lines_.push({
-        fromId: parseInt(m[2], 10),
-        toId: parseInt(m[3], 10),
-      });
-      continue;
-    }
-    // 其他行：忽略
-  }
-
-  return { code, pointNum, lineNum, points, lines: lines_ };
+  return pointTable(splitLines(text), modPath, role);
 }
 
-// ============================================================================
 // §4 TEXT_SECTION_KV_RECORD 解析
 // ============================================================================
 
@@ -621,10 +554,8 @@ function parseBoltValue(
 // ============================================================================
 
 /** KV 行正则：KEY=VALUE */
-const RE_KV = /^([A-Za-z][A-Za-z0-9_]*)\s*=\s*(.*)$/;
+const RE_KV = /^([A-Za-zα][A-Za-z0-9_]*)\s*=\s*(.*)$/;
 
-/** Tower_Device 签名（key 集合，按首次出现顺序） */
-const TOWER_DEVICE_SIGNATURE = "type,H1,H2,H3,H4,d,e1,e2";
 /** WIRE 签名 */
 const WIRE_SIGNATURE =
   "TYPE,SECTIONALAREA,OUTSIDEDIAMETER,WIREWEIGHT,COEFFICIENTOFELASTICITY,EXPANSIONCOEFFICIENTOFWIRE,RATEDSTRENGTH";
@@ -638,7 +569,6 @@ const WIRE_SIGNATURE =
  * - 其他 → UnknownKvModFile（弱 schema 兜底）
  */
 export function parseKeyValue(text: string, _modPath: string): KeyValueModFile {
-  void _modPath;
   const lines = splitLines(text);
   /** 按首次出现顺序记录 key */
   const orderedKeys: string[] = [];
@@ -646,7 +576,9 @@ export function parseKeyValue(text: string, _modPath: string): KeyValueModFile {
   /** key 集合（用于签名判别） */
   const keySet = new Set<string>();
 
-  for (const rawLine of lines) {
+  const sourceLines = new Map<string, number>(),
+    conflicts = new Set<string>();
+  for (const [i, rawLine] of lines.entries()) {
     const line = rawLine.trim();
     if (line === "") continue;
     const m = RE_KV.exec(line);
@@ -657,42 +589,18 @@ export function parseKeyValue(text: string, _modPath: string): KeyValueModFile {
       keySet.add(key);
       orderedKeys.push(key);
     }
+    if (sourceLines.has(key) && kv[key] !== value) conflicts.add(key);
+    sourceLines.set(key, i + 1);
     kv[key] = value;
   }
 
   const signature = orderedKeys.join(",");
 
-  // 签名 1：Tower_Device（全小写 key）
-  if (keySet.has("type") && keySet.has("H1") && keySet.has("d")) {
-    return parseTowerDevice(kv);
-  }
   // 签名 2：WIRE（全大写 key）
   if (keySet.has("TYPE") && keySet.has("SECTIONALAREA")) {
     return parseWire(kv);
   }
-  // 未识别签名：弱 schema 兜底
-  const unknown: UnknownKvModFile = {
-    signature: "unknown",
-    keySignature: signature,
-    raw: kv,
-  };
-  return unknown;
-}
-
-/** 解析 Tower_Device 基础参数 */
-function parseTowerDevice(kv: Record<string, string>): TowerDeviceModFile {
-  return {
-    signature: TOWER_DEVICE_SIGNATURE,
-    type: kv["type"] ?? "",
-    H1: parseFloat(kv["H1"] ?? ""),
-    H2: parseFloat(kv["H2"] ?? ""),
-    H3: parseFloat(kv["H3"] ?? ""),
-    H4: parseFloat(kv["H4"] ?? ""),
-    d: parseFloat(kv["d"] ?? ""),
-    D: kv["D"] !== undefined ? parseFloat(kv["D"]) : undefined,
-    e1: parseFloat(kv["e1"] ?? ""),
-    e2: parseFloat(kv["e2"] ?? ""),
-  };
+  return foundation(kv, signature, _modPath, sourceLines, conflicts);
 }
 
 /** 解析 WIRE 导线参数 */
@@ -730,4 +638,24 @@ function normalizeText(text: string): string {
 /** 按行分割文本（去除 BOM + 统一换行） */
 function splitLines(text: string): string[] {
   return normalizeText(text).split("\n");
+}
+
+function mixedContacts(lines: string[], modPath: string) {
+  const mixed = lines.some(
+    (s) => /^\s*G\s*,/i.test(s) && s.split(",", 7).length !== 6,
+  )
+    ? stringContacts(lines, modPath, true)
+    : undefined;
+  return mixed;
+}
+
+function groundPoint(m: RegExpExecArray) {
+  const g: GRecord = {
+    type: m[1],
+    name: m[2],
+    x: parseFloat(m[3]),
+    y: parseFloat(m[4]),
+    z: parseFloat(m[5]),
+  };
+  return g;
 }

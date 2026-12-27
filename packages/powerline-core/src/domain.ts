@@ -46,6 +46,12 @@ export interface BusinessObject {
   sourcePath?: string;
   coordinate?: Coordinate;
   geometry?: Coordinate[];
+  /** Geographic crossing paths, split at each LINE, file and unresolved endpoint. */
+  crossingPaths?: Array<{
+    source: string;
+    lineIndex: number;
+    points: Coordinate[];
+  }>;
   sourceRefs: string[];
   attributes: Attribute[];
   lineIds: string[];

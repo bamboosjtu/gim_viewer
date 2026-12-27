@@ -44,6 +44,7 @@ import { bindLineMapCanvasInput } from './lineMapCanvasInput.js';
 // ---------------------------------------------------------------------------
 
 export interface LineMapViewHandle {
+  setCrossPaths?(paths: readonly { points: readonly [number, number, number?][] }[]): void;
   /** 回到全景 bbox（重置 pan/zoom） */
   fit(): void;
   /** 释放 canvas/tooltip/事件监听/图层控件，清空内部引用 */
@@ -490,12 +491,7 @@ export function renderLineMap(
   });
   fitBtn.addEventListener('click', onFitBtnClick);
 
-  const resizeObserver = new ResizeObserver(() => resize());
-  resizeObserver.observe(container);
-
-  // 首次绘制
-  resize();
-
+  const resizeObserver = observeLayout(container, resize);
   return {
     fit: camera.fit,
     destroy,
@@ -505,5 +501,27 @@ export function renderLineMap(
     handlePointerClick: pointer.handlePointerClick,
     handlePointerLeave: pointer.handlePointerLeave,
     getLayerPanel: () => (destroyed ? null : layerPanel),
+    setCrossPaths: crossPathUpdater(geometry, () => destroyed, requestSettledFrame),
   };
+}
+
+function crossPathUpdater(
+  geometry: ReturnType<typeof prepareLineMapGeometry>,
+  destroyed: () => boolean,
+  requestSettledFrame: () => void,
+): NonNullable<LineMapViewHandle['setCrossPaths']> {
+  return (paths) => {
+    if (destroyed() || (!paths.length && !geometry.selectedCrossPaths.length)) return;
+    geometry.selectedCrossPaths = paths.map((p) =>
+      p.points.map(([lng, lat]) => geometry.crossingPoint(lat, lng)),
+    );
+    requestSettledFrame();
+  };
+}
+
+function observeLayout(container: HTMLElement, resize: () => void) {
+  const observer = new ResizeObserver(resize);
+  observer.observe(container);
+  resize();
+  return observer;
 }

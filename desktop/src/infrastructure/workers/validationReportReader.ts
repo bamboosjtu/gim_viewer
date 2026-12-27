@@ -7,9 +7,9 @@ export const reportLimits = {
   bytes: reportMaxBytes,
   depth: 64,
   // Entity reports have many small evidence lists, still bounded by total items and file bytes.
-  arrays: 524288,
-  arrayItems: 100000,
-  totalItems: 524288,
+  arrays: 1_048_576,
+  arrayItems: 200_000,
+  totalItems: 2_097_152,
 };
 export type ReportLimits = typeof reportLimits;
 const validator = new Validator(schema as unknown as Schema, '7', true);

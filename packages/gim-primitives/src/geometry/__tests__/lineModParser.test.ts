@@ -308,8 +308,8 @@ describe("parsePointLine", () => {
       type: "13",
     });
     expect(doc.lines.length).toBe(4);
-    expect(doc.lines[0]).toEqual({ fromId: 1, toId: 2 });
-    expect(doc.lines[3]).toEqual({ fromId: 4, toId: 1 });
+    expect(doc.lines[0]).toMatchObject({ index:1,nodeIds:[1,2] });
+    expect(doc.edges[3]).toMatchObject({ fromId: 4, toId: 1 });
   });
 
   it("CODE=30 + POINTNUM=4 + LINENUM=3（开口三边形）", () => {
@@ -472,7 +472,7 @@ describe("parseKeyValue", () => {
   });
 
   it("Tower_Device 缺失 D 字段时 D 为 undefined", () => {
-    const text = `type=开挖基础
+    const text = `type=挖孔桩基础
 H1=7700
 H2=0
 H3=0
@@ -583,4 +583,53 @@ describe("parseLineMod", () => {
     const source = parseLineMod(SAMPLE_POINT_LINE, "MOD/path/to/cross.mod");
     expect(source.modPath).toBe("MOD/path/to/cross.mod");
   });
+});
+
+it("retains ordered LINEs and breaks edges at missing or ambiguous point IDs",()=>{
+ const r=parsePointLine("CODE=201\nPOINTNUM=3\nPOINT1=3,1,2,3,13\nPOINT2=1,2,2,3,13\nPOINT3=2,3,2,3,13\nLINENUM=2\nLINE4=1,2,3,1\nLINE9=1,99,2,3","a.mod");
+ expect(r.lines).toHaveLength(2);
+ expect(r.edges.map(e=>[e.lineIndex,e.segmentIndex,e.fromId,e.toId])).toEqual([[4,0,1,2],[4,1,2,3],[4,2,3,1],[9,2,2,3]]);
+ expect(r.diagnostics[0]).toMatchObject({line:8,path:"a.mod"});
+ const bad=parsePointLine("CODE=42\nPOINTNUM=3\nPOINT1=1,2,3,1,42\nPOINT2=1,3,4,2,42\nLINENUM=4\nLINE1=1,2\nLINE2=1,\nLINE3=2.5,1\nLINE4=1","x.mod");
+ expect(bad.edges).toHaveLength(0);
+ expect(bad.diagnostics.map(d=>d.reason)).toEqual(expect.arrayContaining(["duplicate-point","short-line","invalid-node-id","unresolved-endpoint","point-count","line-count"]));
+ expect(()=>parsePointLine("LINE1="+"0,".repeat(100001)+"1","x")).toThrow(/上限/);
+});
+it("keeps protection points local and does not guess a geographic reference",()=>{
+ const text="CODE=10\nPOINTNUM=2\nPOINT1=1,3,-4,0\nPOINT2=2,50,-110,-45\nLINENUM=1\nLINE1=1,2";
+ expect(parsePointLine(text,"x.mod")).toMatchObject({space:"ambiguous",points:[]});
+ const d=parsePointLine(text,"x.mod","DRAINAGE_CANALS");
+ expect(d.space).toBe("local");
+ expect(d.localPoints[1]).toMatchObject({x:50,y:-110,z:-45});expect(d.edges).toHaveLength(1);
+});
+it("separates five-field contacts from tower hangers, preserving negative and zero",()=>{
+ const t="\uFEFF # table\r\nG,0,0,-35,-300\r\nG,1,0,0,-300";
+ expect(parseLineMod(t,"s.mod")).toMatchObject({format:"text-string-connection",records:{connectionPoints:[{id:0,x:0,y:-35,z:-300},{id:1}],diagnostics:[]}});
+ const m=parseLineMod("HNum,1\nBody1\nG,C,lead,1,2,3\nG,0,4,5,6","t.mod");
+ expect(m.records).toMatchObject({bodySections:[{groundPoints:[{name:"lead"}]}],connectionPoints:[{id:0}],diagnostics:[{reason:"mixed-contact"}]});
+ const bad=parseLineMod("G,1,0,1,2\nG,1,0,2,3\nG,2,NaN,2,3\nG,4,1","x");
+ expect(bad.records).toMatchObject({connectionPoints:[]});
+});
+it("preserves slab steps, single-pile zeroes and unknown extension fields",()=>{
+ const pile=parseKeyValue("type=挖孔桩基础\nH1=150\nH2=0\nH3=0\nH4=0\nd=14\nD=15","p") as TowerDeviceModFile;
+ expect(pile.H2).toBe(0);expect(pile.e1).toBeUndefined();expect(pile.e2).toBeUndefined();
+ const cap=parseKeyValue("type=承台挖孔桩基础\nH1=10\nH2=0\nH3=0\nH4=1\nd=3\nD=4\ne1=7","cap") as TowerDeviceModFile;
+ expect(cap.e1).toBe(7);expect(cap.diagnostics?.some(d=>d.reason.includes("e2"))).toBe(true);
+ const sample="type=台阶底板基础\nH=3\nH1=1\nH2=1\nb=1\nB1=5\nL1=5\nB2=9\nL2=9\nNumber=2\nExtra=a";
+ expect(parseKeyValue(sample,"f")).toMatchObject({signature:"stepped-footing",steps:[{index:1,B:5,L:5},{index:2,B:9,L:9}],raw:{Extra:"a"}});
+ expect(parseKeyValue(sample.replace("L2=9","L2=9x"),"f")).toMatchObject({diagnostics:[{path:"f",line:9}]});
+ expect(parseKeyValue("type=unknown\nH1=2\nd=5","x")).toMatchObject({signature:"unknown"});
+ expect(()=>parseKeyValue(sample.replace("Number=2","Number=100001"),"f")).toThrow(/上限/);
+});
+
+it("does not bridge an empty LINE slot or discard sound sibling segments",()=>{
+ const r=parsePointLine("POINT1=0,1,2,3,4\nPOINT2=3,2,3,4,4\nLINE1=0,3,,3,0","s.mod");
+ expect(r.lines[0]).toMatchObject({path:"s.mod",nodeIds:[0,3,null,3,0]});
+ expect(r.edges.map(e=>e.segmentIndex)).toEqual([0,3]);
+});
+
+it("reads pile cap position triples without inventing missing or extra piles",()=>{
+ const text="type=承台灌注桩基础\nH1=1\nH2=2\nH3=3\nH4=0\nH5=0\nH6=3\nd=100\nD=100\nb=5\nB1=10\nL1=20\ncs=1\ne1=0\ne2=0\nZCOUNT=2\nZPOSTARRAY=(1,2,-3),(-4,5,6)";
+ expect(parseKeyValue(text,"c")).toMatchObject({diagnostics:[],pileCap:{cs:1,positions:[[1,2,-3],[-4,5,6]]}});
+ expect(parseKeyValue(text.replace("2,-3","2x,-3"),"c")).toMatchObject({diagnostics:expect.arrayContaining([expect.objectContaining({reason:"invalid-pile-position:ZPOSTARRAY"})])});
 });

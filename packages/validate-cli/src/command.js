@@ -77,7 +77,34 @@ try {
     process.exitCode = exitStatus(report);
   }
 } catch (error) {
-  console.error(error.message);
+  if (error.runId) {
+    const {
+      runId,
+      stage,
+      operation,
+      pathKind,
+      osCode,
+      entriesWritten,
+      code,
+      exitCode,
+      signal,
+      entryId,
+    } = error;
+    console.error(
+      JSON.stringify({
+        runId,
+        stage,
+        operation,
+        pathKind,
+        osCode,
+        entriesWritten,
+        code,
+        exitCode,
+        signal,
+        entryId,
+      }),
+    );
+  } else console.error(error.message);
   process.exitCode = 2;
 } finally {
   if (managed) {

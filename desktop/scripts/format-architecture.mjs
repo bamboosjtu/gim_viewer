@@ -3,6 +3,17 @@ import { fileURLToPath } from 'node:url';
 
 // The same bounded adoption scope drives Prettier and type-checked ESLint.
 export const architectureModules = [
+  'src/services/engineering/modQuality.ts',
+  'src/services/project/packedTypeProbe.ts',
+  '../packages/gim-primitives/src/geometry/lineFoundation.ts',
+  '../packages/gim-primitives/src/geometry/lineTopology.ts',
+  '../packages/powerline-core/src/crossingClassification.ts',
+  '../packages/powerline-core/src/inventoryRecognition.ts',
+  '../packages/powerline-core/src/lineInventory.ts',
+  '../packages/powerline-core/src/linePaths.ts',
+  '../packages/powerline-core/src/mapCrossings.ts',
+  '../packages/validate-core/src/applicability.js',
+  '../packages/validate-core/src/valueReview.js',
   '../packages/gim-primitives/src/imageTextureReference.ts',
   '../app/src/projects/viewer/ifcWorkerPort.ts',
   '../packages/gim-primitives/src/geometry/ifcStationPalette.ts',

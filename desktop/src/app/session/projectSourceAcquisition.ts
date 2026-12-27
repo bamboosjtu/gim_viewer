@@ -110,12 +110,29 @@ async function detectSourceContent(
   extracted: ExtractedGimSource,
   context: GimRuntimeOpenContext,
   perfSession: ReturnType<typeof perfCurrentSession>,
+  isCurrent: () => boolean,
 ): Promise<GimContentProjectType> {
+  context.projectName = resolveProjectName(
+    extracted.projectName || source.projectName,
+    extracted.projectId || source.projectId,
+    source.fileName,
+  );
+  context.projectTypeName = getProjectTypeName(extracted.magic || source.magic);
+
   showLoading('正在校验解压后的工程类型...');
   const endDetect = perfBegin('工程类型内容校验', undefined, perfSession);
   let detectedType: GimContentProjectType = 'unknown';
   try {
-    const projectTypeResult = await detectGimProjectType(extracted.files);
+    const projectId = extracted.cacheProjectId;
+    const projectTypeResult = await detectGimProjectType(
+      extracted.files,
+      projectId == null
+        ? undefined
+        : async function* (files) {
+            const { probePackedTexts } = await import('../../services/project/packedTypeProbe.js');
+            yield* probePackedTexts(files, projectId, isCurrent);
+          },
+    );
     detectedType = projectTypeResult.type;
     extracted.projectType = detectedType;
     if (detectedType === 'equipment') context.projectTypeName = '设备模型';
@@ -369,14 +386,13 @@ export async function acquireProjectSource(
       misses: hydrated.misses,
     });
   }
-  context.projectName = resolveProjectName(
-    extracted.projectName || source.projectName,
-    extracted.projectId || source.projectId,
-    source.fileName,
+  const detectedType = await detectSourceContent(
+    source,
+    extracted,
+    context,
+    perfSession,
+    scope.isCurrent,
   );
-  context.projectTypeName = getProjectTypeName(extracted.magic || source.magic);
-
-  const detectedType = await detectSourceContent(source, extracted, context, perfSession);
   if (!scope.isCurrent()) return { status: 'cancelled' };
 
   const detectedRuntime = resolveGimRuntimeType('unknown', detectedType);
