@@ -255,8 +255,10 @@ jobs:
       - name: Check changed function complexity budgets
         run: npm run check:complexity
 
-      - name: Check frontend types
-        run: npm run check:types
+      - name: Check frontend types and build once
+        env:
+          VITE_GIM_COMMIT: ${{ github.sha }}
+        run: npm run build
 
       - name: Run frontend lint
         run: npm run lint
@@ -321,11 +323,6 @@ jobs:
 
       - name: Run SQLite integration tests
         run: npm run test:sqlite
-
-      - name: Build frontend
-        env:
-          VITE_GIM_COMMIT: ${{ github.sha }}
-        run: npm run build
 
       - name: Check Tauri Rust boundary
         run: cargo check --manifest-path src-tauri/Cargo.toml --locked

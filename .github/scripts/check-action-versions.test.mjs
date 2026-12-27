@@ -90,6 +90,20 @@ const workflows = [
   ...toolDirectories.map((tool) => "tools-" + tool.replaceAll("_", "-")),
 ];
 
+test("Windows checks frontend types once through the desktop build", () => {
+  const job = readFileSync(
+    new URL("../workflows/windows-ci.yml", import.meta.url),
+    "utf8",
+  ).split("  frontend-and-rust:")[1];
+  const { scripts } = JSON.parse(readFileSync(
+    new URL("../../desktop/package.json", import.meta.url), "utf8",
+  ));
+  assert.match(scripts["check:types"], /typescript\/bin\/tsc/);
+  assert.ok(scripts.build.startsWith(scripts["check:types"] + " && "));
+  assert.doesNotMatch(job, /run: npm run check:types/);
+  assert.match(job, /VITE_GIM_COMMIT: .*github\.sha.*\s+run: npm run build/);
+});
+
 test("Windows CI requires the portable instructions in the uploaded ZIP", () => {
   const workflow = readFileSync(
     new URL("../workflows/windows-ci.yml", import.meta.url),
