@@ -9,6 +9,7 @@
 - [环境与首次运行](#环境与首次运行)
 - [日常命令](#日常命令)
 - [测试与门禁命令](#测试与门禁命令)
+- [变电冷开超过 140 秒的排查](#变电冷开超过-140-秒的排查)
 - [Android 与 Python 工具](#android-与-python-工具)
 - [工作区与临时目录](#工作区与临时目录)
 - [持久化与运行时资产](#持久化与运行时资产)
@@ -112,6 +113,17 @@ cargo test --lib --manifest-path desktop/src-tauri/Cargo.toml
 cargo test --lib --manifest-path app/src-tauri/Cargo.toml
 cargo test --manifest-path crates/gim-native-core/Cargo.toml
 ```
+
+## 变电冷开超过 140 秒的排查
+
+按方案号核对 [Benchmark 批次](performance/benchmark.md) 中的 `cacheState` 和 `settledMs`。2026-12-27 的 L0 报告（`bed9913`）中，500 kV 组最慢为 500-B1-4（119.690 秒），跨过 140 秒的是 750-B1-2（144.976 秒）。后者首个实体在 31.872 秒进入有效视口的绘制流程，基础几何在 100.566 秒就绪，工程树在 116.063 秒就绪。140 秒是这次排查的现象，不设为 CI 门槛或超时值。
+
+1. 先按源 SHA、构建、固定 WebView2、机器、视口与计时策略复测。同一构建也有波动。旧 survey 缺少 SHA 时，方案名和大小只能作为历史参考。
+2. 分开看首次可见、导航 DOM、DEV 和 IFC 的基础几何、缓存发布及完整结算。用 `engineering:worker.execution`、`engineering:engineering.normalize` 和 `engineering:engineering.cache-encode` 辅助定位。阶段存在嵌套和并行，不能相加估计用户等待。
+3. [工程编码器](../desktop/src/infrastructure/cache/engineeringSourceCodec.ts) 在传输和持久化时复用同一张表内字段名及顺序完全相同的结构编号。去掉未定义字段后仍要逐项匹配，未命中时按原 v1 规则查找。循环引用必须拒绝，已完成的对象可以共享。修改后同时检查传输分页与持久化的编码结果、来源和几何覆盖、暖开恢复及取消。
+4. 若基础几何先就绪但完整结算仍晚，核对工程编码与写盘尾段。若 DEV 或 IFC 较晚，继续分查实际加载的来源数、编译和场景提交。禁止减载、跳过写盘或提前声明完成。
+
+本次同机、同源 SHA 对照（旧版 `bed9913`，修复版 `c11efbf`）中，500-B1-4 冷开完整结算由 125.695 降至 110.202 秒，500-B1-3 由 73.884 降至 63.904 秒，750-B1-2 由 142.714 降至 115.491 秒。三例工程缓存编码累计由 52.684 降至 41.780 秒，九个缓存文件逐个比对 SHA-256 一致。每例只测一轮冷暖，其他并发阶段也有波动。复核时还要看暖开内存峰值和驻留结构指纹，不能从单轮数据推导固定上限。
 
 ## Android 与 Python 工具
 
