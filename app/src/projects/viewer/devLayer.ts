@@ -66,7 +66,7 @@ export class DevLayer {
     entries: SourceEntry[],
     session: MobileSourceSession,
     private readonly activity: WorkActivity,
-    private changed: (event: "geometry" | "status" | "settled") => void,
+    private changed: (event: "geometry" | "status") => void,
     private maxTextureSize: number,
     matrixLayout?: import("@gim/gim-sdk/parser").MatrixLayout,
   ) {
@@ -228,7 +228,6 @@ export class DevLayer {
       if (this.active) {
         this.changed("status");
         this.resume();
-        if (!this.inFlight.size) this.changed("settled");
       }
     }
   }

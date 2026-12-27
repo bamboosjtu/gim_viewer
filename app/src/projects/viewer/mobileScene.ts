@@ -167,7 +167,7 @@ export class MobileScene {
     if (!this.disposed) {
       this.layer.allowPlacement();
       if (this.layer.progress.processed === this.layer.progress.expected)
-        this.changed("settled");
+        this.changed("status");
     }
   }
 
@@ -535,7 +535,7 @@ export class MobileScene {
     this.status.dataset.selected = selection?.key ?? "";
     this.status.dataset.isolated = String(this.isolated);
   }
-  private changed(event: "geometry" | "status" | "settled") {
+  private changed(event: "geometry" | "status") {
     if (this.disposed) return;
     const baseReady =
       this.layer.progress.processed === this.layer.progress.expected &&
@@ -565,15 +565,26 @@ export class MobileScene {
   private extendSceneDepth(bounds: Box3) {
     if (this.viewer.extendSceneDepth(bounds)) this.ifc?.update();
   }
+  private updateIfcProgress(ifc?: IfcProgress) {
+    const current = ifc?.current ?? "";
+    if (this.skipIfc.hidden !== !current) this.skipIfc.hidden = !current;
+    if (this.skipIfc.title !== current) this.skipIfc.title = current;
+    if (!ifc) return;
+    const snapshot = JSON.stringify(ifc);
+    if (this.status.dataset.ifc === snapshot) return;
+    this.status.dataset.ifc = snapshot;
+    if (ifc.diagnostics.length) this.status.title = ifc.diagnostics.join("\n");
+  }
   private renderProgress() {
     const p = this.layer.progress;
     const ifc = this.ifc?.progress ?? this.noIfc;
-    this.skipIfc.hidden = !ifc?.current;
-    this.skipIfc.title = ifc?.current ?? "";
-    this.status.dataset.progress = JSON.stringify(p);
-    this.coverage?.update();
-    if (ifc) this.status.dataset.ifc = JSON.stringify(ifc);
-    this.status.textContent =
+    const progress = JSON.stringify(p);
+    if (this.status.dataset.progress !== progress) {
+      this.status.dataset.progress = progress;
+      this.coverage?.update();
+    }
+    this.updateIfcProgress(ifc);
+    const text =
       `DEV L0 ${p.processed}/${p.expected} · 已显示 ${p.visible}` +
       (p.incomplete ? ` · 来源缺口 ${p.incomplete}` : "") +
       (p.deferred ? ` · 容量暂缓 ${p.deferred}` : "") +
@@ -592,7 +603,7 @@ export class MobileScene {
         : this.semanticPending
           ? " · 工程树准备中"
           : " · 工程语义暂不可用");
-    if (ifc?.diagnostics.length) this.status.title = ifc.diagnostics.join("\n");
+    if (this.status.textContent !== text) this.status.textContent = text;
   }
   dispose() {
     if (this.disposed) return this.release;
