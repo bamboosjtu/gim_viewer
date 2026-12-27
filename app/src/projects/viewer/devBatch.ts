@@ -15,6 +15,41 @@ export interface DevCluster {
   placements: DevPlacement[];
 }
 
+// Scratch only; no camera or scene state survives the containment test.
+const clip = new THREE.Matrix4();
+const frustum = new THREE.Frustum();
+
+function containsBatch(camera: THREE.Camera, mesh: THREE.BatchedMesh) {
+  const sphere = mesh.boundingSphere;
+  if (!sphere || sphere.isEmpty() || camera instanceof THREE.ArrayCamera)
+    return false;
+  clip
+    .multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    .multiply(mesh.matrixWorld);
+  frustum.setFromProjectionMatrix(
+    clip,
+    camera.coordinateSystem,
+    camera.reversedDepth,
+  );
+  for (const plane of frustum.planes) {
+    if (!(plane.distanceToPoint(sphere.center) > sphere.radius)) return false;
+  }
+  return true;
+}
+
+class StaticBatch extends THREE.BatchedMesh {
+  override onBeforeRender(
+    ...args: Parameters<THREE.BatchedMesh["onBeforeRender"]>
+  ) {
+    const inside = containsBatch(args[2], this);
+    // After clipping, Three must rebuild the full list once. On subsequent
+    // interior frames it still updates the list when instance visibility changes.
+    if (!inside) this.perObjectFrustumCulled = true;
+    super.onBeforeRender(...args);
+    this.perObjectFrustumCulled = !inside;
+  }
+}
+
 /** A template shares GL storage across its compatible parts. Keep the exact
  * occurrence and assembly address for each Three batch instance. */
 export class DevBatch {
@@ -42,7 +77,7 @@ export class DevBatch {
       vertices += geometry.getAttribute("position").count;
       indices += geometry.index?.count ?? 0;
     }
-    this.mesh = new THREE.BatchedMesh(
+    this.mesh = new StaticBatch(
       clusters.reduce((n, r) => n + r.placements.length, 0),
       vertices,
       indices,

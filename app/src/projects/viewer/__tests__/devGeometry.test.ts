@@ -1,10 +1,10 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { Matrix4, Raycaster, Vector3, Scene } from "three";
 import type { SourceGeometryOccurrence } from "@gim/gim-sdk/geometry";
 import type { DevTemplate } from "../../geometry/devTemplate";
 import { DevDrawGroup } from "../devDrawGroups";
 import { SceneBinding, sameFineTarget } from "../sceneBinding";
-import { BatchedMesh, Box3, Mesh } from "three";
+import { BatchedMesh, Box3, Mesh, PerspectiveCamera, Group } from "three";
 
 const identity = new Matrix4().toArray();
 const mesh = {
@@ -253,4 +253,74 @@ it("retains explicit L2 across a source row and a pick of the same IFC object wh
   expect(
     sameFineTarget(target, plan.fineTarget(owner, { ...pick, expressId: 765 })),
   ).toBe(false);
+});
+
+it("reuses fully visible batches without carrying a partial draw list or losing isolation", () => {
+  const groups = new DevDrawGroup(
+    {
+      meshes: new Map([
+        ["one", mesh],
+        ["two", mesh],
+      ]),
+      clusters: [0, 1].map((i) => ({
+        meshKey: i ? "two" : "one",
+        color: 0x123456,
+        instance: true,
+        placements: [
+          {
+            identity: { root: String(i), assembly: "a" },
+            matrix: new Matrix4().makeTranslation(i * 8, 0, 0),
+          },
+        ],
+      })),
+    },
+    [],
+    4096,
+  );
+  const batch = groups.object.children[0] as BatchedMesh;
+  const scene = new Scene();
+  scene.add(groups.object);
+  const camera = new PerspectiveCamera(60, 1, 0.1, 500);
+  const reads = vi.spyOn(batch, "getMatrixAt");
+  // Read the same instance IDs consumed by the Three multi-draw shader.
+  const visible = () => {
+    const draw = batch as unknown as {
+      _multiDrawCount: number;
+      _indirectTexture: { image: { data: Uint32Array } };
+    };
+    return Array.from(
+      draw._indirectTexture.image.data.slice(0, draw._multiDrawCount),
+    );
+  };
+  const drawAt = (z: number) => {
+    camera.position.set(0, 0, z);
+    camera.updateMatrixWorld();
+    scene.updateMatrixWorld();
+    reads.mockClear();
+    batch.onBeforeRender(
+      {} as never,
+      scene,
+      camera,
+      batch.geometry,
+      batch.material,
+      new Group(),
+    );
+    return visible();
+  };
+  expect(drawAt(4)).toEqual([0]);
+  expect(drawAt(40)).toEqual([0, 1]);
+  expect(drawAt(35)).toEqual([0, 1]);
+  expect(reads).not.toHaveBeenCalled();
+  groups.update((id) => id.root === "1", true);
+  expect(drawAt(35)).toEqual([1]);
+  groups.update(() => false, false);
+  expect(drawAt(35)).toEqual([0, 1]);
+  expect(drawAt(4)).toEqual([0]);
+  expect(reads).toHaveBeenCalled();
+  groups.object.position.x = -8;
+  expect(drawAt(4)).toEqual([1]);
+  expect(drawAt(40)).toEqual([0, 1]);
+  expect(drawAt(42)).toEqual([0, 1]);
+  expect(reads).not.toHaveBeenCalled();
+  groups.dispose();
 });
