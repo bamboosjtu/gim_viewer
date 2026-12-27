@@ -321,3 +321,46 @@ it.each([1, 2] as const)(
     dev.dispose();
   },
 );
+
+it.each([35, 25])(
+  "rechecks the latest camera while L1 is in flight at %i CSS pixels",
+  async (pixels) => {
+    mocks.memory.mockResolvedValue(64 * 1024 * 1024);
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    mocks.compile
+      .mockResolvedValueOnce({ template: template(), cached: false })
+      .mockImplementationOnce(async () => {
+        await pending;
+        return { template: { ...template(), lod: 1 }, cached: false };
+      });
+    const dev = layer();
+    dev.start();
+    await vi.waitFor(() => expect(dev.progress.visible).toBe(1));
+    const base = dev.object.children[0];
+    const view = (size: number) => {
+      // The fixture spans 2 mm at the origin in a 400 CSS pixel viewport.
+      const camera = new PerspectiveCamera(60, 1, 0.00001, 2);
+      camera.position.y = (0.002 * 200 * Math.sqrt(3)) / size;
+      camera.lookAt(0, 0, 0);
+      return new MobileLodView(camera, 400, 400);
+    };
+    dev.camera(view(35));
+    expect(mocks.compile).toHaveBeenCalledOnce();
+    dev.camera(view(45));
+    await vi.waitFor(() => expect(mocks.compile).toHaveBeenCalledTimes(2));
+    dev.camera(view(pixels));
+    expect(dev.object.children).toEqual([base]);
+    finish();
+    await vi.waitFor(() => expect(dev.progress.current).toBeUndefined());
+    // Crossing 40 px matters even if the last pose is in the 30–40 band.
+    const retained = pixels === 35 ? 1 : 0;
+    expect(dev.progress.lod1).toBe(retained);
+    expect(dev.object.children).toHaveLength(1 + retained);
+    expect(dev.progress.visible).toBe(1);
+    expect(mocks.compile).toHaveBeenCalledTimes(2);
+    dev.dispose();
+  },
+);
