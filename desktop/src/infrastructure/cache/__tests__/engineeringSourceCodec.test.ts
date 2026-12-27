@@ -1,6 +1,6 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
-import { packEngineeringSource, unpackEngineeringSourceAsync } from '../engineeringSourceCodec.js';
+import { describe, expect, it, vi } from 'vitest';
+import { packEngineeringSource, streamEngineeringSource, unpackEngineeringSourceAsync } from '../engineeringSourceCodec.js';
 const unpack=(value:unknown)=>unpackEngineeringSourceAsync(value,()=>true);
 describe('lossless source table encoding', () => {
   it('deduplicates repeated family facts while preserving every distinct occurrence and raw physical line', async () => {
@@ -26,6 +26,38 @@ describe('lossless source table encoding', () => {
     expect(Object.getOwnPropertyDescriptor(result,'__proto__')).toMatchObject({enumerable:true,writable:true,configurable:true});
     expect(({} as Record<string,unknown>).source).toBeUndefined();
     }
+  });
+  it('retains ordered v1 shapes across omissions, equal widths and nested rows', async () => {
+    const first = { a: 1, omitted: undefined, b: 2 };
+    const input = [first, { a: 1, b: 2 }, { b: 2, a: 1 }, { a: 1, c: 2 }, { a: first, b: 2 }, {}, { a: undefined }];
+    const expected = {
+      shapes: [['a', 'b'], ['b', 'a'], ['a', 'c'], []],
+      nodes: [[2, 1], [2, 2], [5, 0, 0, 1], [5, 1, 1, 0], [5, 2, 0, 1],
+        [5, 0, 2, 1], [5, 3], [4, 2, 2, 3, 4, 5, 6, 6]],
+      root: 7,
+    };
+    const packed = packEngineeringSource(input);
+    expect(packed).toEqual({ encoding: 'engineering-source-table-v1', ...expected });
+    const nodes: unknown[] = [];
+    expect({ ...streamEngineeringSource(input, (row) => nodes.push(row)), nodes }).toEqual(expected);
+    const result = await unpack(packed) as { a?: unknown }[];
+    expect(result[0]).toBe(result[4].a);
+    expect(result[0]).toBe(result[1]);
+    expect(Object.keys(result[2])).toEqual(['b', 'a']);
+  });
+
+  it('looks up an identical field list once per table and still rejects indirect cycles', () => {
+    const stringify = vi.spyOn(JSON, 'stringify');
+    const records = Array.from({ length: 1000 }, (_, i) => ({ id: i, description: 'raw' }));
+    try {
+      packEngineeringSource(records);
+      expect(stringify.mock.calls.length).toBeLessThanOrEqual(1);
+    } finally {
+      stringify.mockRestore();
+    }
+    const cycle: unknown[] = [];
+    cycle.push({ ref: cycle });
+    expect(() => streamEngineeringSource(cycle, () => {})).toThrow('Cyclic');
   });
   it('rejects cyclic input and forward or malformed table references', async () => {
     const cyclic: Record<string, unknown> = {}; cyclic.self = cyclic;

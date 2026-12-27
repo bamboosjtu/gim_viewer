@@ -32,6 +32,35 @@ export function packEngineeringSource(value: unknown): PackedEngineeringSource {
   return { encoding: 'engineering-source-table-v1', shapes, nodes, root };
 }
 
+function createShapeIndex(shapes: string[][]) {
+  const shapesByKey = new Map<string, number>();
+  const recentShape: number[] = [];
+  // The ordered keys define a v1 shape. Only use the most recent shape
+  // of this width on an exact match. Alternating shapes keep their IDs.
+  return function shapeOf(item: Record<string, unknown>): number {
+    const keys = Object.keys(item);
+    let count = 0;
+    for (const key of keys) if (item[key] !== undefined) keys[count++] = key;
+    const recent = recentShape[count];
+    if (recent !== undefined) {
+      const previous = shapes[recent];
+      let i = 0;
+      while (i < count && previous[i] === keys[i]) i++;
+      if (i === count) return recent;
+    }
+    keys.length = count;
+    const key = JSON.stringify(keys);
+    let shape = shapesByKey.get(key);
+    if (shape === undefined) {
+      shape = shapes.length;
+      shapes.push(keys);
+      shapesByKey.set(key, shape);
+    }
+    recentShape[count] = shape;
+    return shape;
+  };
+}
+
 function buildSourceTable(
   value: unknown,
   emit: (row: PackedRow) => void,
@@ -41,10 +70,9 @@ function buildSourceTable(
   const rowAt = (id: number) => retainedNodes?.[id] ?? rowsById!.get(id)!;
   const shapes: string[][] = [];
   const texts = new Map<string, number>(),
-    numbers = new Map<number, number>(),
-    shapesByKey = new Map<string, number>();
+    numbers = new Map<number, number>();
+  const shapeOf = createShapeIndex(shapes);
   const objects = new WeakMap<object, number>(),
-    active = new WeakSet<object>(),
     structures = new Map<number, number | number[]>();
   let nullId: number | undefined, trueId: number | undefined, falseId: number | undefined;
   let nextId = 0;
@@ -79,26 +107,22 @@ function buildSourceTable(
       return item ? (trueId ??= add([3, 1])) : (falseId ??= add([3, 0]));
     if (typeof item !== 'object') throw Error('Unsupported engineering source value');
     const prior = objects.get(item);
+    if (prior === -1) throw Error('Cyclic engineering source value');
     if (prior !== undefined) return prior;
-    if (active.has(item)) throw Error('Cyclic engineering source value');
-    active.add(item);
+    // IDs are non-negative. Only the current recursion path has no ID yet.
+    objects.set(item, -1);
     let row: number[];
     if (Array.isArray(item)) {
       row = [4];
       for (const child of item) row.push(visit(child));
     } else {
-      const keys = Object.keys(item).filter(
-          (key) => (item as Record<string, unknown>)[key] !== undefined,
-        ),
-        shapeKey = JSON.stringify(keys);
-      let shape = shapesByKey.get(shapeKey);
-      if (shape === undefined) {
-        shape = shapes.length;
-        shapes.push(keys);
-        shapesByKey.set(shapeKey, shape);
-      }
-      row = [5, shape];
-      for (const key of keys) row.push(visit((item as Record<string, unknown>)[key]));
+      const record = item as Record<string, unknown>;
+      const shape = shapeOf(record);
+      const keys = shapes[shape];
+      row = new Array<number>(keys.length + 2);
+      row[0] = 5;
+      row[1] = shape;
+      for (let i = 0; i < keys.length; i++) row[i + 2] = visit(record[keys[i]]);
     }
     // Keep the interning index numeric: a second textual copy of every
     // reference row dominates transient storage on large source graphs.
@@ -121,7 +145,6 @@ function buildSourceTable(
         else structures.set(key, previous === undefined ? id : [previous, id]);
       }
     }
-    active.delete(item);
     objects.set(item, id);
     return id;
   }
