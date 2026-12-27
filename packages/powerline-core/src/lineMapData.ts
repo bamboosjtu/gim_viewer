@@ -585,6 +585,82 @@ function towerMarker(
   };
 }
 
+function wireSegment(
+  node: GimGraphNode,
+  topo: LineGraphTopoIndex,
+  attrs: LineAttributeIndex,
+): WireSegment | undefined {
+  const p0 = parseBlha(node.rawProps["POINT0.BLHA"]);
+  const p1 = parseBlha(node.rawProps["POINT1.BLHA"]);
+  if (!p0 || !p1) {
+    const fallback = resolveWireEndpointsFromTowers(node, topo);
+    if (!fallback) return;
+    // 塔位反查只能确定平面坐标，不能补造档距和高程。
+    return {
+      ...fallback,
+      wireType: resolveWireType(node, topo, attrs),
+      kValue: node.rawProps.KVALUE || undefined,
+      split: node.rawProps.SPLIT || undefined,
+      nodeRef: node,
+      startElev: null,
+      endElev: null,
+      spanMeters: null,
+      groupKind: "unknown",
+    };
+  }
+  const groupKind = classifyWireGroup(p0.lat, p0.lng, p1.lat, p1.lng);
+  const spanMeters =
+    groupKind === "inter-point"
+      ? spanDistanceMeters(p0.lat, p0.lng, p0.elev, p1.lat, p1.lng, p1.elev)
+      : 0;
+  return {
+    startLat: p0.lat,
+    startLng: p0.lng,
+    endLat: p1.lat,
+    endLng: p1.lng,
+    wireType: resolveWireType(node, topo, attrs),
+    kValue: node.rawProps.KVALUE || undefined,
+    split: node.rawProps.SPLIT || undefined,
+    nodeRef: node,
+    startElev: p0.elev,
+    endElev: p1.elev,
+    spanMeters,
+    groupKind,
+  };
+}
+
+function logLineMap({
+  towers,
+  wires,
+  crosses,
+  warnings,
+  stats,
+  unresolved,
+  bbox,
+}: LineMapData) {
+  if (warnings.length)
+    debugLog(
+      DEBUG_LINE_MAP,
+      "[LineMapData] 提取完成，含",
+      warnings.length,
+      "条警告",
+    );
+  debugLog(DEBUG_LINE_MAP, "[LineMapData] 提取统计:", {
+    towers: towers.length,
+    wires: wires.length,
+    crosses: crosses.length,
+    stats,
+    unresolved: {
+      towers: unresolved.towers.length,
+      wires: unresolved.wires.length,
+      crosses: unresolved.crosses.length,
+      famSources: unresolved.famSources.length,
+      devSources: unresolved.devSources.length,
+    },
+    bbox,
+  });
+}
+
 /**
  * 从 GimGraph + LineAttributeIndex 提取地图展示所需的 LineMapData。
  *
@@ -599,6 +675,15 @@ export function extractLineMapData(
   graph: GimGraph,
   attrs: LineAttributeIndex,
 ): LineMapData {
+  return extractLineMapWithResolver(graph, attrs).mapData;
+}
+
+/** One graph snapshot for callers building map and navigation together.
+ * Keep the resolver local to this projection; never attach it to LineMapData. */
+export function extractLineMapWithResolver(
+  graph: GimGraph,
+  attrs: LineAttributeIndex,
+) {
   const topo = buildLineGraphTopoIndex(graph);
   const towers: TowerMarker[] = [];
   const wires: WireSegment[] = [];
@@ -612,177 +697,57 @@ export function extractLineMapData(
     devSources: [],
   };
 
-  let towerTotal = 0;
-  let towerWithBlha = 0;
   let towerWithFam = 0;
-  let wireTotal = 0;
-  let wireWithEndpoints = 0;
-  let crossTotal = 0;
-  let crossWithCoord = 0;
-
   for (const [path, node] of topo.nodeByPath) {
-    // ---- 塔位 ----
-    if (
-      node.entityName === "F4System" &&
-      node.rawProps["GROUPTYPE"] === "TOWER"
-    ) {
-      towerTotal++;
-      const blha = parseBlha(node.rawProps["BLHA"]);
+    if (node.entityName === "WIRE") {
+      const wire = wireSegment(node, topo, attrs);
+      if (wire) wires.push(wire);
+      else unresolved.wires.push(path);
+      continue;
+    }
+    if (node.entityName !== "F4System") continue;
+    if (node.rawProps.GROUPTYPE === "TOWER") {
+      const blha = parseBlha(node.rawProps.BLHA);
       if (!blha) {
         unresolved.towers.push(path);
         warnings.push(`塔位 ${path} 缺少 BLHA 坐标`);
         continue;
       }
-      towerWithBlha++;
-
       const marker = towerMarker(node, blha, attrs, unresolved);
       if (marker.famSource) towerWithFam++;
       towers.push(marker);
-      continue;
-    }
-
-    // ---- 跨越点 ----
-    if (
-      node.entityName === "F4System" &&
-      node.rawProps["GROUPTYPE"] === "CROSS"
-    ) {
-      crossTotal++;
-      const blha = parseBlha(node.rawProps["BLHA"]);
-      if (blha) {
-        crossWithCoord++;
-        crosses.push({
-          cbmPath: path,
-          lat: blha.lat,
-          lng: blha.lng,
-          crossType: node.classifyName,
-          name: node.name,
-          nodeRef: node,
-        });
-      } else {
-        crosses.push({
-          cbmPath: path,
-          lat: null,
-          lng: null,
-          crossType: node.classifyName,
-          name: node.name,
-          nodeRef: node,
-        });
-        unresolved.crosses.push(path);
-      }
-      continue;
-    }
-
-    // ---- 导线 ----
-    if (node.entityName === "WIRE") {
-      wireTotal++;
-      const p0 = parseBlha(node.rawProps["POINT0.BLHA"]);
-      const p1 = parseBlha(node.rawProps["POINT1.BLHA"]);
-
-      if (p0 && p1) {
-        wireWithEndpoints++;
-        const wireType = resolveWireType(node, topo, attrs);
-        const groupKind = classifyWireGroup(p0.lat, p0.lng, p1.lat, p1.lng);
-        const spanMeters =
-          groupKind === "inter-point"
-            ? spanDistanceMeters(
-                p0.lat,
-                p0.lng,
-                p0.elev,
-                p1.lat,
-                p1.lng,
-                p1.elev,
-              )
-            : 0;
-        wires.push({
-          startLat: p0.lat,
-          startLng: p0.lng,
-          endLat: p1.lat,
-          endLng: p1.lng,
-          wireType,
-          kValue: node.rawProps["KVALUE"] || undefined,
-          split: node.rawProps["SPLIT"] || undefined,
-          nodeRef: node,
-          startElev: p0.elev,
-          endElev: p1.elev,
-          spanMeters,
-          groupKind,
-        });
-      } else {
-        // 兜底：BACKSTRING/FRONTSTRING 反查塔位 BLHA
-        const fb = resolveWireEndpointsFromTowers(node, topo);
-        if (fb) {
-          wireWithEndpoints++;
-          const wireType = resolveWireType(node, topo, attrs);
-          // 兜底路径无 elev 信息（仅 lat/lng）
-          wires.push({
-            ...fb,
-            wireType,
-            kValue: node.rawProps["KVALUE"] || undefined,
-            split: node.rawProps["SPLIT"] || undefined,
-            nodeRef: node,
-            startElev: null,
-            endElev: null,
-            spanMeters: null,
-            groupKind: "unknown",
-          });
-        } else {
-          unresolved.wires.push(path);
-        }
-      }
-      continue;
+    } else if (node.rawProps.GROUPTYPE === "CROSS") {
+      const blha = parseBlha(node.rawProps.BLHA);
+      crosses.push({
+        cbmPath: path,
+        lat: blha?.lat ?? null,
+        lng: blha?.lng ?? null,
+        crossType: node.classifyName,
+        name: node.name,
+        nodeRef: node,
+      });
+      if (!blha) unresolved.crosses.push(path);
     }
   }
-
-  const bbox = computeBbox(towers, crosses);
-
-  if (warnings.length > 0) {
-    debugLog(
-      DEBUG_LINE_MAP,
-      "[LineMapData] 提取完成，含",
-      warnings.length,
-      "条警告",
-    );
-  }
-  debugLog(DEBUG_LINE_MAP, "[LineMapData] 提取统计:", {
-    towers: towers.length,
-    wires: wires.length,
-    crosses: crosses.length,
-    stats: {
-      towerTotal,
-      towerWithBlha,
-      towerWithFam,
-      wireTotal,
-      wireWithEndpoints,
-      crossTotal,
-      crossWithCoord,
-    },
-    unresolved: {
-      towers: unresolved.towers.length,
-      wires: unresolved.wires.length,
-      crosses: unresolved.crosses.length,
-      famSources: unresolved.famSources.length,
-      devSources: unresolved.devSources.length,
-    },
-    bbox,
-  });
-
-  return {
+  const mapData: LineMapData = {
     towers,
     wires,
     crosses,
-    bbox,
+    bbox: computeBbox(towers, crosses),
     warnings,
     stats: {
-      towerTotal,
-      towerWithBlha,
+      towerTotal: towers.length + unresolved.towers.length,
+      towerWithBlha: towers.length,
       towerWithFam,
-      wireTotal,
-      wireWithEndpoints,
-      crossTotal,
-      crossWithCoord,
+      wireTotal: wires.length + unresolved.wires.length,
+      wireWithEndpoints: wires.length,
+      crossTotal: crosses.length,
+      crossWithCoord: crosses.length - unresolved.crosses.length,
     },
     unresolved,
   };
+  logLineMap(mapData);
+  return { mapData, wireTower: topo.wireTower };
 }
 
 export { identifyMapCrossings } from "./mapCrossings.js";

@@ -1,5 +1,8 @@
 // @vitest-environment node
 import {describe,it,expect} from 'vitest';
+import { AppState } from '../../../../app/state.js';
+import { perfCurrentSession } from '../../../../utils/perfTimings.js';
+import { buildLineProjectProjection } from '../lineProjectProjection.js';
 
 import { buildLineGimGraphFromTexts } from '@gim/powerline-core/lineCbmParserCore.js';
 import type { LineAttributeIndex } from '@gim/powerline-core/lineAttributeTypes.js';
@@ -160,4 +163,22 @@ it('隐藏的 Tower_Device CBM 来源回溯到可见杆塔行，并兼容裸文�
     expect(span.unresolved).toBe(!bound);
     expect(span.wires[0]).toMatchObject({ startLat: wire.startLat, startLng: wire.startLng });
   });
+});
+
+it('indexes each tower once per projection without retaining or reusing a previous graph resolver', () => {
+  const { graph, nodes } = makeLineFixture();
+  let reads = 0;
+  Object.defineProperty(nodes.tower0.refs, 'stringTargets', {
+    get() { reads++; return { 'STRING0.STRING': 'Cbm/string-0.cbm' }; },
+  });
+  const state = new AppState();
+  const first = buildLineProjectProjection(state, graph, perfCurrentSession());
+  expect(reads).toBe(1);
+  expect(first.map).not.toHaveProperty('wireTower');
+  expect(first.map.mapData).not.toHaveProperty('wireTower');
+  const standalone = buildLineNavigationIndex(graph, first.map.mapData);
+  expect(reads).toBe(2);
+  expect(first.navigation?.nodesByKey).toEqual(standalone.nodesByKey);
+  buildLineProjectProjection(state, graph, perfCurrentSession());
+  expect(reads).toBe(3);
 });

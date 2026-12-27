@@ -1,6 +1,6 @@
-import { extractLineMapData, isLineMapDataValid } from '../../../gim/lineMapData.js';
+import { extractLineMapWithResolver, isLineMapDataValid } from '../../../gim/lineMapData.js';
 /** Domain extraction and renderability are computed once, outside DOM views. */
-export function buildLineMapProjection(...input: Parameters<typeof extractLineMapData>) {
-  const mapData = extractLineMapData(...input);
-  return { mapData, renderable: isLineMapDataValid(mapData) };
+export function buildLineMapProjection(...input: Parameters<typeof extractLineMapWithResolver>) {
+  const { mapData, wireTower } = extractLineMapWithResolver(...input);
+  return { mapData, wireTower, renderable: isLineMapDataValid(mapData) };
 }

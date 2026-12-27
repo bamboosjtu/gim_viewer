@@ -111,6 +111,8 @@ export interface LineNavigationIndex {
 }
 
 export interface LineNavigationOptions {
+  /** Reuse only during the projection of this exact graph. */
+  wireTower?: ReturnType<typeof createLineWireTowerResolver>;
   projectName?: string;
   /** F1/F2/F3/CROSS FAM 属性，用于线路名、跨越物名称和来源摘要。 */
   attrs?: LineAttributeIndex;
@@ -607,7 +609,7 @@ function prepareLineNavigationSources(
     const key = coordKey(entry.marker.lat, entry.marker.lng);
     towerByCoord.set(key, towerByCoord.has(key) ? null : entry);
   }
-  const wireTower = createLineWireTowerResolver(graph.nodesByPath.values());
+  const wireTower = options.wireTower ?? createLineWireTowerResolver(graph.nodesByPath.values());
 
   const spanRecords = buildSpanRecords(
     graph,

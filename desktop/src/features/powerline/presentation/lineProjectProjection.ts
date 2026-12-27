@@ -16,7 +16,7 @@ export function buildLineProjectProjection(
 ) {
   const attrs = buildLineAttributeIndex(state);
   const endMap = perfBegin('线路地图数据提取', undefined, perfSession);
-  const map = buildLineMapProjection(graph, attrs);
+  const { wireTower, ...map } = buildLineMapProjection(graph, attrs);
   endMap(undefined, {
     towers: map.mapData.stats.towerTotal,
     wires: map.mapData.stats.wireTotal,
@@ -24,7 +24,11 @@ export function buildLineProjectProjection(
   });
   const endNavigation = perfBegin('线路导航索引构建', undefined, perfSession);
   const navigation = graph.root
-    ? buildLineNavigationIndex(graph, map.mapData, { projectName: state.projectName, attrs })
+    ? buildLineNavigationIndex(graph, map.mapData, {
+        projectName: state.projectName,
+        attrs,
+        wireTower,
+      })
     : null;
   endNavigation(
     undefined,
