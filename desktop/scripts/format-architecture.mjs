@@ -37,6 +37,7 @@ export const architectureModules = [
   '../packages/plugin-ui/contracts.ts',
   '../packages/plugin-ui/controls.ts',
   '../packages/plugin-ui/query.ts',
+  '../packages/plugin-ui/registry.ts',
   '../packages/plugin-ui/results.ts',
   '../packages/plugin-ui/recordDetails.ts',
   '../packages/plugin-ui/settings.ts',
