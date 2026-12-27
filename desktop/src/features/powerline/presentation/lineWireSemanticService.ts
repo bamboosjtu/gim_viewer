@@ -64,14 +64,14 @@ interface WireLike {
 }
 
 /** ISJUMPER 真值判定（兼容 1/true/TRUE/yes/YES 等） */
-function parseIsJumper(value: string | undefined): boolean {
+export function parseWireIsJumper(value: string | undefined): boolean {
   if (!value) return false;
   const v = value.trim().toLowerCase();
   return v === '1' || v === 'true' || v === 'yes' || v === 'y';
 }
 
 /** SPLIT 转数字（失败为 null） */
-function parseSplit(value: string | undefined): number | null {
+export function parseWireSplit(value: string | undefined): number | null {
   if (!value) return null;
   const n = parseInt(value.trim(), 10);
   return Number.isFinite(n) && n > 0 ? n : null;
@@ -122,8 +122,8 @@ export function buildWireSemanticInfo(args: {
   // 基本信息
   const wireType = (wire?.wireType || 'UNKNOWN').toUpperCase();
   const layerKey = wireTypeToLayerKey(wireType);
-  const isJumper = parseIsJumper(rawProps['ISJUMPER']);
-  const split = parseSplit(rawProps['SPLIT']);
+  const isJumper = parseWireIsJumper(rawProps['ISJUMPER']);
+  const split = parseWireSplit(rawProps['SPLIT']);
   const kValue = rawProps['KVALUE'] || null;
   const point0Blha = rawProps['POINT0.BLHA'] || null;
   const point1Blha = rawProps['POINT1.BLHA'] || null;

@@ -1,6 +1,12 @@
 import { formatCoordinate } from '../../../shared/formatEngineering.js';
 /** Pure geographic preparation shared by Canvas and overlay rendering. */
-import type { LineMapData, TowerMarker, WireSegment } from '../../../gim/lineMapData.js';
+import { parseWireIsJumper, parseWireSplit } from './lineWireSemanticService.js';
+import {
+  isLineMapDataValid,
+  type LineMapData,
+  type TowerMarker,
+  type WireSegment,
+} from '../../../gim/lineMapData.js';
 export interface RuntimeGeoPoint {
   key: string;
   lat: number;
@@ -35,15 +41,6 @@ function coordinateKey(lat: number, lng: number): string {
   // 导线共享一个投影缓存项。不要用 toFixed，避免近邻塔被错误合并。
   return `${lat}|${lng}`;
 }
-function isDataUsable(data: LineMapData): boolean {
-  return (
-    data.towers.length > 0 &&
-    isFinite(data.bbox.minLat) &&
-    data.bbox.maxLat > data.bbox.minLat &&
-    data.bbox.maxLng > data.bbox.minLng
-  );
-}
-
 /** 将数值范围分成 ~count 段的"漂亮"步长 */
 export function niceStep(range: number, count: number): number {
   if (range <= 0 || !isFinite(range)) return 1;
@@ -82,29 +79,9 @@ export function formatLng(lng: number): string {
   return formatCoordinate(lng, 'map-label') + '°';
 }
 
-/**
- * M4-B2：解析 ISJUMPER 真值（兼容 1/true/TRUE/yes/YES）。
- * 用于 drawWireSegment 样式分层（jumper → 虚线）。
- */
-function parseWireIsJumper(value: string | undefined): boolean {
-  if (!value) return false;
-  const v = value.trim().toLowerCase();
-  return v === '1' || v === 'true' || v === 'yes' || v === 'y';
-}
-
-/**
- * M4-B2：解析 SPLIT 数字（用于 drawWireSegment 样式分层：SPLIT > 1 加粗）。
- * 失败返回 null。
- */
-function parseWireSplit(value: string | undefined): number | null {
-  if (!value) return null;
-  const n = parseInt(value.trim(), 10);
-  return Number.isFinite(n) && n > 0 ? n : null;
-}
-
 export function prepareLineMapGeometry(mapData: LineMapData, enableCatenary: boolean) {
   const bbox = mapData.bbox;
-  const valid = isDataUsable(mapData);
+  const valid = isLineMapDataValid(mapData);
   const centerLat = valid ? (bbox.minLat + bbox.maxLat) / 2 : 0;
   const centerLng = valid ? (bbox.minLng + bbox.maxLng) / 2 : 0;
   const centerLatRad = (centerLat * Math.PI) / 180;
