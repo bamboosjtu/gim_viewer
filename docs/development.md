@@ -9,7 +9,7 @@
 - [环境与首次运行](#环境与首次运行)
 - [日常命令](#日常命令)
 - [测试与门禁命令](#测试与门禁命令)
-- [变电冷开超过 140 秒的排查](#变电冷开超过-140-秒的排查)
+- [变电冷开回退排查](#变电冷开回退排查)
 - [Android 与 Python 工具](#android-与-python-工具)
 - [工作区与临时目录](#工作区与临时目录)
 - [持久化与运行时资产](#持久化与运行时资产)
@@ -114,16 +114,22 @@ cargo test --lib --manifest-path app/src-tauri/Cargo.toml
 cargo test --manifest-path crates/gim-native-core/Cargo.toml
 ```
 
-## 变电冷开超过 140 秒的排查
+## 变电冷开回退排查
 
-按方案号核对 [Benchmark 批次](performance/benchmark.md) 中的 `cacheState` 和 `settledMs`。2026-12-27 的 L0 报告（`bed9913`）中，500 kV 组最慢为 500-B1-4（119.690 秒），跨过 140 秒的是 750-B1-2（144.976 秒）。后者首个实体在 31.872 秒进入有效视口的绘制流程，基础几何在 100.566 秒就绪，工程树在 116.063 秒就绪。140 秒是这次排查的现象，不设为 CI 门槛或超时值。
+先从[当前性能参考基线](performance/baseline.md)找到同一方案。500 kV 组里，`500-B1-1` 的冷开曾由 IFC 决定完成时刻，`500-B1-4` 则要等 DEV。只看电压组最大值会把两个问题混在一起。120 秒和 140 秒都只是排查线索，不设为 CI 门槛或超时值。
 
-1. 先按源 SHA、构建、固定 WebView2、机器、视口与计时策略复测。同一构建也有波动。旧 survey 缺少 SHA 时，方案名和大小只能作为历史参考。
-2. 分开看首次可见、导航 DOM、DEV 和 IFC 的基础几何、缓存发布及完整结算。用 `engineering:worker.execution`、`engineering:engineering.normalize` 和 `engineering:engineering.cache-encode` 辅助定位。阶段存在嵌套和并行，不能相加估计用户等待。
-3. [工程编码器](../desktop/src/infrastructure/cache/engineeringSourceCodec.ts) 在传输和持久化时复用同一张表内字段名及顺序完全相同的结构编号。去掉未定义字段后仍要逐项匹配，未命中时按原 v1 规则查找。循环引用必须拒绝，已完成的对象可以共享。修改后同时检查传输分页与持久化的编码结果、来源和几何覆盖、暖开恢复及取消。
-4. 若基础几何先就绪但完整结算仍晚，核对工程编码与写盘尾段。若 DEV 或 IFC 较晚，继续分查实际加载的来源数、编译和场景提交。禁止减载、跳过写盘或提前声明完成。
+1. **确认配对。** 在[私有批次](performance/benchmark.md#比较与基线)核对来源 SHA、冷暖、工作量、动作、视口、计时策略和固定运行时。查构建清单的 `dirty`、`sourceFingerprint`、`executableSha256`。同一个 Git 提交可对应多个不同程序。核对校准、机器负载和采样缺口，保留相反结果，不能凭单次慢例锁定某次提交。
+2. **找到最后完成的工作。** 同一行对照 `firstGeometryMs`、`modelTreeReadyMs`、`devBaseSettledMs`、`ifcBaseSettledMs`、`cachePublishMs` 和 `settledMs`。首次可见、导航就绪与完全结算分开判断。轨道可重叠，缺失值保留为空。
+3. **沿时间线核实。** 从 `stages.csv` 找到变化最大的阶段，再按 runId 在私有任务明细中核对开始、结束和等待。只有汇总时不推断逐任务顺序。若确需 [CPU Profile](performance/benchmark.md#详细-trace-与-profile)，对准具体执行器及慢阶段，检查产物是否可用。短生命周期 Worker 退出会丢失采样。诊断耗时与普通 Benchmark 分列。
 
-本次同机、同源 SHA 对照（旧版 `bed9913`，修复版 `c11efbf`）中，500-B1-4 冷开完整结算由 125.695 降至 110.202 秒，500-B1-3 由 73.884 降至 63.904 秒，750-B1-2 由 142.714 降至 115.491 秒。三例工程缓存编码累计由 52.684 降至 41.780 秒，九个缓存文件逐个比对 SHA-256 一致。每例只测一轮冷暖，其他并发阶段也有波动。复核时还要看暖开内存峰值和驻留结构指纹，不能从单轮数据推导固定上限。
+| 现象 | 先核对 | 防止再次回退 |
+| --- | --- | --- |
+| 首次可见接近旧值，IFC 基础和完全结算一起变晚 | 按来源核对缓存命中、准入、Worker 排队、初始化、`ifc.preparationMs`、`ifc.importWithBoundsMs` 和模型交接 | 保留[按队列复用、按文件隔离](performance/ifc-and-spatial.md#门禁)。后续文件的 `orderedFileWait` 已包含前序等待，不能逐行累加 |
+| DEV 晚于 IFC | 检查唯一模板、实例、缓存读、实际编译、导出、解码、场景提交及内存压力 | 复查[模板与放置](performance/geometry-and-lod.md)，区分 L0 内容、放置和当前驻留层级。不能靠少加载、少画或跳过失败提速 |
+| 基础几何已齐，导航或最终结算仍晚 | 查 `engineering.normalize`、`engineering.cache-encode`、传输分页、写盘和后台排空 | 保留[工程编码器](../desktop/src/infrastructure/cache/engineeringSourceCodec.ts)的同序字段复用、递归路径检查和对象身份。比对分页与落盘结果、暖开恢复和取消，不能提前结算 |
+| 冷开提速但私有内存峰值上升 | 对照同样本进程树峰值、Worker 堆、WASM 容量与队列结束后的释放 | 先排除跨会话残留或持续增长，再评估速度与峰值的取舍。跨版本峰值和同轮多次开闭的保留增长分列 |
+
+修改后按开发者选定范围做冷暖复核，逐项对照来源、表示、内容摘要、缺口和任务终态。只有新增差异才补相应证据。基线变更时同步更新 [README](../README.md#性能基线) 与[基线记录](performance/baseline.md)，保留慢例和实际代价。
 
 ## Android 与 Python 工具
 

@@ -15,6 +15,7 @@ import {
 import { IfcRegionalRuntime } from './ifcRegionalRuntime.js';
 import type { RegionalIndex } from './ifcRegionalData.js';
 import type { IfcRegionalConnectionBatch } from './ifcConversion.js';
+import type { IfcConversionWorkerSlot } from './ifcConversionWorkerSlot.js';
 import { removeModHighlightGroup } from './highlight.js';
 import { syncIfcRepresentationHighlight } from './ifcRepresentationHighlight.js';
 import { readIfcCoordinateAnchor } from './ifcCoordinateAnchor.js';
@@ -41,7 +42,15 @@ export interface IfcFileProfile {
   cacheWriteOk: boolean | null;
 }
 
-interface BimIfcLoadOptions {
+const conversionPhases: Readonly<Record<string, string>> = {
+  'source-hash': '校验来源',
+  'early-connection': '连接预览已提交',
+  'wasm-init': '读取模型',
+  'source-open': '生成浏览表示',
+};
+
+export interface BimIfcLoadOptions {
+  conversionSlot?: IfcConversionWorkerSlot;
   attachment?: { bytes: Uint8Array; sha: string; startedAt: number };
   signal?: AbortSignal;
   onStage?: (stage: IfcLoadStage, meta?: Record<string, unknown>) => void;
@@ -224,6 +233,7 @@ export async function loadBimIfc(
       undefined,
       {
         transferInput: true,
+        conversionSlot: options.conversionSlot,
         openingPolicy: 'bim-lod',
         signal: options.signal,
         conversionPath: cacheRestoreFailed ? 'cache-restore-failed' : 'cache-miss',
@@ -231,15 +241,7 @@ export async function loadBimIfc(
         onConversionStage: (stage) =>
           options.onStage?.('cold-convert', {
             path,
-            phase:
-              (
-                {
-                  'source-hash': '校验来源',
-                  'early-connection': '连接预览已提交',
-                  'wasm-init': '读取模型',
-                  'source-open': '生成浏览表示',
-                } as Record<string, string>
-              )[stage] ?? '生成浏览表示',
+            phase: conversionPhases[stage] ?? '生成浏览表示',
           }),
         onFarArtifact: (bytes, index) => {
           artifact = { bytes: bytes.slice().buffer, index };

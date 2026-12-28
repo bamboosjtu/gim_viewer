@@ -20,6 +20,7 @@ import { getIfcBufferForEntry } from '../../../services/project/ifcGeometrySourc
 type EntryOptions = NonNullable<Parameters<typeof loadIfcEntry>[5]>;
 
 interface SubstationIfcModelRequest {
+  conversionSlot?: EntryOptions['conversionSlot'];
   state: AppState;
   entry: IfcEntry;
   ctx: ViewerContext;
@@ -109,6 +110,7 @@ export async function loadSubstationIfcModel(
           },
           {
             session,
+            conversionSlot: request.conversionSlot,
             signal: scope.signal,
             perfSessionId: perfSession.id,
             openingPolicy: 'bim-lod',
@@ -176,21 +178,25 @@ export async function loadSubstationIfcModel(
       logger.error('[GIM] IFC 加载失败:', entry, error);
       request.onModelFailed();
       status.failed(message);
-      try {
-        const { modelId } = entry;
-        const runtimeModelId = state.ifc.runtimeModelIds.get(modelId) ?? modelId;
-        if (ctx.fragments.list.has(runtimeModelId))
-          void Promise.resolve(ctx.fragments.core.disposeModel(runtimeModelId)).catch(
-            reportBackgroundError,
-          );
-        state.ifc.loadedModels.delete(modelId);
-        projectPresentation().removeModelRows([modelId, runtimeModelId]);
-      } catch (cleanupError) {
-        logger.warn('[GIM] cleanup failed model after load error', entry, cleanupError);
-      }
+      discardFailedModel(request);
     }
   } finally {
     loading = false;
     stopProgress();
+  }
+}
+
+function discardFailedModel({ state, ctx, entry }: SubstationIfcModelRequest): void {
+  try {
+    const { modelId } = entry;
+    const runtimeModelId = state.ifc.runtimeModelIds.get(modelId) ?? modelId;
+    if (ctx.fragments.list.has(runtimeModelId))
+      void Promise.resolve(ctx.fragments.core.disposeModel(runtimeModelId)).catch(
+        reportBackgroundError,
+      );
+    state.ifc.loadedModels.delete(modelId);
+    projectPresentation().removeModelRows([modelId, runtimeModelId]);
+  } catch (cleanupError) {
+    logger.warn('[GIM] cleanup failed model after load error', entry, cleanupError);
   }
 }

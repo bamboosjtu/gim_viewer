@@ -13,6 +13,7 @@ import {
   type PerfSession,
 } from '../../../utils/perfTimings.js';
 import type { loadIfcEntry } from '../../../viewer/ifcEntryLoader.js';
+import { IfcConversionWorkerSlot } from '../../../viewer/ifcConversionWorkerSlot.js';
 import type { IfcConnectionPreviewRuntime } from '../../../viewer/ifcConnectionPreviewRuntime.js';
 import type { ViewerContext } from '../../../viewer/viewerEngine.js';
 import type { SubstationIfcLoadProgress } from './substationIfcLoadProgress.js';
@@ -51,20 +52,27 @@ export async function loadSubstationIfcQueue({
   await ensureEngineReady(ctx, state, modelCallbacks);
   if (!scope.isCurrent()) return;
   endEngineInit(undefined, { initialized: true });
-  return runSubstationIfcQueue({
-    ...options,
-    loadEntry: loadIfcEntry,
-    skipLargeIfc: shouldSkipLargeIfc(),
-  });
+  const conversionSlot = new IfcConversionWorkerSlot();
+  const release = scope.own(conversionSlot.dispose);
+  try {
+    return await runSubstationIfcQueue(
+      { ...options, loadEntry: loadIfcEntry, skipLargeIfc: shouldSkipLargeIfc() },
+      conversionSlot,
+    );
+  } finally {
+    release();
+  }
 }
 
 /** Preserve ordered admission and hand committed models back to presentation. */
-export async function runSubstationIfcQueue(options: SubstationIfcQueueInput): Promise<number> {
+export async function runSubstationIfcQueue(
+  options: SubstationIfcQueueInput,
+  conversionSlot: IfcConversionWorkerSlot,
+): Promise<number> {
   const {
     state,
     ctx,
     scope,
-    entries,
     connectionPreview,
     loadEntry,
     progress,
@@ -84,30 +92,7 @@ export async function runSubstationIfcQueue(options: SubstationIfcQueueInput): P
     const partial = d.partialModels > 0 ? ` · 部分 ${d.partialModels}` : '';
     setConnectionStatus(`连接构件 ${d.objects} 个${completed}${partial}`);
   };
-  const { queue, skippedLargeIfc, evidencedConnections, hasConnections, sizes } =
-    planSubstationIfcLoad(
-      entries,
-      options.ifcSourceSizes,
-      state.currentCbmTree,
-      options.skipLargeIfc,
-      state.currentFiles,
-    );
-  if (skippedLargeIfc.length) {
-    logger.warn('[IFC] 已按设置跳过超大文件:', skippedLargeIfc);
-    perfMark('IFC 跳过超大文件', { skipped: skippedLargeIfc }, perfSession);
-  }
-  state.ifcLoading.skippedLargeIfc = skippedLargeIfc.map((row) => row.path);
-  if (hasConnections) {
-    perfMark(
-      'IFC 连接线优先',
-      {
-        order: queue.slice(0, 4).map((entry) => entry.path),
-        evidencedModels: [...evidencedConnections],
-        anchorPreserved: queue[0]?.modelId === entries[0]?.modelId,
-      },
-      perfSession,
-    );
-  }
+  const { queue, skippedLargeIfc, sizes } = prepareQueue(options);
   // Queue policy is unchanged: later IFC files wait behind earlier ones.
   const ifcQueueReadyAt = measureGeometryTracks ? performance.now() : 0;
   for (let queueIndex = 0; queueIndex < queue.length; queueIndex++) {
@@ -130,6 +115,7 @@ export async function runSubstationIfcQueue(options: SubstationIfcQueueInput): P
     }
     const usable = await loadSubstationIfcModel({
       state,
+      conversionSlot,
       entry,
       ctx,
       scope,
@@ -209,4 +195,33 @@ export async function runSubstationIfcQueue(options: SubstationIfcQueueInput): P
     }
   }
   return skippedLargeIfc.length;
+}
+
+function prepareQueue(options: SubstationIfcQueueInput) {
+  const { state, entries, perfSession } = options;
+  const { queue, skippedLargeIfc, evidencedConnections, hasConnections, sizes } =
+    planSubstationIfcLoad(
+      entries,
+      options.ifcSourceSizes,
+      state.currentCbmTree,
+      options.skipLargeIfc,
+      state.currentFiles,
+    );
+  if (skippedLargeIfc.length) {
+    logger.warn('[IFC] 已按设置跳过超大文件:', skippedLargeIfc);
+    perfMark('IFC 跳过超大文件', { skipped: skippedLargeIfc }, perfSession);
+  }
+  state.ifcLoading.skippedLargeIfc = skippedLargeIfc.map((row) => row.path);
+  if (hasConnections) {
+    perfMark(
+      'IFC 连接线优先',
+      {
+        order: queue.slice(0, 4).map((entry) => entry.path),
+        evidencedModels: [...evidencedConnections],
+        anchorPreserved: queue[0]?.modelId === entries[0]?.modelId,
+      },
+      perfSession,
+    );
+  }
+  return { queue, skippedLargeIfc, sizes };
 }

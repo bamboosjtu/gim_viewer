@@ -4,6 +4,28 @@ const digit = (v: number) => v >= 48 && v <= 57;
 const whitespace = (v: number) => v === 32 || v === 9 || v === 10 || v === 13;
 type Opening = { id: number; host: number; opening: number };
 
+// Numeric STEP geometry can contain millions of records without a single
+// opening relation. Only a negative result is conclusive. A hit (even in a
+// literal/comment) still requires the normal lexical scan and endpoint checks.
+function mayHaveOpening(bytes: Uint8Array): boolean {
+  const offset = name.indexOf("V");
+  for (const v of [86, 118]) {
+    let remaining = 4096;
+    let i = bytes.indexOf(v, offset);
+    while (i >= 0) {
+      if (--remaining === 0 || matchesName(bytes, i - offset)) return true;
+      i = bytes.indexOf(v, i + 1);
+    }
+  }
+  return false;
+}
+
+function matchesName(bytes: Uint8Array, start: number): boolean {
+  for (let k = 0; k < name.length; k++)
+    if ((bytes[start + k] & 223) !== name.charCodeAt(k)) return false;
+  return true;
+}
+
 function endQuoted(bytes: Uint8Array, start: number, end: number) {
   for (let i = start + 1; i < end; i++) {
     if (bytes[i] !== 39) continue;
@@ -24,8 +46,7 @@ function openingHeader(bytes: Uint8Array, start: number) {
   while (whitespace(bytes[p])) p++;
   if (bytes[p++] !== 61) return;
   while (whitespace(bytes[p])) p++;
-  for (let k = 0; k < name.length; k++)
-    if ((bytes[p + k] & 223) !== name.charCodeAt(k)) return;
+  if (!matchesName(bytes, p)) return;
   p += name.length;
   while (whitespace(bytes[p])) p++;
   if (bytes[p] === 40)
@@ -76,6 +97,7 @@ export function omitIfcOpeningRelations(
   onRelation?: (relation: Opening) => void,
   onSpan?: (id: number, start: number, end: number) => void,
 ) {
+  if (!mayHaveOpening(bytes)) return 0;
   let start = -1,
     removed = 0;
   for (let i = 0; i < bytes.length; i++) {

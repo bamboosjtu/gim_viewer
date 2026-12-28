@@ -4,6 +4,7 @@ import { AppState } from '../../app/state.js';
 import { loadIfcEntry } from '../ifcEntryLoader.js';
 import { registerModelEvents } from '../ifcLoader.js';
 import { cancelIfcConversions, loadRawIfc } from '../ifcConversion.js';
+import { IfcConversionWorkerSlot } from '../ifcConversionWorkerSlot.js';
 import {geometryWorkSnapshot} from '../../runtime/geometryWorkGate.js';
 import type { IfcConversionInput, IfcConversionOutput } from '../ifcConversionWorker.js';
 import {perfProductMomentSnapshot,perfReset} from '../../utils/perfTimings.js';
@@ -46,6 +47,44 @@ beforeEach(()=>{
   localStorage.setItem('gim-debug-fragments-cache','false');
 });
 afterEach(()=>{cancelIfcConversions();vi.unstubAllGlobals();localStorage.clear();});
+
+it('reuses only a successful queue worker and keeps task paths and consumers separate', async () => {
+  const state = new AppState(), session = state.activateProject(1, 'sha'), { ctx } = context(state);
+  const slot = new IfcConversionWorkerSlot();
+  const first = vi.fn(), second = vi.fn();
+  const load = (path: string, progress: (amount: number) => void) =>
+    loadRawIfc(ctx, state, session, new Uint8Array([1]), path, path, progress, undefined, {
+      openingPolicy: 'bim-lod',
+      conversionSlot: slot,
+    });
+  const one = load('first.ifc', first);
+  await vi.waitFor(() => expect(ConversionWorker.instances[0]?.input?.path).toBe('first.ifc'));
+  const worker = ConversionWorker.instances[0], late = worker.onmessage!;
+  worker.reply({ type: 'complete', bytes: new Uint8Array([2]), conversionMs: 1 });
+  await one;
+  expect(worker.terminate).not.toHaveBeenCalled();
+  const two = load('second.ifc', second);
+  await vi.waitFor(() => expect(worker.input?.path).toBe('second.ifc'));
+  expect(ConversionWorker.instances).toHaveLength(1);
+  late({ data: { type: 'progress', progress: 0.2 } } as MessageEvent<IfcConversionOutput>);
+  worker.reply({ type: 'progress', progress: 0.6 });
+  expect(first).not.toHaveBeenCalled();
+  expect(second).toHaveBeenCalledOnce();
+  expect(second).toHaveBeenCalledWith(0.6);
+  worker.reply({ type: 'error', message: 'bad model' });
+  await expect(two).rejects.toThrow('bad model');
+  expect(worker.terminate).toHaveBeenCalledOnce();
+  const three = load('third.ifc', second);
+  await vi.waitFor(() => expect(ConversionWorker.instances[1]?.input?.path).toBe('third.ifc'));
+  const replacement = ConversionWorker.instances[1];
+  replacement.reply({ type: 'complete', bytes: new Uint8Array([3]), conversionMs: 1 });
+  await three;
+  slot.dispose();
+  slot.dispose();
+  expect(replacement.terminate).toHaveBeenCalledOnce();
+  expect(ctx.fragments.core.load).toHaveBeenCalledTimes(2);
+  expect(geometryWorkSnapshot().ifcActive).toBe(0);
+});
 
 it('boots the one IFC worker before its deferred source is ready', async () => {
   const state = new AppState(), session = state.activateProject(1, 'sha'), {ctx} = context(state);

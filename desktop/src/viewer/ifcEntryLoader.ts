@@ -8,7 +8,7 @@ import { DEBUG_IFC_LOAD } from '../config/debug.js';
 import { debugLog } from '../utils/logger.js';
 import { perfCurrentSession, perfBegin, perfRecordExternalSpan } from '../utils/perfTimings.js';
 import { registerIfcLoadDiagnostic } from './ifcLoadDiagnostics.js';
-import type { IfcRegionalConnectionBatch } from './ifcConversion.js';
+import type { BimIfcLoadOptions } from './ifcBimLoader.js';
 
 /**
  * 输出 IFC 模型的位置诊断日志（仅 debug 模式）。
@@ -64,27 +64,15 @@ export async function loadIfcEntry(
   entry: IfcEntryLike,
   getIfcBuffer: () => Promise<Uint8Array | null>,
   onProgress?: (progress: number) => void,
-  options: {
+  options: Omit<BimIfcLoadOptions, 'attachment'> & {
     session?: ProjectLoadSession;
-    /** Optional owner for callers that can actively cancel a conversion. */
-    signal?: AbortSignal;
+    /** Transfer the one-shot raw IFC buffer to the conversion worker. */
+    transferInput?: boolean;
+    openingPolicy?: IfcOpeningPolicy;
     /** 性能会话 id；旧工程迟到的缓存 IPC/span 不得写入新快照。 */
     perfSessionId?: number;
     /** 加载来源确定后回调一次；调用方可记录 cache hit/miss。 */
     onLoadSource?: (source: IfcLoadSource) => void;
-    /** File-level BIM LOD stages for the status bar. */
-    onStage?: (
-      stage: import('./ifcBimLoader.js').IfcLoadStage,
-      meta?: Record<string, unknown>,
-    ) => void;
-    /** Per-file size/source/conversion/cache-write profile. */
-    onProfile?: (profile: import('./ifcBimLoader.js').IfcFileProfile, farReadyAt: number) => void;
-    /** Transfer the one-shot raw IFC buffer to the conversion worker. */
-    transferInput?: boolean;
-    openingPolicy?: IfcOpeningPolicy;
-    /** Incremental source-evidenced connection preview batches. */
-    onRegionalBatch?: (batch: IfcRegionalConnectionBatch) => void;
-    onRegionalComplete?: (meta: { objectCount: number; sequence: number }) => void;
   } = {},
 ): Promise<void> {
   const { modelId, name, path: entryPath } = entry;
@@ -127,6 +115,7 @@ export async function loadIfcEntry(
       reportProgress,
       {
         onStage: options.onStage,
+        conversionSlot: options.conversionSlot,
         signal: options.signal,
         onProfile: options.onProfile,
         onRegionalBatch: options.onRegionalBatch,

@@ -15,7 +15,8 @@ import {
   perfRecordTaskPhase,
   perfRecordExternalSpan,
 } from '../utils/perfTimings.js';
-import type { IfcOpeningPolicy } from '../config/features.js';
+import { LARGE_IFC_BYTES, type IfcOpeningPolicy } from '../config/features.js';
+import type { IfcConversionWorkerSlot } from './ifcConversionWorkerSlot.js';
 import type { RegionalIndex } from './ifcRegionalData.js';
 export {
   IFC_CONNECTION_BATCH_MAX_OBJECTS,
@@ -29,6 +30,18 @@ export type IfcRegionalConnectionBatch =
 export type IfcConversionPath = 'cache-miss' | 'cache-restore-failed' | 'raw-policy';
 
 const activeConversions = new Set<() => void>();
+
+function startConversionWorker(sourcePath?: string): Worker {
+  return createMeasuredWorker(
+    'ifc-conversion',
+    (identity) =>
+      new Worker(measurementWorkerUrl(measuredWorkerAsset, identity), {
+        type: 'module',
+        ...(identity ? { name: identity } : {}),
+      }),
+    sourcePath,
+  );
+}
 
 /** Release old-project WASM and reject pending conversion without a main-thread retry. */
 export function cancelIfcConversions(): void {
@@ -60,6 +73,7 @@ export async function loadRawIfc(
     conversionPath?: IfcConversionPath;
     openingPolicy?: IfcOpeningPolicy;
     signal?: AbortSignal;
+    conversionSlot?: IfcConversionWorkerSlot;
     /** Digest of this exact IFC buffer when already computed for its cache key. */
     sourceSha256?: string;
     onConversionStage?: (stage: string) => void;
@@ -96,21 +110,9 @@ export async function loadRawIfc(
     let converted: Uint8Array<ArrayBuffer> | undefined;
     try {
       converted = await new Promise<Uint8Array<ArrayBuffer> | undefined>((resolve, reject) => {
-        let worker: Worker;
-        try {
-          worker = createMeasuredWorker(
-            'ifc-conversion',
-            (identity) =>
-              new Worker(measurementWorkerUrl(measuredWorkerAsset, identity), {
-                type: 'module',
-                ...(identity ? { name: identity } : {}),
-              }),
-            entryPath,
-          );
-        } catch (error) {
-          reject(error instanceof Error ? error : new Error(String(error)));
-          return;
-        }
+        const slot = options.openingPolicy === 'bim-lod' ? options.conversionSlot : undefined;
+        const worker = slot?.take() ?? startConversionWorker(slot ? undefined : entryPath);
+        let reusable = false;
         let finished = false;
         let watchdog: ReturnType<typeof setInterval> | null = null;
         const finish = (error?: Error, bytes?: Uint8Array<ArrayBuffer>) => {
@@ -125,7 +127,8 @@ export async function loadRawIfc(
           worker.onmessage = null;
           worker.onerror = null;
           worker.onmessageerror = null;
-          worker.terminate();
+          if (slot && bytes && reusable && isCurrent()) slot.keep(worker);
+          else worker.terminate();
           if (error) reject(error);
           else resolve(bytes);
         };
@@ -142,6 +145,17 @@ export async function loadRawIfc(
         // web-ifc 对个别文件可能长时间停在某个进度（实测 76% 超过 10 分钟）。
         // 以“无进度”而非总时长判定停滞：持续有进度的大文件仍允许后台长转换。
         let lastProgressAt = 0;
+        const acknowledge = (sequence: number) => {
+          // Acknowledge after the bounded scene operation has yielded a turn.
+          setTimeout(() => {
+            if (finished || !isCurrent()) return;
+            try {
+              worker.postMessage({ type: 'connection-consumed', sequence });
+            } catch (error) {
+              fail(error);
+            }
+          }, 0);
+        };
         worker.onmessage = (event: MessageEvent<IfcConversionOutput>) => {
           if (finished) return;
           if (!isCurrent()) {
@@ -187,15 +201,7 @@ export async function loadRawIfc(
                 bytes: response.bytes,
                 final: response.final,
               });
-              // Acknowledge after the bounded scene operation has yielded a turn.
-              setTimeout(() => {
-                if (finished || !isCurrent()) return;
-                try {
-                  worker.postMessage({ type: 'connection-consumed', sequence: response.sequence });
-                } catch (error) {
-                  finish(error instanceof Error ? error : Error(String(error)));
-                }
-              }, 0);
+              acknowledge(response.sequence);
               return;
             }
             if (response.type === 'regional-complete') {
@@ -239,6 +245,8 @@ export async function loadRawIfc(
             return;
           }
           geometry.start();
+          // Retire the worker after a large model to release its WASM high-water mark.
+          reusable = buffer.byteLength <= LARGE_IFC_BYTES;
           // Keep native read time separate from the worker conversion span.
           endConversion = perfBegin(
             `变电 IFC worker conversion · ${entryPath}`,
@@ -255,6 +263,7 @@ export async function loadRawIfc(
           // attempt because a transferred ArrayBuffer is detached.
           const owned = transferBytes(buffer, options.transferInput === true);
           const input: IfcConversionInput = {
+            ...(slot ? { path: entryPath } : {}),
             bytes: owned,
             ...conversionSettings(ctx, options.openingPolicy),
             sourceSha256: options.sourceSha256,

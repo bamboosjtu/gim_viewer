@@ -60,6 +60,8 @@ async function withImportColors<T>(run: () => Promise<T>) {
   }
 }
 export interface IfcConversionInput {
+  /** Per-task measurement identity when the queue reuses its worker. */
+  path?: string;
   colorMode?: StationColorMode;
   bytes: Uint8Array<ArrayBuffer>;
   wasm: { path: string; absolute: boolean };

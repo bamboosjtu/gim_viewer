@@ -33,6 +33,7 @@
 | 普通模板命中 | 不重 hash 缓存、不回读原始来源、不再次扫描已有 bounds 的顶点 | `devLodRuntime.test.ts`、`devGlbTemplateRuntime.test.ts` |
 | 几何/表示 | 模板复用、多实例矩阵、小构件兜底、局部失败与过期结果拒绝 | `glbCacheService.test.ts`、`sourceGeometryService.test.ts`、几何矩阵对应测试 |
 | IFC | 单源解析、近景范围、可见性、连接分块和 WASM 所有权 | `npm run test:module -- viewer infrastructure/native`；真实引擎证据另由开发者选择 |
+| 变电 IFC 冷开 | 同队列成功后复用 Worker，按来源独立计数，异常后重建。开洞名称筛查不能漏掉混合大小写或越过 STEP 语法 | `ifcConversion.test.ts`、共享包及桌面的 `ifcOpeningPolicy.test.ts`、`ifcSharedImport.test.ts`，见[排查步骤](../development.md#变电冷开回退排查) |
 | 传输/缓存 | 有界输入、独占最终缓冲、按域保存、先发布后写、修订一致 | `engineeringSourceBatches.test.ts`、`engineeringTableJson.test.ts`、缓存/Worker 对应测试 |
 | 绘制/交互 | 无变化不重绘；静态矩阵不重算；显隐、选择和相机可唤醒 | `demandRendering.test.ts`、`staticContainer.test.ts`、选择对应测试 |
 | 生命周期/测量 | 输入回复不建伪任务；尾批确认；未完成/不可用不补零 | `hostWorker.test.ts`、`test:measurement-tools` |
@@ -41,6 +42,8 @@
 这些测试已由现有 Windows CI 的单元/覆盖率、边界和测量协议步骤运行。测试名或代码迁移时同步维护对应关系；不要以测试总数代替行为覆盖。
 
 ## 本地性能决定
+
+按[参考基线](baseline.md)核对实际二进制和单样本差异。若改动涉及 IFC 队列、来源扫描或 Worker 回收，评审需说明减少了哪些重复工作，核对实际转换任务数、预览和最终交接、失败隔离以及进程峰值。不能用较少的 Worker 实例数代替来源覆盖证据，或以曾接受过一次峰值上升为由免除本次复核。
 
 开发者选择样本、路线和重复次数，不默认追加完整 L0/L1/L2、独立复测或探针开销矩阵。先复用仍适用的构建和证据；新变化、失败或证据缺口才补相应复核。
 

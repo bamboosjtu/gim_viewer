@@ -577,6 +577,7 @@ export const architectureModules = [
   'src/viewer/ifcBimLoader.ts',
   'src/viewer/ifcConnectionPreviewRuntime.ts',
   'src/viewer/ifcConversion.ts',
+  'src/viewer/ifcConversionWorkerSlot.ts',
   'src/viewer/ifcEntryLoader.ts',
   '../packages/gim-sdk/src/shared/designation.ts',
   '../packages/gim-sdk/src/shared/sourceRecord.ts',
