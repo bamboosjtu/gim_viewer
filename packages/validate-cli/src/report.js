@@ -42,11 +42,6 @@ function issueEvidence(project, evaluation) {
     locations.add(item.locationId);
   for (const review of evaluation.applicability?.rows ?? [])
     for (const item of review.evidence) locations.add(item.locationId);
-  for (const row of evaluation.componentReview?.rows ?? []) {
-    add(locations, row.roleLocationIds);
-    for (const field of row.preview?.fields ?? [])
-      add(locations, field.locationIds);
-  }
   for (const e of evaluation.failedEntities) {
     add(locations, e.identity.locationIds);
     for (const issue of e.issues) {
@@ -115,7 +110,6 @@ export function makeReport(project, options) {
     ...(project.ifcProvider ? { ifcProvider: project.ifcProvider } : {}),
     runStatus: q.runStatus,
     summary: q.summary,
-    ...(q.componentReview ? { componentReview: q.componentReview } : {}),
     ...(q.valueReview ? { valueReview: q.valueReview } : {}),
     ...(q.applicability ? { applicability: q.applicability } : {}),
     ...issueEvidence(project, q),

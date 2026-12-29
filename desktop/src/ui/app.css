@@ -910,12 +910,6 @@
 .issue-metric.pass {border-left-color:#20845e}.issue-metric.fail {border-left-color:#c54a42}
 .issue-metric strong {font-size:20px;font-variant-numeric:tabular-nums}
 .validation-problems {width:100%;border-collapse:collapse;text-align:left}
-.validation-component-results {padding:0 14px 0 42px;line-height:1.6;overflow-wrap:anywhere}
-.validation-component-results li {border-bottom:1px solid var(--border);padding:9px 0;color:var(--text-2)}
-.validation-component-results strong {color:var(--text-1)}
-.validation-component-results button {margin-left:10px}
-.validation-component-results summary {cursor:pointer;color:var(--accent)}
-.validation-component-results details {font-size:12px}
 .validation-problems th,.validation-problems td {padding:10px 12px;border-bottom:1px solid var(--border);overflow-wrap:anywhere;vertical-align:middle}
 .validation-problems thead th {position:sticky;top:0;background:var(--surface-2)}
 .validation-problems tr > :first-child {width:1%;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;color:var(--text-2)}
@@ -929,7 +923,3 @@
 
 .validation-metrics {grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .validation-metrics small {grid-column:1/-1;line-height:1.5;color:var(--text-2)}
-.validation-problems details {margin-top:6px;font-size:12px}
-.validation-problems summary {cursor:pointer;color:var(--text-2)}
-.validation-problems ol {padding-left:1.5em;line-height:1.55}
-.validation-problems li {padding:6px 0;border-top:1px solid var(--border)}

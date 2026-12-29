@@ -6,4 +6,4 @@
 
 在本目录运行 `npm ci` 和 `npm test` 检查工作簿、映射、证据与判定。
 
-变电组件由 [componentSelection](src/componentSelection.js) 一次生成执行清单和覆盖记录。[componentContext](src/componentContext.js) 解析整件内的直接父件和祖先类型，按显式条件匹配。[mechanismPreview](src/mechanismPreview.js) 仅复核未启用的产品属性，使用独立指纹。字段含义及启用边界见[部件覆盖与旁路试算](../../docs/validateCLI/README.md#部件覆盖与旁路试算)。
+变电部件由 [componentSelection](src/componentSelection.js) 选择当前阶段启用的规则。`parentTypeId` 指所属整件。有直接父件、祖先或功能角色限制时，[componentContext](src/componentContext.js) 要求装配路径完整且同时符合所有条件。只检查整件归属的规则不依赖中间装配。属性取自部件本身，缺项归入所属整件。

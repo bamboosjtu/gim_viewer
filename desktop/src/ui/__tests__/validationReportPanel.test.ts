@@ -4,34 +4,12 @@ import issues from '../../../../contracts/validation-report-v1.example.json';
 import { mountValidationPanel } from '../validationReportPanel.js';
 import { decodeValidationReport } from '../../infrastructure/workers/validationReportReader.js';
 
-it('separates component coverage from trial fields, links by source identity and rejects a modified summary',()=>{
- const componentCoverage={total:1,checked:0,unowned:0,untyped:0,noRule:0,hostMismatch:1,blocked:0,excluded:0};
- const fields=['型号','操作机构型式','辅助触点数量（常开）','辅助触点数量（常闭）'].map((key,n)=>({key,row:36+n,state:'missing',locationIds:[]}));
- const row={id:'placed-2',name:'主刀操作机构箱',ownerId:'holder',ownerName:'隔离开关',parentId:'holder',parentTypeId:'equipment:acisolatingswitch',ownerTypeId:'equipment:acisolatingswitch',entityTypeId:'component:operating_mechanism_box',ancestorTypes:[],state:'complete',role:'mainBlade',paths:['unit.fam'],matched:[],skipped:[{ruleId:'one',reason:'owner'}],status:'hostMismatch',reason:'owner',preview:{sheet:'交流隔离开关',fields}};
- const review={stage:'construction',fingerprint:'test',advisory:true,rules:[{id:'one',sheet:'另一宿主',row:1}],trial:{components:1,checked:4,present:0,missing:4,incomplete:0},rows:[row]};
- const input={...issues,summary:{...issues.summary,componentCoverage},componentReview:review};
- const decode=()=>decodeValidationReport(new TextEncoder().encode(JSON.stringify(input)));
- const report=decode();
- review.trial.checked=3;
- expect(decode).toThrow(/试算/);
- review.trial.checked=4;
- row.skipped[0].ruleId='absent';
- expect(decode).toThrow(/规则引用/);
- const locate=vi.fn(),panel=mountValidationPanel({choose:vi.fn(),close:vi.fn(),run:vi.fn(),cancel:vi.fn(),locate});
- try{
-   panel.show(report,{projectId:1,generation:1,sha256:report.input.sha256,magic:report.input.magic});
-   const view=document.querySelector('#validation-report-panel')!;
-   const click=(label:string)=>[...view.querySelectorAll('button')].find(b=>b.textContent===label)!.click();
-   click('部件覆盖 1');
-   expect(view.textContent).toContain('主刀操作机构箱');
-   const filter=view.querySelector<HTMLSelectElement>('[aria-label="筛选部件覆盖状态"]')!;
-   filter.value='checked';filter.dispatchEvent(new Event('change'));
-   expect(view.textContent).not.toContain('主刀操作机构箱');
-   click('机构箱试算 1');expect(view.textContent).toContain('未取到值 4');
-   click('定位部件');expect(locate).toHaveBeenCalledWith(expect.objectContaining({id:'placed-2',sourceIds:['placed-2']}));
-   panel.source(null);expect([...view.querySelectorAll('button')].find(b=>b.textContent==='定位部件')?.disabled).toBe(true);
-   click('属性缺值');expect(view.querySelector('.validation-problems')).not.toBeNull();
- }finally{panel.dispose()}
+it('discards internal annotations on import and keeps the formal report for export', () => {
+  const input = { ...issues, componentReview: { rows: [{ id: 'internal-only' }] },
+    summary: { ...issues.summary, componentCoverage: { total: 1 } } };
+  const report = decodeValidationReport(new TextEncoder().encode(JSON.stringify(input)));
+  expect(report).toEqual(issues);
+  expect(JSON.stringify(report)).not.toMatch(/internal-only|componentReview|componentCoverage/);
 });
 
 it('keeps historical summary semantics and exposes every finding with model location', () => {
@@ -49,7 +27,7 @@ it('keeps historical summary semantics and exposes every finding with model loca
     const row=view.querySelector('.validation-problems tbody tr')!;
     expect(row.querySelector('th')?.textContent).toBe(e.identity.displayName);
     expect([...row.children].map(cell => cell.textContent)).toEqual([
-      '1', e.identity.displayTypeName, e.identity.displayName, fields.join('、')+'逐项查看（2）', '定位模型',
+      '1', e.identity.displayTypeName, e.identity.displayName, fields.join('、'), '定位模型',
     ]);
     expect(view.textContent).not.toMatch(/依据与证据|技术来源|技术诊断|全部维度|无适用检查/);
     row.querySelector('button')?.click();expect(locate).toHaveBeenCalledOnce();
@@ -99,19 +77,30 @@ it('orders categories before pagination and locates the selected entity after fi
   } finally { panel.dispose(); }
 });
 
-it('retains two same-name parts and binds their actions to the matching source',async()=>{
- const report=decodeValidationReport(new TextEncoder().encode(JSON.stringify(issues)));
- const e=report.failedEntities[0];
- e.issues=['left','right'].map(id=>({...e.issues[0],issueId:id,subject:{id,name:'同名',level:'component',sourceIds:[id]}}));
- const locate=vi.fn(),panel=mountValidationPanel({choose:vi.fn(),close:vi.fn(),run:vi.fn(),cancel:vi.fn(),locate});
- try{
- panel.show(report,{projectId:1,generation:1,sha256:report.input.sha256,magic:report.input.magic});
- const open=()=>{const d=document.querySelector('tbody details') as HTMLDetailsElement;d.open=true;d.dispatchEvent(new Event('toggle'));return d};
- const d=open();
- expect(d.querySelectorAll('li')).toHaveLength(2);
- d.querySelectorAll('button')[1].click();expect(locate).toHaveBeenCalledWith(expect.objectContaining({id:'right',level:'component'}));
- panel.source(null);expect(open().querySelector('button')!.disabled).toBe(true);
- }finally{panel.dispose()}
+it('shows component findings on the whole without rule search, evidence or part actions', () => {
+  const report = decodeValidationReport(new TextEncoder().encode(JSON.stringify(issues)));
+  const e = report.failedEntities[0];
+  e.missingAttributes = ['高压套管／额定电流'];
+  e.issues = ['left','right'].map(id => ({...e.issues[0], issueId:id, ruleId:'internal-rule',
+    subject:{id, name:'高压套管', level:'component', sourceIds:[id]}}));
+  const locate = vi.fn();
+  const panel = mountValidationPanel({choose:vi.fn(),close:vi.fn(),run:vi.fn(),cancel:vi.fn(),locate});
+  try {
+    panel.show(report, {projectId:1,generation:1,sha256:report.input.sha256,magic:report.input.magic});
+    const view = document.querySelector('#validation-report-panel')!;
+    expect(view.textContent).not.toMatch(/部件覆盖|机构箱试算|定位部件|查看依据|逐项查看|internal-rule/);
+    expect(view.querySelector('details')).toBeNull();
+    const search = view.querySelector<HTMLInputElement>('.validation-filters input')!;
+    expect(search.placeholder).not.toMatch(/规则|来源/);
+    search.value = 'internal-rule';
+    search.dispatchEvent(new Event('input'));
+    expect(view.querySelector('tbody')).toBeNull();
+    search.value = '额定电流';
+    search.dispatchEvent(new Event('input'));
+    expect(view.querySelectorAll('tbody button')).toHaveLength(1);
+    view.querySelector<HTMLButtonElement>('tbody button')!.click();
+    expect(locate).toHaveBeenCalledWith(expect.objectContaining({id:e.identity.id,sourceIds:e.identity.sourceIds}));
+  } finally { panel.dispose(); }
 });
 
 it('pages advisory values separately from missing attributes, and returns to the original report',()=>{
@@ -126,9 +115,10 @@ it('pages advisory values separately from missing attributes, and returns to the
   const click=(label:string)=>[...view.querySelectorAll('button')].find(b=>b.textContent===label)!.click();
   click('值型提示 51');
   expect(view.textContent).toContain('孔数 · 值型待核');
-  expect(view.textContent).toContain('约定 (0,4]');
+  expect(view.textContent).not.toMatch(/probe|约定|直接对象|所属实例/);
   expect(view.textContent).not.toContain('socket-50');
-  click('下一页');expect(view.textContent).toContain('socket-50');
+  expect(view.querySelectorAll('ol li')).toHaveLength(50);
+  click('下一页');expect(view.querySelectorAll('ol li')).toHaveLength(1);
   click('条件复核 1');expect(view.textContent).toContain('建议不适用');
   click('属性缺值');expect(view.querySelector('.validation-problems')).not.toBeNull();
  }finally{panel.dispose()}

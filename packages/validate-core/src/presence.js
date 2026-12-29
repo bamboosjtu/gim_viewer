@@ -86,9 +86,7 @@ function checkInventory(project, profile, types) {
   for (const e of project.entities) {
     const owner = e.level === "instance" ? e : byId.get(e.ownerId);
     const selected =
-      components && e.level === "component"
-        ? components.select(e, owner)
-        : null;
+      components && e.level === "component" ? components(e, owner).rules : null;
     if (owner?.level !== "instance" || !inFilter(types, owner, e)) continue;
     if (!groups.has(owner)) groups.set(owner, { issues: [], checked: 0 });
     const group = groups.get(owner);
@@ -123,8 +121,6 @@ function checkInventory(project, profile, types) {
     active,
     reviews,
     valueReview,
-    componentCoverage: components?.counts,
-    componentReview: components?.review,
   };
 }
 
@@ -133,17 +129,8 @@ export function evaluatePresence(
   { scope: profile, filters = {} } = {},
 ) {
   const types = new Set(filters.entityTypes ?? []);
-  const {
-    groups,
-    checked,
-    missing,
-    byId,
-    active,
-    reviews,
-    valueReview,
-    componentCoverage,
-    componentReview,
-  } = checkInventory(project, profile, types);
+  const { groups, checked, missing, byId, active, reviews, valueReview } =
+    checkInventory(project, profile, types);
   let descriptions;
   const failedEntities = [];
   let unidentified = 0,
@@ -177,12 +164,10 @@ export function evaluatePresence(
     filters: { entityTypes: [...types], dimensions: ["attribute"] },
     failedEntities,
     ...advisories(valueReview, reviews),
-    ...(componentReview?.rows.length ? { componentReview } : {}),
     diagnostics: project.diagnostics,
     runStatus: project.inventoryComplete ? "COMPLETE" : "PARTIAL",
     summary: {
       candidateEntityCount: groups.size,
-      ...(componentCoverage ? { componentCoverage } : {}),
       checkedEntityCount,
       checkedPassedEntityCount: checkedEntityCount - failedEntities.length,
       uncheckedEntityCount: groups.size - checkedEntityCount,

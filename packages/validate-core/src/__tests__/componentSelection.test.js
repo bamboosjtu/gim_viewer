@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { evaluatePresence } from "../presence.js";
 import { componentSelection } from "../componentSelection.js";
 import { componentContexts, mismatch } from "../componentContext.js";
-import { mechanism } from "../mechanismPreview.js";
+import { evidenceIndex } from "../evidence.js";
+const mechanism = "component:operating_mechanism_box";
 
 const tank = "equipment:actankbreaker",
   hgis = "equipment:hgis",
@@ -67,76 +68,87 @@ test("one plan is used for both counted and executed rules, preserving whole-onl
     component("d", "component:density_relay", "cb"),
     component("x", mechanism, "cb", "B相断路器操作机构箱"),
   ]);
-  value(p, "o", "型号", "宿主型号");
-  value(p, "x", "操作机构型式", "弹簧");
-  value(p, "x", "型号", "错误区段", "工程信息");
-  const q = evaluatePresence(p),
-    report = q.componentReview;
-  const row = (id) => report.rows.find((r) => r.id === id);
-  assert.equal(row("d").matched.length, 1);
-  assert.deepEqual(row("x").ancestorTypes, [hgis]);
-  assert.equal(row("x").parentTypeId, tank);
-  assert.equal(row("x").status, "hostMismatch");
-  assert.equal(row("x").phase, "B");
-  assert.equal(row("x").preview.fields[0].row, 90);
-  assert.deepEqual(report.trial, {
-    components: 1,
-    checked: 4,
-    present: 1,
-    missing: 3,
-    incomplete: 0,
-  });
-  const actual = q.failedEntities.flatMap((e) =>
-    e.issues.filter((i) => i.subject).map((i) => [i.subject.id, i.ruleId]),
+  const actual = evaluatePresence(p);
+  const findings = actual.failedEntities.flatMap((e) =>
+    e.issues.filter((i) => i.subject),
   );
   assert.deepEqual(
-    actual,
-    report.rows.flatMap((r) => r.matched.map((rule) => [r.id, rule])),
+    new Set(findings.map((i) => i.subject.id)),
+    new Set(["cb", "d"]),
+  );
+  assert.equal(findings.filter((i) => i.subject.id === "d").length, 1);
+  const baseline = evaluatePresence(
+    snapshot(hgis, [component("cb", tank, "root")]),
   );
   assert.equal(
-    q.summary.componentCoverage.checked,
-    report.rows.filter((r) => r.matched.length).length,
+    actual.summary.checkedRuleCount,
+    baseline.summary.checkedRuleCount + 1,
   );
-  assert(!actual.some(([id]) => id === "x"));
+  assert.ok(!("componentReview" in actual));
+  assert.ok(!("componentCoverage" in actual.summary));
 });
 
 test("a second unclassified carrier cannot silently substitute for the root", () => {
   const p = snapshot(sw, [component("part", mechanism, "root", "主刀机构箱")]);
-  p.entities[1].sourceIds.push("another");
-  const row = evaluatePresence(p).componentReview.rows[0];
-  assert.equal(row.state, "missing");
-  assert.equal(row.preview.reason, "path");
-  assert.deepEqual(row.matched, []);
-  p.assemblyRoots = ["root", "another"];
-  const anchored = evaluatePresence(p).componentReview.rows[0];
+  const [part, owner] = p.entities;
+  owner.sourceIds.push("another");
+  const map = new Map(p.entities.map((e) => [e.id, e]));
+  const rule = { directParentTypeId: sw };
+  const unknown = componentContexts(map)(part, owner);
+  assert.equal(unknown.state, "missing");
+  assert.equal(mismatch(rule, unknown), "path");
+  const anchored = componentContexts(map, ["root", "another"])(part, owner);
   assert.equal(anchored.state, "complete");
-  assert.equal(anchored.parentId, "root");
-  assert.equal(anchored.preview.fields.length, 4);
+  assert.equal(mismatch(rule, anchored), null);
 });
-test("blade roles and ambiguous, mixed, unknown labels remain distinct", () => {
-  const p = snapshot(sw, [
-    component("a", mechanism, "root", "主刀电动操作机构箱"),
+
+test("resolve roles only for enabled rules and use only the local component", () => {
+  const parts = [
+    component("a", mechanism, "root", "地刀 > 主刀电动操作机构箱"),
     component("b", mechanism, "o", "地刀机构箱"),
     component("c", mechanism, "o", "支架及操作机构箱"),
     component("d", mechanism, "o", "主刀与地刀机构"),
-    component("e", mechanism, "o", "A相主刀机构箱"),
-  ]);
-  value(p, "a", "型号", "X");
-  value(p, "b", "辅助触点数量（常开）", 0);
-  value(p, "e", "相序", "B");
-  const result = evaluatePresence(p),
-    v = result.componentReview;
-  assert.deepEqual(
-    v.rows.map((x) => x.preview?.fields?.[0]?.row ?? x.preview?.reason),
-    [36, 40, "role", "role", "phase"],
+    component("e", mechanism, "o", "主刀机构箱"),
+    component("f", mechanism, "o", "操作机构箱"),
+  ];
+  const p = snapshot(sw, parts);
+  value(p, "o", "功能角色", "主刀");
+  value(p, "e", "机构角色", "地刀");
+  value(p, "f", "功能角色", "主刀");
+  const index = evidenceIndex(p);
+  const byId = new Map(p.entities.map((e) => [e.id, e]));
+  const requirements = ["mainBlade", "earthBlade"].map((role) => ({
+    id: role,
+    role,
+    parentTypeId: sw,
+    directParentTypeId: sw,
+    level: "component",
+    stages: ["construction"],
+  }));
+  const catalog = { [mechanism]: { requirements } };
+  const select = componentSelection(
+    p,
+    byId,
+    catalog,
+    "construction",
+    new Set(),
+    true,
+    () => index,
   );
-  assert.equal(v.trial.present, 2);
-  assert.equal(v.trial.missing, 6);
-  assert.equal(v.trial.components, 2);
-  p.entities.reverse();
-  assert.deepEqual(evaluatePresence(p).componentReview.trial, v.trial);
-  p.context.defaults.stage = "preliminary";
-  assert.equal(evaluatePresence(p).componentReview.trial.checked, 0);
+  assert.deepEqual(
+    parts.map((e) => select(e, byId.get("o")).rules.map((r) => r.id)),
+    [["mainBlade"], ["earthBlade"], [], [], [], ["mainBlade"]],
+  );
+  const inactive = componentSelection(
+    p,
+    byId,
+    catalog,
+    "preliminary",
+    new Set(),
+    true,
+    () => assert.fail("inactive rules must not read attributes"),
+  );
+  assert.equal(inactive(parts[0], byId.get("o")).reason, "stage");
 });
 test("paths never recover through foreign or cyclic ancestors; selectors are conjunctive", () => {
   const p = snapshot(hgis, [
@@ -217,23 +229,35 @@ test("covers every skip bucket, filter precedence, duplicate rule IDs and partia
     new Set(),
     true,
   );
-  for (const e of parts) plan.select(e, byId.get(e.ownerId));
+  const results = parts.map((e) => plan(e, byId.get(e.ownerId)));
   assert.deepEqual(
-    plan.review.rows.map((r) => r.status),
+    results.map((r) => r.status),
     ["checked", "noRule", "untyped", "noRule", "blocked", "unowned"],
   );
-  assert.deepEqual(plan.review.rows[0].matched, ["ok"]);
-  assert.equal(plan.review.rows[0].skipped[0].reason, "parent");
-  assert.equal(plan.review.rows[1].reason, "stage");
-  assert.equal(plan.review.rows[3].reason, "noComponentRule");
-  assert.equal(
-    evaluatePresence(p, { filters: { entityTypes: ["zzz"] } }).summary
-      .componentCoverage.excluded,
-    parts.length,
+  assert.deepEqual(results[0].rules, [rule]);
+  assert.deepEqual(results[0].skipped, [
+    { ruleId: "wrongParent", reason: "parent" },
+  ]);
+  assert.equal(results[1].reason, "stage");
+  assert.equal(results[3].reason, "noComponentRule");
+  const filtered = componentSelection(
+    p,
+    byId,
+    cat,
+    "construction",
+    new Set(["zzz"]),
+    true,
   );
-  assert.equal(
-    evaluatePresence(p, { scope: { includedItems: [], excludedItems: [] } })
-      .componentReview.rows[0].reason,
-    "scope",
+  assert.ok(
+    parts.every((e) => filtered(e, byId.get(e.ownerId)).reason === "filter"),
   );
+  const inactive = componentSelection(
+    p,
+    byId,
+    cat,
+    "construction",
+    new Set(),
+    false,
+  );
+  assert.equal(inactive(parts[0], byId.get("o")).reason, "scope");
 });

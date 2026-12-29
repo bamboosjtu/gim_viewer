@@ -69,7 +69,7 @@ async function stationReport(files,stage="construction") {
   return report;
 }
 
-test("an advisory blade trial stays linked to the component technical FAM, not to the host or instance name",async()=>{
+test("an unconfigured mechanism contributes no issues or internal annotations to the report",async()=>{
   const files={
     "project.cbm":"ENTITYNAME=F4SYSTEM\nOBJECTMODELPOINTER=sw.dev",
     "sw.dev":"TYPE=ACIsolatingSwitch\nSUBDEVICE0=drive.dev\nBASEFAMILY=owner.fam",
@@ -78,15 +78,10 @@ test("an advisory blade trial stays linked to the component technical FAM, not t
     "drive.fam":"[设计参数]\n操作机构型式=TYPEFORM=电动\n[工程信息]\n型号=MODEL=仅实例显示值",
   };
   const report=await stationReport(files);
-  assert.deepEqual(report.componentReview.trial,{components:1,checked:4,present:1,missing:3,incomplete:0});
-  const [row]=report.componentReview.rows;
-  assert.equal(row.status,'hostMismatch');
-  assert.equal(row.preview.fields[0].state,'missing');
-  assert.deepEqual(row.preview.fields[1].values,['电动']);
-  const [location]=row.preview.fields[1].locationIds;
-  assert.equal(report.locations.find(l=>l.locationId===location).path,'drive.fam');
-  assert.equal(report.summary.componentCoverage.checked,0);
-  assert.ok(!report.failedEntities.flatMap(e=>e.issues).some(i=>i.subject?.id===row.id));
+  assert.ok(!("componentReview" in report));
+  assert.ok(!("componentCoverage" in report.summary));
+  assert.ok(!report.failedEntities.flatMap(e=>e.issues).some(i=>i.subject));
+  assert.ok(!report.locations.some(l=>l.path==="drive.fam"));
 });
 
 test("a bushing is checked at its own level in physical and attribute-only subtrees",async()=>{
@@ -103,15 +98,13 @@ test("a bushing is checked at its own level in physical and attribute-only subtr
     const filled=await stationReport({...data,"b.fam":"[设计参数]\n型式=TYPEFORM=abc\n额定电流=CURRENT=200"});
     const partIssues=r=>r.failedEntities.flatMap(e=>e.issues.filter(i=>i.subject?.level==="component"));
     assert.equal(partIssues(empty).length,2);
-    assert.equal(empty.summary.componentCoverage.checked,1);
-    assert.equal(filled.summary.componentCoverage.checked,1);
     assert.equal(partIssues(filled).length,0);
     assert.equal(empty.summary.checkedRuleCount,filled.summary.checkedRuleCount);
     assert.equal(partIssues(await stationReport(data,"preliminary")).length,1);
   }
   const ambiguous=await stationReport({...files,"main.dev":files["main.dev"]+"\nSUBDEVICE0=b.dev\nSUBDEVICE1=b.dev"});
   assert.equal(ambiguous.runStatus,"PARTIAL");
-  assert.equal(ambiguous.summary.componentCoverage.checked,0);
+  assert.ok(!ambiguous.failedEntities.flatMap(e=>e.issues).some(i=>i.subject));
   assert.ok(ambiguous.diagnostics.some(x=>x.code==="ambiguous-component"));
 });
 

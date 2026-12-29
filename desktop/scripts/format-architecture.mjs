@@ -67,8 +67,6 @@ export const architectureModules = [
   '../packages/validate-core/src/presence.js',
   '../packages/validate-core/src/componentSelection.js',
   '../packages/validate-core/src/componentContext.js',
-  '../packages/validate-core/src/mechanismPreview.js',
-  'src/ui/validationComponents.ts',
   '../packages/validate-cli/src/adapters/modelHierarchy.js',
   '../packages/patrol-core/src/doorDescriptor.ts',
   '../packages/patrol-core/src/doorPartition.ts',
