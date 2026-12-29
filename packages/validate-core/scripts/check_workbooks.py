@@ -109,7 +109,25 @@ def compile_rules(enabled, sheets, root):
     return index
 
 
+def verify_preview():
+    """Reject drift into enabled rules and silent workbook row shifts."""
+    policy = json.loads((CATALOG / "mechanism-preview.json").read_text(encoding="utf8"))
+    sheets = {name: (typ, rows) for name, typ, rows in read_workbook(BOOKS / "GIM实体属性细度表.xlsx")}
+    seen = set()
+    for route in policy["paths"]:
+        owner, rows = sheets[route["sheet"]]
+        for offset, field in enumerate(policy["fields"]):
+            number = route["first"] + offset
+            row = rows[number]
+            key = (route["sheet"], number)
+            if (key in seen or owner != route["parentTypeId"] or row["是否启用"] != "否"
+                    or row["产品"] != "√" or row["检查项"] != route["group"] + "／" + field):
+                raise ValueError(f"机构箱旁路试算与工作簿不一致: {key}")
+            seen.add(key)
+
+
 if __name__ == "__main__":
+    verify_preview()
     sys.stdout.reconfigure(encoding="utf-8")
     enabled, sheets = reviewed_rows()
     index = compile_rules(enabled, sheets, CATALOG / "entities")

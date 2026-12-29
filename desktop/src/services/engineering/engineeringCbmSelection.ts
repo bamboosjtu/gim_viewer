@@ -1,6 +1,7 @@
 import type { AppState, SelectionRequest } from '../../app/state.js';
 import { selectEngineeringTarget } from './engineeringSelection.js';
 import { inspectEngineeringDocument } from './engineeringSourceInspector.js';
+import { engineeringQuery } from '../../gim/engineering/projection.js';
 
 const canonical = (path: string) =>
   path
@@ -46,19 +47,18 @@ export async function selectEngineeringCbmSource(
     for (const match of sources.ifcMatches)
       if (match.cbmOccurrenceId === occurrence.id)
         for (const id of match.ifcSourceIds) candidates.add(id);
-    const members = new Map(
-      state.engineering.snapshot.memberships.map((member) => [member.sourceId, member.ownerId]),
-    );
-    const owners = new Set([...candidates].map((id) => members.get(id)));
-    if (owners.size === 1 && !owners.has(null) && !owners.has(undefined)) {
-      return selectEngineeringTarget(state, { kind: 'engineering', key: [...owners][0]! }, request);
+    // Two slots sharing an owner still represent distinct selection targets.
+    if (candidates.size === 1) {
+      const key = [...candidates][0];
+      const member = engineeringQuery(state.engineering.snapshot).memberships.get(key);
+      if (member?.ownerId && member.interpretation.meaning === 'object')
+        return selectEngineeringTarget(
+          state,
+          { kind: 'engineering', key: member.ownerId },
+          request,
+        );
+      return selectEngineeringTarget(state, { kind: 'engineering-source', key }, request);
     }
-    if (candidates.size === 1)
-      return selectEngineeringTarget(
-        state,
-        { kind: 'engineering-source', key: [...candidates][0] },
-        request,
-      );
   }
   const occurrenceId = occurrences.length === 1 ? occurrences[0].id : undefined;
   request.target = { kind: 'engineering-source', key: occurrenceId ?? `document:${documentPath}` };

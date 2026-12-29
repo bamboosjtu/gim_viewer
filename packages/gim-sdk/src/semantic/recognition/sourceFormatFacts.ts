@@ -51,4 +51,5 @@ export interface SourceFormatFacts {
   identityNames: readonly EvidenceValue[];
   phases: readonly EvidenceValue[];
   phaseLabels: readonly EvidenceValue[];
+  assemblyPhases?: readonly EvidenceValue[];
 }

@@ -5,6 +5,7 @@ import { RECOGNITION_FIELDS_FINGERPRINT } from "../../shared/recognitionFieldPol
 import { ENGINEERING_RULES_VERSION } from "../classify.js";
 import { VOCABULARY_CONTENT } from "../catalog/policyFingerprints.js";
 import type { ObjectEvidence } from "../types.js";
+import { declaredEnclosure } from "../enclosure.js";
 import type { SourceFormatFacts } from "./sourceFormatFacts.js";
 import { canonicalSourceType } from "./sourceTypePolicy.js";
 import { contextualRule as contextRule } from "./recognitionPolicy.js";
@@ -353,11 +354,7 @@ function assembleObjectEvidence(
     designations: facts.designations,
     identityCodes: facts.identityCodes,
     identityNames: facts.identityNames,
-    phases: facts.phases.map((p) => ({
-      ...p,
-      value: /^(?:1|单相)$/.test(p.value) ? "单相" : p.value,
-    })),
-    phaseLabels: facts.phaseLabels,
+    ...phaseEvidence(facts),
   };
 }
 
@@ -383,6 +380,12 @@ export function resolveObjectEvidence(
     );
   };
   const result = resolve();
+  const enclosure = declaredEnclosure(facts.sourceType.declaration.value);
+  if (enclosure) result.traits.enclosure = enclosure;
+  if (facts.assemblyParentId && facts.contextualDeclarations.length)
+    result.assemblyLabels = facts.contextualDeclarations;
+  if (facts.assemblyParentId && facts.modelProperties.length)
+    result.assemblyModels = facts.modelProperties;
   const resolvedPart =
     result.objectRoles?.some((p) => p.value === "part") ||
     result.componentTypeCandidates?.some((p) => p.confidence !== "candidate");
@@ -395,7 +398,13 @@ export function resolveObjectEvidence(
       .filter((rule) => rule !== undefined);
     if (!resolvedPart && rules.some((rule) => !rule.hostKind))
       result.equipmentMemberVariant = resolve(true);
-    if (rules.some((rule) => rule.hostKind === "cabinet"))
+    if (
+      rules.some((rule) => rule.hostKind === "cabinet") ||
+      (result.standardClasses?.some((t) => t.id === "construction:firewall") &&
+        /^(Devices|DevicesInCubicle)$/i.test(
+          facts.sourceType.declaration.value,
+        ))
+    )
       result.cabinetMemberVariant = resolve(true, true);
   }
   return result;
@@ -419,4 +428,15 @@ function resolvePurposes(
               : [],
         )
       : [];
+}
+
+function phaseEvidence(facts: SourceFormatFacts) {
+  return {
+    phases: facts.phases.map((p) => ({
+      ...p,
+      value: /^(?:1|单相)$/.test(p.value) ? "单相" : p.value,
+    })),
+    phaseLabels: facts.phaseLabels,
+    assemblyPhases: facts.assemblyPhases,
+  };
 }

@@ -141,7 +141,8 @@ it("accepts an organizational NAME but keeps ambiguous declarations and ordinary
   expect(fire.path).toContain("消防");
   const equipment = await assignment("ENTITYNAME=Equipment\nNAME=消防系统");
   expect(equipment.systems).toEqual([]);
-  expect(equipment.path).toContain("未分类");
+  expect(equipment.path).toContain("断路器");
+  expect(equipment.path).not.toContain("消防");
   for (const declared of [
     "SYSTEMNAME1=消防系统\nSYSTEMNAME2=给排水系统",
     "SYSTEMNAME1=消防给排水系统\nSYSTEMNAME2=36S",
@@ -151,7 +152,8 @@ it("accepts an organizational NAME but keeps ambiguous declarations and ordinary
       "fire",
       "water",
     ]);
-    expect(conflict.path).toContain("未分类");
+    expect(conflict.path).not.toContain("未分类");
+    expect(conflict.path).toContain("断路器");
     expect(conflict.declaredGroups).toEqual([]);
     expect(conflict.systems.every(system=>!system.unit)).toBe(true);
   }

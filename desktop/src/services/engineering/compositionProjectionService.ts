@@ -16,6 +16,7 @@ import type {
   ProjectionOutput,
 } from '../../infrastructure/workers/compositionProjectionWorker.js';
 import { categoryLabel } from '../../engineering/catalogLabels.js';
+import { EngineeringQuery } from '../../gim/engineering/projection.js';
 import { perfMarkProductMoment } from '../../utils/perfTimings.js';
 
 /** Reconcile view targets without changing the entity snapshot or loading L2. */
@@ -199,7 +200,7 @@ export function installCompositionProjection(
       }
       const { composition } = event.data,
         contexts = new Map(event.data.contexts),
-        entities = new Map(snapshot.entities.map((e) => [e.id, e]));
+        entities = new Map(message.snapshot.entities.map((e) => [e.id, e]));
       publishedView = {
         ...base,
         compositionComplete: true,
@@ -243,7 +244,7 @@ export function installCompositionProjection(
     const message: ProjectionInput = {
       snapshot: {
         ...snapshot,
-        entities: snapshot.entities.map((e) => ({ ...e, sourceIds: [] })),
+        entities: EngineeringQuery.browseEntities(snapshot).map((e) => ({ ...e, sourceIds: [] })),
         memberships: [],
         relationships: [],
         aliases: [],

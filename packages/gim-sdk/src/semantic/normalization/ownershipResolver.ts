@@ -1,6 +1,7 @@
 import {
   COMPOSITION_POLICY,
   componentHostCompatibility,
+  declaredAssemblyCandidate,
   isEquipmentHost,
   separateInstallation,
   unclassifiedAssemblyCandidate,
@@ -13,6 +14,8 @@ import type {
   PendingWhole,
 } from "../types.js";
 import { contextualInterpretation } from "./contextualRecognition.js";
+import { resolveMaterialBoundary } from "./materialBoundary.js";
+import { independentInstallation, weakEnclosureMember } from "../enclosure.js";
 import {
   explicitIndependent,
   isTransformerCategory as transformer,
@@ -81,6 +84,70 @@ function planSeparateObjectBoundary(
         : "object_identity",
   };
 }
+function resolveUnknownAssemblyMembership(
+  { row, m, sourceId, above, parentEquipment, disputed }: MembershipContext,
+  owners: OwnershipContext["owners"],
+): boolean {
+  if (!above) return false;
+  const classifiedParent =
+    parentEquipment && unclassifiedAssemblyCandidate(row, m);
+  const declared =
+    !classifiedParent && !disputed && declaredAssemblyCandidate(row, m);
+  if (!declared && !classifiedParent) return false;
+  m.meaning = "part";
+  m.independent = false;
+  m.basis = declared
+    ? "declared_assembly_member"
+    : "unclassified_equipment_assembly_member";
+  m.membershipStatus = "candidate";
+  m.membershipEvidence = [
+    `assembly:${row.assemblyParentId}->${sourceId}`,
+    ...(declared ? row.composition!.flatMap((edge) => edge.evidence) : []),
+    `policy:${COMPOSITION_POLICY.version}:unclassified-assembly-member`,
+  ];
+  if (m.objectRole)
+    m.objectRole = {
+      id: "part",
+      status: "candidate",
+      evidence: m.membershipEvidence,
+    };
+  owners.set(sourceId, above);
+  return true;
+}
+
+function resolveInstalledUnit(
+  context: MembershipContext,
+  host: EngineeringEntity | undefined,
+  owners: OwnershipContext["owners"],
+) {
+  const { above, row, m, associate, disputed } = context;
+  if (!above || !host || disputed) return false;
+  if (weakEnclosureMember(host, row, m) && !declaredAssemblyCandidate(row, m)) {
+    m.meaning = "part";
+    m.independent = false;
+    m.basis = "enclosure_assembly_candidate";
+    m.membershipEvidence = [
+      `assembly:${row.assemblyParentId}->${row.sourceId}`,
+    ];
+    m.membershipStatus = "candidate";
+    owners.set(row.sourceId, above);
+    return true;
+  }
+  if (!independentInstallation(host, row, m)) return false;
+  m.independent = true;
+  associate("independent_installation_object", "source_assembly_only");
+  return true;
+}
+
+function resolveExplicitIndependent({
+  m,
+  associate,
+}: MembershipContext): boolean {
+  if (!m.independent) return false;
+  associate("independent_function_identity", "source_assembly_only");
+  return true;
+}
+
 export function resolveOwnership({
   ordered,
   raw,
@@ -248,6 +315,7 @@ export function resolveOwnership({
     m,
     sourceId,
     above,
+    disputed,
   }: MembershipContext): boolean {
     if (!(
       above &&
@@ -256,17 +324,32 @@ export function resolveOwnership({
       !explicitIndependent(row)
     ))
       return false;
-    const compatibility = componentHostCompatibility(m, entities.get(above)!);
+    const host = entities.get(above)!;
+    const compatibility = componentHostCompatibility(m, host);
     m.membershipEvidence = [
       ...(m.componentType.evidence ?? []),
       `assembly:${row.assemblyParentId}->${sourceId}`,
       `policy:${COMPOSITION_POLICY.version}:${m.componentType.id}`,
     ];
-    if (compatibility === "compatible") {
+    if (compatibility === "compatible" && !disputed) {
       m.meaning = "part";
       m.independent = false;
       m.basis = "configured_component_assembly";
       m.membershipStatus = "confirmed";
+      owners.set(sourceId, above);
+    } else if (
+      (compatibility !== "incompatible" && (row.declaredPart || disputed)) ||
+      (row.declaredPart &&
+        !disputed &&
+        host.standardClass?.kind === "material" &&
+        m.componentType.id !== "hv_bushing")
+    ) {
+      m.meaning = "part";
+      m.independent = false;
+      m.membershipStatus = "candidate";
+      m.basis = disputed
+        ? "composition_parent_unresolved"
+        : "declared_assembly_member";
       owners.set(sourceId, above);
     } else {
       const reason =
@@ -316,45 +399,9 @@ export function resolveOwnership({
     return true;
   }
 
-  function resolveUnknownAssemblyMembership({
-    row,
-    m,
-    sourceId,
-    above,
-    parentEquipment,
-  }: MembershipContext): boolean {
-    if (!(above && parentEquipment && unclassifiedAssemblyCandidate(row, m)))
-      return false;
-    m.meaning = "part";
-    m.independent = false;
-    m.basis = "unclassified_equipment_assembly_member";
-    m.membershipStatus = "candidate";
-    m.membershipEvidence = [
-      `assembly:${row.assemblyParentId}->${sourceId}`,
-      `policy:${COMPOSITION_POLICY.version}:unclassified-assembly-member`,
-    ];
-    if (m.objectRole)
-      m.objectRole = {
-        id: "part",
-        status: "candidate",
-        evidence: m.membershipEvidence,
-      };
-    owners.set(sourceId, above);
-    return true;
-  }
-
-  function resolveExplicitIndependent({
-    m,
-    associate,
-  }: MembershipContext): boolean {
-    if (!m.independent) return false;
-    associate("independent_function_identity", "source_assembly_only");
-    return true;
-  }
-
   function assignOne(sourceId: string): void {
     const row = raw.get(sourceId)!;
-    let m = meaning.get(sourceId)!;
+    const original = meaning.get(sourceId)!;
     const above =
       (row.assemblyParentId && owners.get(row.assemblyParentId)) || null;
     const parentMeaning = row.assemblyParentId
@@ -366,18 +413,15 @@ export function resolveOwnership({
         (parentMeaning && declaredEquipment(parentMeaning)))
     );
     const host = above ? entities.get(above) : undefined;
-    const contextual = contextualInterpretation(
+    const m = contextualInterpretation(
       row,
-      m,
+      original,
       parentEquipment,
       host,
       parents,
     );
-    if (contextual !== m) {
-      m = contextual;
-      meaning.set(sourceId, m);
-    }
-    const aboveCategory = above ? entities.get(above)?.category : undefined;
+    if (original !== m) meaning.set(sourceId, m);
+    const aboveCategory = host?.category;
     const associate = (proof: string, evidence: string) => {
       const entity = addEntity(
         sourceId,
@@ -393,6 +437,7 @@ export function resolveOwnership({
           kind: "associated_with",
           evidence,
         });
+      return entity;
     };
     const disputed = disputedComposition.get(sourceId);
     if (disputed && row.assemblyParentId)
@@ -418,13 +463,15 @@ export function resolveOwnership({
       resolveConflictingClassification(context) ||
       resolveMissingComposition(context) ||
       resolveDisputedComposition(context) ||
+      resolveMaterialBoundary(row, m, parentMeaning, host, owners, associate) ||
       resolveLuminaireMembership(context) ||
+      resolveInstalledUnit(context, host, owners) ||
       resolveEquipmentAssemblyMembership(context) ||
       resolveNeutralSetMembership(context) ||
       resolveComponentMembership(context) ||
       resolveSourceOnlyMembership(context) ||
       resolveDeclaredPartMembership(context) ||
-      resolveUnknownAssemblyMembership(context) ||
+      resolveUnknownAssemblyMembership(context, owners) ||
       resolveExplicitIndependent(context);
     if (!resolved) {
       const boundary = planSeparateObjectBoundary(

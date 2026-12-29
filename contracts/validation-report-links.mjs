@@ -90,6 +90,7 @@ export function verifyIssueReport(r) {
   }
   const s = r.summary;
   verifyCoverage(s);
+  if (r.componentReview) verifyComponents(r.componentReview, s, locations);
   if (
     s.failedEntityCount !== r.failedEntities.length ||
     (!r.assessment && s.unidentifiedEntityCount !== unidentified) ||
@@ -103,7 +104,78 @@ export function verifyIssueReport(r) {
   return r;
 }
 
+function verifyComponents(review, summary, locations) {
+  const totals = summary.componentCoverage;
+  if (!totals || review.rows.length !== totals.total)
+    throw Error("部件明细条数不一致");
+  index(review.rows, "id");
+  const rules = index(review.rules, "id");
+  const counts = new Map(),
+    trial = {
+      components: 0,
+      checked: 0,
+      present: 0,
+      missing: 0,
+      incomplete: 0,
+    };
+  let selected = 0;
+  for (const row of review.rows) {
+    const ids = [...row.matched, ...row.skipped.map((s) => s.ruleId)];
+    if (ids.length !== new Set(ids).size || ids.some((id) => !rules.has(id)))
+      throw Error("部件规则引用无效");
+    if ((row.status === "checked") !== !!row.matched.length)
+      throw Error("部件执行状态不一致");
+    counts.set(row.status, (counts.get(row.status) ?? 0) + 1);
+    selected += row.matched.length;
+    for (const id of row.roleLocationIds ?? [])
+      if (!locations.has(id)) throw Error("部件角色来源缺失");
+    if (row.preview?.fields) checkPreview(row, trial, locations);
+  }
+  if (
+    selected > summary.checkedRuleCount ||
+    [...counts].some(([k, v]) => totals[k] !== v)
+  )
+    throw Error("部件明细与覆盖汇总不一致");
+  if (Object.keys(trial).some((k) => trial[k] !== review.trial[k]))
+    throw Error("旁路试算汇总不一致");
+}
+
+function checkPreview(row, trial, locations) {
+  if (row.status !== "hostMismatch" || row.state !== "complete")
+    throw Error("旁路试算上下文无效");
+  trial.components++;
+  const seen = new Set();
+  for (const field of row.preview.fields) {
+    if (
+      seen.has(field.row) ||
+      field.locationIds.some((id) => !locations.has(id))
+    )
+      throw Error("旁路试算证据无效");
+    seen.add(field.row);
+    trial.checked++;
+    trial[field.state]++;
+  }
+}
+
 function verifyCoverage(s) {
+  const parts = s.componentCoverage;
+  if (parts) {
+    const buckets = [
+      parts.checked,
+      parts.unowned,
+      parts.untyped,
+      parts.blocked,
+      parts.noRule,
+      parts.hostMismatch,
+      parts.excluded,
+    ];
+    if (
+      !buckets.every((n) => Number.isSafeInteger(n) && n >= 0) ||
+      buckets.reduce((a, b) => a + b, 0) !== parts.total ||
+      parts.checked > s.checkedRuleCount
+    )
+      throw Error("部件覆盖汇总不一致");
+  }
   const fields = [
     "checkedEntityCount",
     "uncheckedEntityCount",

@@ -1,5 +1,6 @@
 import type { SelectionPresentation } from '../services/presentation/selectionPresentationPort.js';
 import { beginSelectionStage } from '../services/selection/selectionTiming.js';
+import { activateTab } from './tabs.js';
 let navigation:
   Promise<[typeof import('./cbmTreeView.js'), typeof import('./sldView.js')]> | undefined;
 export const selectionPresentation: SelectionPresentation = {
@@ -73,8 +74,11 @@ export const selectionPresentation: SelectionPresentation = {
   async engineeringTree(state, sourceId, current) {
     const tree = await import('./engineeringTreeView.js');
     if (!current()) return;
-    if (sourceId) tree.revealEngineeringSource(state, sourceId);
-    else tree.syncEngineeringTreeSelection(state);
+    if (sourceId) {
+      if (document.querySelector('#workspace-rail .rail-item.active[data-tab="tab-sld"]'))
+        activateTab('tab-tree');
+      tree.revealEngineeringSource(state, sourceId);
+    } else tree.syncEngineeringTreeSelection(state);
   },
   async refreshEngineeringTree(state, current) {
     const tree = await import('./engineeringTreeView.js');

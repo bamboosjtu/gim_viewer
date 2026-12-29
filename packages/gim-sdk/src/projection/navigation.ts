@@ -1,4 +1,5 @@
 import { engineeringSourceRecords } from "../shared/sourceRecordSelectors.js";
+import { EngineeringQuery } from "./query.js";
 import type { EngineeringSources } from "../source/buildSources.js";
 import type { EngineeringSnapshot, PendingWhole } from "../semantic/types.js";
 import {
@@ -69,28 +70,16 @@ export interface EngineeringNavigationData {
   };
 }
 export const ENGINEERING_NAVIGATION_VERSION = "engineering-navigation-v1";
-/** Independent engineering and provenance projections share only source/entity
- * references. No business-tree object, physical seed or render group is input.
- */
-export function projectEngineeringNavigation(
-  sources: EngineeringSources,
-  snapshot: EngineeringSnapshot,
-): EngineeringNavigationData {
-  const spatialNodes = new Map(
-    sources.spatialNodes.map((node) => [node.key, node]),
-  );
-  const projectionErrors: Record<string, string> = {};
-  let facts: SourceCompositionEvidence[] = [],
-    declarations: CompositionDeclaration[] = [],
-    assignments: ReturnType<typeof assignEngineeringComposition> = [];
-  let composition: EngineeringComposition = {
+function emptyComposition(): EngineeringComposition {
+  const rootKey = "engineering:project";
+  return {
     version: ENGINEERING_COMPOSITION_VERSION,
-    rootKey: "engineering:project",
+    rootKey,
     nodes: new Map([
       [
-        "engineering:project",
+        rootKey,
         {
-          key: "engineering:project",
+          key: rootKey,
           title: "工程组成（投影不可用）",
           kind: "project",
           children: [],
@@ -100,6 +89,26 @@ export function projectEngineeringNavigation(
     ]),
     rowsByEntity: new Map(),
   };
+}
+/** Independent engineering and provenance projections share only source/entity
+ * references. No business-tree object, physical seed or render group is input.
+ */
+export function projectEngineeringNavigation(
+  sources: EngineeringSources,
+  snapshot: EngineeringSnapshot,
+): EngineeringNavigationData {
+  snapshot = {
+    ...snapshot,
+    entities: EngineeringQuery.browseEntities(snapshot),
+  };
+  const spatialNodes = new Map(
+    sources.spatialNodes.map((node) => [node.key, node]),
+  );
+  const projectionErrors: Record<string, string> = {};
+  let facts: SourceCompositionEvidence[] = [],
+    declarations: CompositionDeclaration[] = [],
+    assignments: ReturnType<typeof assignEngineeringComposition> = [];
+  let composition: EngineeringComposition;
   try {
     facts = collectCompositionEvidence(sources, snapshot, spatialNodes);
     declarations = collectDeclaredCompositionContexts(sources);
@@ -111,6 +120,7 @@ export function projectEngineeringNavigation(
       declarations,
     );
   } catch (error) {
+    composition = emptyComposition();
     projectionErrors.composition = String(error);
   }
   let sourceView: ReturnType<typeof projectEngineeringSource> = {
@@ -144,43 +154,7 @@ export function projectEngineeringNavigation(
   const pathsByEntity = new Map(
     assignments.map((assignment) => [assignment.entityId, assignment.paths]),
   );
-  const compositionSearch = snapshot.entities.map((entity) => {
-    const names = new Set<string>();
-    for (const id of entity.sourceIds) {
-      const source = records.get(id);
-      if (source) {
-        names.add(source.name);
-        for (const property of source.properties)
-          if (
-            property.keys?.some((key) =>
-              [
-                "工程中名称",
-                "设备名称",
-                "PROJECTNAME",
-                "设备编码",
-                "电网工程标识系统编码",
-              ].includes(key),
-            )
-          )
-            names.add(property.value);
-      }
-    }
-    const paths = (pathsByEntity.get(entity.id) ?? [])
-      .map((path) => path.map((group) => group.title).join(" / "))
-      .filter(Boolean);
-    const context = paths.length
-      ? [...new Set(paths)].join("；")
-      : "工程归属待确认";
-    const subtitle = `${categoryLabel(entity.category)} · ${context}`;
-    return {
-      key: entity.id,
-      title: entity.name,
-      subtitle,
-      searchText: [entity.name, subtitle, ...names, entity.id]
-        .join("\n")
-        .toLowerCase(),
-    };
-  });
+  const compositionSearch = searchRows(snapshot, records, pathsByEntity);
   let inventory: EngineeringInventory | undefined,
     inventorySearch: ReturnType<typeof projectInventorySearch> = [];
   try {
@@ -227,4 +201,71 @@ export function projectEngineeringNavigation(
       pendingWholes: snapshot.pending,
     },
   };
+}
+
+function searchRows(
+  snapshot: EngineeringSnapshot,
+  records: ReadonlyMap<
+    string,
+    import("../shared/sourceRecord.js").SourceRecord
+  >,
+  pathsByEntity: ReadonlyMap<
+    string,
+    import("./composition.js").CompositionGroup[][]
+  >,
+) {
+  return snapshot.entities.map((entity) => {
+    const names = new Set<string>();
+    for (const id of entity.sourceIds) {
+      const source = records.get(id);
+      if (source) {
+        names.add(source.name);
+        for (const property of source.properties)
+          if (
+            property.keys?.some((key) =>
+              [
+                "工程中名称",
+                "设备名称",
+                "装置名称",
+                "三维设计模型编码",
+                "PROJECTNAME",
+                "设备编码",
+                "电网工程标识系统编码",
+              ].includes(key),
+            )
+          )
+            names.add(property.value);
+      }
+    }
+    const paths = (pathsByEntity.get(entity.id) ?? [])
+      .map((path) =>
+        path
+          .map((group) => group.title)
+          .filter((title, i, a) => i === 0 || a[i - 1] !== title)
+          .join(" / "),
+      )
+      .filter(Boolean);
+    const context = paths.length
+      ? [...new Set(paths)].join("；")
+      : "工程归属待确认";
+    const subtitle =
+      `${categoryLabel(entity.category)} · ${context}` +
+      (entity.placementLabel ? " · " + entity.placementLabel : "");
+    return {
+      key: entity.id,
+      title: entity.name,
+      subtitle,
+      searchText: [
+        entity.name,
+        subtitle,
+        entity.circuit?.code?.normalize("NFKC"),
+        entity.circuit?.medium,
+        entity.circuit?.origin,
+        ...names,
+        entity.id,
+      ]
+        .join("\n")
+        .toLowerCase(),
+    };
+  });
 }

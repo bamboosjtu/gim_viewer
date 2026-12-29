@@ -1,7 +1,16 @@
 import { sourceInspectorPresentation } from '../presentation/sourceInspectorPresentationPort.js';
 import { readInspectorIfcProperties } from '../presentation/inspectorIfcSelectors.js';
 import { projectPresentation } from '../presentation/projectPresentationPort.js';
-import { componentDefinition } from '../../engineering/catalogLabels.js';
+import {
+  assemblyScope,
+  assemblyParent,
+  materialInfo,
+  assemblyDetails,
+  inspectorParts,
+  instanceTitle,
+  inspectorOwner,
+} from './engineeringParts.js';
+import { logicalControls } from './assemblyNavigation.js';
 import { setRenderVisibility } from '../../viewer/demandRendering.js';
 import { reportBackgroundError } from '../../utils/backgroundErrors.js';
 import { selectionPresentation } from '../presentation/selectionPresentationPort.js';
@@ -351,24 +360,15 @@ export async function updateEngineeringHighlight(
   const missingBindings = [...scope.sourceIds].filter(
     (id) => !representations.index.bySource.has(id),
   ).length;
-  state.selection.selectionGeometry = {
-    status:
-      ambiguousMeshes || missingBindings || (rangeOutlined && !available)
-        ? 'partial'
-        : available
-          ? 'available'
-          : 'not-loaded',
-    detail: ambiguousMeshes
-      ? '部分粗表示包含多个整体，范围尚未分离。'
-      : missingBindings
-        ? '部分来源尚未映射到可选表示。'
-        : available
-          ? '按工程整体的来源成员选择可用表示。'
-          : '当前来源尚无可用表示；来源与整体仍可查看。',
-  };
-  if (rangeOutlined && !available)
-    state.selection.selectionGeometry.detail = '已标出所选来源的空间范围，构件表示尚在恢复。';
-  projectPresentation().geometryFeedback(state.selection.selectionGeometry.detail);
+  const detail = publishGeometryStatus(
+    state,
+    request,
+    ambiguousMeshes,
+    missingBindings,
+    rangeOutlined,
+    available,
+  );
+  projectPresentation().geometryFeedback(detail);
   if (fit && (!automatic || state.selection.canAutoLocate(request))) {
     const box = new graphics.Box3();
     for (const object of selected) if (visible(object)) box.expandByObject(object);
@@ -382,7 +382,7 @@ export async function updateEngineeringHighlight(
         box.min.setComponent(axis, Math.max(box.min.getComponent(axis), centre - 6));
         box.max.setComponent(axis, Math.min(box.max.getComponent(axis), centre + 6));
         projectPresentation().geometryFeedback(
-          state.selection.selectionGeometry.detail + ' 长构件当前显示中心局部，可定位整件。',
+          detail + ' 长构件当前显示中心局部，可定位整件。',
           true,
         );
       }
@@ -451,7 +451,7 @@ export async function selectEngineeringTarget(
   }
   const sourceIds =
     single && target.kind === 'engineering-source'
-      ? new Set([single.id])
+      ? assemblyScope(query, single.id)
       : representations.index.sourcesForOwners(ownerIds);
   const scope = makeScope(state, request, ownerIds, sourceIds);
   if (!scope) return false;
@@ -478,12 +478,7 @@ export async function selectEngineeringTarget(
   if (!guard.isCurrent()) return true;
   state.deviceLodRuntime?.setOnlySelected?.(state.selection.onlySelected);
   applyGeometryFilter(state);
-  const selectedSources: SourceRecord[] = [...sourceIds].flatMap((id) => {
-    const source = engineeringSourceRecord(state, id);
-    return source ? [source] : [];
-  });
-  const selectedById = new Map(selectedSources.map((source) => [source.id, source]));
-  const memberTree = entity ? query.tree(entity.id) : undefined;
+  const backTo = inspectorOwner(single, query, representations.index.ownerBySource);
   const declaredContexts =
     groupNode && 'declaredContextIds' in groupNode ? groupNode.declaredContextIds : undefined;
 
@@ -491,30 +486,21 @@ export async function selectEngineeringTarget(
   await selectionPresentation().engineeringInspector(
     {
       title:
-        groupNode?.title || entity?.name || single?.name || (pending ? '待归属对象' : '未命名对象'),
+        groupNode?.title ||
+        entity?.browseName ||
+        entity?.name ||
+        instanceTitle(single, pending?.name || pending?.browseClass?.label || '未命名对象'),
       entity,
       pending,
-      sources: selectedSources,
-      parts: entity
-        ? [
-            ...new Set(
-              query
-                .members(entity.id)
-                .filter((m) => ['part', 'neutral_set'].includes(m.interpretation.meaning))
-                .map((m) => {
-                  const label =
-                    componentDefinition(m.interpretation)?.label ??
-                    m.interpretation.standardClass?.label ??
-                    (selectedById.get(m.sourceId)?.name || '未命名部件');
-                  const parentId = memberTree?.nodes.get(m.sourceId)?.parentSourceId;
-                  const parent = parentId ? query.memberships.get(parentId) : undefined;
-                  return parent?.interpretation.meaning === 'part'
-                    ? `${selectedById.get(parentId!)?.name || '上级部件'} → ${label}`
-                    : label;
-                }),
-            ),
-          ]
-        : undefined,
+      ...inspectorSelection(
+        state,
+        query,
+        sourceIds,
+        single,
+        ownerIds,
+        entity?.id ?? pending?.id,
+        guard.isCurrent,
+      ),
       group: groupNode
         ? {
             entityCount: groupNode.entityCount,
@@ -530,11 +516,7 @@ export async function selectEngineeringTarget(
           }
         : undefined,
       partial: !sources.complete,
-      geometryNote: '可定位或单独显示当前对象。',
-      relationships: snapshot.relationships.filter(
-        (r) => ownerIds.has(r.from) || ownerIds.has(r.to),
-      ),
-      relatedNames: new Map(snapshot.entities.map((entity) => [entity.id, entity.name])),
+      geometryNote: geometryNote(single),
       onFit: () => {
         if (guard.isCurrent())
           void Promise.resolve(updateEngineeringHighlight(state, request, true, true)).catch(
@@ -553,23 +535,22 @@ export async function selectEngineeringTarget(
             selectEngineeringTarget(state, { kind: 'engineering-source', key: sourceId }),
           ).catch(reportBackgroundError);
       },
-      onOwner:
-        single && representations.index.ownerBySource.get(single.id)
-          ? () => {
-              if (!guard.isCurrent()) return;
-              state.viewState.mode =
-                state.viewState.mode === 'inventory' ? 'inventory' : 'composition';
-              void selectionPresentation()
-                .refreshEngineeringTree(state, guard.isCurrent)
-                .catch(reportBackgroundError);
-              void Promise.resolve(
-                selectEngineeringTarget(state, {
-                  kind: 'engineering',
-                  key: representations.index.ownerBySource.get(single.id)!,
-                }),
-              ).catch(reportBackgroundError);
-            }
-          : undefined,
+      onOwner: backTo
+        ? () => {
+            if (!guard.isCurrent()) return;
+            state.viewState.mode =
+              state.viewState.mode === 'inventory' ? 'inventory' : 'composition';
+            void selectionPresentation()
+              .refreshEngineeringTree(state, guard.isCurrent)
+              .catch(reportBackgroundError);
+            void Promise.resolve(
+              selectEngineeringTarget(state, {
+                kind: 'engineering',
+                key: backTo,
+              }),
+            ).catch(reportBackgroundError);
+          }
+        : undefined,
       onDocument: (path) => {
         if (!guard.isCurrent()) return;
         void sourceInspectorPresentation()
@@ -780,4 +761,102 @@ export async function reconcileEngineeringSelection(
     })),
     guard.isCurrent,
   );
+}
+
+function publishGeometryStatus(
+  state: AppState,
+  request: SelectionRequest,
+  ambiguousMeshes: number,
+  missingBindings: number,
+  rangeOutlined: boolean,
+  available: number,
+) {
+  state.selection.selectionGeometry = {
+    status:
+      ambiguousMeshes || missingBindings || (rangeOutlined && !available)
+        ? 'partial'
+        : available
+          ? 'available'
+          : 'not-loaded',
+    detail: ambiguousMeshes
+      ? '部分粗表示包含多个整体，范围尚未分离。'
+      : missingBindings
+        ? '部分来源尚未映射到可选表示。'
+        : available
+          ? '按工程整体的来源成员选择可用表示。'
+          : '当前来源尚无可用表示；来源与整体仍可查看。',
+  };
+  if (
+    request.target?.kind === 'engineering-source' &&
+    engineeringSourceRecord(state, request.target.key)?.attributeOnly
+  )
+    state.selection.selectionGeometry.detail = '仅属性，无独立几何。';
+  if (rangeOutlined && !available)
+    state.selection.selectionGeometry.detail = '已标出所选来源的空间范围，构件表示尚在恢复。';
+  return state.selection.selectionGeometry.detail;
+}
+
+function geometryNote(source: SourceRecord | undefined) {
+  return source?.attributeOnly ? '仅属性，无独立几何。' : '可定位或单独显示当前对象。';
+}
+
+function inspectorSelection(
+  state: AppState,
+  query: ReturnType<typeof engineeringQuery>,
+  ids: ReadonlySet<string>,
+  single: SourceRecord | undefined,
+  owners: ReadonlySet<string>,
+  ownerId: string | undefined,
+  current: () => boolean,
+) {
+  const read = (id: string) => engineeringSourceRecord(state, id);
+  const sources = single ? [single] : [...ids].flatMap((id) => read(id) ?? []);
+  const member = single && query.memberships.get(single.id);
+  const rootOwner =
+    member?.parentPartId &&
+    member.ownerId &&
+    query.memberships.get(member.parentPartId)?.ownerId !== member.ownerId
+      ? member.ownerId
+      : ownerId;
+  return {
+    sources,
+    materialInfo: materialInfo(query, single?.id, ownerId),
+    ...(member?.interpretation.materialBoundary?.localName && {
+      title: member.interpretation.materialBoundary.localName,
+    }),
+    onRelatedOwner: (key: string) => {
+      if (current())
+        void selectEngineeringTarget(state, { kind: 'engineering', key }).catch(
+          reportBackgroundError,
+        );
+    },
+    assemblyParent: assemblyParent(query, rootOwner, read),
+    logical: logicalControls(state, single?.id, ownerId, current),
+    ...inspectorComposition(state, query, owners, ownerId),
+    ...(single && assemblyDetails(query, single.id, read)),
+  };
+}
+
+function inspectorComposition(
+  state: AppState,
+  query: ReturnType<typeof engineeringQuery>,
+  owners: ReadonlySet<string>,
+  ownerId?: string,
+) {
+  const relationships = query.snapshot.relationships.filter(
+    (r) => owners.has(r.from) || owners.has(r.to),
+  );
+  const relatedNames = new Map<string, string>();
+  for (const { from, to } of relationships)
+    for (const id of [from, to]) {
+      const entity = query.entities.get(id);
+      if (entity) relatedNames.set(id, entity.name);
+    }
+  return {
+    parts: ownerId
+      ? inspectorParts(query, ownerId, (id) => engineeringSourceRecord(state, id))
+      : undefined,
+    relationships,
+    relatedNames,
+  };
 }

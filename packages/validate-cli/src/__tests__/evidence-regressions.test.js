@@ -8,6 +8,12 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import { evaluatePresence } from "@gim/validate-core";
+import { commandOptions } from "../options.js";
+
+test("distinguishes an unknown filter from an empty selection of a known type",()=>{
+  assert.throws(()=>commandOptions(["example.gim","--entity-type","equipment:badID"]),/未知实体类型/);
+  assert.deepEqual(commandOptions(["example.gim","--entity-type","component:hv_bushing"]).filters.entityTypes,["component:hv_bushing"]);
+});
 
 const result = await build({
   stdin: {
@@ -55,6 +61,74 @@ const {
   parseSourceDocument,
 } = await import(pathToFileURL(bundle).href);
 const identity = { sha256: "a".repeat(64), path: "example.gim" };
+async function stationReport(files,stage="construction") {
+  const input={...identity,magic:"GIMPKGS"};
+  const project=await inventoryEvidence({...reader(files),input},snapshot(input,{discipline:"substation",defaults:{stage}}),{});
+  const report=makeReport(project,{});
+  verifyIssueReport(report);
+  return report;
+}
+
+test("an advisory blade trial stays linked to the component technical FAM, not to the host or instance name",async()=>{
+  const files={
+    "project.cbm":"ENTITYNAME=F4SYSTEM\nOBJECTMODELPOINTER=sw.dev",
+    "sw.dev":"TYPE=ACIsolatingSwitch\nSUBDEVICE0=drive.dev\nBASEFAMILY=owner.fam",
+    "drive.dev":"TYPE=OperatingMechanismBox\nSYMBOLNAME=主刀操作机构箱\nBASEFAMILY=drive.fam",
+    "owner.fam":"[设计参数]\n型号=MODEL=仅上级型号",
+    "drive.fam":"[设计参数]\n操作机构型式=TYPEFORM=电动\n[工程信息]\n型号=MODEL=仅实例显示值",
+  };
+  const report=await stationReport(files);
+  assert.deepEqual(report.componentReview.trial,{components:1,checked:4,present:1,missing:3,incomplete:0});
+  const [row]=report.componentReview.rows;
+  assert.equal(row.status,'hostMismatch');
+  assert.equal(row.preview.fields[0].state,'missing');
+  assert.deepEqual(row.preview.fields[1].values,['电动']);
+  const [location]=row.preview.fields[1].locationIds;
+  assert.equal(report.locations.find(l=>l.locationId===location).path,'drive.fam');
+  assert.equal(report.summary.componentCoverage.checked,0);
+  assert.ok(!report.failedEntities.flatMap(e=>e.issues).some(i=>i.subject?.id===row.id));
+});
+
+test("a bushing is checked at its own level in physical and attribute-only subtrees",async()=>{
+  const files={
+    "project.cbm":"ENTITYNAME=F4SYSTEM\nOBJECTMODELPOINTER=main.dev\nSUBDEVICE0=b.cbm",
+    "main.dev":"TYPE=OilImmersedTransformer",
+    "b.cbm":"ENTITYNAME=PARTINDEX\nOBJECTMODELPOINTER=b.dev",
+    "b.dev":"TYPE=HVBushing\nBASEFAMILY=b.fam",
+    "b.fam":"[设计参数]\n型式=TYPEFORM=\n额定电流=CURRENT=",
+  };
+  for(const children of ["","\nSUBDEVICE0=b.dev"]){
+    const data={...files,"main.dev":files["main.dev"]+children};
+    const empty=await stationReport(data);
+    const filled=await stationReport({...data,"b.fam":"[设计参数]\n型式=TYPEFORM=abc\n额定电流=CURRENT=200"});
+    const partIssues=r=>r.failedEntities.flatMap(e=>e.issues.filter(i=>i.subject?.level==="component"));
+    assert.equal(partIssues(empty).length,2);
+    assert.equal(empty.summary.componentCoverage.checked,1);
+    assert.equal(filled.summary.componentCoverage.checked,1);
+    assert.equal(partIssues(filled).length,0);
+    assert.equal(empty.summary.checkedRuleCount,filled.summary.checkedRuleCount);
+    assert.equal(partIssues(await stationReport(data,"preliminary")).length,1);
+  }
+  const ambiguous=await stationReport({...files,"main.dev":files["main.dev"]+"\nSUBDEVICE0=b.dev\nSUBDEVICE1=b.dev"});
+  assert.equal(ambiguous.runStatus,"PARTIAL");
+  assert.equal(ambiguous.summary.componentCoverage.checked,0);
+  assert.ok(ambiguous.diagnostics.some(x=>x.code==="ambiguous-component"));
+});
+
+test("missing declared slots, broken references and incomplete IFC enumeration survive zero issues",async()=>{
+  for(const [files,reason] of [
+    [{"project.cbm":"SUBSYSTEMS.NUM=1"},"missing-slot"],
+    [{"project.cbm":"SUBSYSTEM0=lost.cbm"},"missing-reference"],
+    [{"project.cbm":"IFC0=a.ifc","a.ifc":step("X").replace(/IFCBUILDINGELEMENTPROXY[^;]+/,"IFCBUILDINGELEMENTPROXY('X',$)")},"ifc-enumeration-incomplete"],
+    [{"project.cbm":"IFC0=a.ifc","a.ifc":step("X").split("END-ISO")[0]},"ifc-enumeration-incomplete"],
+    [{"project.cbm":"OBJECTMODELPOINTER=a.dev","a.dev":"TYPE=OilImmersedTransformer\nBASEFAMILY=missing.fam"},"missing-reference"],
+  ]){
+    const report=await stationReport(files);
+    assert.equal(report.runStatus,"PARTIAL",reason);
+    assert.ok(report.diagnostics.some(x=>x.code===reason),reason);
+    assert.equal(exitStatus(report),3);
+  }
+});
 function reader(files) {
   return {
     paths: Object.keys(files),
@@ -267,7 +341,7 @@ test("a partial line inventory reports its unresolved source while retaining ind
 });
 
 test("required fields fail when absent, unreadable or truncated", async () => {
-  async function verify(readText) {
+  async function verify(readText, status = 1) {
     const p = snapshot({...identity, magic:"GIMPKGS"}, {discipline:"substation", defaults:{stage:"construction"}});
     const inventory = {sha256:p.input.sha256, magic:p.input.magic, recognitionVersion:"sample", complete:true,
       entities:[{id:"main", name:"一号主变", level:"instance", entityTypeId:"equipment:oilimmersedtransformer", sourceIds:["dev:1"]}],
@@ -275,7 +349,7 @@ test("required fields fail when absent, unreadable or truncated", async () => {
     await inventoryEvidence({input:p.input, readText},p,{inventory});
     const report = makeReport(p, {});
     verifyIssueReport(report);
-    assert.equal(exitStatus(report), 1);
+    assert.equal(exitStatus(report), status);
     assert.deepEqual(report.failedEntities[0].failureKinds, ["RULE_VIOLATION"]);
     return report;
   }
@@ -284,7 +358,7 @@ test("required fields fail when absent, unreadable or truncated", async () => {
     assert.ok(r.failedEntities[0].missingAttributes.includes("设备型号"));
   }
   for (const read of [async () => {throw Error("unreadable");}, async () => "[工程属性]\n[truncated"]) {
-    const r = await verify(read);
+    const r = await verify(read,3);
     assert.equal(r.summary.failedEntityCount,1);
     assert.ok(r.failedEntities[0].missingAttributes.includes("设备型号"));
     assert.ok(r.diagnostics.some(d => d.code === "fam-incomplete"));

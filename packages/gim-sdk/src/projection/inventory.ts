@@ -52,7 +52,13 @@ export function projectInventorySearch(
         key: entity.id,
         title: row.title,
         subtitle,
-        searchText: [row.title, subtitle, entity.id, ...names]
+        searchText: [
+          row.title,
+          subtitle,
+          entity.circuit?.code?.normalize("NFKC"),
+          entity.id,
+          ...names,
+        ]
           .join("\n")
           .toLowerCase(),
       },

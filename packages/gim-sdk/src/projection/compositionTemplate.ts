@@ -20,7 +20,10 @@ import type {
   CompositionDeclaration,
 } from "./composition.js";
 import { mainNumber } from "../shared/designation.js";
-import { recognitionCategory } from "../semantic/catalog/catalogLabels.js";
+import {
+  categoryLabel,
+  recognitionCategory,
+} from "../semantic/catalog/catalogLabels.js";
 
 /** Format-neutral declarations describe project context, never entity identity. */
 export interface CompositionContextEvidence {
@@ -91,7 +94,37 @@ function categoryBucket(category: string): string {
 function unclassifiedPath(
   track: SourceTrack,
   category: string,
+  entity: EngineeringEntity,
+  input: CompositionContextEvidence | undefined,
 ): CompositionGroup[] {
+  if (entity.browseClass || entity.standardClass?.status === "confirmed") {
+    const code = entity.browseClass?.category ?? entity.category;
+    const base = code.startsWith("C") ? civil : installation;
+    const declared = input?.declarations
+      .map((d) => d.names.map((n) => n.value.trim()).filter(valid))
+      .filter((n) => n.length)
+      .sort(
+        (a, b) => b.length - a.length || a.join("/").localeCompare(b.join("/")),
+      )[0];
+    if (declared?.length)
+      return [
+        base,
+        ...declared.map((title) => ({
+          key: "declared:" + title,
+          title,
+          kind: "system" as const,
+        })),
+      ];
+    const title =
+      entity.browseClass?.label ??
+      entity.standardClass?.label ??
+      categoryLabel(code);
+    return [
+      base,
+      { key: "family:" + code, title: categoryLabel(code), kind: "system" },
+      { key: "type:" + title, title, kind: "bucket" },
+    ].filter((p, i) => i !== 1 || p.title !== title) as CompositionGroup[];
+  }
   const bucket = categoryBucket(category);
   return [
     unclassified,
@@ -553,7 +586,7 @@ export function assignEngineeringComposition(
                 },
               ],
             ];
-          } else paths = [unclassifiedPath(track, category)];
+          } else paths = [unclassifiedPath(track, category, entity, input)];
         }
       }
     } else {
@@ -567,7 +600,7 @@ export function assignEngineeringComposition(
         if (!contexts.length && category.startsWith("E16"))
           paths = [installationPath({ purpose: "secondary" })];
         else if (buildingPaths(input).length) paths = buildingPaths(input);
-        else paths = [unclassifiedPath(track, category)];
+        else paths = [unclassifiedPath(track, category, entity, input)];
       }
     }
     // Preserve explicit unit context under fixed-purpose systems (main bank,

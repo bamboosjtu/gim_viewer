@@ -30,6 +30,8 @@ import {
 } from "./normalization/prepareEvidence.js";
 import { resolveTransformerBanks } from "./normalization/transformerBank.js";
 import { resolveOwnership } from "./normalization/ownershipResolver.js";
+import { describeAssembly } from "./normalization/assemblyMembers.js";
+import { describeEnclosure } from "./normalization/enclosureMembers.js";
 
 export function normalizeEngineeringModel(
   scope: string,
@@ -345,17 +347,7 @@ export function normalizeEngineeringModel(
     aliases: wholeAliases,
     diagnostics: diagnostics.map((d) => locateDiagnostic(d, raw)),
   };
-  for (const entity of snapshot.entities) {
-    const subtype = compositionSubtype(entity, subtypeWitnesses.get(entity.id));
-    if (subtype) {
-      Object.assign(entity, subtype);
-      if (entity.unknownReason === "equipment_subtype_evidence_insufficient")
-        delete entity.unknownReason;
-    }
-    Object.assign(entity, publishDirectoryClassification(entity));
-    entity.classificationState =
-      entity.category === "U-OBJECT" ? "unknown" : "identified";
-  }
+  describeEntities(snapshot, subtypeWitnesses, raw, meaning, owners);
   for (const member of snapshot.memberships) {
     Object.assign(
       member.interpretation,
@@ -385,4 +377,27 @@ function locateDiagnostic(
     severity: diagnostic.severity ?? ("warning" as const),
     ...(row && { sourceId: row.sourceId, ...row.declarationLocation }),
   };
+}
+
+function describeEntities(
+  snapshot: EngineeringSnapshot,
+  subtypeWitnesses: Map<string, Map<string, readonly string[]>>,
+  raw: ReturnType<typeof prepareEvidence>["raw"],
+  meaning: ReturnType<typeof prepareEvidence>["meaning"],
+  owners: ReadonlyMap<string, string | null>,
+) {
+  for (const entity of snapshot.entities) {
+    const subtype = compositionSubtype(entity, subtypeWitnesses.get(entity.id));
+    if (subtype) {
+      Object.assign(entity, subtype);
+      if (entity.unknownReason === "equipment_subtype_evidence_insufficient")
+        delete entity.unknownReason;
+    }
+    Object.assign(entity, publishDirectoryClassification(entity));
+    if (entity.category === "E05" || entity.category === "E10")
+      describeAssembly(entity, raw, meaning, owners);
+    else describeEnclosure(entity, raw, meaning, owners);
+    entity.classificationState =
+      entity.category === "U-OBJECT" ? "unknown" : "identified";
+  }
 }

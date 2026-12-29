@@ -35,7 +35,8 @@
 | --- | --- | --- | --- | --- | --- |
 | 同一工程范围内的识别证据和稳定来源身份 | 实体、成员、待归与诊断；assert 检查分区不变量 | 身份和枚举无物理单位 | 调用方持有语义快照 | 冲突按对象保留，分区不变量违反时抛错 | 工程导航和独立 SDK 宿主 |
 
-- 实验 · 类型　`AttributePayload`、`AttributeValue`、`CompositionEvidence`、`EntityRelationship`、`EvidenceInventory`、`EvidencePage`、`EvidenceQuery`、`EvidenceRange`、`EvidenceRef`、`EvidenceStatus`、`EvidenceValue`、`ObjectEvidence`、`ObjectInterpretation`、`ObjectNameEvidence`、`PendingWhole`、`SourceAlias`、`SourceAttribute`、`SourceAttributeAssignment`、`SourceMeaning`、`SourceMembership`、`StandardClassEvidence`、`TermInterpretation`、`VocabularyObservation`、`WholeAlias`
+- 实验 · 运行值　`bestBrowseClass`
+- 实验 · 类型　`BrowseClass`、`BrowseHints`、`AttributePayload`、`AttributeValue`、`CompositionEvidence`、`EntityRelationship`、`EvidenceInventory`、`EvidencePage`、`EvidenceQuery`、`EvidenceRange`、`EvidenceRef`、`EvidenceStatus`、`EvidenceValue`、`ObjectEvidence`、`ObjectInterpretation`、`ObjectNameEvidence`、`PendingWhole`、`SourceAlias`、`SourceAttribute`、`SourceAttributeAssignment`、`SourceMeaning`、`SourceMembership`、`StandardClassEvidence`、`TermInterpretation`、`VocabularyObservation`、`WholeAlias`
 - 稳定 · 运行值　`assertEngineeringPartition`、`normalizeEngineeringModel`
 - 稳定 · 类型　`EngineeringEntity`、`EngineeringSnapshot`
 
@@ -112,7 +113,7 @@
 | --- | --- | --- | --- | --- | --- |
 | 已建立的实体快照、来源声明和明确关联 | 导航、组成、清册、查询索引与展示元数据 | 标高及范围沿用各输入类型；名称为展示文本 | 调用方持有投影；实体及来源身份独立 | 按域保留未分类或缺少依据的条目 | 桌面工程树、属性与独立消费者 |
 
-- 实验 · 运行值　`CATALOG_DISPLAY_CONTENT`、`COMPONENT_CATALOG`、`ENGINEERING_CATALOG_VERSION`、`ENGINEERING_CATEGORIES`、`ENGINEERING_CATEGORY_LABELS`、`ENGINEERING_COMPOSITION_VERSION`、`ENGINEERING_NAVIGATION_VERSION`、`EngineeringQuery`、`INVENTORY_TEMPLATE`、`INVENTORY_TEMPLATE_VERSION`、`MODEL_CATALOG_CATEGORIES`、`SOURCE_TREE_TEMPLATE_VERSION`、`SYSTEM_PURPOSE_CONTENT`、`assignEngineeringComposition`、`buildingPaths`、`canonicalBuildingName`、`catalogLocation`、`catalogPathLabel`、`categoryLabel`、`classificationReasonLabel`、`collectCompositionEvidence`、`collectDeclaredCompositionContexts`、`componentDefinition`、`componentLabel`、`declaredEngineeringComposition`、`directoryDefinition`、`finalizeEngineeringComposition`、`inventoryNameTemplate`、`isRoomBuildingName`、`isStandaloneBuildingName`、`projectEngineeringSource`、`projectInventoryTemplate`、`recognitionCategory`、`supportTitle`
+- 实验 · 运行值　`CATALOG_DISPLAY_CONTENT`、`COMPONENT_CATALOG`、`ENGINEERING_CATALOG_VERSION`、`ENGINEERING_CATEGORIES`、`ENGINEERING_CATEGORY_LABELS`、`ENGINEERING_COMPOSITION_VERSION`、`ENGINEERING_NAVIGATION_VERSION`、`EngineeringQuery`、`INVENTORY_TEMPLATE`、`INVENTORY_TEMPLATE_VERSION`、`LogicalAssemblyIndex`、`MODEL_CATALOG_CATEGORIES`、`SOURCE_TREE_TEMPLATE_VERSION`、`SYSTEM_PURPOSE_CONTENT`、`assignEngineeringComposition`、`buildingPaths`、`canonicalBuildingName`、`catalogLocation`、`catalogPathLabel`、`categoryLabel`、`classificationReasonLabel`、`collectCompositionEvidence`、`collectDeclaredCompositionContexts`、`componentDefinition`、`componentLabel`、`declaredEngineeringComposition`、`directoryDefinition`、`finalizeEngineeringComposition`、`inventoryNameTemplate`、`isRoomBuildingName`、`isStandaloneBuildingName`、`projectEngineeringSource`、`projectInventoryTemplate`、`recognitionCategory`、`supportTitle`
 - 实验 · 类型　`CompositionAssignment`、`CompositionContextEvidence`、`CompositionDeclaration`、`CompositionGroup`、`CompositionNode`、`DeclaredSystemEvidence`、`EngineeringComposition`、`EngineeringInventory`、`EngineeringNavigationData`、`EngineeringSourceNode`、`InventoryNode`、`SemanticTree`、`SemanticTreeNode`、`SourceCompositionEvidence`、`SystemPurpose`
 - 稳定 · 运行值　`engineeringQuery`、`projectEngineeringComposition`、`projectEngineeringNavigation`
 

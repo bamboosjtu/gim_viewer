@@ -98,8 +98,19 @@ function declareOccurrence(
 ): CbmOccurrence {
   const entityName = context.scalar(doc, "ENTITYNAME")?.trim() || undefined;
   // Read the scalar association even when no physical model is declared.
-  context.scalar(doc, "IFCGUID");
-  context.families.referencedFamilies(doc);
+  const guid = context.scalar(doc, "IFCGUID");
+  const paths = context.families.referencedFamilies(doc);
+  if (
+    paths.length === 1 &&
+    (/^F1(?:SYSTEM)?$/i.test(entityName ?? "") ||
+      (guid &&
+        /^F4(?:SYSTEM)?$/i.test(entityName ?? "") &&
+        !context.scalar(doc, "OBJECTMODELPOINTER")))
+  )
+    (context.result.contextFamilies ??= []).push({
+      occurrenceId: id,
+      path: paths[0],
+    });
   const node = {
     id,
     documentPath: path,

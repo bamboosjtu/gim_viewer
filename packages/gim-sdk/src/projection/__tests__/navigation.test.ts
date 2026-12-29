@@ -35,7 +35,7 @@ it('groups catalog subtypes while preserving distinct instances and keeping memb
  expect(new Set(Object.values(view.projectionVersions!)).size).toBe(3);
 });
 
-it('keeps neutral-set pending diagnostics outside entity trees and retains attached neutral members in the inspector model',async()=>{
+it('shows a provisional neutral-set subtree without asserting a transformer association',async()=>{
  const raw:Record<string,string>={'project.cbm':'SUBSYSTEM0=body.cbm\nSUBSYSTEM1=neutral.cbm',
   'body.cbm':'OBJECTMODELPOINTER=body.dev','body.dev':'TYPE=OilFilledTransformer\nTYPE=OilImmersedTransformer\nPURPOSE=主变\nSYMBOLNAME=主变压器',
   'neutral.cbm':'OBJECTMODELPOINTER=neutral.dev','neutral.dev':'TYPE=OpenGroundingEquipment/NeutralPointEquipment\nSYMBOLNAME=220kV中性点成套装置\nSUBDEVICE0=box.dev',
@@ -45,12 +45,11 @@ it('keeps neutral-set pending diagnostics outside entity trees and retains attac
  const neutral=built.snapshot.memberships.find(m=>m.interpretation.meaning==='neutral_set')!;
  expect(neutral.interpretation).toMatchObject({category:'E09',subtype:'neutral_set',subtypeLabel:'中性点成套装置',classificationStatus:'confirmed'});
  expect(built.snapshot.entities).toHaveLength(1);expect(built.snapshot.pending).toHaveLength(1);
- expect(inventory.rowsByEntity.has(neutral.ownerId!)).toBe(false);
- expect(inventory.rowsBySource.has(neutral.sourceId)).toBe(false);
- expect(view.composition.rowsByEntity.has(neutral.ownerId!)).toBe(false);
+ expect(inventory.rowsByEntity.has(neutral.ownerId!)).toBe(true);
+ expect(inventory.nodes.get(inventory.rowsBySource.get(neutral.sourceId)!)!).toMatchObject({targetId:neutral.ownerId,classificationStatus:'candidate',confirmedCount:0});
+ expect(view.composition.rowsByEntity.get(neutral.ownerId!)).toHaveLength(1);
  expect(view.metadata?.pendingWholes).toEqual(built.snapshot.pending);
- expect(inventory.nodes.get(inventory.rootKey)).toMatchObject({entityCount:1});
- expect(inventory.nodes.get(inventory.rootKey)?.attachmentCount).toBeUndefined();
+ expect(inventory.nodes.get(inventory.rootKey)).toMatchObject({entityCount:2,attachmentCount:1});
  expect(built.snapshot.entities[0].sourceIds).not.toContain(neutral.sourceId);
  const internal:Record<string,string>={...raw,'project.cbm':'SUBSYSTEM0=body.cbm','body.cbm':'OBJECTMODELPOINTER=body.dev\nSUBSYSTEM0=neutral.cbm','body.dev':raw['body.dev']+'\nSUBDEVICE0=neutral.dev'};
  const nestedGraph=await extractEngineeringSourceGraph({paths:Object.keys(internal),readText:async p=>internal[p]});

@@ -52,7 +52,12 @@ describe('source-to-physical representation adapter and filters', () => {
     state.engineering.navigation=projectEngineeringNavigation(built.sources,built.snapshot);
     expect(built.snapshot.entities).toHaveLength(1);const whole=built.snapshot.entities[0];
     await selectEngineeringTarget(state,{kind:'engineering',key:whole.id},undefined,{fit:false,load:false});
-    expect(document.getElementById('props-drawer-body')?.textContent).toContain('内部断路器 →');
+    const branch=document.querySelector<HTMLDetailsElement>('#engineering-parts details')!;
+    expect(branch.open).toBe(false);
+    branch.open=true;
+    await vi.waitFor(()=>expect(branch.querySelectorAll('.engineering-part')).toHaveLength(2));
+    const parent=[...branch.querySelectorAll('strong')].find(n=>n.textContent==='内部断路器');
+    expect(parent?.parentElement?.querySelector('.engineering-part')?.textContent).toContain('内部互感器');
     expect([...state.selection.engineeringSelection!.sourceIds].sort()).toEqual([...whole.sourceIds].sort());
     expect(state.engineering.navigation.inventory!.rowsByEntity.has(whole.id)).toBe(true);
     expect(state.engineering.navigation.composition.rowsByEntity.has(whole.id)).toBe(true);

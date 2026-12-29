@@ -4,12 +4,15 @@ import { adaptSourceEvidence, type SourceRecord } from "./recognizeSource.js";
 import { collectSourceComposition } from "../source/sourceComposition.js";
 import { completeNeutralAssemblies } from "../semantic/recognition/neutralAssemblyResolver.js";
 import { readSourceTypeObservation } from "./sourceTypeDeclarations.js";
+import type { IfcSourceMatch } from "../source/engineeringModel.js";
+import { enclosureDeclarations } from "./enclosureDeclarations.js";
 
 /** Organizational labels are retained for audit, separately from object-owned
  * designations. The domain must never use them to establish identity or hosts. */
 export function engineeringObjectEvidence(
   graph: EngineeringSourceGraph,
   records: readonly SourceRecord[],
+  matches: readonly IfcSourceMatch[] = [],
 ): ObjectEvidence[] {
   const nodes = new Map(graph.cbmOccurrences.map((node) => [node.id, node])),
     docs = new Map(graph.documents.map((doc) => [doc.path, doc]));
@@ -36,6 +39,16 @@ export function engineeringObjectEvidence(
     return values;
   }
   const composition = collectSourceComposition(graph, records);
+  const enrich = enclosureDeclarations(graph, matches, docs, nodes);
+  const declaredParts = new Set<string>();
+  for (const alias of graph.aliases) {
+    if (
+      alias.status === "confirmed" &&
+      alias.candidates.length === 1 &&
+      nodes.get(alias.sourceId)?.entityName?.toUpperCase() === "PARTINDEX"
+    )
+      declaredParts.add(alias.candidates[0]);
+  }
   const familyPending = new Set(
     (graph.familyAssignments ?? [])
       .filter(({ path }) => {
@@ -60,13 +73,14 @@ export function engineeringObjectEvidence(
     const complete =
       !familyPending.has(record.id) &&
       !record.sources.some((path) => familyRefMissing.has(path));
-    const evidence = adaptSourceEvidence(record, {
+    const evidence = adaptSourceEvidence(enrich(record), {
         sourceTypesComplete: complete,
         completeNeutralAssembly: neutralAssemblies.has(record.id),
       }),
       edges = composition.get(record.id);
     return {
       ...evidence,
+      ...(declaredParts.has(record.id) ? { declaredPart: true } : {}),
       composition: edges,
       inheritedContextDesignations: record.context.flatMap(units),
     };

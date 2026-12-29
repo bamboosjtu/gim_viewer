@@ -55,7 +55,7 @@ function inlineRecognitionLabels(): string[] {
     ts.forEachChild(node, visit);
   };
   const adapterDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-  for (const name of ['sourceEvidenceReader.ts', 'sourceTypeDeclarations.ts']) {
+  for (const name of ['sourceEvidenceReader.ts', 'sourceTypeDeclarations.ts', 'materialAttachments.ts']) {
     const source = readFileSync(resolve(adapterDir, name), 'utf8');
     visit(ts.createSourceFile(name, source, ts.ScriptTarget.Latest, true));
   }

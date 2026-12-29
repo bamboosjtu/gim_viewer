@@ -55,6 +55,9 @@ export function recoverComponentMembership(
       continue;
     if (
       m.basis === "attribute_conflict" ||
+      m.materialBoundary?.parentConflict ||
+      m.materialBoundary?.quantity === "separate" ||
+      m.materialBoundary?.quantity === "conflict" ||
       row.objectRoles?.some((p) => p.value === "independent") ||
       !(
         neutral ||
@@ -86,17 +89,9 @@ export function recoverComponentMembership(
     for (const values of constraints.slice(1))
       candidates = new Set([...candidates].filter((id) => values.has(id)));
     const matched = [...candidates];
-    const accepts = (id: string) =>
-      neutral
-        ? COMPOSITION_POLICY.transformerRoles.includes(
-            entities.get(id)!.category,
-          )
-        : luminaireTerminal
-          ? luminaireHost(entities.get(id)!)
-          : componentHostCompatibility(m, entities.get(id)!) === "compatible" ||
-            (!m.componentType &&
-              row.objectRoles?.some((p) => p.value === "part"));
-    candidates = new Set(matched.filter(accepts));
+    candidates = new Set(
+      matched.filter((id) => acceptsHost(m, row, entities.get(id)!)),
+    );
     const proof = explicit
       .map((p) => p.evidenceId)
       .concat(
@@ -128,7 +123,13 @@ export function recoverComponentMembership(
           identity: row.sourceId,
           name: row.name,
         });
-      } else attach(row, target, proof, "confirmed");
+      } else
+        attach(
+          row,
+          target,
+          proof,
+          m.componentType?.status === "candidate" ? "candidate" : "confirmed",
+        );
       continue;
     }
     const anyMatch = constraints.some((ids) => ids.size > 0);
@@ -162,19 +163,7 @@ export function recoverComponentMembership(
       attach(row, host.id, proof, "candidate");
       continue;
     }
-    const reason = conflicting
-      ? "component_host_conflict"
-      : matched.length && !candidates.size
-        ? matched.some(
-            (id) =>
-              componentHostCompatibility(m, entities.get(id)!) ===
-              "unconfigured",
-          )
-          ? "component_host_unconfigured"
-          : "component_host_incompatible"
-        : anyMatch
-          ? "component_host_ambiguous"
-          : "component_host_not_found";
+    const reason = recoveryFailure(m, matched, entities, conflicting, anyMatch);
     unresolved(row.sourceId, reason);
     m.membershipEvidence = proof;
     m.membershipStatus = "unresolved";
@@ -185,4 +174,43 @@ export function recoverComponentMembership(
       name: row.name,
     });
   }
+}
+
+function acceptsHost(
+  m: ObjectInterpretation,
+  row: ObjectEvidence,
+  host: EngineeringEntity,
+) {
+  if (m.meaning === "neutral_set")
+    return COMPOSITION_POLICY.transformerRoles.includes(host.category);
+  if (m.basis === "luminaire_terminal_assembly")
+    return host.standardClass?.id === "material:lamps";
+  return (
+    componentHostCompatibility(m, host) === "compatible" ||
+    (!m.componentType && row.objectRoles?.some((p) => p.value === "part"))
+  );
+}
+
+function recoveryFailure(
+  m: ObjectInterpretation,
+  matched: string[],
+  entities: ReadonlyMap<string, EngineeringEntity>,
+  conflicting: boolean,
+  anyMatch: boolean,
+) {
+  if (conflicting) return "component_host_conflict";
+  if (!matched.length)
+    return anyMatch ? "component_host_ambiguous" : "component_host_not_found";
+  if (
+    matched.length > 1 &&
+    matched.some(
+      (id) => componentHostCompatibility(m, entities.get(id)!) === "compatible",
+    )
+  )
+    return "component_host_ambiguous";
+  return matched.some(
+    (id) => componentHostCompatibility(m, entities.get(id)!) === "unconfigured",
+  )
+    ? "component_host_unconfigured"
+    : "component_host_incompatible";
 }

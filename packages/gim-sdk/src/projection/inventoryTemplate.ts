@@ -1,3 +1,4 @@
+import { entityPlacementTitle } from "./query.js";
 import type { EngineeringSnapshot } from "../semantic/types.js";
 import {
   categoryLabel,
@@ -62,7 +63,8 @@ export function inventoryNameTemplate(name: string): string {
     .replace(/\d+(?:\.\d+)?(?:[x×*]\d+(?:\.\d+)?)+/gi, "")
     .replace(/\d+/g, "")
     .replace(/^[#号第]+/, "")
-    .replace(/[_\-—.。、,，:：/\\()（）\s]+/g, "");
+    .replace(/[_\-—.。、,，:：/\\()（）\s]+/g, "")
+    .replace(/^[·•]+|[·•]+$/g, "");
   return text || name.trim() || "未命名";
 }
 
@@ -72,6 +74,7 @@ export function projectInventoryTemplate(
   snapshot: EngineeringSnapshot,
 ): EngineeringInventory {
   const order = new Map<string, number>();
+  const suggested = new Set<string>();
   const rootKey = "inventory:root",
     nodes = new Map<string, InventoryNode>(),
     rowsByEntity = new Map<string, string[]>(),
@@ -124,6 +127,7 @@ export function projectInventoryTemplate(
     ) {
       parent = group(parent, `model:${encodeURIComponent(row.id)}`, row.label);
       order.set(parent, row.order);
+      if (entity.browseClass) suggested.add(parent);
     }
     return parent;
   };
@@ -137,22 +141,7 @@ export function projectInventoryTemplate(
         : undefined;
     let parent = catalogParent(entity, !!subtype);
     if (subtype) parent = group(parent, `subtype:${subtype.id}`, subtype.label);
-    const template = inventoryNameTemplate(
-      entity.name || categoryLabel(entity.category),
-    );
-    const location = catalogLocation(entity);
-    if (
-      template !== inventoryNameTemplate(location.category) &&
-      template !== inventoryNameTemplate(nodes.get(parent)!.title)
-    ) {
-      parent = group(
-        parent,
-        `template:${encodeURIComponent(template)}`,
-        template,
-      );
-      nodes.get(parent)!.kind = "template";
-      nodes.get(parent)!.template = template;
-    }
+    parent = instanceGroup(entity, parent, nodes, group);
     const key = `inventory:entity:${entity.id}`,
       confirmed =
         entity.classificationStatus === "confirmed" &&
@@ -163,7 +152,7 @@ export function projectInventoryTemplate(
     add({
       key,
       parent,
-      title: entity.name || categoryLabel(entity.category),
+      title: entityPlacementTitle(entity),
       kind: "entity",
       targetId: entity.id,
       category: entity.category,
@@ -205,8 +194,66 @@ export function projectInventoryTemplate(
         node.attachmentCount = (node.attachmentCount ?? 0) + 1;
       }
   }
+  sortInventory(nodes, rootKey, order, suggested);
+  return {
+    version: INVENTORY_TEMPLATE_VERSION,
+    rootKey,
+    nodes,
+    rowsByEntity,
+    rowsBySource,
+  };
+}
+
+function instanceGroup(
+  entity: EngineeringSnapshot["entities"][number],
+  parent: string,
+  nodes: Map<string, InventoryNode>,
+  group: (parent: string, id: string, title: string) => string,
+) {
+  const { circuit } = entity;
+  if (circuit) {
+    const type = group(
+      parent,
+      "medium:" + encodeURIComponent(circuit.medium),
+      circuit.medium,
+    );
+    return circuit.origin
+      ? group(
+          type,
+          "origin:" + encodeURIComponent(circuit.origin),
+          "起点 · " + circuit.origin,
+        )
+      : type;
+  }
+  const template = inventoryNameTemplate(
+    entity.name || categoryLabel(entity.category),
+  );
+  const location = catalogLocation(entity);
+  if (
+    (entity.category === "E17" || template !== entity.name) &&
+    template !== inventoryNameTemplate(location.category) &&
+    template !== inventoryNameTemplate(nodes.get(parent)!.title)
+  ) {
+    parent = group(
+      parent,
+      `template:${encodeURIComponent(template)}`,
+      template,
+    );
+    nodes.get(parent)!.kind = "template";
+    nodes.get(parent)!.template = template;
+  }
+  return parent;
+}
+
+function sortInventory(
+  nodes: Map<string, InventoryNode>,
+  rootKey: string,
+  order: ReadonlyMap<string, number>,
+  suggested: ReadonlySet<string>,
+) {
   for (const node of nodes.values())
-    if (node.key !== rootKey && node.kind === "group")
+    if (node.key !== rootKey && node.kind === "group") {
+      if (node.children.length > 1) clarifyLabels(nodes, node, suggested);
       node.children.sort((a, b) => {
         const left = nodes.get(a)!,
           right = nodes.get(b)!;
@@ -216,11 +263,26 @@ export function projectInventoryTemplate(
         }
         return compareTitles(left.title, right.title) || a.localeCompare(b);
       });
-  return {
-    version: INVENTORY_TEMPLATE_VERSION,
-    rootKey,
-    nodes,
-    rowsByEntity,
-    rowsBySource,
-  };
+    }
+}
+
+// Same displayed class can be a confirmed catalog row or a browsing hint.
+// Preserve the catalog key and the human distinction without merging either.
+function clarifyLabels(
+  nodes: Map<string, InventoryNode>,
+  parent: InventoryNode,
+  suggested: ReadonlySet<string>,
+) {
+  const groups = new Map<string, InventoryNode>();
+  for (const key of parent.children) {
+    const child = nodes.get(key)!;
+    if (child.kind !== "group") continue;
+    const prior = groups.get(child.title);
+    if (prior) {
+      for (const entry of [child, prior]) {
+        if (suggested.has(entry.key) && !entry.title.endsWith("（推测）"))
+          entry.title += "（推测）";
+      }
+    } else groups.set(child.title, child);
+  }
 }

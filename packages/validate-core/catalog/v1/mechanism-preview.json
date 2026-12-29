@@ -1,0 +1,33 @@
+{
+  "revision": 1,
+  "stage": "construction",
+  "componentTypeId": "component:operating_mechanism_box",
+  "fields": ["型号", "操作机构型式", "辅助触点数量（常开）", "辅助触点数量（常闭）"],
+  "paths": [
+    {
+      "sheet": "交流隔离开关",
+      "group": "隔离开关机构箱",
+      "first": 36,
+      "role": "mainBlade",
+      "parentTypeId": "equipment:acisolatingswitch",
+      "directParentTypeId": "equipment:acisolatingswitch"
+    },
+    {
+      "sheet": "交流隔离开关",
+      "group": "接地开关机构箱",
+      "first": 40,
+      "role": "earthBlade",
+      "parentTypeId": "equipment:acisolatingswitch",
+      "directParentTypeId": "equipment:acisolatingswitch"
+    },
+    {
+      "sheet": "组合电器 HGIS",
+      "group": "断路器操作机构箱",
+      "first": 90,
+      "role": "breaker",
+      "parentTypeId": "equipment:hgis",
+      "directParentTypeId": "equipment:actankbreaker",
+      "ancestorTypeId": "equipment:hgis"
+    }
+  ]
+}

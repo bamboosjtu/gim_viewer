@@ -3,8 +3,38 @@ import type {
   EngineeringDetailsCursor,
 } from '../services/engineering/engineeringInspectorModel.js';
 import { openPropsDrawerUI, renderInspectorTabs, sectionHtml } from './propsDrawer.js';
+import { mountParts } from './inspectorParts.js';
 import { escapeHtml } from '../shared/html.js';
 import { catalogPathLabel } from '../engineering/catalogLabels.js';
+
+function overviewRows({
+  entity,
+  pending,
+  group,
+  partial,
+  memberInfo,
+  materialInfo,
+}: EngineeringInspectorInput) {
+  const rows: [string, string][] = [];
+  if (memberInfo) rows.push(['装配角色', memberInfo.role]);
+  if (memberInfo?.phase) rows.push(['相别', memberInfo.phase]);
+  if (materialInfo?.basis) rows.push(['单列依据', materialInfo.basis]);
+  if (materialInfo?.quantity) rows.push(['计量', materialInfo.quantity]);
+  if (entity?.placementLabel) rows.push(['实例', entity.placementLabel]);
+  if (entity)
+    rows.push(
+      ['名称', entity.browseName ?? entity.name],
+      ['分类', catalogPathLabel(entity) + (entity.browseClass ? ' · 推测' : '')],
+    );
+  if (pending)
+    rows.push(['分类', pending.browseClass ? pending.browseClass.label + ' · 推测' : '装配对象']);
+  if (group) {
+    rows.push(['对象数量', String(group.entityCount)]);
+    if (group.pendingCount > 0) rows.push(['关联对象', String(group.pendingCount)]);
+  }
+  if (partial) rows.push(['加载状态', '部分来源可用']);
+  return rows;
+}
 
 /** Whole summaries do not flatten component parameters or replace the entity
  * with whichever CBM/IFC record happens to appear first.
@@ -18,29 +48,14 @@ export function renderEngineeringInspector(input: EngineeringInspectorInput): vo
     !!input.group?.declarations?.length &&
     input.group.entityCount === 0 &&
     input.group.pendingCount === 0;
-  const rows: [string, string][] = [
-    ...(entity
-      ? ([
-          ['名称', entity.name],
-          ['分类', catalogPathLabel(entity)],
-        ] as [string, string][])
-      : []),
-    ...(pending ? ([['状态', '所属对象待确认']] as [string, string][]) : []),
-    ...(input.group
-      ? ([
-          ['对象数量', String(input.group.entityCount)],
-          ['待确认对象', String(input.group.pendingCount)],
-        ] as [string, string][])
-      : []),
-    ...(input.partial ? ([['加载状态', '部分数据尚未加载完成']] as [string, string][]) : []),
-  ];
-  const parts = entity
-    ? '<div class="props-section"><h3>部件</h3>' +
-      (input.parts?.length
-        ? '<ul>' + input.parts.map((name) => `<li>${escapeHtml(name)}</li>`).join('') + '</ul>'
-        : '<p class="props-note">未提供部件信息</p>') +
-      '</div>'
-    : '';
+  const rows = overviewRows(input);
+  const parts =
+    input.assemblyParent ||
+    input.parts?.length ||
+    input.logical?.length ||
+    input.memberInfo?.parentId
+      ? '<div id="engineering-parts" class="props-section"></div>'
+      : '';
   const params: [string, string][] = single
     ? single.properties.map((p) => [
         [...(p.keys ?? []), ...(p.key ? [p.key] : [])].join(' / '),
@@ -56,7 +71,7 @@ export function renderEngineeringInspector(input: EngineeringInspectorInput): vo
       `<p class="props-note" data-engineering-geometry-note>${escapeHtml(unassignedDeclaration ? '当前分组暂无可用对象。' : input.geometryNote)}</p>` +
       '<div class="props-actions"><button class="prop-ref-link" id="engineering-fit">定位</button><button class="prop-ref-link" id="engineering-isolate">仅显示此范围</button><button class="prop-ref-link" id="engineering-restore">恢复显示</button></div>' +
       (input.onOwner
-        ? '<button class="prop-ref-link" id="engineering-owner">查看所属对象</button>'
+        ? '<button class="prop-ref-link" id="engineering-owner">返回整体</button>'
         : '') +
       (input.onRefine
         ? '<div class="props-actions"><button class="prop-ref-link" id="engineering-refine">查看精细模型</button><button class="prop-ref-link" id="engineering-release-fine">返回浏览表示</button></div><p class="props-note" id="engineering-refine-status"></p>'
@@ -109,8 +124,9 @@ export function renderEngineeringInspector(input: EngineeringInspectorInput): vo
         .join('')}</div>` +
       (sources.length > 100 ? '<p class="props-note">更多来源可在来源视图中查看。</p>' : ''),
   });
+  mountParts(input);
   document.getElementById('engineering-fit')?.addEventListener('click', input.onFit);
-  if (input.group && !sources.length)
+  if ((input.group && !sources.length) || single?.attributeOnly)
     for (const id of ['engineering-fit', 'engineering-isolate'])
       (document.getElementById(id) as HTMLButtonElement | null)?.setAttribute('disabled', '');
   document.getElementById('engineering-isolate')?.addEventListener('click', input.onIsolate);

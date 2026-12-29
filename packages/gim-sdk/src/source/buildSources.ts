@@ -14,7 +14,7 @@ import { type EngineeringSourceGraph } from "./sourceGraph.js";
 /** Stable on-disk cache directory name, independent of the recognition field list. */
 export const ENGINEERING_SOURCE_SCHEMA = "engineering-source-v1";
 /** Cache contract: a changed recognition field list must invalidate persisted sources. */
-export const ENGINEERING_SOURCE_VERSION = `${ENGINEERING_SOURCE_SCHEMA}|recognition-fields:${RECOGNITION_FIELDS_FINGERPRINT}`;
+export const ENGINEERING_SOURCE_VERSION = `${ENGINEERING_SOURCE_SCHEMA}|recognition-fields:${RECOGNITION_FIELDS_FINGERPRINT}|cbm-context-v1`;
 export type EngineeringSpatialContext = Pick<
   IfcSpatialNode,
   | "key"

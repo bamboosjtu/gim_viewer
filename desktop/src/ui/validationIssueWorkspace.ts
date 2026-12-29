@@ -8,6 +8,7 @@ import {
   type ReportSource,
 } from '../shared/validationReport.js';
 import type { ReportPanelActions } from './validationReportPanel.js';
+import { componentView } from './validationComponents.js';
 
 type Dialog = ReturnType<typeof createValidationDialog>;
 const pageSize = 50;
@@ -250,7 +251,9 @@ export function mountIssueWorkspace(
   search.setAttribute('aria-label', search.placeholder);
   if (report.failedEntities.length) d.filters.append(search);
   d.tabs.append(button('导出 JSON', () => exportReport(report)));
-  const refresh = reviewTabs(d, report, search);
+  const refresh = reviewTabs(d, report, search, () =>
+    componentView(d, report, actions.locate, () => canLocateReport(report, current)),
+  );
   const sorted = [...report.failedEntities].sort(
     (a, b) =>
       compareLabels(a.identity.displayTypeName, b.identity.displayTypeName) ||
@@ -295,8 +298,9 @@ export function mountIssueWorkspace(
   }
   search.oninput = () => {
     const query = search.value.trim().toLocaleLowerCase();
-    rows = sorted.filter((e) => matchesIssue(e, query, lookup));
     offset = 0;
+    if (refresh(render)) return;
+    rows = sorted.filter((e) => matchesIssue(e, query, lookup));
     render();
   };
   function source(next: ReportSource | null) {
@@ -381,11 +385,18 @@ function recognitionEvidence(d: Dialog, report: ValidationReport) {
   d.filters.append(details);
 }
 
-function reviewTabs(d: Dialog, report: ValidationReport, search: HTMLInputElement) {
+type ReviewTab = 'issues' | 'conditions' | 'values' | 'components' | 'preview';
+function reviewTabs(
+  d: Dialog,
+  report: ValidationReport,
+  search: HTMLInputElement,
+  createComponents: () => ReturnType<typeof componentView>,
+) {
   const checks = report.applicability?.rows ?? [],
     values = report.valueReview?.rows ?? [];
-  let active: 'issues' | 'conditions' | 'values' = 'issues',
+  let active: ReviewTab = 'issues',
     offset = 0;
+  let showComponents: ReturnType<typeof componentView> | undefined;
   const locations = new Map(report.locations.map((v) => [v.locationId, v]));
   let draw: () => void;
   const choose = (key: typeof active) => {
@@ -394,7 +405,7 @@ function reviewTabs(d: Dialog, report: ValidationReport, search: HTMLInputElemen
     search.value = '';
     search.dispatchEvent(new Event('input'));
   };
-  addReviewTabs(d, search, checks.length, values.length, choose);
+  addReviewTabs(d, search, checks.length, values.length, choose, report.componentReview);
   let lastQuery = '';
   return (render: () => void) => {
     draw = render;
@@ -403,6 +414,14 @@ function reviewTabs(d: Dialog, report: ValidationReport, search: HTMLInputElemen
     if (lastQuery !== query) {
       lastQuery = query;
       offset = 0;
+    }
+    if (active === 'components' || active === 'preview') {
+      showComponents ??= createComponents();
+      showComponents(active === 'preview', query, offset, (n) => {
+        offset = n;
+        draw();
+      });
+      return true;
     }
     const source = active === 'values' ? values : checks;
     const rows = source.filter(
@@ -464,11 +483,15 @@ function addReviewTabs(
   search: HTMLInputElement,
   conditions: number,
   values: number,
-  choose: (key: 'issues' | 'conditions' | 'values') => void,
+  choose: (key: ReviewTab) => void,
+  review: ValidationReport['componentReview'],
 ) {
-  if (conditions || values) {
+  if (conditions || values || review) {
     if (!search.isConnected) d.filters.append(search);
     d.tabs.append(button('属性缺值', () => choose('issues')));
+    if (review) d.tabs.append(button('部件覆盖 ' + review.rows.length, () => choose('components')));
+    if (review?.trial.components)
+      d.tabs.append(button('机构箱试算 ' + review.trial.components, () => choose('preview')));
     if (conditions) d.tabs.append(button('条件复核 ' + conditions, () => choose('conditions')));
     if (values) d.tabs.append(button('值型提示 ' + values, () => choose('values')));
   }

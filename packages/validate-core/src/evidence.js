@@ -147,13 +147,14 @@ function sourceLinks(index, entity, rule) {
 
 /** Only read evidence owned by the exact subject, at a permitted level.
  * Reject incomplete values as positive proof of an applicability exception. */
-export function fieldEvidence(index, entity, section, keys) {
+export function fieldEvidence(index, entity, section, keys, accept) {
   const rows = new Set();
   for (const key of keys) {
     for (const row of index.attributes.get(bucket(entity.id, key)) ?? []) {
       const scope = index.scopes.get(row.scopeId);
       if (
         allowed(scope, { section, level: entity.level }, entity.discipline) &&
+        (!accept || accept(row, scope)) &&
         hasValue(row)
       )
         rows.add(row);

@@ -8,6 +8,7 @@ export type {
   EngineeringSourceNode,
 } from "./navigation.js";
 export { engineeringQuery, EngineeringQuery } from "./query.js";
+export { LogicalAssemblyIndex } from "./logicalAssembly.js";
 export type { SemanticTree, SemanticTreeNode } from "./query.js";
 
 export {

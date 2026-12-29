@@ -66,17 +66,65 @@ export function createNodeClickHandler(
   };
 }
 
+async function presentDiagramSources(
+  state: AppState,
+  nodes: readonly CbmNode[],
+  request: import('../../../shared/selectionContracts.js').SelectionRequest,
+  showMessage: (text: string) => void,
+) {
+  if (!state.selection.isCurrentSelection(request)) return;
+  if (!state.engineering.sources) {
+    state.selection.selectionMessage = '工程来源正在准备，完成后可定位单线图对象';
+    setSelectionStatus(state.selection.selectionMessage);
+    return;
+  }
+  if (nodes.length === 1) {
+    const { selectEngineeringCbmSource } =
+      await import('../../../services/engineering/engineeringCbmSelection.js');
+    if (state.selection.isCurrentSelection(request))
+      await selectEngineeringCbmSource(state, nodes[0].path, request);
+  } else {
+    const { clearEngineeringHighlight } =
+      await import('../../../services/engineering/engineeringSelection.js');
+    await clearEngineeringHighlight(state, request);
+    if (state.selection.isCurrentSelection(request))
+      await selectionPresentation().chooseSources(
+        '该单线图对象关联多个来源，请选择要查看的来源',
+        nodes.map((node) => ({
+          label: `${node.name || '来源对象'} · ${node.path}`,
+          choose: () => {
+            if (state.selection.isCurrentSelection(request))
+              createNodeClickHandler(state, showMessage)(node);
+          },
+        })),
+        () => state.selection.isCurrentSelection(request),
+      );
+  }
+}
+
 export async function presentSldSelection(
   state: AppState,
   gridId: string,
   showMessage: (text: string) => void,
   session?: ProjectLoadSession,
   existing?: import('../../../shared/selectionContracts.js').SelectionRequest,
+  node?: import('../../../gim/stdParser.js').StdNode,
 ) {
   if (session && !state.isCurrentSession(session)) return;
-  if (!state.currentStdSldIndex) return;
-  const request = existing ?? state.selection.beginSelection({ kind: 'sld', key: gridId });
+  if (!state.currentStdSldIndex && !state.currentStdDoc?.substation) return;
+  const request =
+    existing ?? state.selection.beginSelection({ kind: 'sld', key: gridId || node?.path || '' });
   try {
+    if (state.currentProjectType === 'substation' && state.currentStdDoc?.substation) {
+      const { presentLogicalTarget } =
+        await import('../../../services/engineering/logicalSelection.js');
+      if (
+        !state.selection.isCurrentSelection(request) ||
+        (await presentLogicalTarget(state, request, node ?? gridId))
+      )
+        return;
+    }
+    if (!state.currentStdSldIndex || !state.selection.isCurrentSelection(request)) return;
     const { getCbmNodesByGridId } = await import('../../../gim/stdSldIndex.js');
     if (session && !state.isCurrentSession(session)) return;
     const nodes = getCbmNodesByGridId(state.currentStdSldIndex, gridId);
@@ -95,34 +143,7 @@ export async function presentSldSelection(
       return;
     }
     if (state.currentProjectType === 'substation') {
-      if (!state.selection.isCurrentSelection(request)) return;
-      if (!state.engineering.sources) {
-        state.selection.selectionMessage = '工程来源正在准备，完成后可定位单线图对象';
-        setSelectionStatus(state.selection.selectionMessage);
-        return;
-      }
-      if (nodes.length === 1) {
-        const { selectEngineeringCbmSource } =
-          await import('../../../services/engineering/engineeringCbmSelection.js');
-        if (state.selection.isCurrentSelection(request))
-          await selectEngineeringCbmSource(state, nodes[0].path, request);
-      } else {
-        const { clearEngineeringHighlight } =
-          await import('../../../services/engineering/engineeringSelection.js');
-        await clearEngineeringHighlight(state, request);
-        if (state.selection.isCurrentSelection(request))
-          await selectionPresentation().chooseSources(
-            '该单线图对象关联多个来源，请选择要查看的来源',
-            nodes.map((node) => ({
-              label: `${node.name || '来源对象'} · ${node.path}`,
-              choose: () => {
-                if (state.selection.isCurrentSelection(request))
-                  createNodeClickHandler(state, showMessage)(node);
-              },
-            })),
-            () => state.selection.isCurrentSelection(request),
-          );
-      }
+      await presentDiagramSources(state, nodes, request, showMessage);
       return;
     }
     const { handleNodeClick } =
@@ -142,8 +163,9 @@ export function setupSldGridIdInteraction(
 ): Promise<void> {
   const scope = state.sessionScope(session ?? state.captureProjectSession());
   return diagramPresentation()
-    .onSelect(async (gridId) => {
-      if (scope.isCurrent()) await presentSldSelection(state, gridId, showMessage, session);
+    .onSelect(async (gridId, node) => {
+      if (scope.isCurrent())
+        await presentSldSelection(state, gridId, showMessage, session, undefined, node);
     }, scope.isCurrent)
     .then((dispose) => {
       scope.own(dispose);

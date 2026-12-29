@@ -66,20 +66,7 @@ export async function collectIfcModels(reader, paths, b, options) {
       models.push(model);
       for (const o of model.objects) objects.push(o);
       for (const n of model.nodes ?? []) nodes.push(n);
-      const scope = b.scope(
-        id,
-        path,
-        "ifc-identity",
-        "complete",
-        model.diagnostics.length ? "partial" : "ok",
-        undefined,
-        { modelId: id, capability: "ifc-identity", schema: model.schema },
-      );
-      scope.collectionRequired = !!model.diagnostics.length;
-      for (const issue of model.diagnostics)
-        b.diagnostic(issue.code, issue.code + " #" + issue.expressId, scope, [
-          b.locate(id, path, { kind: "record", recordId: issue.expressId }),
-        ]);
+      recordModelCoverage(b, model, id, path);
     } catch (e) {
       const scope = b.scope(
         id,
@@ -135,4 +122,26 @@ export function bindIfcEvidence(b, models, owners, entityTypes) {
         emitIfcProperties(b, object, owner, model.schema, sid, address(object));
     }
   }
+}
+
+function recordModelCoverage(b, model, id, path) {
+  const scope = b.scope(
+    id,
+    path,
+    "ifc-identity",
+    "complete",
+    model.diagnostics.length || !model.objectEnumerationComplete
+      ? "partial"
+      : "ok",
+    undefined,
+    { modelId: id, capability: "ifc-identity", schema: model.schema },
+  );
+  scope.collectionRequired =
+    !!model.diagnostics.length || !model.objectEnumerationComplete;
+  if (!model.objectEnumerationComplete)
+    b.diagnostic("ifc-enumeration-incomplete", "IFC 对象读取不完整", scope);
+  for (const issue of model.diagnostics)
+    b.diagnostic(issue.code, issue.code + " #" + issue.expressId, scope, [
+      b.locate(id, path, { kind: "record", recordId: issue.expressId }),
+    ]);
 }

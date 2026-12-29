@@ -73,7 +73,7 @@ export class SourceFamilyIndex {
 }
 
 async function readFamilyDocuments(
-  assignments: readonly FamilyAssignment[],
+  assignments: readonly { path: string }[],
   load: (path: string) => Promise<SourceDocument>,
   signal?: AbortSignal,
 ) {
@@ -101,7 +101,11 @@ export async function attachFamilyEvidence(
   signal?: AbortSignal,
 ) {
   const assignments = graph.familyAssignments ?? [];
-  const requested = await readFamilyDocuments(assignments, load, signal);
+  const requested = await readFamilyDocuments(
+    requestedFamilies(graph),
+    load,
+    signal,
+  );
   if (signal?.aborted)
     throw new DOMException("Source extraction cancelled", "AbortError");
   // Publish document, property and diagnostic changes with one content revision.
@@ -169,7 +173,8 @@ async function materialize(
   readText: (path: string) => Promise<string>,
   parsedDocument?: (path: string) => SourceDocument | undefined,
 ): Promise<void> {
-  if (!graph.familyAssignments?.length) return;
+  if (!graph.familyAssignments?.length && !graph.contextFamilies?.length)
+    return;
   const docs = new Map(graph.documents.map((doc) => [doc.path, doc]));
   const owners = new Map(
     engineeringSourceRecords(graph).map((row) => [row.id, row]),
@@ -205,4 +210,11 @@ export function materializeEngineeringFamilies(
   );
   inFlight.set(graph, task);
   return task;
+}
+
+function requestedFamilies(graph: EngineeringSourceGraph) {
+  const assignments = graph.familyAssignments ?? [];
+  return graph.contextFamilies?.length
+    ? [...assignments, ...graph.contextFamilies]
+    : assignments;
 }

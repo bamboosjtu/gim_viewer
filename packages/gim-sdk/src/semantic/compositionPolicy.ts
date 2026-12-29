@@ -14,13 +14,62 @@ export function isEquipmentHost(
   return (host.recognitionCode ?? host.category).startsWith("E");
 }
 export function componentHostCompatibility(
-  _meaning: { componentType?: { id?: string } },
-  host: Pick<EngineeringEntity, "category" | "recognitionCode">,
+  meaning: { componentType?: { id?: string } },
+  host: Pick<
+    EngineeringEntity,
+    "category" | "recognitionCode" | "standardClass"
+  >,
 ): HostCompatibility {
+  if (meaning.componentType?.id === "hv_bushing") {
+    const type = host.standardClass;
+    if (type?.status !== "confirmed") return "unconfigured";
+    if (policy.hvBushingHosts.compatible.includes(type.id)) return "compatible";
+    if (policy.hvBushingHosts.incompatible.includes(type.id))
+      return "incompatible";
+    return "unconfigured";
+  }
   if (isEquipmentHost(host)) return "compatible";
   return !host.category || host.category === "U-OBJECT"
     ? "unconfigured"
     : "incompatible";
+}
+
+/** An explicit component declaration can keep an otherwise weakly typed
+ * branch together for browsing. Never infer a type or merge by title. */
+export function declaredAssemblyCandidate(
+  row: ObjectEvidence,
+  meaning: ObjectInterpretation,
+): boolean {
+  return !!(
+    row.declaredPart &&
+    row.assemblyParentId &&
+    !meaning.independent &&
+    !meaning.conflict &&
+    meaning.meaning === "object" &&
+    meaning.standardClass?.status !== "confirmed" &&
+    meaning.equipmentType?.status !== "confirmed" &&
+    meaning.classificationStatus !== "confirmed" &&
+    // A component can own a grid code. It identifies the occurrence, not a
+    // separate whole. Contradictory codes still preclude this fallback.
+    row.identityCodes.every(
+      (code) => code.value === row.identityCodes[0].value,
+    ) &&
+    row.composition?.some(
+      (edge) =>
+        edge.kind === "physical_assembly" &&
+        edge.status === "confirmed" &&
+        edge.parentSourceIds.length === 1 &&
+        edge.parentSourceIds[0] === row.assemblyParentId,
+    ) &&
+    !row.objectRoles?.some((role) => role.value === "independent") &&
+    row.composition.some(
+      (edge) =>
+        edge.kind === "semantic_composition" &&
+        edge.status === "confirmed" &&
+        edge.parentSourceIds.length === 1 &&
+        edge.parentSourceIds[0] === row.assemblyParentId,
+    )
+  );
 }
 export const independentRole = (code: string) =>
   policy.independentRoles.includes(code) || code.startsWith("C-D");

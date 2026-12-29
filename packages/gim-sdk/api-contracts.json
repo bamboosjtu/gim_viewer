@@ -208,6 +208,9 @@
     "./semantic": {
       "实体与成员": {
         "experimental": [
+          "BrowseClass",
+          "BrowseHints",
+          "bestBrowseClass",
           "AttributePayload",
           "AttributeValue",
           "CompositionEvidence",
@@ -410,6 +413,7 @@
           "INVENTORY_TEMPLATE",
           "INVENTORY_TEMPLATE_VERSION",
           "InventoryNode",
+          "LogicalAssemblyIndex",
           "MODEL_CATALOG_CATEGORIES",
           "SOURCE_TREE_TEMPLATE_VERSION",
           "SYSTEM_PURPOSE_CONTENT",

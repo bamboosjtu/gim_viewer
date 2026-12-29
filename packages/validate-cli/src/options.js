@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
-import { profiles } from "@gim/validate-core";
+import { isKnownEntityType, profiles } from "@gim/validate-core";
 
 const stages = ["preliminary", "construction"],
   models = ["generic", "product", "assembly"];
@@ -43,6 +43,8 @@ export function commandOptions(args) {
     throw new Error("未知校验维度");
   if (v.dimension?.includes("geometry"))
     throw new Error("本期仅支持属性存在性检查");
+  if (v["entity-type"]?.some((id) => !isKnownEntityType(id)))
+    throw new Error("未知实体类型，请核对 --entity-type");
   return {
     inventory: v.inventory,
     input: positionals[0],

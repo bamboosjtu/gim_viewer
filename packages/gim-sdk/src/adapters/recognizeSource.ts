@@ -1,4 +1,6 @@
 import type { SourceRecord } from "../shared/sourceRecord.js";
+import { createValueReader } from "./evidenceReader.js";
+import { readMaterialAttachment } from "./materialAttachments.js";
 import { readSourceFormatFacts } from "./sourceEvidenceReader.js";
 import { resolveObjectEvidence } from "../semantic/recognition/objectEvidenceDecision.js";
 
@@ -16,10 +18,14 @@ export function adaptSourceEvidence(
   record: SourceRecord,
   options: SourceEvidenceOptions,
 ): ReturnType<typeof resolveObjectEvidence> {
-  return resolveObjectEvidence(
-    readSourceFormatFacts(record, options.sourceTypesComplete),
+  const values = createValueReader(record);
+  const result = resolveObjectEvidence(
+    readSourceFormatFacts(record, options.sourceTypesComplete, values),
     options.completeNeutralAssembly,
   );
+  if (record.track === "dev" && !record.attributeOnly)
+    readMaterialAttachment(record, result, values);
+  return result;
 }
 
 export function toObjectEvidence(record: SourceRecord) {

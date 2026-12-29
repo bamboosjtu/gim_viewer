@@ -1,3 +1,4 @@
+import { componentSelection, inFilter } from "./componentSelection.js";
 import { reviewValue, valueFingerprint } from "./valueReview.js";
 import { reviewCondition, reviewFingerprint } from "./applicability.js";
 import catalog from "../catalog/v1/entity-coverage.json" with { type: "json" };
@@ -8,6 +9,7 @@ import { EntityDescriptions } from "./entityAssessment.js";
 const book = "GIM实体属性细度表.xlsx";
 const ruleFingerprint = fingerprint(catalog);
 const catalogFingerprint = fingerprint(Object.keys(catalog).sort());
+export const isKnownEntityType = (id) => Object.hasOwn(catalog, id);
 export function presenceTargetTypes(stage) {
   return new Set(
     Object.values(catalog)
@@ -69,25 +71,37 @@ function checkInventory(project, profile, types) {
     };
   let checked = 0,
     missing = 0;
+  const components =
+    project.context.discipline === "substation"
+      ? componentSelection(
+          project,
+          byId,
+          catalog,
+          stage,
+          types,
+          active,
+          () => (index ??= evidenceIndex(project)),
+        )
+      : null;
   for (const e of project.entities) {
     const owner = e.level === "instance" ? e : byId.get(e.ownerId);
-    if (owner?.level !== "instance") continue;
-    if (
-      types.size &&
-      !types.has(owner.entityTypeId) &&
-      !types.has(e.entityTypeId)
-    )
-      continue;
+    const selected =
+      components && e.level === "component"
+        ? components.select(e, owner)
+        : null;
+    if (owner?.level !== "instance" || !inFilter(types, owner, e)) continue;
     if (!groups.has(owner)) groups.set(owner, { issues: [], checked: 0 });
     const group = groups.get(owner);
     if (!active) continue;
-    for (const r of catalog[e.entityTypeId]?.requirements ?? []) {
-      if (
-        r.level !== e.level ||
-        !r.stages.includes(stage) ||
-        (r.parentTypeId && r.parentTypeId !== owner.entityTypeId)
-      )
-        continue;
+    const rules =
+      selected ??
+      (catalog[e.entityTypeId]?.requirements ?? []).filter(
+        (r) =>
+          r.level === e.level &&
+          r.stages.includes(stage) &&
+          (!r.parentTypeId || r.parentTypeId === owner.entityTypeId),
+      );
+    for (const r of rules) {
       checked++;
       group.checked++;
       index ??= evidenceIndex(project);
@@ -101,7 +115,17 @@ function checkInventory(project, profile, types) {
       }
     }
   }
-  return { groups, checked, missing, byId, active, reviews, valueReview };
+  return {
+    groups,
+    checked,
+    missing,
+    byId,
+    active,
+    reviews,
+    valueReview,
+    componentCoverage: components?.counts,
+    componentReview: components?.review,
+  };
 }
 
 export function evaluatePresence(
@@ -109,8 +133,17 @@ export function evaluatePresence(
   { scope: profile, filters = {} } = {},
 ) {
   const types = new Set(filters.entityTypes ?? []);
-  const { groups, checked, missing, byId, active, reviews, valueReview } =
-    checkInventory(project, profile, types);
+  const {
+    groups,
+    checked,
+    missing,
+    byId,
+    active,
+    reviews,
+    valueReview,
+    componentCoverage,
+    componentReview,
+  } = checkInventory(project, profile, types);
   let descriptions;
   const failedEntities = [];
   let unidentified = 0,
@@ -143,20 +176,13 @@ export function evaluatePresence(
     catalogFingerprint,
     filters: { entityTypes: [...types], dimensions: ["attribute"] },
     failedEntities,
-    ...(valueReview.checked ? { valueReview } : {}),
-    ...(reviews.length
-      ? {
-          applicability: {
-            advisory: true,
-            fingerprint: reviewFingerprint,
-            rows: reviews,
-          },
-        }
-      : {}),
+    ...advisories(valueReview, reviews),
+    ...(componentReview?.rows.length ? { componentReview } : {}),
     diagnostics: project.diagnostics,
     runStatus: project.inventoryComplete ? "COMPLETE" : "PARTIAL",
     summary: {
       candidateEntityCount: groups.size,
+      ...(componentCoverage ? { componentCoverage } : {}),
       checkedEntityCount,
       checkedPassedEntityCount: checkedEntityCount - failedEntities.length,
       uncheckedEntityCount: groups.size - checkedEntityCount,
@@ -176,5 +202,20 @@ export function evaluatePresence(
       checkedRuleCount: checked,
       failedRuleCount: missing,
     },
+  };
+}
+
+function advisories(valueReview, reviews) {
+  return {
+    ...(valueReview.checked ? { valueReview } : {}),
+    ...(reviews.length
+      ? {
+          applicability: {
+            advisory: true,
+            fingerprint: reviewFingerprint,
+            rows: reviews,
+          },
+        }
+      : {}),
   };
 }

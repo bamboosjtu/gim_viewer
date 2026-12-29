@@ -39,6 +39,12 @@ type SourceGraphProgress = (
   completed: number,
 ) => void;
 
+function familyPaths(graph: EngineeringSourceGraph | null) {
+  const paths = new Set(graph?.familyAssignments?.map((a) => a.path));
+  for (const item of graph?.contextFamilies ?? []) paths.add(item.path);
+  return paths;
+}
+
 function extractPhysicalCatalog(
   inputs: ReturnType<typeof createEngineeringWorkerSources>,
   paths: string[],
@@ -251,14 +257,14 @@ export function createEngineeringWorkerHandler(
         );
       });
     } finally {
-      inputs.retainFamilies(new Set(graph?.familyAssignments?.map((a) => a.path) ?? []));
+      inputs.retainFamilies(familyPaths(graph));
     }
     return {
       type: 'graph',
       summary: {
         ifcPaths: graph.ifcPaths,
         sourceRecords: graph.records.length,
-        familyPaths: [...new Set(graph.familyAssignments?.map((a) => a.path) ?? [])],
+        familyPaths: [...familyPaths(graph)],
       },
     };
   }

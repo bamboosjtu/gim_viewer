@@ -8,7 +8,7 @@ export function setupTabs(): void {
 }
 
 /** 激活指定 tab（rail 高亮 + 面板切换）。 */
-function activateTab(tabId: string): void {
+export function activateTab(tabId: string): void {
   document
     .querySelectorAll<HTMLElement>('#workspace-rail .rail-item')
     .forEach((b) => b.classList.toggle('active', b.dataset.tab === tabId));

@@ -103,7 +103,64 @@ export interface FailedEntity {
   failureKinds: FailureKind[];
   issues: EntityIssue[];
 }
+export interface ComponentReviewRow {
+  id: string;
+  name: string;
+  ownerId: string | null;
+  parentId: string | null;
+  ownerName: string | null;
+  entityTypeId: string | null;
+  ownerTypeId: string | null;
+  parentTypeId: string | null;
+  ancestorTypes: (string | null)[];
+  state: 'complete' | 'missing' | 'foreign' | 'cycle' | 'depth' | 'unowned';
+  role?: 'mainBlade' | 'earthBlade' | 'breaker' | 'unknown' | 'conflict';
+  phase?: string | null;
+  roleLocationIds?: string[];
+  sourceIds?: string[];
+  paths: string[];
+  status: 'checked' | 'blocked' | 'unowned' | 'untyped' | 'hostMismatch' | 'noRule' | 'excluded';
+  reason?: string;
+  matched: string[];
+  skipped: { ruleId: string; reason: string }[];
+  preview?:
+    | { reason: string }
+    | {
+        sheet: string;
+        fields: {
+          key: string;
+          row: number;
+          state: 'present' | 'missing' | 'incomplete';
+          values?: string[];
+          locationIds: string[];
+        }[];
+      };
+}
+export interface ComponentReview {
+  advisory: true;
+  fingerprint: string;
+  stage: 'construction' | 'preliminary';
+  rows: ComponentReviewRow[];
+  rules: {
+    id: string;
+    sheet: string;
+    row: number;
+    parentTypeId?: string | null;
+    directParentTypeId?: string | null;
+    ancestorTypeId?: string | null;
+    role?: string | null;
+  }[];
+  trial: {
+    components: number;
+    checked: number;
+    present: number;
+    missing: number;
+    incomplete: number;
+  };
+}
+
 export interface ValidationReport {
+  componentReview?: ComponentReview;
   schemaVersion: 1;
   runId: string;
   input: { sha256: string; magic: string; path: string };
@@ -177,6 +234,7 @@ export interface ValidationReport {
     }>;
   };
   summary: {
+    componentCoverage?: Record<ComponentReviewRow['status'] | 'total', number>;
     candidateEntityCount: number;
     checkedEntityCount?: number;
     checkedPassedEntityCount?: number;

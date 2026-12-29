@@ -36,8 +36,8 @@ const contextualFields = [
 export function readSourceFormatFacts(
   record: SourceRecord,
   sourceTypesComplete: boolean,
+  values = createValueReader(record),
 ): SourceFormatFacts {
-  const values = createValueReader(record);
   return {
     sourceTypesComplete,
     sourceType: readSourceTypeDeclarations(record, values),
@@ -105,6 +105,8 @@ export function readSourceFormatFacts(
     ]),
     phases: values(["相数", "PHASECOUNT"]),
     phaseLabels: values(["相别", "PHASE", "PHASELABEL"]),
+    assemblyPhases:
+      record.track === "dev" ? values(["组内相序", "相序"]) : undefined,
   };
 }
 

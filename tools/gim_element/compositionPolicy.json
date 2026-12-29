@@ -1,6 +1,18 @@
 {
   "version": "composition-policy-v1",
-  "authority": "Developer-confirmed domain policy: every equipment type may host components. Actual membership still requires source evidence; names alone never establish a host.",
+  "authority": "Domain assembly policy. Specific component constraints precede broad role defaults. Compatibility alone never establishes an owner.",
+  "hvBushingHosts": {
+    "compatible": [
+      "equipment:oilimmersedtransformer",
+      "equipment:convertertransformer"
+    ],
+    "incompatible": [
+      "equipment:secondarycabinet",
+      "equipment:hvswitchcabinet",
+      "equipment:lvswitchcabinet",
+      "equipment:lightningarrester"
+    ]
+  },
   "independentRoles": [
     "E16",
     "E16.panel_cabinet",

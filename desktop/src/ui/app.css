@@ -379,6 +379,12 @@
       .props-source-choice { display: block; width: 100%; margin: 8px 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
       .props-header { margin: 0 0 10px; font-size: 17px; font-weight: 600; color: var(--text-1); padding-bottom: 8px; border-bottom: 1px solid var(--border); }
       .props-section { margin-bottom: 12px; }
+      #engineering-parts summary { cursor: pointer; padding: 7px 0; font-weight: 600; }
+      #engineering-parts select { background: var(--surface-2); color: var(--text-1); border: 0; padding: 5px 9px; margin: 4px 0; border-radius: 5px; }
+      #engineering-parts strong { display: block; margin: 8px 0 3px; color: var(--text-2); overflow-wrap: anywhere; }
+      .engineering-part { display: block; width: 100%; background: transparent; color: var(--text-1); border: 0; text-align: left; padding: 6px 9px; cursor: pointer; border-radius: 5px; overflow-wrap: anywhere; }
+      .engineering-part small { display: block; color: var(--text-3); margin-top: 2px; }
+      .engineering-part:hover, .engineering-part:focus-visible { background: var(--surface-2); color: var(--accent); }
       .props-section-title { font-size: 11px; color: var(--text-3); font-weight: 600; margin: 0 0 6px; text-transform: uppercase; letter-spacing: 0.6px; }
       .props-table { width: 100%; border-collapse: collapse; font-size: 12px; }
       .props-table tr { border-bottom: 1px solid var(--border); }
@@ -904,6 +910,12 @@
 .issue-metric.pass {border-left-color:#20845e}.issue-metric.fail {border-left-color:#c54a42}
 .issue-metric strong {font-size:20px;font-variant-numeric:tabular-nums}
 .validation-problems {width:100%;border-collapse:collapse;text-align:left}
+.validation-component-results {padding:0 14px 0 42px;line-height:1.6;overflow-wrap:anywhere}
+.validation-component-results li {border-bottom:1px solid var(--border);padding:9px 0;color:var(--text-2)}
+.validation-component-results strong {color:var(--text-1)}
+.validation-component-results button {margin-left:10px}
+.validation-component-results summary {cursor:pointer;color:var(--accent)}
+.validation-component-results details {font-size:12px}
 .validation-problems th,.validation-problems td {padding:10px 12px;border-bottom:1px solid var(--border);overflow-wrap:anywhere;vertical-align:middle}
 .validation-problems thead th {position:sticky;top:0;background:var(--surface-2)}
 .validation-problems tr > :first-child {width:1%;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;color:var(--text-2)}

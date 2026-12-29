@@ -4,6 +4,36 @@ import issues from '../../../../contracts/validation-report-v1.example.json';
 import { mountValidationPanel } from '../validationReportPanel.js';
 import { decodeValidationReport } from '../../infrastructure/workers/validationReportReader.js';
 
+it('separates component coverage from trial fields, links by source identity and rejects a modified summary',()=>{
+ const componentCoverage={total:1,checked:0,unowned:0,untyped:0,noRule:0,hostMismatch:1,blocked:0,excluded:0};
+ const fields=['型号','操作机构型式','辅助触点数量（常开）','辅助触点数量（常闭）'].map((key,n)=>({key,row:36+n,state:'missing',locationIds:[]}));
+ const row={id:'placed-2',name:'主刀操作机构箱',ownerId:'holder',ownerName:'隔离开关',parentId:'holder',parentTypeId:'equipment:acisolatingswitch',ownerTypeId:'equipment:acisolatingswitch',entityTypeId:'component:operating_mechanism_box',ancestorTypes:[],state:'complete',role:'mainBlade',paths:['unit.fam'],matched:[],skipped:[{ruleId:'one',reason:'owner'}],status:'hostMismatch',reason:'owner',preview:{sheet:'交流隔离开关',fields}};
+ const review={stage:'construction',fingerprint:'test',advisory:true,rules:[{id:'one',sheet:'另一宿主',row:1}],trial:{components:1,checked:4,present:0,missing:4,incomplete:0},rows:[row]};
+ const input={...issues,summary:{...issues.summary,componentCoverage},componentReview:review};
+ const decode=()=>decodeValidationReport(new TextEncoder().encode(JSON.stringify(input)));
+ const report=decode();
+ review.trial.checked=3;
+ expect(decode).toThrow(/试算/);
+ review.trial.checked=4;
+ row.skipped[0].ruleId='absent';
+ expect(decode).toThrow(/规则引用/);
+ const locate=vi.fn(),panel=mountValidationPanel({choose:vi.fn(),close:vi.fn(),run:vi.fn(),cancel:vi.fn(),locate});
+ try{
+   panel.show(report,{projectId:1,generation:1,sha256:report.input.sha256,magic:report.input.magic});
+   const view=document.querySelector('#validation-report-panel')!;
+   const click=(label:string)=>[...view.querySelectorAll('button')].find(b=>b.textContent===label)!.click();
+   click('部件覆盖 1');
+   expect(view.textContent).toContain('主刀操作机构箱');
+   const filter=view.querySelector<HTMLSelectElement>('[aria-label="筛选部件覆盖状态"]')!;
+   filter.value='checked';filter.dispatchEvent(new Event('change'));
+   expect(view.textContent).not.toContain('主刀操作机构箱');
+   click('机构箱试算 1');expect(view.textContent).toContain('未取到值 4');
+   click('定位部件');expect(locate).toHaveBeenCalledWith(expect.objectContaining({id:'placed-2',sourceIds:['placed-2']}));
+   panel.source(null);expect([...view.querySelectorAll('button')].find(b=>b.textContent==='定位部件')?.disabled).toBe(true);
+   click('属性缺值');expect(view.querySelector('.validation-problems')).not.toBeNull();
+ }finally{panel.dispose()}
+});
+
 it('keeps historical summary semantics and exposes every finding with model location', () => {
   const e=issues.failedEntities[0], item=e.issues[0].item;
   const fields=[item,'相序'];

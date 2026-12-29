@@ -54,8 +54,19 @@ for (const item of COMPONENT_CATALOG) {
 const componentById = new Map(COMPONENT_CATALOG.map((item) => [item.id, item]));
 export const componentLabel = (id: string) => componentNames.get(id) ?? id;
 export function catalogLocation(
-  entity: Pick<EngineeringEntity, "category" | "standardClass">,
+  entity: Pick<EngineeringEntity, "category" | "standardClass" | "browseClass">,
 ) {
+  const hint = entity.browseClass;
+  const suggested = hint && directoryByTerm.get(hint.category);
+  if (hint && suggested)
+    return {
+      kind: suggested.kind,
+      group: suggested.groupLabel,
+      category: suggested.label,
+      label: hint.label,
+      id: hint.category + ":" + hint.label,
+      order: suggested.order,
+    };
   const specific = entity.standardClass?.id
     ? indexed.get(entity.standardClass.id)
     : undefined;
@@ -112,7 +123,11 @@ export function catalogLocation(
 export const catalogPathLabel = (
   entity: Pick<
     EngineeringEntity,
-    "category" | "standardClass" | "subtypeStatus" | "subtypeLabel"
+    | "category"
+    | "standardClass"
+    | "subtypeStatus"
+    | "subtypeLabel"
+    | "browseClass"
   >,
 ) => {
   const row = catalogLocation(entity),

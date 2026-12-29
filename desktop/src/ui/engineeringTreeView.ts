@@ -74,7 +74,8 @@ function qualityText(state: AppState): string {
   if (!snapshot)
     return state.engineering.status === 'error' ? '工程来源未能建立' : '正在建立工程来源…';
   return (
-    `整体候选 ${snapshot.entities.length.toLocaleString()} · 待归集合 ${snapshot.pending.length.toLocaleString()}` +
+    `工程对象 ${snapshot.entities.length.toLocaleString()}` +
+    (snapshot.pending.length ? ` · 关联对象 ${snapshot.pending.length.toLocaleString()}` : '') +
     (state.engineering.navigation?.compositionCoverage === 'partial'
       ? ' · 部分 IFC 范围不可用'
       : '') +
@@ -378,10 +379,10 @@ export function renderEngineeringTree(state: AppState): void {
           const group = data.composition.nodes.get(key)!;
           if (group.inferred) {
             label.textContent += ' · 空间推断';
-            label.title = '空间范围推断，工程归属待确认';
+            label.title = '按空间范围归组';
           }
           if (group.unbound || (group.declaredContextIds?.length && group.entityCount === 0)) {
-            label.textContent += ' · 归属待确认';
+            label.textContent += ' · 仅声明';
             label.title = '来源已声明此工程单元，整体归属尚未确认';
           }
         }

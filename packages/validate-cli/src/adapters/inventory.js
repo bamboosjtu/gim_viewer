@@ -120,6 +120,10 @@ async function offlineStation(reader, b, options) {
 
 function applyInventory(b, inventory, discipline) {
   const p = b.project;
+  if (discipline === "substation")
+    p.assemblyRoots = (inventory.hierarchy?.graph?.records ?? [])
+      .filter((record) => record.id === record.devOccurrence?.rootSourceId)
+      .map((record) => record.id);
   p.recognitionVersion = inventory.recognitionVersion;
   p.inventoryComplete = inventory.complete;
   p.pending = inventory.pending;
@@ -199,6 +203,10 @@ async function readFamilies(reader, b, inventory, owners, station, signal) {
     const groups = [...(parsed?.values() ?? [])];
     const complete = !!parsed && groups.every((group) => group.complete);
     if (station) {
+      if (!complete) {
+        b.project.inventoryComplete = false;
+        b.project.blockedSources.push(sourceId);
+      }
       const scope = b.scope(
         sourceId,
         path,
@@ -263,12 +271,38 @@ export async function inventoryEvidence(reader, project, options) {
   }
   linkHierarchy(project, b, station, inventory);
   const owners = applyInventory(b, inventory, project.context.discipline);
+  if (station) reportInventoryGaps(b, inventory);
   await readFamilies(reader, b, inventory, owners, station, options.signal);
   if (inventory.ifcPaths.length) {
     ifc ??= await collectIfcModels(reader, inventory.ifcPaths, b, options);
+    if (
+      ifc.models.some(
+        (m) => m.parseError || m.objectEnumerationComplete === false,
+      )
+    )
+      project.inventoryComplete = false;
     bindIfcEvidence(b, ifc.models, owners, options.filters?.entityTypes);
   }
   return project;
+}
+
+function reportInventoryGaps(b, inventory) {
+  b.project.blockedSources = [...(inventory.blockedSources ?? [])];
+  const labels = {
+    "invalid-count": "引用数量无效",
+    "missing-slot": "缺少引用行",
+    "invalid-slot": "引用编号或内容异常",
+    "missing-reference": "引用文件缺失",
+    "ambiguous-reference": "引用不唯一",
+    "ambiguous-component": "部件对应多个装配位置",
+  };
+  for (const { path, field, reason, count } of inventory.gaps ?? []) {
+    b.project.inventoryComplete = false;
+    const label = labels[reason] ?? "来源不完整";
+    b.diagnostic(reason, count ? label + " × " + count : label, undefined, [
+      b.locate(path, path, { kind: "record", field }),
+    ]);
+  }
 }
 
 function linkHierarchy(project, b, station, inventory) {

@@ -1,4 +1,5 @@
 import { engineeringSourceRecords } from '../../gim/engineering/sourceGraph.js';
+import { EngineeringQuery } from '../../gim/engineering/projection.js';
 import {
   ENGINEERING_NAVIGATION_VERSION,
   type EngineeringNavigationData,
@@ -142,6 +143,7 @@ export function assertEngineeringNavigation(
   snapshot: EngineeringSnapshot,
   allowPartial = false,
 ): void {
+  snapshot = { ...snapshot, entities: EngineeringQuery.browseEntities(snapshot) };
   valid(
     object(view) &&
       view.version === ENGINEERING_NAVIGATION_VERSION &&
@@ -172,9 +174,7 @@ export function assertEngineeringNavigation(
     'projection versions',
   );
   const entities = new Set(snapshot.entities.map((e) => e.id));
-  const sourceIds = new Set(
-    engineeringSourceRecords(sources.graph, sources.ifcRecords).map((r) => r.id),
-  );
+  const sourceIds = navigationSourceIds(sources);
   const contexts = new Set(sources.graph.cbmOccurrences.map((node) => node.id));
   function tree(
     nodes: Map<string, CacheTreeNode>,
@@ -301,6 +301,10 @@ export function assertEngineeringNavigation(
   );
   assertPendingDiagnostics(view, snapshot);
   assertCompositionInput(view, snapshot, entities, failed('composition'));
+}
+
+function navigationSourceIds(sources: EngineeringSources) {
+  return new Set(engineeringSourceRecords(sources.graph, sources.ifcRecords).map((r) => r.id));
 }
 
 function assertCachedInventory(

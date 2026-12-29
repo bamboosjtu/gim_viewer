@@ -57,6 +57,10 @@ Viewer 对规范不符合采用 Best-Effort。未知 MOD 标签及原始字段�
 | PARTINDEX | 按 DEV 身份关联；限制父装配子树；歧义保留；不增加 seed |
 | 工程来源 | 从实际文件/CBM/DEV/IFC 建图；不接收旧展示树；缺条目/歧义/循环保留；来源完整性可核对 |
 | 工程整体 | 身份不使用 F2/F3/F4、展示名、数组顺序或 Mesh；每份来源唯一主归属；未知/待归保留 |
+| 装置性材料 | [边界反例](../packages/gim-sdk/src/semantic/__tests__/materialBoundary.test.ts)覆盖父名污染、缺失 PARTINDEX、同类父子、上级声明冲突、独立计量和重复放置。核对原始名称和物理父边未改、同一实例只计入一个整体、候选附件没有升格为受检产品。用[桌面往返测试](../desktop/src/services/engineering/__tests__/assemblyNavigation.test.ts)核对单列依据、选择范围和返回上级。 |
+| 成套设备 | [功能与分相](../packages/gim-sdk/src/semantic/__tests__/assemblyMembers.test.ts)覆盖共箱、同模板多次放置、分相父链和独立边界。核对每个整体的成员集合、直接父边和可达节点，禁止按相别复制共箱或合并同名实物。 |
+| 舱体与柜位 | [多层装配](../packages/gim-sdk/src/semantic/__tests__/enclosures.test.ts)和[来源声明](../packages/gim-sdk/src/adapters/__tests__/enclosureDeclarations.test.ts)核对同一柜模板多次放置、柜内设备与接口、独立安装、非标准上级和 IFC 代理。在[桌面往返测试](../desktop/src/services/engineering/__tests__/assemblyNavigation.test.ts)中从舱体进入第二个柜的第二个装置，再返回对应柜位与舱体。核对主归属唯一、同名实例可辨、模板未被位置标记拆散。 |
+| 逻辑间隔 | [关联索引](../packages/gim-sdk/src/projection/__tests__/logicalAssembly.test.ts)与[桌面往返](../desktop/src/services/engineering/__tests__/assemblyNavigation.test.ts)覆盖跨间隔、重复键、冲突、虚拟元件和无图纸。用独立对照表核实间隔，分别统计直连与随上级导航。只有成员总数一致仍可能漏掉挂在 Bay 或 Group 下的子设备。 |
 | 来源层级变化 | 等价的断路器声明与真实装配在 F2、F3、F4 输出同一类别和部件归属。按来源角色核对结果，允许 ID 随路径变化。[适配层回归](../packages/gim-sdk/src/adapters/__tests__/objectEvidence.test.ts) |
 | 表示绑定 | 按来源 ID 绑定；同名/同模板/邻近不补造；粗表示跨整体时 ambiguous；变量替换不改变选择身份 |
 | 三视图 | 清册/组成/来源覆盖整体与对应来源；清册按类别、子类、名称模板分组且不合并同名实例；分组计数按实体去重；来源可追溯整体；空声明组不伪造成员 |

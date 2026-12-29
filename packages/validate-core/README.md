@@ -5,3 +5,5 @@
 每类型一份 [实体映射](catalog/v1/entities)，工作簿检查器核对条目和已提交的 `entity-coverage.json`。仅在维护属性映射时显式重新生成索引。桌面与离线命令使用属性存在性口径。[工作簿](../../docs/validateCLI/README.md) · [CLI](../validate-cli/README.md)
 
 在本目录运行 `npm ci` 和 `npm test` 检查工作簿、映射、证据与判定。
+
+变电组件由 [componentSelection](src/componentSelection.js) 一次生成执行清单和覆盖记录。[componentContext](src/componentContext.js) 解析整件内的直接父件和祖先类型，按显式条件匹配。[mechanismPreview](src/mechanismPreview.js) 仅复核未启用的产品属性，使用独立指纹。字段含义及启用边界见[部件覆盖与旁路试算](../../docs/validateCLI/README.md#部件覆盖与旁路试算)。

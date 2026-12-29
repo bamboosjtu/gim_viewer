@@ -1,3 +1,4 @@
+import { entityPlacementTitle } from "./query.js";
 export {
   SYSTEM_PURPOSE_CONTENT,
   CATALOG_DISPLAY_CONTENT,
@@ -103,7 +104,7 @@ export function projectEngineeringComposition(
       nodes.set(key, {
         key,
         parent,
-        title: name,
+        title: groupTitle(kind, name, nodes.get(parent)!.title),
         kind: "group",
         children: [],
         entityCount: 0,
@@ -147,20 +148,13 @@ export function projectEngineeringComposition(
         const order = groupOrder(part);
         if (order !== undefined) orders.set(parent, order);
       }
-      const terminalBucket = path[path.length - 1]?.kind === "bucket";
-      if (!terminalBucket)
-        parent = group(
-          parent,
-          "category",
-          entity.category,
-          categoryLabel(entity.category),
-        );
+      parent = leafGroup(entity, parent, path, group);
       if (seen.has(parent)) continue;
       seen.add(parent);
       const key = childKey(parent, "entity", entity.id);
       nodes.set(key, {
         key,
-        title: entity.name || categoryLabel(entity.category),
+        title: entityPlacementTitle(entity),
         kind: "entity",
         targetId: entity.id,
         parent,
@@ -227,4 +221,41 @@ export function finalizeEngineeringComposition(
   }
   prune(view.rootKey);
   return view;
+}
+
+function leafGroup(
+  entity: EngineeringSnapshot["entities"][number],
+  parent: string,
+  path: CompositionGroup[],
+  group: (p: string, kind: string, id: string, name: string) => string,
+) {
+  const terminalBucket = path[path.length - 1]?.kind === "bucket";
+  if (!terminalBucket)
+    parent = group(
+      parent,
+      "category",
+      entity.category,
+      categoryLabel(entity.category),
+    );
+  const c = entity.circuit;
+  if (c) {
+    parent = group(parent, "medium", c.medium, c.medium);
+    if (c.origin)
+      parent = group(parent, "origin", c.origin, "起点 · " + c.origin);
+  }
+  return parent;
+}
+
+function groupTitle(kind: string, name: string, parent: string) {
+  if (name !== parent) return name;
+  const labels: Readonly<Record<string, string>> = {
+    building: "建筑",
+    storey: "楼层",
+    area: "区域",
+    unit: "单元",
+    structure: "结构",
+    facility: "设施",
+    system: "系统",
+  };
+  return labels[kind] ? labels[kind] + " · " + name : name;
 }

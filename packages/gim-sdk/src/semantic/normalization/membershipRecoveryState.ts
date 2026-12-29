@@ -1,5 +1,8 @@
 import { isNumberedDesignation, mainNumber } from "../classify.js";
-import { isEquipmentHost } from "../compositionPolicy.js";
+import {
+  componentHostCompatibility,
+  isEquipmentHost,
+} from "../compositionPolicy.js";
 import type {
   EngineeringEntity,
   ObjectEvidence,
@@ -72,24 +75,57 @@ export function createMembershipRecoveryState(
     m.membershipEvidence = proof;
     m.membershipStatus = status;
     if (m.objectRole) m.objectRole = { id: m.meaning, status, evidence: proof };
-    const visited = new Set<string>();
-    const visit = (id: string) => {
-      if (visited.has(id)) return;
-      visited.add(id);
-      for (const child of children.get(id) ?? []) {
-        const cm = meaning.get(child.sourceId)!;
-        if (
-          owners.get(child.sourceId) !== previous ||
-          !["part", "detail", "container", "source_only"].includes(cm.meaning)
-        )
-          continue;
-        owners.set(child.sourceId, to);
-        cm.membershipEvidence = proof;
-        cm.membershipStatus = status;
-        visit(child.sourceId);
-      }
-    };
-    if (previous !== to) visit(row.sourceId);
+    if (previous !== to)
+      carrySubtree(row.sourceId, previous, to, status, proof, {
+        children,
+        owners,
+        meaning,
+        entities,
+      });
   };
   return { key, codes, names, index, attach };
+}
+
+function carrySubtree(
+  root: string,
+  previous: string | null | undefined,
+  to: string,
+  status: "confirmed" | "candidate" | "unresolved",
+  proof: string[],
+  {
+    children,
+    owners,
+    meaning,
+    entities,
+  }: {
+    children: ReadonlyMap<string, readonly ObjectEvidence[]>;
+    owners: Map<string, string | null>;
+    meaning: ReadonlyMap<string, ObjectInterpretation>;
+    entities: ReadonlyMap<string, EngineeringEntity>;
+  },
+) {
+  const host = entities.get(to);
+  const stack = [root];
+  // Ownership changes before enqueueing. Previously moved nodes and independent
+  // subtrees are boundaries, even if the source references form a cycle.
+  while (stack.length) {
+    const id = stack.pop()!;
+    for (const child of children.get(id) ?? []) {
+      const cm = meaning.get(child.sourceId)!;
+      if (
+        owners.get(child.sourceId) !== previous ||
+        !["part", "detail", "container", "source_only"].includes(cm.meaning)
+      )
+        continue;
+      owners.set(child.sourceId, to);
+      const insufficient =
+        cm.membershipStatus !== "confirmed" ||
+        (cm.componentType?.id === "hv_bushing" &&
+          (!host || componentHostCompatibility(cm, host) !== "compatible"));
+      cm.membershipEvidence = [...(cm.membershipEvidence ?? []), ...proof];
+      cm.membershipStatus =
+        insufficient && status === "confirmed" ? "candidate" : status;
+      stack.push(child.sourceId);
+    }
+  }
 }

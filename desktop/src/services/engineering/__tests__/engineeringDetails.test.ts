@@ -12,6 +12,40 @@ beforeEach(()=>{
   evidence.ensure.mockResolvedValue({revision:7});
   evidence.query.mockResolvedValue({coverage:[{entryId:'a.fam',status:'complete',materialization:'materialized'}],attributes:[{id:'vendor-attribute',rawKey:'vendor',rawValue:'observed-value'}],assignments:[]});
 });
+it('keeps repeated bushing instances distinct in the drawer and rejects a stale click',async()=>{
+  const files:Record<string,string>={
+    'project.cbm':'OBJECTMODELPOINTER=main.dev',
+    'main.dev':'TYPE=OilImmersedTransformer\nSUBDEVICE0=same.dev\nSUBDEVICE1=same.dev',
+    'same.dev':'TYPE=HVBushing\nSYMBOLNAME=高压套管',
+  };
+  const graph=await extractEngineeringSourceGraph({paths:Object.keys(files),readText:async path=>files[path]});
+  const built=buildTestEngineeringSources('scope',graph,[],[]);
+  const state=new AppState();
+  state.activateProject(1,'scope');
+  state.currentProjectType='substation';
+  state.engineering.sources=built.sources;
+  state.engineering.snapshot=built.snapshot;
+  state.engineering.navigation=projectEngineeringNavigation(built.sources,built.snapshot);
+  const {configurePresentation}=await import('../../../app/composition/presentationBindings.js');
+  configurePresentation();
+  const {selectEngineeringTarget}=await import('../engineeringSelection.js');
+  const whole={kind:'engineering' as const,key:built.snapshot.entities[0].id};
+  await selectEngineeringTarget(state,whole);
+  const details=document.querySelector<HTMLDetailsElement>('#engineering-parts details')!;
+  expect(details.open).toBe(false);
+  expect(details.querySelector('summary')?.textContent).toContain('2');
+  details.open=true;
+  await vi.waitFor(()=>expect(details.querySelectorAll('button.engineering-part')).toHaveLength(2));
+  const buttons=details.querySelectorAll<HTMLButtonElement>('button.engineering-part');
+  buttons[1].click();
+  await vi.waitFor(()=>expect(state.selection.selectionRequest?.target).toEqual({kind:'engineering-source',key:graph.records[2].id}));
+  expect([...state.selection.engineeringSelection!.sourceIds]).toEqual([graph.records[2].id]);
+  await vi.waitFor(()=>expect(document.getElementById('engineering-owner')).toBeTruthy());
+  document.getElementById('engineering-owner')!.click();
+  await vi.waitFor(()=>expect(state.selection.selectionRequest?.target).toEqual(whole));
+  buttons[0].click();
+  expect(state.selection.selectionRequest?.target).toEqual(whole);
+});
 async function select(owner:boolean){
   const raw:Record<string,string>={'project.cbm':'OBJECTMODELPOINTER=a.dev','a.dev':'TYPE=GIS\nBASEFAMILY=a.fam','a.fam':'[设计]\n设备名称=DEVICENAME=GIS'};
   const graph=await extractEngineeringSourceGraph({paths:Object.keys(raw),readText:async p=>raw[p]});

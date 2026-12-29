@@ -3,6 +3,7 @@ import type {
   SourceMembership,
 } from "../semantic/types.js";
 import type { EngineeringSources } from "../source/buildSources.js";
+import { inventoryGaps } from "./inventoryCoverage.js";
 
 function confirmedType(member: SourceMembership) {
   const { componentType, standardClass } = member.interpretation;
@@ -88,6 +89,7 @@ export function engineeringInventory(
     });
   }
   const graph = sources.graph;
+  const gaps = inventoryGaps(graph);
   const cbms = new Map(
     graph.cbmOccurrences.map((row) => [row.id, row.documentPath]),
   );
@@ -115,7 +117,10 @@ export function engineeringInventory(
     recognitionVersion: snapshot.rulesVersion,
     entities,
     complete:
-      sources.complete && snapshot.recognitionCoverage?.complete !== false,
+      !gaps.length &&
+      sources.complete &&
+      snapshot.recognitionCoverage?.complete !== false,
+    ...(gaps.length ? { gaps } : {}),
     hierarchy: hierarchySources(sources),
     families: graph.familyAssignments ?? [],
     blockedSources,

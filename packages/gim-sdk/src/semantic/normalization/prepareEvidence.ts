@@ -8,6 +8,7 @@ import type {
   ObjectEvidence,
   ObjectInterpretation,
 } from "../types.js";
+import { interpretMaterialChild } from "./materialIdentity.js";
 
 /** Lossless package-local identity. No class version, tree parent or traversal counter. */
 export function engineeringEntityId(
@@ -155,38 +156,17 @@ export function prepareEvidence(
   const raw = new Map(ordered.map((row) => [row.sourceId, row]));
   if (raw.size !== input.length || raw.has(""))
     throw new Error("Source occurrence IDs must be unique and nonempty");
-  // Validate the whole graph before grouping. Preassigned set members must not
-  // hide cycles that recursive ownership lookup would otherwise skip.
-  const checked = new Set<string>();
-  const cyclic = new Set<string>();
-  for (const row of ordered) {
-    const branch = new Set<string>();
-    let cursor: string | undefined = row.sourceId;
-    while (cursor && raw.has(cursor) && !checked.has(cursor)) {
-      if (branch.has(cursor)) {
-        let member = cursor;
-        do {
-          cyclic.add(member);
-          member = raw.get(member)!.assemblyParentId!;
-        } while (member !== cursor);
-        break;
-      }
-      branch.add(cursor);
-      cursor = raw.get(cursor)!.assemblyParentId;
-    }
-    branch.forEach((id) => checked.add(id));
-  }
   const parents = new Set(
     ordered
       .filter((row) => !row.traits.nonphysical)
       .map((row) => row.assemblyParentId)
       .filter(Boolean),
   );
-  const meaning = new Map(
-    ordered.map((row) => [
-      row.sourceId,
-      interpretObject(row, parents.has(row.sourceId)),
-    ]),
+  const { meaning, cyclic } = initialMeanings(
+    ordered,
+    raw,
+    parents,
+    disputedComposition,
   );
   return {
     disputedComposition,
@@ -197,4 +177,72 @@ export function prepareEvidence(
     parents,
     meaning,
   };
+}
+
+/** Resolve children after the actual parent, regardless of input or ID order.
+ * The same walk detects cycles before transformer grouping. No recursive
+ * descent or second graph validation is needed for nested material hosts. */
+function initialMeanings(
+  ordered: ObjectEvidence[],
+  raw: PreparedEvidence["raw"],
+  parents: PreparedEvidence["parents"],
+  disputed: PreparedEvidence["disputedComposition"],
+) {
+  const meaning = new Map<string, ObjectInterpretation>();
+  const localRows = new Map<string, ObjectEvidence>();
+  const cyclic = new Set<string>();
+  function interpret(row: ObjectEvidence) {
+    const id = row.sourceId,
+      parentId = row.assemblyParentId;
+    const type = parentId ? meaning.get(parentId)?.standardClass : undefined;
+    const hasChildren = parents.has(id);
+    const scoped =
+      parentId &&
+      type?.kind === "material" &&
+      !cyclic.has(parentId) &&
+      !cyclic.has(id) &&
+      !disputed.has(id);
+    const result = scoped
+      ? interpretMaterialChild(
+          row,
+          raw.get(parentId)!,
+          type,
+          hasChildren,
+          localRows,
+        )
+      : interpretObject(row, hasChildren);
+    meaning.set(id, result);
+  }
+  function resolve(row: ObjectEvidence) {
+    if (meaning.has(row.sourceId)) return;
+    if (!row.assemblyParentId || meaning.has(row.assemblyParentId)) {
+      interpret(row);
+      return;
+    }
+    const chain: ObjectEvidence[] = [],
+      positions = new Map<string, number>();
+    let next: ObjectEvidence | undefined = row;
+    while (next && !meaning.has(next.sourceId)) {
+      const start = positions.get(next.sourceId);
+      if (start !== undefined) {
+        for (let i = start; i < chain.length; i++)
+          cyclic.add(chain[i].sourceId);
+        break;
+      }
+      positions.set(next.sourceId, chain.length);
+      chain.push(next);
+      next = next.assemblyParentId ? raw.get(next.assemblyParentId) : undefined;
+    }
+    for (let i = chain.length - 1; i >= 0; i--) interpret(chain[i]);
+  }
+  // The source record and sourceName stay intact. Grouping and wholeName
+  // must see the same local designations as classification. Delay replacing
+  // the lookup until all descendants have read the full physical parent.
+  for (let i = 0; i < ordered.length; i++) {
+    const row = ordered[i];
+    resolve(row);
+    if (localRows.size) ordered[i] = localRows.get(row.sourceId) ?? row;
+  }
+  for (const [id, row] of localRows) raw.set(id, row);
+  return { meaning, cyclic };
 }

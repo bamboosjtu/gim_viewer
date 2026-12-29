@@ -65,7 +65,7 @@ describe('engineering composition and provenance navigation', () => {
     document.querySelector<HTMLButtonElement>('[data-engineering-mode="source"]')!.click();
     expect(document.querySelector('.tree-row.selected')?.textContent).toContain('散热器');
   });
-  it('shows only entities under four top-level inventory groups while preserving unresolved neutral diagnostics',async()=>{
+  it('offers a neutral subtree in the inventory without asserting an owner',async()=>{
     const raw:Record<string,string>={'project.cbm':'SUBSYSTEM0=body.cbm\nSUBSYSTEM1=neutral.cbm','body.cbm':'OBJECTMODELPOINTER=body.dev','body.dev':'TYPE=OilImmersedTransformer\nPURPOSE=主变\nSYMBOLNAME=主变压器',
       'neutral.cbm':'OBJECTMODELPOINTER=neutral.dev','neutral.dev':'TYPE=OpenGroundingEquipment/NeutralPointEquipment\nSYMBOLNAME=220kV中性点成套装置'};
     const graph=await extractEngineeringSourceGraph({paths:Object.keys(raw),readText:async p=>raw[p]}),built=buildTestEngineeringSources('p',graph,[],[]);
@@ -75,9 +75,9 @@ describe('engineering composition and provenance navigation', () => {
     for(const node of inventory.nodes.values())if(node.kind==='group'||node.kind==='project')state.viewState.expanded.inventory.add(node.key);
     const {renderEngineeringTree}=await import('../../app/composition/presentationBindings.js').then(({configurePresentation}) => { configurePresentation(); return import('../engineeringTreeView.js'); });renderEngineeringTree(state);
     expect(inventory.nodes.get(inventory.rootKey)!.children.map(key=>inventory.nodes.get(key)!.title)).toEqual(['设备','材料','构件','其他']);
-    expect([...inventory.nodes.values()].filter(n=>n.kind==='entity')).toHaveLength(1);
-    expect(inventory.rowsByEntity.has(built.snapshot.pending[0].id)).toBe(false);
-    expect(document.querySelector('.substation-nav-quality')?.textContent).toContain('待归集合 1');
+    expect([...inventory.nodes.values()].filter(n=>n.kind==='entity')).toHaveLength(2);
+    expect(inventory.rowsByEntity.has(built.snapshot.pending[0].id)).toBe(true);
+    expect(document.querySelector('.substation-nav-quality')?.textContent).toContain('关联对象 1');
     expect(state.engineering.navigation.metadata?.pendingWholes).toEqual(built.snapshot.pending);
   });
   it('renders inventory subtype groups with its own catalog search and selectable whole range',async()=>{
@@ -147,7 +147,7 @@ describe('engineering composition and provenance navigation', () => {
     state.viewState.expanded.composition.add(data.rootKey);state.viewState.expanded.composition.add(building.parent!);
     const {renderEngineeringTree}=await import('../../app/composition/presentationBindings.js').then(({configurePresentation}) => { configurePresentation(); return import('../engineeringTreeView.js'); });renderEngineeringTree(state);
     const row=[...document.querySelectorAll<HTMLElement>('.tree-row')].find(row=>row.dataset.nodePath===building.key)!;
-    expect(row.textContent).toContain('归属待确认');row.click();
+    expect(row.textContent).toContain('仅声明');row.click();
     await vi.dynamicImportSettled();
     await vi.waitFor(()=>expect(document.querySelector('.props-header')?.textContent, state.selection.selectionMessage).toBe('主控通信楼01'));
     expect(document.body.textContent).toContain('当前分组暂无可用对象');

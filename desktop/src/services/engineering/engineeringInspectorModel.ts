@@ -14,8 +14,27 @@ export interface EngineeringDetailsPage {
   incomplete?: boolean;
 }
 
+export interface InspectorPart {
+  sourceId: string;
+  parentPartId?: string;
+  ownerId: string | null;
+  label: string;
+  parent: string;
+  code: string;
+  note: string;
+  linked: boolean;
+  functional?: boolean;
+  discipline?: string;
+  phase?: string;
+  role?: string;
+}
+
 export interface EngineeringInspectorInput {
-  parts?: readonly string[];
+  materialInfo?: { basis?: string; quantity?: string };
+  assemblyParent?: { label: string; sourceId: string };
+  logical?: readonly { label: string; open: () => void }[];
+  memberInfo?: { role: string; phase?: string; parent?: string; parentId?: string };
+  parts?: readonly InspectorPart[];
   title: string;
   entity?: EngineeringEntity;
   pending?: PendingWhole;
@@ -33,6 +52,7 @@ export interface EngineeringInspectorInput {
   onIsolate(this: void): void;
   onRestore(this: void): void;
   onSource(sourceId: string): void;
+  onRelatedOwner?: (ownerId: string) => void;
   onOwner?: () => void;
   onDocument?: (path: string) => void;
   onRefine?: (progress: (message: string) => void) => Promise<void>;

@@ -36,6 +36,8 @@ export interface EngineeringSourceGraph {
   /** Content revision of this graph, used by consumers that retain a copy. */
   revision?: number;
   familyAssignments?: Array<{ sourceId: string; path: string }>;
+  /** Direct CBM instance attributes with no physical DEV owner. */
+  contextFamilies?: Array<{ occurrenceId: string; path: string }>;
   documents: SourceDocument[];
   cbmOccurrences: CbmOccurrence[];
   records: SourceRecord[];
@@ -101,7 +103,10 @@ export async function extractEngineeringSourceGraph(
     0,
   );
   result.familyAssignments = context.families.assignments;
-  if (!options.deferFamilies && result.familyAssignments.length)
+  if (
+    !options.deferFamilies &&
+    (result.familyAssignments.length || result.contextFamilies?.length)
+  )
     await attachFamilyEvidence(
       result,
       context.families.owners,

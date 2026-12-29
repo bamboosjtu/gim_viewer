@@ -115,14 +115,11 @@ export function resolveObjectCandidates(
         p.value.trim().toLowerCase(),
       ),
   );
-  const chinese = resolved.filter(
-    (p) =>
-      /[\u3400-\u9fff]/.test(p.value) &&
-      (standardTerms(p.value).length ||
-        componentEntries[p.value.trim().toLowerCase()]),
-  );
-  const declarations = (chinese.length ? chinese : resolved).filter(
-    (p) => !luminaireTerminal || p.value.trim().toLowerCase() !== "led",
+  const { chinese, declarations } = selectDeclarations(
+    resolved,
+    facts,
+    cabinetMember,
+    !!luminaireTerminal,
   );
   const needsChineseHint = declarations.some((p) => {
     const entry = componentEntries[p.value.trim().toLowerCase()];
@@ -215,3 +212,29 @@ export function resolveObjectCandidates(
 }
 
 export type ObjectCandidates = ReturnType<typeof resolveObjectCandidates>;
+
+function selectDeclarations(
+  resolved: EvidenceValue[],
+  facts: SourceFormatFacts,
+  cabinetMember: boolean,
+  luminaireTerminal: boolean,
+) {
+  const chinese = resolved.filter(
+    (p) =>
+      /[\u3400-\u9fff]/.test(p.value) &&
+      (standardTerms(p.value).length ||
+        componentEntries[p.value.trim().toLowerCase()]),
+  );
+  const baseDeclarations = chinese.length ? chinese : resolved;
+  // A network appliance delivered as Devices can have the same Chinese
+  // name as a civil fire wall. Scope this override to a real cabinet.
+  const declarations = (
+    cabinetMember &&
+    /^(Devices|DevicesInCubicle)$/i.test(facts.sourceType.declaration.value) &&
+    chinese.length &&
+    chinese.every((p) => p.value.trim() === "防火墙")
+      ? [facts.sourceType.declaration]
+      : baseDeclarations
+  ).filter((p) => !luminaireTerminal || p.value.trim().toLowerCase() !== "led");
+  return { chinese, declarations };
+}

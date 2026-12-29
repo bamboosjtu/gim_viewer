@@ -227,7 +227,7 @@ const viewerSourceValues = new Map([
   ['gim/geometry/ir.ts', new Set(['DEFAULT_ANGULAR_SEGMENTS', 'DEFAULT_LINEAR_SEGMENTS'])],
 ]);
 const adapterSemanticPorts = new Map([
-  ['semantic/semantic', new Set(['normalizeEngineeringModel'])],
+  ['semantic/semantic', new Set(['normalizeEngineeringModel', 'bestBrowseClass'])],
   [
     'semantic/recognition/objectEvidenceDecision',
     new Set(['resolveObjectEvidence', 'ENGINEERING_RECOGNITION_VERSION']),

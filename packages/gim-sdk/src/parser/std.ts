@@ -95,6 +95,7 @@ export interface StdBay extends StdNode {
 /** 多设备组合节点（Group，如 GIS） */
 export interface StdGroup extends StdNode {
   tag: "Group";
+  parameters?: StdParameter[];
   /** 组合类型（如 `multiequipment`） */
   type: string;
 }
@@ -119,6 +120,7 @@ export interface StdSubEquipment extends StdNode {
   tag: "SubEquipment";
   type: string;
   phase: string;
+  parameters?: StdParameter[];
 }
 
 /** 参数节点（ConductingEquipment 内的 `<Parameter>`） */
@@ -366,13 +368,15 @@ function parseBay(
     children: [],
     attributes: attrs,
     conductingEquipments: [],
-    groupGridId: "",
+    groupGridId: attrs.groupGridId || attrs.groupId || "",
   };
   if (gridId) gridIdIndex.set(gridId, node);
 
   for (const child of Array.from(el.children)) {
     const childPath = `${path}/${child.getAttribute("name") || ""}`;
-    if (child.tagName === "ConductingEquipment") {
+    if (child.tagName === "SubEquipment") {
+      node.children.push(parseSubEquipment(child, gridIdIndex, path));
+    } else if (child.tagName === "ConductingEquipment") {
       const equipment = parseConductingEquipment(child, gridIdIndex, childPath);
       node.conductingEquipments.push(equipment);
       node.children.push(equipment);
@@ -403,10 +407,13 @@ function parseGroup(
     children: [],
     attributes: attrs,
     type,
+    parameters: parseParameters(el),
   };
   if (gridId) gridIdIndex.set(gridId, node);
   for (const child of Array.from(el.children)) {
-    if (child.tagName === "ConductingEquipment") {
+    if (child.tagName === "SubEquipment") {
+      node.children.push(parseSubEquipment(child, gridIdIndex, path));
+    } else if (child.tagName === "ConductingEquipment") {
       node.children.push(
         parseConductingEquipment(
           child,
@@ -430,8 +437,8 @@ function parseConductingEquipment(
   const gridId = attrs.gridId || "";
   const type = attrs.type || "";
   const virtualAttr = el.getAttribute("virtual");
-  const virtual = virtualAttr === "true";
-  const groupGridId = attrs.groupGridId || "";
+  const virtual = /^(true|1)$/i.test(virtualAttr?.trim() || "");
+  const groupGridId = attrs.groupGridId || attrs.groupId || "";
 
   const node: StdConductingEquipment = {
     tag: "ConductingEquipment",
@@ -450,29 +457,41 @@ function parseConductingEquipment(
   if (gridId) gridIdIndex.set(gridId, node);
 
   for (const seEl of findChildElements(el, "SubEquipment")) {
-    const seAttrs = extractAttributes(seEl);
-    const sub: StdSubEquipment = {
-      tag: "SubEquipment",
-      name: seAttrs.name || "",
-      desc: seAttrs.desc || "",
-      gridId: seAttrs.gridId || "",
-      path: `${path}/${seAttrs.name || ""}`,
-      children: [],
-      attributes: seAttrs,
-      type: seAttrs.type || "",
-      phase: seAttrs.phase || "",
-    };
+    const sub = parseSubEquipment(seEl, gridIdIndex, path);
     node.subEquipments.push(sub);
     node.children.push(sub);
-    if (sub.gridId) gridIdIndex.set(sub.gridId, sub);
   }
-  for (const pEl of findChildElements(el, "Parameter")) {
-    node.parameters.push({
-      name: pEl.getAttribute("name") || "",
-      desc: pEl.getAttribute("desc") || "",
-      dimension: pEl.getAttribute("dimension") || "",
-      value: pEl.textContent?.trim() || "",
-    });
-  }
+  node.parameters = parseParameters(el);
   return node;
+}
+
+function parseParameters(el: XmlElement): StdParameter[] {
+  return findChildElements(el, "Parameter").map((pEl) => ({
+    name: pEl.getAttribute("name") || "",
+    desc: pEl.getAttribute("desc") || "",
+    dimension: pEl.getAttribute("dimension") || "",
+    value: pEl.textContent?.trim() || pEl.getAttribute("value")?.trim() || "",
+  }));
+}
+
+function parseSubEquipment(
+  seEl: XmlElement,
+  gridIdIndex: Map<string, StdNode>,
+  path: string,
+): StdSubEquipment {
+  const seAttrs = extractAttributes(seEl);
+  const sub: StdSubEquipment = {
+    tag: "SubEquipment",
+    name: seAttrs.name || "",
+    desc: seAttrs.desc || "",
+    gridId: seAttrs.gridId || "",
+    path: `${path}/${seAttrs.name || ""}`,
+    children: [],
+    attributes: seAttrs,
+    type: seAttrs.type || "",
+    phase: seAttrs.phase || "",
+    parameters: parseParameters(seEl),
+  };
+  if (sub.gridId) gridIdIndex.set(sub.gridId, sub);
+  return sub;
 }

@@ -10,6 +10,7 @@
  */
 
 import { logger } from '../utils/logger.js';
+import { activateTab } from './tabs.js';
 import type { AppState } from '../app/state.js';
 import type { SldDocument } from '../gim/sldParser.js';
 import type { StdDocument, StdNode } from '../gim/stdParser.js';
@@ -20,6 +21,30 @@ type SldViewMode = 'diagram' | 'topology';
 // 模块内单例状态（视图刷新间保持）
 let activeMode: SldViewMode = 'diagram';
 let selectedGridId: string | null = null;
+let selectedNode: object | undefined;
+const topologyRows = new WeakMap<object, HTMLElement>();
+
+export function revealTopologyNode(state: AppState, node: object) {
+  selectedNode = node;
+  selectedGridId = null;
+  if (activeMode !== 'topology' || !sldPanel.contains(topologyRows.get(node) ?? null)) {
+    activeMode = 'topology';
+    renderSldView(state);
+  }
+  activateTab('tab-sld');
+  selectTopologyRow(node);
+}
+
+function selectTopologyRow(node: object) {
+  selectedNode = node;
+  selectedGridId = null;
+  sldPanel
+    .querySelectorAll('.sld-topo-item.selected')
+    .forEach((row) => row.classList.remove('selected'));
+  const row = topologyRows.get(node);
+  row?.classList.add('selected');
+  row?.scrollIntoView?.({ block: 'nearest' });
+}
 let overlayState: AppState | null = null;
 let overlayVisible = false;
 let overlayInteractionsReady = false;
@@ -62,6 +87,7 @@ export function renderSldView(state: AppState): void {
 
 /** 清空 SLD 视图（项目切换时调用） */
 export function clearSldView(): void {
+  selectedNode = undefined;
   // 清理可能发生在测试/嵌入式宿主尚未创建左侧面板的场景；
   // 覆盖层和模块状态仍需正常复位。
   if (sldPanel) sldPanel.innerHTML = '';
@@ -325,18 +351,19 @@ function renderTopologyList(state: AppState, std: StdDocument | null): HTMLEleme
 function renderStdNode(node: StdNode, depth: number, parent: HTMLElement, state: AppState): void {
   const item = document.createElement('div');
   item.className = 'sld-topo-item';
-  if (selectedGridId && node.gridId === selectedGridId) item.classList.add('selected');
+  topologyRows.set(node, item);
+  if (node === selectedNode || (selectedGridId && node.gridId === selectedGridId))
+    item.classList.add('selected');
   item.style.paddingLeft = `${8 + depth * 12}px`;
 
   const tag = document.createElement('span');
   tag.className = 'sld-topo-tag';
-  tag.textContent = node.tag;
+  tag.textContent = topologyLabels.get(node.tag) ?? node.tag;
 
   const name = document.createElement('span');
   name.className = 'sld-topo-name';
-  // name 优先 name，其次 desc，最后 '-'
-  name.textContent = node.name || node.desc || '-';
-  name.title = node.desc || node.name || '';
+  name.textContent = node.desc || node.name || '-';
+  name.title = node.name || node.desc || '';
 
   item.appendChild(tag);
   item.appendChild(name);
@@ -346,7 +373,17 @@ function renderStdNode(node: StdNode, depth: number, parent: HTMLElement, state:
     grid.className = 'sld-topo-grid';
     grid.textContent = node.gridId;
     item.appendChild(grid);
-    item.addEventListener('click', () => handleGridIdClick(state, node.gridId));
+  }
+  if (node.gridId || topologyLabels.has(node.tag)) {
+    item.tabIndex = 0;
+    item.setAttribute('role', 'button');
+    item.addEventListener('click', () => handleGridIdClick(state, node.gridId, node));
+    item.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        item.click();
+      }
+    });
   }
 
   parent.appendChild(item);
@@ -366,7 +403,13 @@ function renderStdNode(node: StdNode, depth: number, parent: HTMLElement, state:
  *
  * 用回调注入避免 sldView ↔ nodeInteractionService 循环依赖。
  */
-type GridIdClickHandler = (gridId: string) => Promise<void> | void;
+const topologyLabels = new Map([
+  ['Group', '组合'],
+  ['Bay', '间隔'],
+  ['ConductingEquipment', '元件'],
+  ['SubEquipment', '子设备'],
+]);
+type GridIdClickHandler = (gridId: string, node?: StdNode) => Promise<void> | void;
 let gridIdClickHandler: GridIdClickHandler | null = null;
 
 /**
@@ -386,6 +429,7 @@ export function setSldGridIdClickHandler(handler: GridIdClickHandler | null): vo
  * gridId 为 null 时清除高亮。
  */
 export function highlightSldByGridId(gridId: string | null): void {
+  selectedNode = undefined;
   selectedGridId = gridId;
 
   // 1. SVG 图面（P0 安全评审后为 <img> 静态渲染，无 [data-grid-id] 节点，查询空转）
@@ -416,14 +460,14 @@ export function highlightSldByGridId(gridId: string | null): void {
 
 // ===== gridId 选中处理 =====
 
-function handleGridIdClick(_state: AppState, gridId: string): void {
+function handleGridIdClick(_state: AppState, gridId: string, node: StdNode): void {
   // 1. UI 高亮（同步）
-  highlightSldByGridId(gridId);
+  selectTopologyRow(node);
 
   // 2. 触发外部联动回调（异步，不阻塞 UI）
   if (gridIdClickHandler) {
     try {
-      const result = gridIdClickHandler(gridId);
+      const result = gridIdClickHandler(gridId, node);
       // 处理 Promise 返回值，捕获异常避免 unhandledrejection
       if (result && typeof result.then === 'function') {
         result.catch((err) => {
