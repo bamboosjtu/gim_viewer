@@ -202,3 +202,20 @@ it('retains each confirmed reactive unit, independently of declaration order and
  expect(assignment([{}]).some(p=>p.includes('电容器组'))).toBe(false);
  expect(assignment([{...units[0],voltage:10},{...units[1],voltage:35}])).toEqual(assignment([{...units[1],voltage:35},{...units[0],voltage:10}]));
 });
+
+it('keeps transformer recognition roles and civil proxy suggestions in separate disciplines',()=>{
+ const main={...entity("t","E01","66kV变压器"),recognitionCode:"E-T"};
+ const support={...entity("s","C04","主变基础垫层"),recognitionCode:"U-OBJECT",browseClass:{category:"C04",label:"设备基础",basis:"name" as const}};
+ const model=snapshot([main,support]);
+ const a=assignEngineeringComposition(model,[fact("t"),fact("s")]);
+ expect(a.map(x=>x.paths[0].map(p=>p.title))).toEqual([["安装工程","主变压器系统"],["建筑工程","主变区域","基础"]]);
+});
+it('only uses placement grades within declared systems, without choosing a numbered bay',()=>{
+ const dev={...entity("e","E12","出线柜"),recognitionCode:"E09",browseClass:{category:"E12",label:"开关柜",basis:"name" as const}};
+ const project=snapshot([dev]);
+ const path=(voltageGrade:number)=>assignEngineeringComposition(project,[{...fact("e"),voltageGrade}],[
+  {path:[{key:"installation",title:"安装工程",kind:"discipline"},{key:"distribution:10",title:"10千伏配电装置",kind:"system"}],sourceContextIds:["power"]},
+  ])[0].paths[0].map(g=>g.title);
+ expect(path(10)).toEqual(["安装工程","10千伏配电装置","出线间隔"]);
+ expect(path(330)).toEqual(["安装工程","配电装置"]);
+});

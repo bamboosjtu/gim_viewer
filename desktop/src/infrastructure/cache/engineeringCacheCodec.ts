@@ -73,6 +73,7 @@ const sha = async (bytes: Uint8Array) =>
     .map((v) => v.toString(16).padStart(2, '0'))
     .join('');
 const navigationPolicyContent = JSON.stringify([
+  'coordinated-site-and-system-roles',
   INVENTORY_TEMPLATE,
   SYSTEM_PURPOSE_CONTENT,
   CATALOG_DISPLAY_CONTENT,

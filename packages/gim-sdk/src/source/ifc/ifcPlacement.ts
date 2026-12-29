@@ -1,5 +1,5 @@
 import { type RawIfcEntity } from "../../parser/ifcStep.js";
-import { meaningfulIfcEnum, parseRef } from "./ifcStepValues.js";
+import { meaningfulIfcEnum, parseRef, parseRefs } from "./ifcStepValues.js";
 import { type IfcPlacementSummary } from "../ifcSpatialTypes.js";
 import { composePlacement } from "../../shared/matrix.js";
 
@@ -12,38 +12,55 @@ interface IfcLengthUnit {
   scaleToMetres?: number;
 }
 
-export function parseLengthUnit(records: RawIfcEntity[]): IfcLengthUnit {
-  for (const record of records) {
-    if (
-      record.ifcType !== "IFCSIUNIT" ||
-      meaningfulIfcEnum(record.args[0]) !== "LENGTHUNIT"
-    )
-      continue;
-    const prefix = meaningfulIfcEnum(record.args[1]);
-    const name = meaningfulIfcEnum(record.args[2]);
-    const prefixScale: Record<string, number> = {
-      EXA: 1e18,
-      PETA: 1e15,
-      TERA: 1e12,
-      GIGA: 1e9,
-      MEGA: 1e6,
-      KILO: 1e3,
-      HECTO: 1e2,
-      DECA: 1e1,
-      DECI: 1e-1,
-      CENTI: 1e-2,
-      MILLI: 1e-3,
-      MICRO: 1e-6,
-      NANO: 1e-9,
-      PICO: 1e-12,
-    };
-    const baseScale = name === "FOOT" ? 0.3048 : name === "INCH" ? 0.0254 : 1;
-    return {
-      name: [prefix, name].filter(Boolean).join(" ") || undefined,
-      scaleToMetres: baseScale * (prefixScale[prefix] ?? 1),
-    };
+// A file can define several length units for property values. Only the
+// project's unit assignment determines the length of placement coordinates.
+export function parseLengthUnit(
+  records: ReadonlyMap<number, RawIfcEntity>,
+): IfcLengthUnit {
+  let fallback: IfcLengthUnit | undefined;
+  for (const record of records.values()) {
+    if (record.ifcType === "IFCSIUNIT" && !fallback)
+      fallback = siLength(record);
+    if (record.ifcType !== "IFCPROJECT") continue;
+    const ref = parseRef(record.args[8]);
+    if (ref === null) continue;
+    const assignment = records.get(ref);
+    if (assignment?.ifcType !== "IFCUNITASSIGNMENT") continue;
+    const lengths = parseRefs(assignment.args[0])
+      .map((id) => siLength(records.get(id)))
+      .filter(Boolean);
+    return lengths.length === 1 ? lengths[0]! : {};
   }
-  return {};
+  return fallback ?? {};
+}
+
+function siLength(record?: RawIfcEntity): IfcLengthUnit | undefined {
+  if (record?.ifcType !== "IFCSIUNIT") return;
+  const offset = meaningfulIfcEnum(record.args[0]) === "LENGTHUNIT" ? 0 : 1;
+  if (meaningfulIfcEnum(record.args[offset]) !== "LENGTHUNIT") return;
+  const prefix = meaningfulIfcEnum(record.args[offset + 1]);
+  const name = meaningfulIfcEnum(record.args[offset + 2]);
+  const prefixScale: Record<string, number> = {
+    EXA: 1e18,
+    PETA: 1e15,
+    TERA: 1e12,
+    GIGA: 1e9,
+    MEGA: 1e6,
+    KILO: 1e3,
+    HECTO: 1e2,
+    DECA: 1e1,
+    DECI: 1e-1,
+    CENTI: 1e-2,
+    MILLI: 1e-3,
+    MICRO: 1e-6,
+    NANO: 1e-9,
+    PICO: 1e-12,
+  };
+  const baseScale = name === "FOOT" ? 0.3048 : name === "INCH" ? 0.0254 : 1;
+  return {
+    name: [prefix, name].filter(Boolean).join(" ") || undefined,
+    scaleToMetres: baseScale * (prefixScale[prefix] ?? 1),
+  };
 }
 
 type Vec3 = [number, number, number];

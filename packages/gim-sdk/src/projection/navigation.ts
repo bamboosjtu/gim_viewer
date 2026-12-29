@@ -112,7 +112,7 @@ export function projectEngineeringNavigation(
   try {
     facts = collectCompositionEvidence(sources, snapshot, spatialNodes);
     declarations = collectDeclaredCompositionContexts(sources);
-    assignments = assignEngineeringComposition(snapshot, facts);
+    assignments = assignEngineeringComposition(snapshot, facts, declarations);
     composition = projectEngineeringComposition(
       snapshot,
       assignments,

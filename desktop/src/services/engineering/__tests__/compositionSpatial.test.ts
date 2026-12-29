@@ -140,3 +140,20 @@ it('finds two stacked main-transformer fire walls in a mixed file without swallo
  expect(rows.filter(r=>['low','ladder'].includes(r.entityId)).map(r=>r.paths[0][r.paths[0].length-1]?.title)).toEqual(['构架','构架']);
  expect(JSON.stringify(snapshot)).toBe(original);
 });
+
+it('unifies a numbered architectural copy only when the volumes overlap',()=>{
+  const snapshot=normalizeEngineeringModel('p',Array.from({length:6},(_,i)=>object("wall"+i,"墙")));
+  const facts=snapshot.entities.map((e,i)=>({entityId:e.id,hostEntityIds:[],declarations:[],spaces:[{building:{value:i<3?"主控楼":"主控楼1",evidenceId:String(i)},storeys:[]}]}));
+  const project=(dx:number)=>projectSpatialComposition(snapshot,facts,snapshot.entities.map((e,i)=>({entityId:e.id,bounds:i<3?[0,0,0,10,8,5]:[dx,0,0,10+dx,8,5]})));
+  expect(new Set(project(1).map(x=>x.paths[0][1].title))).toEqual(new Set(["主控楼"]));
+  expect(new Set(project(40).map(x=>x.paths[0][1].title))).toEqual(new Set(["主控楼","主控楼1"]));
+  expect(project(1)).toHaveLength(6);
+});
+it('uses a repeated wall designation for the building, not the order of the IFC products',()=>{
+  const snapshot=normalizeEngineeringModel('p',Array.from({length:3},(_,i)=>object("w"+i,"墙")));
+  const facts=snapshot.entities.map(e=>({entityId:e.id,hostEntityIds:[],declarations:[],sourceHints:["建筑.ifc"],spaces:[]}));
+  for(const e of snapshot.entities)e.name="基本墙:一体化辅助用房";
+  const rows=projectSpatialComposition(snapshot,facts,snapshot.entities.map(e=>({entityId:e.id,bounds:[0,0,0,8,5,4]})));
+  expect(rows.every(x=>x.paths[0][1].title==="一体化辅助用房")).toBe(true);
+  expect(fromIfcYUpBounds([20,0,-12,21,3,-10],[-20,-10])).toEqual([0,0,0,1,2,3]);
+});

@@ -104,3 +104,14 @@ describe("single-model IFC source scan", () => {
     expect(model.summary.resourceTypeCounts?.IFCQUANTITYLENGTH).toBe(1);
   });
 });
+
+it('resolves the project length unit instead of a property unit in STEP declaration order', () => {
+ const text = `
+ #1=IFCPROJECT('project',$,'Project',$,$,$,$,$,#9);
+ #3=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);
+ #4=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);
+ #9=IFCUNITASSIGNMENT((#4));
+ `;
+ expect(parseIfcModel(entry,text).summary.lengthUnitScaleToMetres).toBe(0.001);
+ expect(parseIfcModel(entry,text.replace('((#4))','((#3,#4))')).summary.lengthUnitScaleToMetres).toBeUndefined();
+});

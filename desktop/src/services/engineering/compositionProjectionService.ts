@@ -153,7 +153,7 @@ export function installCompositionProjection(
       for (const object of runtime.index.objects) {
         const sourceId = `ifc:${JSON.stringify([model, object.expressId])}`,
           owner = owners.get(sourceId),
-          sourceBounds = fromIfcYUpBounds(object.bounds);
+          sourceBounds = fromIfcYUpBounds(object.bounds, runtime.siteOffset);
         if (owner && sourceBounds) bounds.push({ entityId: owner, bounds: sourceBounds });
       }
     const runRevision = revision;

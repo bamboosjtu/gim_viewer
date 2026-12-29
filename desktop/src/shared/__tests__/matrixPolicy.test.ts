@@ -1,36 +1,22 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { ProjectSessionState } from '../../app/session/projectSessionState.js';
-import { savedMatrixMode, saveMatrixMode } from '../matrixPolicy.js';
+import { matrixPolicy } from '../matrixPolicy.js';
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
-it('freezes a file override on activation and defaults other files to automatic', () => {
-  const values = new Map<string, string>();
-  vi.stubGlobal('localStorage', {
-    getItem: (k: string) => values.get(k) ?? null,
-    setItem: (k: string, v: string) => values.set(k, v),
-  });
+
+it('always detects the layout on open, ignoring file and global preferences', () => {
+  const getItem = vi.fn(() => 'a3-21-example');
+  vi.stubGlobal('localStorage', { getItem });
   const state = new ProjectSessionState(() => {});
-  expect(savedMatrixMode('one')).toBe('auto');
-  saveMatrixMode('one', 'a3-21-example');
   const current = state.activate(1, 'one');
-  expect(current.matrixMode).toBe('a3-21-example');
-  saveMatrixMode('one', 'project-column-major');
-  expect(state.capture().matrixMode).toBe('a3-21-example');
-  expect(state.activate(1, 'one').matrixMode).toBe('project-column-major');
-  expect(state.isCurrent(current)).toBe(false);
-  expect(state.activate(2, 'two').matrixMode ?? 'auto').toBe('auto');
-  saveMatrixMode(null, 'a3-21-example');
-  expect(savedMatrixMode('two')).toBe('a3-21-example');
-  saveMatrixMode('two', 'auto');
-  expect(savedMatrixMode('two')).toBe('auto');
-});
-it('uses sample priority if browser settings cannot be read', () => {
-  vi.stubGlobal('localStorage', {
-    getItem: () => {
-      throw new Error('blocked');
-    },
+  expect(matrixPolicy(current)).toEqual({ mode: 'auto' });
+  expect(matrixPolicy(current, { catalog: { matrixLayout: 'a3-21-example' } })).toEqual({
+    mode: 'auto',
+    inherited: 'a3-21-example',
   });
-  expect(savedMatrixMode('source')).toBe('auto');
+  expect(matrixPolicy(state.activate(2, 'two'))).toEqual({ mode: 'auto' });
+  expect(state.isCurrent(current)).toBe(false);
+  expect(getItem).not.toHaveBeenCalled();
 });

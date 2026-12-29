@@ -1,3 +1,5 @@
+import { sitePairs, corroborateSiteShift, type SitePair } from './ifcSiteAlignment.js';
+import type { SubstationSpatialIndex } from '../gim/ifcSpatialTypes.js';
 import { createIfcRuntimeModelId, type ProjectLoadSession } from './projectSession.js';
 import type { IfcEntry } from '../gim/types.js';
 import type { IfcRegionalRuntime } from '../viewer/ifcRegionalRuntime.js';
@@ -10,10 +12,31 @@ interface IfcRuntimeHost {
 }
 /** Session-owned registry; late deletion must only remove its own runtime address. */
 class RegionalSources extends Map<string, IfcRegionalRuntime> {
+  private pairs = new Map<string, SitePair>();
+  installFrames(index: SubstationSpatialIndex) {
+    this.pairs.clear();
+    for (const pair of sitePairs(index)) {
+      this.pairs.set(pair.architecture, pair);
+      this.pairs.set(pair.structure, pair);
+      this.coordinate(pair);
+    }
+  }
+  private coordinate(pair: SitePair) {
+    const architecture = this.get(pair.architecture),
+      structure = this.get(pair.structure);
+    if (!architecture || !structure || structure.siteOffset) return;
+    if (corroborateSiteShift(pair, architecture.index.objects, structure.index.objects)) {
+      structure.alignSite(pair.dx, pair.dy);
+      this.revision++;
+    }
+  }
   revision = 0;
   override set(key: string, value: IfcRegionalRuntime) {
     if (this.get(key) !== value) this.revision++;
-    return super.set(key, value);
+    super.set(key, value);
+    const pair = this.pairs.get(key);
+    if (pair) this.coordinate(pair);
+    return this;
   }
   override delete(key: string) {
     const removed = super.delete(key);
@@ -21,6 +44,7 @@ class RegionalSources extends Map<string, IfcRegionalRuntime> {
     return removed;
   }
   override clear() {
+    this.pairs.clear();
     if (this.size) this.revision++;
     super.clear();
   }

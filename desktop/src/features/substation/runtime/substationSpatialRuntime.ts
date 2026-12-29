@@ -93,8 +93,7 @@ export async function buildAndCommitSubstationSpatialSemantic(
       resourceRecords: spatialIndex.models.reduce((sum, model) => sum + model.resourceCount, 0),
       cbmLinks: spatialIndex.links.length,
     });
-    state.substationSpatialIndex = spatialIndex;
-    notifyEngineeringIfcEvidence(state);
+    publishSpatialIndex(state, spatialIndex);
     options.onIndexReady?.(true);
     const rebuildMs = Math.max(0, performance.now() - rebuildStarted);
     let writeMs = 0;
@@ -200,8 +199,7 @@ export async function commitCachedSubstationSpatialSemantic(
     },
     perfSession,
   );
-  state.substationSpatialIndex = result.index;
-  notifyEngineeringIfcEvidence(state);
+  publishSpatialIndex(state, result.index);
   onIndexReady?.(true);
   if (!state.isCurrentSession(session)) return false;
   await renderSubstationCoreUi(
@@ -245,4 +243,13 @@ export async function commitCachedSubstationSpatialSemantic(
     objects: result.objects,
   });
   return true;
+}
+
+function publishSpatialIndex(
+  state: AppState,
+  index: NonNullable<AppState['substationSpatialIndex']>,
+) {
+  state.substationSpatialIndex = index;
+  state.ifc.regionalRuntimes.installFrames(index);
+  notifyEngineeringIfcEvidence(state);
 }

@@ -1,20 +1,6 @@
 import type { MatrixReadMode, SourceMatrixPolicy } from '@gim/gim-sdk/parser';
 import type { SourceGeometryOccurrenceCatalog } from '@gim/gim-sdk/geometry';
 
-const key = (sha?: string | null) => 'gim-source-matrix-v1/' + (sha || 'default');
-export function savedMatrixMode(sha?: string | null): MatrixReadMode {
-  try {
-    const value = (sha && localStorage.getItem(key(sha))) ?? localStorage.getItem(key());
-    if (value === 'project-column-major' || value === 'a3-21-example') return value;
-  } catch {
-    /* No preferences storage in some browser contexts. */
-  }
-  return 'auto';
-}
-export function saveMatrixMode(sha: string | null, value: string) {
-  const mode = value === 'project-column-major' || value === 'a3-21-example' ? value : 'auto';
-  if (mode !== savedMatrixMode(sha)) localStorage.setItem(key(sha), mode);
-}
 // The same policy is used on every template lookup. It is immutable for the session.
 const project: SourceMatrixPolicy = Object.freeze({ mode: 'project-column-major' });
 const appendix: SourceMatrixPolicy = Object.freeze({ mode: 'a3-21-example' });

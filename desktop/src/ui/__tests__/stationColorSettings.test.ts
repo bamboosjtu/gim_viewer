@@ -15,6 +15,8 @@ afterEach(() => {
 });
 it('defaults to standard, cancels an edit and persists original on save', async () => {
   openSettingsPanel();
+  expect(document.querySelector('#settings-matrix-mode')).toBeNull();
+  expect(document.querySelector('#settings-modal')?.textContent).not.toContain('矩阵排列');
   const select = () => document.querySelector<HTMLSelectElement>('#settings-station-colors')!;
   expect(select().value).toBe('standard');
   select().value = 'original';

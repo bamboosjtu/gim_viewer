@@ -77,7 +77,10 @@ function fieldSystems(
   kv: number | undefined,
   unit: boolean,
 ): SystemPurpose[] {
-  const key = keyOf(name);
+  const key = keyOf(name).replace(
+    /^(?:#\d+|\d+号|\d+#)(?=主变(?:压器)?系统$)/,
+    "",
+  );
   const matches = patterns
     .filter(({ pattern }) => pattern.test(key))
     .map((row) => row.purpose);

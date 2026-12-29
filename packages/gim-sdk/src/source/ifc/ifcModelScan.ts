@@ -244,7 +244,7 @@ function scanModelRecords(
     placementCandidateCount,
     placementEntityCount,
   });
-  const lengthUnit = parseLengthUnit(selectedRecords);
+  const lengthUnit = parseLengthUnit(scan.selectedById);
   const placementResolver = createIfcPlacementResolver(
     placementById,
     lengthUnit,
@@ -530,6 +530,7 @@ function parseModelText(
 
 function isIfcUnitEntityType(ifcType: string): boolean {
   return (
+    ifcType === "IFCUNITASSIGNMENT" ||
     ifcType === "IFCSIUNIT" ||
     ifcType === "IFCCONVERSIONBASEDUNIT" ||
     ifcType === "IFCMEASUREWITHUNIT"

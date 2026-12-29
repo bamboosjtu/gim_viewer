@@ -3,6 +3,7 @@ import {
   isSystemLabel,
   validContextName,
 } from "../semantic/catalog/systemPurpose.js";
+import type { SourceRecord } from "../shared/sourceRecord.js";
 import type { SourceDocument } from "../source/sourceDocuments.js";
 import { engineeringSourceRecords } from "../shared/sourceRecordSelectors.js";
 import type { EngineeringSnapshot, EvidenceValue } from "../semantic/types.js";
@@ -187,6 +188,7 @@ export function collectCompositionEvidence(
         availableBuildings.push({ value, evidenceId: path });
       }
     }
+  const delivery = deliveryHints();
   const evidence: SourceCompositionEvidence[] = snapshot.entities.map(
     (entity) => {
       const declarations = new Map<string, Declaration>(),
@@ -231,38 +233,17 @@ export function collectCompositionEvidence(
           entity.sourceIds.flatMap((id) => records.get(id)?.sources ?? []),
         ),
       ];
-      const deliveryAreaNames = sourceHints.flatMap((path) => {
-        const name = path.split(/[\\/]/).pop() ?? "";
-        const main = /^主变(?:压器)?(?:区域|基础|防火墙)/.test(name);
-        const distribution = name.match(
-          /^(\d+)\s*(?:kV|千伏)?(?:配电装置|区域构架)/i,
-        );
-        const value = main
-          ? "主变区域"
-          : distribution
-            ? `${distribution[1]}千伏配电装置区域`
-            : "";
-        return value ? [{ value, evidenceId: path }] : [];
-      });
+      const voltageGrade = tracks.has("dev")
+        ? placementVoltage(records.get(entity.sourceIds[0]))
+        : undefined;
       return {
+        ...(voltageGrade ? { voltageGrade } : {}),
         entityId: entity.id,
         declarations: [...declarations.values()],
         spaces: [...ownSpaces.values()],
         hostEntityIds: [...hostIds],
         sourceHints,
-        deliveryBuildingNames: sourceHints.flatMap((path) => {
-          const value = canonicalBuildingName(path);
-          return value ? [{ value, evidenceId: path }] : [];
-        }),
-        deliveryAreaNames,
-        deliverySystems: deliveryAreaNames.flatMap(
-          (name) => adaptSystemDeclaration([name]).systems,
-        ),
-        deliveryStructureNames: sourceHints.flatMap((path) =>
-          /主变(?:区域)?防火墙/.test(path) && !/基础|构架|支架/.test(path)
-            ? [{ value: "防火墙", evidenceId: path }]
-            : [],
-        ),
+        ...delivery(sourceHints),
         availableBuildings,
         positions: entity.sourceIds.flatMap((id) =>
           locations.has(id) ? [locations.get(id)!] : [],
@@ -289,4 +270,69 @@ export function collectDeclaredCompositionContexts(
       ),
     })),
   );
+}
+
+// Only the placed device's declared grid grade, never a model rating or a
+// component's insulation level. Conflicting grades do not select a system.
+function placementVoltage(record?: SourceRecord): number | undefined {
+  if (record?.track !== "dev") return;
+  let grade: number | undefined;
+  for (const field of record.properties) {
+    if (!field.keys?.some((k) => /^(?:voltage_grade|电压等级)$/i.test(k)))
+      continue;
+    const m = field.value
+      .trim()
+      .match(/^(?:AC|交流)?\s*(\d+(?:\.\d+)?)\s*(?:kV|千伏)$/i);
+    if (!m) continue;
+    const n = Number(m[1]);
+    if (grade !== undefined && grade !== n) return;
+    grade = n;
+  }
+  return grade;
+}
+
+function areaNames(sourceHints: string[]) {
+  return sourceHints.flatMap((path) => {
+    const name = path.split(/[\\/]/).pop() ?? "";
+    const main = /^主变(?:压器)?(?:区域|基础|防火墙)/.test(name);
+    const distribution = name.match(
+      /^(\d+)\s*(?:kV|千伏)?(?:配电装置|区域|构架|支架|设备基础|HGIS基础|GIS基础)/i,
+    );
+    const value = main
+      ? "主变区域"
+      : distribution
+        ? `${distribution[1]}千伏配电装置区域`
+        : "";
+    return value ? [{ value, evidenceId: path }] : [];
+  });
+}
+
+function describeDelivery(paths: string[]) {
+  const deliveryAreaNames = areaNames(paths);
+  return {
+    deliveryBuildingNames: paths.flatMap((path) => {
+      const value = canonicalBuildingName(path);
+      return value ? [{ value, evidenceId: path }] : [];
+    }),
+    deliveryAreaNames,
+    deliverySystems: deliveryAreaNames.flatMap(
+      (name) => adaptSystemDeclaration([name]).systems,
+    ),
+    deliveryStructureNames: paths.flatMap((path) =>
+      /主变(?:区域)?防火墙/.test(path) && !/基础|构架|支架/.test(path)
+        ? [{ value: "防火墙", evidenceId: path }]
+        : [],
+    ),
+  };
+}
+
+// Many thousands of products can share a single IFC delivery context.
+function deliveryHints() {
+  const cache = new Map<string, ReturnType<typeof describeDelivery>>();
+  return (paths: string[]) => {
+    if (paths.length !== 1) return describeDelivery(paths);
+    let value = cache.get(paths[0]);
+    if (!value) cache.set(paths[0], (value = describeDelivery(paths)));
+    return value;
+  };
 }

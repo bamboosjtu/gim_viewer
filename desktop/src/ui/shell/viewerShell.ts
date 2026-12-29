@@ -137,13 +137,11 @@ function bindValidationCommand(state: AppState, open?: (chooseStage: boolean) =>
   refresh();
 }
 
-function bindSettingsMenu(state: AppState, closeMenu: () => void) {
+function bindSettingsMenu(closeMenu: () => void) {
   document.getElementById('menu-settings')?.addEventListener('click', () => {
     closeMenu();
     void Promise.resolve(
-      import('../settingsPanel.js').then(({ openSettingsPanel }) =>
-        openSettingsPanel(state.currentSourceSha256, state.sourceGeometry.catalog),
-      ),
+      import('../settingsPanel.js').then(({ openSettingsPanel }) => openSettingsPanel()),
     ).catch(reportBackgroundError);
   });
 }
@@ -272,7 +270,7 @@ export function setupViewerShell(
       import('../ifcDetailPanel.js').then(({ openIfcDetailPanel }) => openIfcDetailPanel()),
     ).catch(reportBackgroundError);
   });
-  bindSettingsMenu(state, closeMenu);
+  bindSettingsMenu(closeMenu);
   bindPluginMenu(state, closeMenu);
   document.getElementById('menu-previous-view')?.addEventListener('click', () => {
     closeMenu();

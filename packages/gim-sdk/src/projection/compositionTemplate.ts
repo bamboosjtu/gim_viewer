@@ -28,6 +28,7 @@ import {
 /** Format-neutral declarations describe project context, never entity identity. */
 export interface CompositionContextEvidence {
   entityId: string;
+  voltageGrade?: number;
   declarations: SystemDeclaration[];
   spaces: Array<{
     building: EvidenceValue;
@@ -99,14 +100,21 @@ function unclassifiedPath(
 ): CompositionGroup[] {
   if (entity.browseClass || entity.standardClass?.status === "confirmed") {
     const code = entity.browseClass?.category ?? entity.category;
-    const base = code.startsWith("C") ? civil : installation;
+    const base =
+      code.startsWith("C") || (track === "ifc" && code === "M09")
+        ? civil
+        : installation;
     const declared = input?.declarations
       .map((d) => d.names.map((n) => n.value.trim()).filter(valid))
       .filter((n) => n.length)
       .sort(
         (a, b) => b.length - a.length || a.join("/").localeCompare(b.join("/")),
       )[0];
-    if (declared?.length)
+    if (
+      base === installation &&
+      declared?.length &&
+      !/^(电气系统|建筑物|构筑物|建筑工程|安装工程)$/.test(declared[0])
+    )
       return [
         base,
         ...declared.map((title) => ({
@@ -115,15 +123,28 @@ function unclassifiedPath(
           kind: "system" as const,
         })),
       ];
+    if (code === "M10")
+      return facility({
+        purpose: /暖|风机|空调|通风|换气/.test(entity.name) ? "hvac" : "water",
+      });
+    if (code === "M09")
+      return [
+        base,
+        { key: "installation-materials", title: "安装材料", kind: "bucket" },
+      ];
     const title =
       entity.browseClass?.label ??
       entity.standardClass?.label ??
       categoryLabel(code);
-    return [
-      base,
-      { key: "family:" + code, title: categoryLabel(code), kind: "system" },
-      { key: "type:" + title, title, kind: "bucket" },
-    ].filter((p, i) => i !== 1 || p.title !== title) as CompositionGroup[];
+    const family = code === "C02" ? "建筑构件" : categoryLabel(code);
+    const group: CompositionGroup = {
+      key: "family:" + code,
+      title: family,
+      kind: "bucket",
+    };
+    return title === family || title === categoryLabel(code)
+      ? [base, group]
+      : [base, group, { key: "type:" + title, title, kind: "bucket" }];
   }
   const bucket = categoryBucket(category);
   return [
@@ -214,7 +235,7 @@ export function canonicalBuildingName(text: string): string {
   const voltage = value.match(/(\d+)\s*(?:kV|千伏)?\s*配电(?:装置)?楼/i);
   if (voltage) return `${voltage[1]}千伏配电装置楼`;
   const named = value.match(
-    /警卫室|门卫室|警传室|消防泵房|主控(?:通信)?楼\d*|辅助用房|配电(?:装置)?楼|配电室\d*|综合楼|生产(?:综合)?楼|控制楼/,
+    /警卫室|门卫室|警传室|消防泵房|主控(?:通信)?楼\d*|(?:一体化)?辅助用房|(?:\d+\s*[kK][vV](?:、主变)?)?(?:继电器|二次设备)?小室|消防小间|雨淋阀间|消防水池及泵房|配电(?:装置)?楼|配电室\d*|综合楼|生产(?:综合)?楼|控制楼/,
   );
   return named?.[0] ?? "";
 }
@@ -225,12 +246,18 @@ export function isRoomBuildingName(text: string): boolean {
 }
 export function isStandaloneBuildingName(text: string): boolean {
   const value = canonicalBuildingName(text) || normalize(text);
-  return /消防泵房|警传室|警卫室|门卫室/.test(value);
+  return /消防泵房|警传室|警卫室|门卫室|小室/.test(value);
 }
 export function buildingPaths(
   input: CompositionContextEvidence | undefined,
 ): CompositionGroup[][] {
   const candidates = input?.spaces ?? [];
+  if (
+    !candidates.length &&
+    !input?.declarations.length &&
+    !input?.deliveryBuildingNames?.length
+  )
+    return [];
   const names = candidates.filter(
     (space) =>
       validBuilding(space.building.value) &&
@@ -238,61 +265,8 @@ export function buildingPaths(
         isStandaloneBuildingName(space.building.value)) &&
       !/配电装置|开关场|构支架|构架|电缆沟/.test(space.building.value),
   );
-  // A room/electrical-mechanical delivery file is not a peer building when a
-  // project-level building name is available. Keep the room as a child storey.
-  const room =
-    candidates
-      .map((space) => ({
-        space,
-        name:
-          canonicalBuildingName(space.building.value) ||
-          normalize(space.building.value),
-      }))
-      .find((row) => isRoomBuildingName(row.name)) ??
-    [...(input?.declarations ?? [])]
-      .reverse()
-      .flatMap((declaration) => declaration.names)
-      .map((name) => ({
-        name: canonicalBuildingName(name.value) || normalize(name.value),
-        evidenceId: name.evidenceId,
-      }))
-      .find((row) => isRoomBuildingName(row.name)) ??
-    (input?.deliveryBuildingNames ?? [])
-      .map((row) => ({ name: row.value, evidenceId: row.evidenceId }))
-      .find((row) => isRoomBuildingName(row.name));
-  const projectBuildings = [
-    ...new Map(
-      (input?.availableBuildings ?? []).map((row) => [row.value, row]),
-    ).values(),
-  ].filter(
-    (row) =>
-      canonicalBuildingName(row.value) &&
-      !isRoomBuildingName(canonicalBuildingName(row.value)),
-  );
-  const towers = projectBuildings.filter((row) =>
-    /楼$/.test(canonicalBuildingName(row.value)),
-  );
-  const candidatesForRoom = towers.length ? towers : projectBuildings;
-  const roomBuilding =
-    room && candidatesForRoom.length === 1 ? candidatesForRoom[0] : undefined;
-  if (room && roomBuilding)
-    return [
-      [
-        civil,
-        {
-          key: `building:${keyOf(canonicalBuildingName(roomBuilding.value))}`,
-          title: canonicalBuildingName(roomBuilding.value),
-          kind: "building",
-          order: 0,
-        },
-        {
-          key: `room:${keyOf(room.name)}`,
-          title: room.name,
-          kind: "storey",
-          order: 0,
-        },
-      ],
-    ];
+  const roomPath = roomInBuilding(input, candidates);
+  if (roomPath) return roomPath;
   if (names.length)
     return names.map((space) => [
       civil,
@@ -398,6 +372,73 @@ export function buildingPaths(
     : [];
 }
 
+// Recognition codes denote roles. The public directory also includes
+// provisional browse categories and is not a second recognition-code table.
+function compositionRole(e: EngineeringEntity) {
+  const role = recognitionCategory(e);
+  if (role === "E-T" && e.category === "E01") {
+    if (/站用变|所用变|厂用变/.test(e.name)) return "E03";
+    if (!/接地变|消弧|中性点/.test(e.name)) return "E01";
+  }
+  if (
+    role === "U-OBJECT" &&
+    e.browseClass?.category === "E01" &&
+    /主变|油浸式变压器/.test(e.name) &&
+    !/站用|基础|中性点|间隔|套管|保护|绝缘子|端子箱/.test(e.name)
+  )
+    return "E01";
+  if (role === "E-R" && e.category === "E02") return "E02";
+  return role;
+}
+
+function browsePurpose(e: EngineeringEntity): Purpose | undefined {
+  const code = e.browseClass?.category ?? e.standardClass?.category;
+  if (code === "M08" || code === "E22") return "fire";
+  if (code === "E17" || code === "E21") return "secondary";
+  if (
+    code === "C06" &&
+    /排水|水池|水井|地漏|检查井|雨水|方形构筑物(?:井|垫层|顶板|底壁)/.test(
+      e.name,
+    )
+  )
+    return "water";
+  if (code === "M05") return "lighting";
+  if (code === "M10")
+    return /暖|通风|风机|空调|换气|室内机|室外机/.test(e.name)
+      ? "hvac"
+      : "water";
+  if (code === "C06" && /消防|灭火|消火栓|雨淋阀/.test(e.name)) return "fire";
+  if (code === "M07") return "cables";
+  if (code === "M06") return "ground";
+  if (code === "E10") return "reactive";
+  return;
+}
+
+function distributionContext(
+  e: EngineeringEntity,
+  levels: ReadonlySet<number>,
+  input?: CompositionContextEvidence,
+): DeclaredContext | undefined {
+  if (!levels.size || !/^(?:E0[3-9]|E1[1245]|M0[123])$/.test(e.category))
+    return;
+  const cabinetBay =
+    e.category === "E12" &&
+    e.name.match(/(\d+)\s*(?:kV|千伏)(?:出线柜|进线柜|母线设备柜)/i);
+  const voltage =
+    input?.voltageGrade ?? (cabinetBay ? Number(cabinetBay[1]) : undefined);
+  if (!voltage || !levels.has(voltage)) return;
+  const unit = /母线设备|母设间隔/.test(e.name)
+    ? "母线设备间隔"
+    : /主变进线/.test(e.name)
+      ? "主变进线间隔"
+      : /出线柜/.test(e.name)
+        ? "出线间隔"
+        : /接地变|消弧线圈/.test(e.name)
+          ? "接地变及消弧线圈间隔"
+          : undefined;
+  return { purpose: "distribution", voltage, unit };
+}
+
 function declaredContexts(
   input: CompositionContextEvidence | undefined,
 ): DeclaredSystemEvidence[] {
@@ -410,6 +451,7 @@ function declaredContexts(
         declarationSystems({ names: [name] }),
       ) ??
       []);
+  if (candidates.length < 2) return candidates;
   const unique = new Map<string, DeclaredSystemEvidence>();
   for (const context of candidates) {
     const key = JSON.stringify([
@@ -454,7 +496,14 @@ function commonSystem(
 export function assignEngineeringComposition(
   snapshot: EngineeringSnapshot,
   evidence: readonly CompositionContextEvidence[],
+  declarations: readonly CompositionDeclaration[] = [],
 ): CompositionAssignment[] {
+  const levels = new Set<number>();
+  for (const d of declarations) {
+    const group = d.path[1];
+    if (group?.key.startsWith("distribution:"))
+      levels.add(Number(group.key.slice(13)));
+  }
   const facts = new Map(evidence.map((item) => [item.entityId, item])),
     entities = new Map(snapshot.entities.map((entity) => [entity.id, entity]));
   const cache = new Map<string, CompositionAssignment>(),
@@ -469,7 +518,7 @@ export function assignEngineeringComposition(
     const contexts = declaredContexts(input);
     const nearest = commonSystem(contexts);
     let chosen: DeclaredContext | undefined = nearest;
-    const category = recognitionCategory(entity);
+    const category = compositionRole(entity);
     const hostIds = [...new Set(input?.hostEntityIds ?? [])].filter(
       (id) => id !== entity.id && entities.has(id),
     );
@@ -477,118 +526,31 @@ export function assignEngineeringComposition(
       hostIds.length === 1 ? assign(entities.get(hostIds[0])!) : undefined;
     const hostPaths =
       host?.paths.filter((path) => path[0]?.key === "installation") ?? [];
-    const fixedPurpose = categorySystemPurpose(category, entity.standardClass);
+    const fixedPurpose =
+      categorySystemPurpose(category, entity.standardClass) ??
+      (!nearest ? browsePurpose(entity) : undefined);
     if (fixedPurpose) chosen = { purpose: fixedPurpose };
     let paths: CompositionGroup[][] = [];
+    const civilCode = entity.browseClass?.category ?? entity.category;
     const isCivil =
       category.startsWith("C") ||
+      civilCode.startsWith("C") ||
+      (track === "ifc" && civilCode === "M09") ||
       !!(
         chosen &&
         systems[chosen.purpose as Exclude<Purpose, "distribution">]?.civil
       );
     const explicitBuilding = buildingPaths(input);
     if (isCivil) {
-      // An actual IFC/delivery building name wins over a facility purpose such
-      // as "消防" derived from the same name.
-      if (explicitBuilding.length) paths = explicitBuilding;
-      else if (
-        chosen &&
-        systems[chosen.purpose as Exclude<Purpose, "distribution">]?.civil
-      )
-        paths = [facility(chosen)];
-      else if (category === "C-C1" || /电缆沟/.test(entity.name))
-        paths = [
-          [
-            civil,
-            {
-              key: "cable-trenches",
-              title: "电缆沟",
-              kind: "facility",
-              order: 30,
-            },
-          ],
-        ];
-      else if (
-        ["C-C4", "C-C5"].includes(category) ||
-        /围墙|围栏|道路|大门/.test(entity.name)
-      )
-        paths = [
-          [
-            civil,
-            {
-              key: "site-works",
-              title: "站区性建筑",
-              kind: "facility",
-              order: 40,
-            },
-          ],
-        ];
-      else {
-        paths = explicitBuilding;
-        if (!paths.length) {
-          const structure =
-            category.startsWith("C-B") ||
-            (category.startsWith("C-A") &&
-              !!input?.deliveryAreaNames?.length) ||
-            /支架|基础|构架|桁架|防火墙/.test(entity.name) ||
-            /支架|基础|构架/.test(nearest?.unit ?? "");
-          const related =
-            structure &&
-            nearest &&
-            ["main", "distribution", "reactive", "auxiliary"].includes(
-              nearest.purpose,
-            )
-              ? nearest
-              : undefined;
-          const hostGroup =
-            hostPaths.length === 1 ? hostPaths[0][1] : undefined;
-          const hostSystem =
-            hostGroup?.kind === "system" &&
-            hostGroup.key !== "installation-unassigned"
-              ? hostGroup
-              : undefined;
-          const group = related ? system(related) : hostSystem;
-          if (group) {
-            const foundation =
-              ["C-B2", "C-B3", "C-B4"].includes(category) ||
-              (!["C-B1", "C-B5", "C-B6", "C-B7"].includes(category) &&
-                /基础|杯口|支墩|桩|承台|筏板|垫层/.test(entity.name) &&
-                !/支架|构架/.test(entity.name));
-            const structureTitle =
-              !foundation &&
-              (input?.deliveryStructureNames?.some(
-                (name) => name.value === "防火墙",
-              ) ||
-                (category === "C-A1" &&
-                  /防火墙|防火.*墙|墙.*防火/.test(entity.name)))
-                ? "防火墙"
-                : supportTitle(entity, category);
-            paths = [
-              [
-                civil,
-                {
-                  key: `area:${group.key}`,
-                  title: areaTitle(group),
-                  kind: "area",
-                  order: 20,
-                },
-                {
-                  key: `area:${group.key}:${structureTitle === "防火墙" ? "firewall" : foundation ? "foundation" : structureTitle}`,
-                  title:
-                    structureTitle === "防火墙"
-                      ? "防火墙"
-                      : foundation
-                        ? "基础"
-                        : structureTitle,
-                  kind: "structure",
-                  order:
-                    structureTitle === "防火墙" ? 30 : foundation ? 20 : 10,
-                },
-              ],
-            ];
-          } else paths = [unclassifiedPath(track, category, entity, input)];
-        }
-      }
+      paths = civilPaths(
+        entity,
+        input,
+        category,
+        chosen,
+        nearest,
+        hostPaths,
+        explicitBuilding,
+      );
     } else {
       // Clear material/system roles stand on their own. An independently
       // identified cabinet may share its actual host's project context.
@@ -597,9 +559,35 @@ export function assignEngineeringComposition(
         paths = hostPaths;
       } else if (chosen) paths = contexts.map(installationPath);
       else {
-        if (!contexts.length && category.startsWith("E16"))
+        const distribution =
+          !contexts.length && distributionContext(entity, levels, input);
+        if (distribution) {
+          paths = [installationPath(distribution)];
+        } else if (!contexts.length && category.startsWith("E16"))
           paths = [installationPath({ purpose: "secondary" })];
-        else if (buildingPaths(input).length) paths = buildingPaths(input);
+        else if (explicitBuilding.length) paths = explicitBuilding;
+        else if (
+          !contexts.length &&
+          (entity.browseClass || entity.standardClass) &&
+          /^(?:M04|E17|E21)$/.test(civilCode)
+        )
+          paths = [installationPath({ purpose: "secondary" })];
+        else if (
+          !contexts.length &&
+          (entity.browseClass || entity.standardClass) &&
+          /^(?:E0[3-9]|E1[1245]|M0[123])$/.test(civilCode)
+        )
+          paths = [
+            [
+              installation,
+              {
+                key: "distribution",
+                title: "配电装置",
+                kind: "system",
+                order: 20,
+              },
+            ],
+          ];
         else paths = [unclassifiedPath(track, category, entity, input)];
       }
     }
@@ -627,7 +615,10 @@ export function assignEngineeringComposition(
     const unique = new Map(
       paths.map((path) => [path.map((part) => part.key).join("/"), path]),
     );
-    const result = { entityId: entity.id, paths: [...unique.values()] };
+    const result = {
+      entityId: entity.id,
+      paths: [...unique.values()],
+    };
     cache.set(entity.id, result);
     visiting.delete(entity.id);
     return result;
@@ -691,4 +682,163 @@ export function declaredEngineeringComposition(
     }
   }
   return result;
+}
+
+function civilPaths(
+  entity: EngineeringEntity,
+  input: CompositionContextEvidence | undefined,
+  category: string,
+  chosen: DeclaredContext | undefined,
+  nearest: DeclaredContext | undefined,
+  hostPaths: CompositionGroup[][],
+  explicitBuilding: CompositionGroup[][],
+): CompositionGroup[][] {
+  const civilCode = entity.browseClass?.category ?? entity.category;
+  if (explicitBuilding.length) return explicitBuilding;
+  if (
+    chosen &&
+    systems[chosen.purpose as Exclude<Purpose, "distribution">]?.civil
+  )
+    return [facility(chosen)];
+  if (
+    !nearest &&
+    /主变(?:压器)?基础|主变油池|油池底板|油池侧壁/.test(entity.name)
+  ) {
+    return [structurePath(entity, "C-B2", system({ purpose: "main" }), input)];
+  }
+  if (category === "C-C1" || /电缆沟|沟盖板/.test(entity.name))
+    return [
+      [
+        civil,
+        { key: "cable-trenches", title: "电缆沟", kind: "facility", order: 30 },
+      ],
+    ];
+  if (
+    civilCode === "C01" ||
+    ["C-C4", "C-C5"].includes(category) ||
+    /围墙|围栏|道路|大门/.test(entity.name)
+  )
+    return [
+      [
+        civil,
+        { key: "site-works", title: "站区性建筑", kind: "facility", order: 40 },
+      ],
+    ];
+  const structure =
+    category.startsWith("C-B") ||
+    !!input?.deliveryAreaNames?.length ||
+    /支架|基础|构架|桁架|防火墙/.test(entity.name) ||
+    /支架|基础|构架/.test(nearest?.unit ?? "");
+  const group =
+    structure &&
+    nearest &&
+    ["main", "distribution", "reactive", "auxiliary"].includes(nearest.purpose)
+      ? system(nearest)
+      : hostPaths.length === 1
+        ? hostPaths[0][1]
+        : undefined;
+  if (group?.kind === "system" && group.key !== "installation-unassigned")
+    return [structurePath(entity, category, group, input)];
+  return [unclassifiedPath(input?.track ?? "mixed", category, entity, input)];
+}
+
+function structurePath(
+  entity: EngineeringEntity,
+  category: string,
+  group: CompositionGroup,
+  input?: CompositionContextEvidence,
+): CompositionGroup[] {
+  const foundation =
+    (entity.browseClass?.category ?? entity.category) === "C04" ||
+    ["C-B2", "C-B3", "C-B4"].includes(category) ||
+    (!["C-B1", "C-B5", "C-B6", "C-B7"].includes(category) &&
+      /基础|杯口|支墩|桩|承台|筏板|垫层/.test(entity.name) &&
+      !/支架|构架/.test(entity.name));
+  const firewall =
+    !foundation &&
+    (input?.deliveryStructureNames?.some((n) => n.value === "防火墙") ||
+      (category === "C-A1" && /防火墙|防火.*墙|墙.*防火/.test(entity.name)));
+  const title = firewall
+    ? "防火墙"
+    : foundation
+      ? "基础"
+      : supportTitle(entity, category);
+  const part = firewall ? "firewall" : foundation ? "foundation" : title;
+  return [
+    civil,
+    {
+      key: `area:${group.key}`,
+      title: areaTitle(group),
+      kind: "area",
+      order: 20,
+    },
+    {
+      key: `area:${group.key}:${part}`,
+      title,
+      kind: "structure",
+      order: firewall ? 30 : foundation ? 20 : 10,
+    },
+  ];
+}
+
+function roomInBuilding(
+  input: CompositionContextEvidence | undefined,
+  candidates: CompositionContextEvidence["spaces"],
+): CompositionGroup[][] | undefined {
+  // A room/electrical-mechanical delivery file is not a peer building when a
+  // project-level building name is available. Keep the room as a child storey.
+  const room =
+    candidates
+      .map((space) => ({
+        space,
+        name:
+          canonicalBuildingName(space.building.value) ||
+          normalize(space.building.value),
+      }))
+      .find((row) => isRoomBuildingName(row.name)) ??
+    [...(input?.declarations ?? [])]
+      .reverse()
+      .flatMap((declaration) => declaration.names)
+      .map((name) => ({
+        name: canonicalBuildingName(name.value) || normalize(name.value),
+        evidenceId: name.evidenceId,
+      }))
+      .find((row) => isRoomBuildingName(row.name)) ??
+    (input?.deliveryBuildingNames ?? [])
+      .map((row) => ({ name: row.value, evidenceId: row.evidenceId }))
+      .find((row) => isRoomBuildingName(row.name));
+  if (!room) return;
+  const projectBuildings = [
+    ...new Map(
+      (input?.availableBuildings ?? []).map((row) => [row.value, row]),
+    ).values(),
+  ].filter(
+    (row) =>
+      canonicalBuildingName(row.value) &&
+      !isRoomBuildingName(canonicalBuildingName(row.value)),
+  );
+  const towers = projectBuildings.filter((row) =>
+    /楼$/.test(canonicalBuildingName(row.value)),
+  );
+  const candidatesForRoom = towers.length ? towers : projectBuildings;
+  const roomBuilding =
+    room && candidatesForRoom.length === 1 ? candidatesForRoom[0] : undefined;
+  if (room && roomBuilding)
+    return [
+      [
+        civil,
+        {
+          key: `building:${keyOf(canonicalBuildingName(roomBuilding.value))}`,
+          title: canonicalBuildingName(roomBuilding.value),
+          kind: "building",
+          order: 0,
+        },
+        {
+          key: `room:${keyOf(room.name)}`,
+          title: room.name,
+          kind: "storey",
+          order: 0,
+        },
+      ],
+    ];
 }

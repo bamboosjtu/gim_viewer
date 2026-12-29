@@ -35,6 +35,7 @@ export const ENGINEERING_RECOGNITION_VERSION = [
   sourceVocabulary.keywordDictionary.version,
   aliases.version,
   proxyCategories.version,
+  "browse-civil-hosts",
   `vocabulary-content:${VOCABULARY_CONTENT}`,
   `recognition-fields:${RECOGNITION_FIELDS_FINGERPRINT}`,
 ].join("|");

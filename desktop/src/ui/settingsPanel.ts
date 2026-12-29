@@ -1,5 +1,3 @@
-import { savedMatrixMode, saveMatrixMode } from '../shared/matrixPolicy.js';
-import type { SourceGeometryOccurrenceCatalog } from '@gim/gim-sdk/geometry';
 import { reportBackgroundError } from '../utils/backgroundErrors.js';
 import { LARGE_IFC_BYTES } from '../config/features.js';
 import {
@@ -54,13 +52,6 @@ function settingsMarkup(skipLarge: boolean, largeMb: number) {
             <option value="standard">标准色（表 A.1）</option><option value="original">模型原色</option>
           </select><span class="settings-note">重新打开工程后生效。</span>
         </label>
-        <label class="settings-section">变电与设备矩阵排列
-          <select class="settings-input" id="settings-matrix-mode">
-            <option value="auto">自动识别（原生样本优先）</option>
-            <option value="project-column-major">工程排列（平移在第 13、14、15 项）</option>
-            <option value="a3-21-example">附录 A 排列（平移在第 4、8、12 项）</option>
-          </select><span class="settings-note" id="settings-matrix-note"></span>
-        </label>
         <div id="settings-status" class="settings-status" role="status"></div>
       </div>
       <div class="cache-foot">
@@ -71,21 +62,7 @@ function settingsMarkup(skipLarge: boolean, largeMb: number) {
     </div>
   `;
 }
-function matrixNote(sha: string | null, catalog?: SourceGeometryOccurrenceCatalog | null) {
-  const scope = sha ? '仅对此文件生效' : '设置默认值';
-  const evidence = catalog?.matrixEvidence;
-  const layout = catalog?.matrixLayout === 'a3-21-example' ? '附录 A' : '工程';
-  const conflict =
-    evidence?.project && evidence.appendix ? '检测到两种排列，待判项优先按工程排列读取。' : '';
-  const details = evidence
-    ? `本次 CBM 无位移项采用${layout}排列。工程证据 ${evidence.project}，附录 A 证据 ${evidence.appendix}，待判 ${evidence.ambiguous}，无效 ${evidence.invalid}。`
-    : '';
-  return details + conflict + scope + '，重新打开后生效。';
-}
-export function openSettingsPanel(
-  sha: string | null = null,
-  catalog?: SourceGeometryOccurrenceCatalog | null,
-): void {
+export function openSettingsPanel(): void {
   if (modal) return;
   const key = getSetting(SETTING_TIANDITU_KEY);
   const skipLarge = isSettingEnabled(SETTING_SKIP_LARGE_IFC);
@@ -100,9 +77,6 @@ export function openSettingsPanel(
   const keyInput = modal.querySelector<HTMLInputElement>('#settings-tianditu-key')!;
   const colors = modal.querySelector<HTMLSelectElement>('#settings-station-colors')!;
   colors.value = savedStationColorMode();
-  const matrices = modal.querySelector<HTMLSelectElement>('#settings-matrix-mode')!;
-  matrices.value = savedMatrixMode(sha);
-  modal.querySelector<HTMLElement>('#settings-matrix-note')!.textContent = matrixNote(sha, catalog);
   keyInput.value = key;
   const skipInput = modal.querySelector<HTMLInputElement>('#settings-skip-large')!;
   const status = modal.querySelector<HTMLElement>('#settings-status')!;
@@ -125,7 +99,6 @@ export function openSettingsPanel(
       await updateSetting(SETTING_TIANDITU_KEY, keyInput.value.trim());
       await updateSetting(SETTING_SKIP_LARGE_IFC, skipInput.checked ? '1' : '0');
       saveStationColorMode(colors.value === 'original' ? 'original' : 'standard');
-      saveMatrixMode(sha, matrices.value);
       setStatus('已保存');
       setTimeout(() => {
         if (modal) close();

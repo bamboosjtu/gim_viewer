@@ -26,7 +26,11 @@ export async function createViewerEngine(container: HTMLElement): Promise<Viewer
     // each frame otherwise forces all static DEV world matrices to be multiplied.
     freezeContainerLocalMatrix(world.scene.three);
     world.scene.three.background = new THREE.Color(0xe9eef3);
-    const renderer = new OBC.SimpleRenderer(components, container);
+    // A paved surface and the terrain below it may be just millimetres apart.
+    // Keep depth precision across station-wide views without clipping near objects.
+    const renderer = new OBC.SimpleRenderer(components, container, {
+      logarithmicDepthBuffer: true,
+    });
     world.renderer = renderer;
     observeRenderer(renderer);
     // WebView2 keeps the previous line-map compositor layer behind a transparent

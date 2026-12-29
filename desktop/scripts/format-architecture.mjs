@@ -248,6 +248,7 @@ export const architectureModules = [
   'src/viewer/measurement/distanceMeasurement.ts',
   'src/viewer/section/sectionController.ts',
   'src/viewer/toolOverlay.ts',
+  'src/shared/ifcSiteAlignment.ts',
   'src/viewer/viewerEngine.ts',
   'src/viewer/viewerToolRuntime.ts',
   'src/infrastructure/workers/compositionProjectionWorker.ts',

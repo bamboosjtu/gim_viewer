@@ -1,4 +1,3 @@
-import { savedMatrixMode } from '../../shared/matrixPolicy.js';
 import { resetIfcWorkCompletion } from '../../runtime/geometryWorkGate.js';
 import type { GimProjectType } from '../../gim/projectType.js';
 import { isCurrentProject, type ProjectLoadSession } from '../../shared/projectSession.js';
@@ -29,7 +28,6 @@ export class ProjectSessionState {
       }
   }
   private geometryToken = 0;
-  private matrixMode: ReturnType<typeof savedMatrixMode> = 'auto';
   private projectId: number | null = null;
   private sourceSha256: string | null = null;
   private accepting = true;
@@ -61,7 +59,6 @@ export class ProjectSessionState {
 
   capture(): ProjectLoadSession {
     return Object.freeze({
-      ...(this.matrixMode === 'auto' ? {} : { matrixMode: this.matrixMode }),
       generation: this.generation,
       projectId: this.projectId,
       sourceSha256: this.sourceSha256,
@@ -118,7 +115,6 @@ export class ProjectSessionState {
     if (generation !== this.generation) throw new StaleSessionError();
     this.projectId = projectId;
     this.sourceSha256 = sourceSha256 ?? null;
-    this.matrixMode = savedMatrixMode(this.sourceSha256);
     this.currentSourceMagic = sourceMagic ?? null;
     this.accepting = true;
     this.publishIdentity();
@@ -129,7 +125,6 @@ export class ProjectSessionState {
     if (generation !== this.generation || this.accepting) return false;
     this.projectId = null;
     this.sourceSha256 = null;
-    this.matrixMode = 'auto';
     this.accepting = admitEmptySession;
     return true;
   }

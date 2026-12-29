@@ -4,7 +4,7 @@ import { ifcProductAddress } from '../gim/geometry/ifcObject.js';
 import { logger } from '../utils/logger.js';
 import type { IfcVisibilityModel } from './ifcModelVisibility.js';
 import type { WorkerReplies } from './ifcRegionalProtocol.js';
-import { setRenderVisibility } from './demandRendering.js';
+import { requestViewerRender, setRenderVisibility } from './demandRendering.js';
 import { reportBackgroundError } from '../utils/backgroundErrors.js';
 import { beginIfcGeometryWork } from '../runtime/geometryWorkGate.js';
 import { cameraPoseHub } from './cameraPoseHub.js';
@@ -175,6 +175,28 @@ export class IfcRegionalRuntime {
       if (!options.isCurrent()) this.release();
     }, 1000);
     this.schedule();
+  }
+  /** Horizontal source Z-up correction in metres. The cached IFC index stays source-local. */
+  siteOffset?: readonly [number, number];
+  alignSite(dx: number, dy: number) {
+    const model = this.options.model.object;
+    if (!this.current() || this.siteOffset || !(model instanceof THREE.Object3D)) return;
+    const sourceShift = new THREE.Matrix4().makeTranslation(dx, 0, -dy);
+    const shift = this.transform
+      .clone()
+      .multiply(sourceShift)
+      .multiply(this.transform.clone().invert());
+    model.applyMatrix4(shift);
+    model.updateMatrixWorld(true);
+    this.transform.multiply(sourceShift);
+    for (const group of this.groups.values()) {
+      group.matrix.premultiply(shift);
+      group.updateMatrixWorld(true);
+    }
+    this.instances.rebuild(this.transform);
+    this.siteOffset = [dx, dy];
+    this.schedule();
+    requestViewerRender(this.options.ctx);
   }
   private current = () => !this.released && this.options.isCurrent();
   private readonly retryObjectAt = new Map<number, number>();
