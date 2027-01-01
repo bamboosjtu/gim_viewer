@@ -308,7 +308,9 @@ export class DevLodPlacementRuntime {
     this.placementUsers.set(key, (this.placementUsers.get(key) ?? 0) + 1);
     this.pinKeys.add(key);
     try {
-      const template = await host.template(path, level, 1);
+      // The station writer waits for one pinned template at a time. Pausing this
+      // request with speculative LOD upgrades would stall publication under pressure.
+      const template = await host.template(path, level, level === 0 ? 1 : 0);
       if (!host.current() || !template) throw Error('缺少设备基础模板');
       consume(template.template.scene, template.status);
     } finally {
