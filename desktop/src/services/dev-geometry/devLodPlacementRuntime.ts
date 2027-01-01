@@ -2,7 +2,6 @@
 import * as THREE from 'three';
 import { measurementRun } from '../../measurement/runtime.js';
 import type { AppState, ProjectLoadSession } from '../../app/state.js';
-import { isDevInstanceBatchesEnabled, isDevSceneCacheEnabled } from '../../config/features.js';
 import { logger } from '../../utils/logger.js';
 import {
   perfMark,
@@ -14,7 +13,6 @@ import {
 } from '../../utils/perfTimings.js';
 import { RevisionSet } from '../../utils/byteLru.js';
 import { BoxViewIndex } from '../../viewer/boxViewIndex.js';
-import { DevInstanceBatches } from '../../viewer/devInstanceBatches.js';
 import {
   chooseDeviceLod,
   createDeviceViewContext,
@@ -75,9 +73,6 @@ export interface DevLodPlacementHost {
   viewRevision(): number;
   firstModelPresented(): boolean;
   measuresGeometryTracks(): boolean;
-  instancingEnabled(): boolean;
-  instances(): DevInstanceBatches | undefined;
-  setInstances(instances: DevInstanceBatches | undefined): void;
   finishAnchor(): void;
   onModelPresented(): void;
   key(dev: string, lod: DeviceLod): string;
@@ -93,7 +88,6 @@ export interface DevLodPlacementHost {
 }
 
 export class DevLodPlacementRuntime {
-  private readonly batchEnabled = isDevInstanceBatchesEnabled();
   private readonly evaluatedRows = new WeakMap<Occurrence, ViewEvaluation>();
   private onlySelected = false;
   private displayedPins = new Map<string, number>();
@@ -101,10 +95,6 @@ export class DevLodPlacementRuntime {
   private readonly placementUsers = new Map<string, number>();
 
   constructor(private readonly host: DevLodPlacementHost) {}
-
-  get instancingEnabled(): boolean {
-    return this.batchEnabled;
-  }
 
   setOnlySelected(only: boolean): void {
     this.onlySelected = only;
@@ -132,7 +122,6 @@ export class DevLodPlacementRuntime {
         host.state.engineeringGeometryFilter?.(row.group);
       }
     }
-    host.instances()?.sync();
   }
 
   /** Demote one explicitly refined occurrence; shared L2 work stays wanted. */
@@ -177,7 +166,6 @@ export class DevLodPlacementRuntime {
       if (row.pickBounds && row.pickLocalBounds)
         row.pickBounds.copy(row.pickLocalBounds).applyMatrix4(placement);
     }
-    host.instances()?.sync();
     host.schedule();
     requestObjectRender(host.state.modRootGroup);
   }
@@ -439,7 +427,6 @@ export class DevLodPlacementRuntime {
     perfRecordTaskPhase(trace, 'sceneCommitQueue', started - commitQueuedAt, host.perf);
     const { group, worldBounds } = prepareDevPlacement(row, template, lod, host.anchor());
     const highlightScopes = detachDevPlacementHighlights(host.state, row);
-    if (row.group) host.instances()?.remove(row.group);
     host.state.modRootGroup!.add(group);
     row.group?.removeFromParent();
     this.observePlacement();
@@ -475,14 +462,6 @@ export class DevLodPlacementRuntime {
       )?.devRoots.has(row.entry.rootOccurrence) ??
         row.entry.rootOccurrence === host.selected());
     host.state.engineeringGeometryFilter?.(group);
-    if (this.batchEnabled) {
-      let instances = host.instances();
-      if (!instances) {
-        instances = new DevInstanceBatches(host.state.modRootGroup!, isDevSceneCacheEnabled());
-        host.setInstances(instances);
-      }
-      instances.add(group, lod < 2);
-    }
     row.geometryStatus = template.status;
     row.failedKey = undefined;
     host.updateReadiness(row);

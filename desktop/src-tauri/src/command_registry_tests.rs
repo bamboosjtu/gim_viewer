@@ -18,10 +18,6 @@ const DESKTOP: &[(&str, &str)] = &[
         include_str!("gim_extract_command.rs"),
     ),
     (
-        "substation_extraction_job.rs",
-        include_str!("substation_extraction_job.rs"),
-    ),
-    (
         "substation_parse_copy.rs",
         include_str!("substation_parse_copy.rs"),
     ),
@@ -155,18 +151,8 @@ impl<'ast> Visit<'ast> for ThreadBoundary<'_> {
                 name.as_str(),
                 "CacheWritePacket::Raw" | "CacheWritePacket::Base64"
             );
-        let start_control = (name == "reserve_start"
-            && self.command == "start_substation_extraction")
-            || (name == "reserve_line_begin" && self.command == "save_line_graph_begin");
-        let cancellation = matches!(name.as_str(), "cancel_job" | "registry")
-            && matches!(self.command, "cancel_substation_extraction" | "cancel_all");
-        if self.depth == 0
-            && !pure
-            && !binary_handoff
-            && !envelope_value
-            && !start_control
-            && !cancellation
-        {
+        let start_control = name == "reserve_line_begin" && self.command == "save_line_graph_begin";
+        if self.depth == 0 && !pure && !binary_handoff && !envelope_value && !start_control {
             self.errors
                 .push(format!("call {name} executes outside spawn_blocking"));
         }
@@ -177,15 +163,9 @@ impl<'ast> Visit<'ast> for ThreadBoundary<'_> {
         // Clone/inner hand owned Store data to mobile workers; swap/store preserve import control ordering.
         let method = node.method.to_string();
         let control_method = match self.command {
-            "cancel_job" => matches!(
-                method.as_str(),
-                "lock" | "remove" | "ok_or" | "ok_or_else" | "store"
-            ),
-            "reserve_start" | "has_running_job" | "reserve_line_begin" => {
+            "reserve_line_begin" => {
                 matches!(method.as_str(), "load" | "fetch_add")
             }
-            "registry" => method == "get_or_init",
-            "cancel_all" => matches!(method.as_str(), "store" | "lock" | "values"),
             "prepare_project" => matches!(method.as_str(), "swap" | "store"),
             "own_cache_write_request" => method == "body",
             "save_substation_semantic_rest" => {
@@ -240,20 +220,19 @@ impl<'ast> Visit<'ast> for ThreadBoundary<'_> {
 }
 fn check(function: &ItemFn) -> Vec<String> {
     let name = function.sig.ident.to_string();
-    let control = name == "cancel_substation_extraction";
     let mut visitor = ThreadBoundary {
         command: &name,
         depth: 0,
         boundaries: 0,
         errors: Vec::new(),
     };
-    if !control && function.sig.asyncness.is_none() {
+    if function.sig.asyncness.is_none() {
         visitor
             .errors
             .push("registered work command must be async".into());
     }
     visitor.visit_block(&function.block);
-    if !control && visitor.boundaries == 0 {
+    if visitor.boundaries == 0 {
         visitor
             .errors
             .push("registered work command requires spawn_blocking".into());
@@ -370,31 +349,6 @@ fn mobile_command_registry_thread_boundaries() {
 }
 #[test]
 fn cancellation_and_start_control_helpers_remain_memory_only() {
-    let tree = syn::parse_file(include_str!("substation_extraction_job.rs")).unwrap();
-    for name in [
-        "cancel_job",
-        "reserve_start",
-        "registry",
-        "cancel_all",
-        "has_running_job",
-    ] {
-        let function = tree
-            .items
-            .iter()
-            .find_map(|item| match item {
-                syn::Item::Fn(f) if f.sig.ident == name => Some(f),
-                _ => None,
-            })
-            .unwrap();
-        let mut visitor = ThreadBoundary {
-            command: name,
-            depth: 0,
-            boundaries: 0,
-            errors: Vec::new(),
-        };
-        visitor.visit_block(&function.block);
-        assert!(visitor.errors.is_empty(), "{name}: {:?}", visitor.errors);
-    }
     let tree = syn::parse_file(include_str!("db/line_index.rs")).unwrap();
     let function = tree
         .items

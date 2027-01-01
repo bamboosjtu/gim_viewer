@@ -116,14 +116,6 @@ export class DevLodReadiness {
     this.readinessRows.set(key, next);
   }
 
-  removeReadiness(rootOccurrence: string): void {
-    const previous = this.readinessRows.get(rootOccurrence);
-    if (!previous) return;
-    addReadinessContribution(this.readinessCounters, previous, -1);
-    this.readinessCounters.total = Math.max(0, this.readinessCounters.total - 1);
-    this.readinessRows.delete(rootOccurrence);
-  }
-
   private recomputeReadinessForAudit(): ReadinessCounters {
     const counters = emptyReadinessCounters();
     for (const row of this.rows.values()) {

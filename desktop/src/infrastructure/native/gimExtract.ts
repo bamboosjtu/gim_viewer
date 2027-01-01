@@ -30,7 +30,6 @@ import { invokeTimed, requireNativeOwner, type NativeOwner } from './invokeTimed
 export interface NativeExtractionResult {
   /** GIM 魔数（GIMPKGS/GIMPKGT） */
   magic: string;
-  earlySemantic?: boolean;
   projectId?: string;
   projectName?: string;
   /** 展平后的文件 Map（与 extractGimFile 输出同构） */

@@ -6,7 +6,6 @@ import { perfCurrentSession } from '../../utils/perfTimings.js';
 import { projectPresentation } from '../../services/presentation/projectPresentationPort.js';
 import { releaseProjectViewer } from '../../services/project/projectViewerLifecycle.js';
 import { sampleSubstationRuntimeResources } from '../../services/project/projectResourceTelemetry.js';
-import { cancelSubstationExtraction } from '../../features/substation/runtime/substationExtractionJob.js';
 import { cancelIfcConversions } from '../../viewer/ifcConversion.js';
 import { resetStatusRight } from '../../services/presentation/shell_statusBar.js';
 import { container } from '../../ui/dom.js';
@@ -26,7 +25,6 @@ export function cleanupProject(state: AppState, expectedGeneration?: number): Pr
       markCancellation: (closing) =>
         markMeasurementCancellation(closing ? 'project-closed' : 'project-replaced'),
       cancelPending: () => {
-        cancelSubstationExtraction(state);
         cancelIfcConversions();
       },
       async prepareRelease(current) {

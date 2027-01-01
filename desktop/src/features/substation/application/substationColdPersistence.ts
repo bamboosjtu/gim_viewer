@@ -83,9 +83,6 @@ export function prepareSubstationColdPersistence({
         ? (async () => {
             const projectId = persistProjectId;
             const fileOwner = { sourceSha256: session.sourceSha256, isCurrent: scope.isCurrent };
-            // Early session sources are never a published source cache or a v26 receipt.
-            await scope.read(async () => preExtracted.sourceMaterialization);
-            if (!scope.isCurrent()) return;
             let localCachePathMap = new Map<string, string>();
             if (!scope.isCurrent()) return;
 

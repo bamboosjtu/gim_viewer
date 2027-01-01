@@ -71,7 +71,6 @@ SQLite 共享 `gim_project`；变电表使用 `substation_*`，线路表使用 `
 | 线路语义 | `gim-line-parser-v1` | [db.rs](../../desktop/src-tauri/src/db.rs) | 源 SHA、完整事务、graph/属性 |
 | 变电语义 | `gim-substation-parser-v1` | [db.rs](../../desktop/src-tauri/src/db.rs) | 原始属性、CBM/DEV/IFC 引用、索引 receipt |
 | 桌面变电快开 | IndexedDB `gim-station-scene-v1` | [场景缓存](../../desktop/src/infrastructure/cache/stationScene.ts)、[空间合批](../../desktop/src/viewer/stationPack.ts)、[视口](../../desktop/src/ui/stationScene.ts) | 每工程一个目录和若干数据页，绑定源 SHA、几何版本、DEV 形状、矩阵模式、首视图质量和配色。命中后直接承担正式展示。 |
-| DEV 场景原型（桌面端，默认关闭） | `dev-scene-v1`，位于 `device-lod/<projectId>/scenes` | [场景分片](../../desktop/src/services/dev-geometry/devSceneCache.ts)、[二进制布局](../../desktop/src/services/dev-geometry/devSceneCodec.ts) | 绑定工程与源 SHA，沿用几何版本、矩阵与配色策略。仅保存静态 L0，按模板键分片。缺失或不适用时回落 GLB。 |
 | DEV LOD 派生 | `geometry-cache-v1-source-bound-stl` 与 `dev-spatial-catalog-v1`；浏览器使用 IndexedDB `gim-dev-lod-v1` | [DEV 目录](../../desktop/src/services/dev-geometry/devSpatialCatalog.ts)、[LOD 缓存](../../desktop/bridge/devLodCache.ts) | 源 SHA、DEV 路径、几何版本与 LOD。L0 持久化、仅热点 L1 选择性持久化、L2 默认内存。模板和目录逐条原子提交并按需检查，节点点击复用同一 L0 键。 |
 | 变电 Spatial | `substation-spatial-semantic-v1` | [Spatial codec](../../desktop/src/infrastructure/cache/substationSpatialCodec.ts)、[缓存 I/O](../../desktop/src/features/substation/runtime/substationSpatialSemanticCache.ts) | 精确大小写身份、宿主链、原始 IFC Name；缺失/损坏重建 |
 | IFC Spatial parser | `gim-substation-parser-v1` | [Spatial codec](../../desktop/src/infrastructure/cache/substationSpatialCodec.ts) | 独立于变电语义域 |

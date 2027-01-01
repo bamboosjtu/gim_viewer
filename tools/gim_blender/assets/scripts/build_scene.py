@@ -721,18 +721,6 @@ def setup_cameras(scene):
     return cams
 
 
-def add_signs():
-    # Simple gate sign posts with a text-free colored panel.
-    site = COLLECTIONS['01_Site']
-    acc = BoxAcc()
-    acc.add_aabb(90.5, 90.7, -15.2, -15.0, -0.3, 2.4)
-    acc.add_aabb(90.5, 90.7, -26.0, -25.8, -0.3, 2.4)
-    acc.add_aabb(90.45, 90.75, -26.2, -14.8, 2.4, 3.2)
-    arr = acc.arrays()
-    if arr:
-        create_mesh('Gate_Sign', arr[0], arr[1], arr[2], material('Sign_Blue', (28, 78, 138, 1.0), 0.1, 0.5), site, {'kind': 'sign'})
-
-
 # ---------------------------------------------------------------------------
 
 

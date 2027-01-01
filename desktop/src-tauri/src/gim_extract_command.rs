@@ -158,7 +158,7 @@ pub async fn extract_gim_archive(
             return Err("source-bound extraction requires project identity".into());
         }
         if let Some(expected) = expected_source_sha256.as_ref() {
-            if crate::substation_extraction_job::source_sha(&authorized_path)? != *expected {
+            if crate::source_sha::source_sha(&authorized_path)? != *expected {
                 return Err(NativeError::new(
                     NativeErrorCode::SourceChanged,
                     "extraction source SHA mismatch",
@@ -374,7 +374,7 @@ pub async fn extract_gim_archive(
             // An optional acceleration-copy error never prevents source extraction.
             let copy_receipt = parse_copy.and_then(|copy| copy.finish(&staging_root).ok());
             if let Some(expected) = expected_source_sha256.as_ref() {
-                let checked = crate::substation_extraction_job::source_sha(&authorized_path);
+                let checked = crate::source_sha::source_sha(&authorized_path);
                 if !matches!(checked.as_ref(), Ok(actual) if actual == expected) {
                     let _ = remove_cache_dir_if_safe(&staging_root, " staging");
                     return Err(checked

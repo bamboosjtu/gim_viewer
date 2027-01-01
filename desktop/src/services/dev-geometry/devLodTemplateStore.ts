@@ -1,4 +1,3 @@
-import { DevSceneCache } from './devSceneCache.js';
 import { reportBackgroundError } from '../../utils/backgroundErrors.js';
 /** Owns template deduplication, cache input leases, compilation, validation and LRU lifetime. */
 import {
@@ -57,7 +56,6 @@ export interface TemplateLifecycle {
 }
 export interface DevLodTemplateStoreOptions {
   session: ProjectLoadSession;
-  sceneRows?: () => Iterable<import('./devLodTypes.js').Occurrence>;
   perf: ReturnType<typeof perfCurrentSession>;
   diagnostics: DevLodDiagnostics;
   worker: () => DevGeometryPreprocessor;
@@ -92,12 +90,10 @@ export interface DevLodTemplateStoreOptions {
 }
 export class DevLodTemplateStore {
   private released = false;
-  readonly sceneCache?: DevSceneCache;
   private get worker() {
     return this.options.worker();
   }
   constructor(private readonly options: DevLodTemplateStoreOptions) {
-    if (options.sceneRows) this.sceneCache = new DevSceneCache(options, options.sceneRows);
     this.cacheReader = new DevTemplateCacheReader(this.inputBudget, options.session);
   }
   pending = new Map<string, Promise<TemplateRow | null>>();
@@ -355,22 +351,6 @@ export class DevLodTemplateStore {
       if (!handedOff) release?.();
     }
   }
-  private async sceneHit(dev: string, key: string, identity: PerfTaskIdentity, at: number) {
-    const restored = await this.sceneCache!.restore(dev, key);
-    if (!this.options.current()) {
-      restored?.template.dispose();
-      return;
-    }
-    if (!restored) return;
-    identity.cacheSource = 'disk';
-    this.options.diagnostics.lodHits[0]++;
-    this.options.diagnostics.templateHits++;
-    this.options.diagnostics.cacheHits++;
-    this.options.recordCacheDecision(dev, 0, 'hit', 'scene');
-    this.options.reportDiagnostic(diagnosticFromSerialization(dev, restored.diagnostics, 'warm'));
-    restored.task = identity;
-    return this.publish(key, restored, identity, at);
-  }
   private publish(
     key: string,
     row: TemplateRow,
@@ -477,15 +457,6 @@ export class DevLodTemplateStore {
       try {
         // Concurrent requests share one bounded native batch reservation.
         const cacheReadAt = performance.now();
-        if (lod === 0 && this.sceneCache) {
-          const restored = await this.sceneHit(dev, key, identity, cacheReadAt);
-          if (!this.options.current()) return null;
-          if (restored) {
-            cacheReadMs = performance.now() - cacheReadAt;
-            observedCacheStatus = 'hit';
-            return restored;
-          }
-        }
         const lease = await perfMeasureTaskPhase(
           identity,
           'cacheRead',
@@ -697,7 +668,6 @@ export class DevLodTemplateStore {
           row.template.dispose();
           return null;
         }
-        if (lod === 0) this.sceneCache?.capture(dev, key, row);
         return this.publish(key, row, identity, templateStarted);
       } finally {
         releaseInput?.();
@@ -766,7 +736,6 @@ export class DevLodTemplateStore {
   cancel(): void {
     this.released = true;
     this.inputBudget.close();
-    this.sceneCache?.close();
     this.cacheReader.close();
     this.slotOwners.clear();
     for (const waiter of this.templateWaiters.values())

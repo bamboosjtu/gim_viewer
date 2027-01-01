@@ -655,15 +655,6 @@ def load(gim_path, work_dir):
     return {'meta': meta, 'entities': entities, 'meshes': meshes}
 
 
-def load_to_json(gim_path, work_dir, cleanup=True):
-    try:
-        data = load(gim_path, work_dir)
-        return json.dumps(data, ensure_ascii=False, separators=(',', ':'))
-    finally:
-        if cleanup:
-            shutil.rmtree(work_dir, ignore_errors=True)
-
-
 if __name__ == '__main__':
     import sys
     import tempfile

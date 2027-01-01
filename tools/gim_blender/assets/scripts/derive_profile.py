@@ -50,11 +50,6 @@ def bbox_size(b):
     return [b[3] - b[0], b[4] - b[1], b[5] - b[2]]
 
 
-def overlaps_or_near(a, b, margin=1.0):
-    return not (a[3] + margin < b[0] or b[3] + margin < a[0]
-                or a[4] + margin < b[1] or b[4] + margin < a[1])
-
-
 def union_rects(rects):
     return [min(r[0] for r in rects), min(r[1] for r in rects),
             max(r[2] for r in rects), max(r[3] for r in rects)]

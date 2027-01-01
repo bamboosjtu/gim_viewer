@@ -6,7 +6,6 @@ import type { ViewerContext } from './viewerEngine.js';
 import { DEBUG_IFC_LOAD } from '../config/debug.js';
 import { debugLog } from '../utils/logger.js';
 import type { SelectionCommitGuard } from '../shared/selectionContracts.js';
-import { isDevRenderBatch } from './devInstanceBatches.js';
 import { requestViewerRender } from './demandRendering.js';
 
 /** A fitted overview can be farther away than OBC's default 1000 m far plane.
@@ -120,13 +119,7 @@ export function sceneMeshBounds(ctx: ViewerContext, overview = true): THREE.Box3
   const boxes: Array<{ box: THREE.Box3; size: number }> = [];
   scene.traverseVisible((object: THREE.Object3D) => {
     const mesh = object as THREE.Mesh;
-    if (
-      !mesh.isMesh ||
-      !mesh.geometry ||
-      mesh.userData.interactionDecoration ||
-      (overview && isDevRenderBatch(mesh))
-    )
-      return;
+    if (!mesh.isMesh || !mesh.geometry || mesh.userData.interactionDecoration) return;
     const geometry = mesh.geometry;
     if (!geometry.boundingBox) geometry.computeBoundingBox?.();
     if (!geometry.boundingBox) return;

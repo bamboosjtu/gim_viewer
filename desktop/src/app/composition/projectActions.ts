@@ -36,8 +36,6 @@ async function prepareOpen(state: AppState) {
         beforeOpen: scheduleBaselineBeforeOpen,
         recentProjectsChanged: () =>
           window.dispatchEvent(new CustomEvent('gim:recent-projects-changed')),
-        loadEarlySubstation: () =>
-          import('../../features/substation/runtime/substationExtractionJob.js'),
       } satisfies ProjectOpenRouting,
     };
 }

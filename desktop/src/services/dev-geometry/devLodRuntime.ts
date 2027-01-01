@@ -1,5 +1,3 @@
-import { isDevSceneCacheEnabled } from '../../config/features.js';
-import { isTauri } from '@desktop/runtime.js';
 import { matrixPolicy } from '../../shared/matrixPolicy.js';
 /** Session owner for catalog, templates and camera-driven occurrence representations. */
 import * as THREE from 'three';
@@ -13,7 +11,6 @@ import {
 } from '../../utils/perfTimings.js';
 import { BoxViewIndex } from '../../viewer/boxViewIndex.js';
 import { cameraPoseHub, type CameraPoseChange } from '../../viewer/cameraPoseHub.js';
-import type { DevInstanceBatches } from '../../viewer/devInstanceBatches.js';
 import { createDeviceViewContext, type DeviceLod } from '../../viewer/devLodPolicy.js';
 import { pickVisibleDevRoot } from '../../viewer/devViewportPick.js';
 import { resetModHighlight } from '../../viewer/highlight.js';
@@ -95,7 +92,6 @@ export class DevLodRuntime {
   private readonly readinessRuntime: DevLodReadinessRuntime;
   private readonly patrol: DevLodPatrolRuntime;
   private readonly selection: DevLodSelectionRuntime;
-  private instances?: DevInstanceBatches;
   private readonly viewIndex = new BoxViewIndex();
   private viewRevision = 0;
   private viewSignature: number[] = [];
@@ -189,10 +185,6 @@ export class DevLodRuntime {
       recordCacheDecision: (...args) => this.recordCacheDecision(...args),
     });
     this.templateStore = new DevLodTemplateStore({
-      sceneRows:
-        isDevSceneCacheEnabled() && session.sourceSha256 && isTauri()
-          ? () => this.rows.values()
-          : undefined,
       session,
       perf: this.perf,
       diagnostics: this.diagnostics,
@@ -299,11 +291,6 @@ export class DevLodRuntime {
       viewRevision: () => this.viewRevision,
       firstModelPresented: () => this.firstModelPresented,
       measuresGeometryTracks: () => this.measureGeometryTracks,
-      instancingEnabled: () => this.placement.instancingEnabled,
-      instances: () => this.instances,
-      setInstances: (instances) => {
-        this.instances = instances;
-      },
       finishAnchor: () => this.finishAnchor(),
       onModelPresented: () => this.onModelPresented(),
       key: (dev, lod) => this.key(dev, lod),
@@ -329,8 +316,6 @@ export class DevLodRuntime {
       rows: () => this.rows,
       key: (dev, lod) => this.key(dev, lod),
       worker: () => this.worker,
-      instances: () => this.instances,
-      instancingEnabled: () => this.placement.instancingEnabled,
       measuresGeometryTracks: () => this.measureGeometryTracks,
       cameraTimerActive: () => !!this.cameraTimer,
       scheduleTimerActive: () => !!this.timer,
@@ -600,8 +585,6 @@ export class DevLodRuntime {
   }
   private ready(): void {
     this.readinessRuntime.ready();
-    if (this.current() && this.diagnostics.baseRepresentationsSettled)
-      this.templateStore.sceneCache?.finish();
   }
   clearSelection(): void {
     this.selection.clearSelection();
@@ -633,15 +616,8 @@ export class DevLodRuntime {
       sharedTextureCount: textures.size,
     };
   }
-  pick(
-    ray: THREE.Raycaster,
-    accepts?: (point: THREE.Vector3) => boolean,
-  ): ReturnType<DevInstanceBatches['pick']> {
-    // Instancing batches own picking when enabled; ordinary placements still
-    // need a fallback so clicking a visible DEV cabinet selects that cabinet
-    // instead of the IFC surface behind it.
-    const batched = this.instances?.pick(ray, accepts);
-    if (batched) return batched;
+  pick(ray: THREE.Raycaster, accepts?: (point: THREE.Vector3) => boolean) {
+    // Clicking a visible DEV cabinet selects it instead of the IFC surface behind it.
     if (!this.current()) return null;
     return pickVisibleDevRoot(ray, this.rows.values(), accepts);
   }
@@ -735,8 +711,6 @@ export class DevLodRuntime {
       row.group?.removeFromParent();
       this.state.loadedXmlModGroups.delete(row.entry.instanceKey);
     }
-    this.instances?.release();
-    this.instances = undefined;
     this.fineRequested.clear();
     this.templateStore.releaseTemplates();
     this.readiness.clear();

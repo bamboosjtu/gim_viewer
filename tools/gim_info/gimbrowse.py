@@ -545,10 +545,6 @@ class Index:
         self.pointers(rel)
         return self.marks.get(rel, [])
 
-    def kind_of(self, rel, key):
-        self.pointers(rel)
-        return self.kinds.get(rel, {}).get(key, '')
-
     def kind_stats(self, rel=''):
         """按 9 种类型统计指针数（rel 为空则统计全库已扫描部分）。"""
         out = collections.Counter()

@@ -315,27 +315,6 @@ it.each([true, false])(
     expect(m.cacheSources).toHaveBeenCalledTimes(nativePaths ? 0 : 1);
   },
 );
-it('a persistence task waiting for source materialization cannot publish after replacement', async () => {
-  const { state, context } = fixture(),
-    materialized = deferred<void>();
-  m.native = true;
-  context.projectId = 1;
-  m.validate.mockResolvedValue({ valid: false });
-  context.getExtracted = async () => ({
-    status: 'ok',
-    magic: 'GIMPKGS',
-    files: files(),
-    cachePaths: new Map([['model.ifc', 'tmp/model.ifc']]),
-    sourceMaterialization: materialized.promise,
-  });
-  await openSubstationProject(context);
-  expect(m.load.mock.calls[0][3].startCachePersistence).toBeUndefined();
-  state.activateProject(2, 'b');
-  materialized.resolve();
-  await new Promise(resolve => setTimeout(resolve, 0));
-  expect(m.core).not.toHaveBeenCalled();
-  expect(m.rest).not.toHaveBeenCalled();
-});
 it('warm open materializes cached engineering and IFC entries without reading FAM rows', async () => {
   const { state, context } = fixture();
   m.native = true;

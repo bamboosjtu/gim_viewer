@@ -86,7 +86,7 @@ export class DevLodArtifactWriter {
   /** Persist a derived artifact without blocking geometry availability.
    * Source SHA, project identity and atomic native replacement still apply. */
   persistArtifact(
-    store: 'templates' | 'catalog' | 'scenes',
+    store: 'templates' | 'catalog',
     key: string,
     value: unknown,
     lod?: DeviceLod,
@@ -307,6 +307,5 @@ export class DevLodArtifactWriter {
 }
 
 function writePhase(store: string, lod?: DeviceLod) {
-  if (store === 'scenes') return 'cacheWrite.scenes';
   return store === 'catalog' ? 'cacheWrite.catalog' : 'cacheWrite.templates.L' + (lod ?? 0);
 }

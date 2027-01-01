@@ -44,7 +44,6 @@ const entry={name:'model.ifc',path:'CBM/model.ifc',modelId:'ifc-test'};
 beforeEach(()=>{
   ConversionWorker.instances=[];vi.stubGlobal('Worker',ConversionWorker);
   vi.stubGlobal('requestAnimationFrame',(callback:FrameRequestCallback)=>{callback(0);return 0;});
-  localStorage.setItem('gim-debug-fragments-cache','false');
 });
 afterEach(()=>{cancelIfcConversions();vi.unstubAllGlobals();localStorage.clear();});
 

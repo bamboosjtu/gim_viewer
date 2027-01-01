@@ -84,21 +84,8 @@ if (process.env.GIM_BLENDER_EXCLUDED_IDS) {
 }
 const GATE_NAME = process.env.GIM_BLENDER_GATE_NAME || '平开大门';
 
-function srgbToLinear(c) {
-  const v = c / 255;
-  return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
-}
-
 function toBlender(x, y, z) {
   return [x, -z, y];
-}
-
-function makeMatrix(m, x, y, z) {
-  return [
-    m[0] * x + m[4] * y + m[8] * z + m[12],
-    m[1] * x + m[5] * y + m[9] * z + m[13],
-    m[2] * x + m[6] * y + m[10] * z + m[14],
-  ];
 }
 
 function normalMatrix(m) {
@@ -308,20 +295,6 @@ class NavGrid {
       for (let y = y0; y <= y1; y += NAV.res * 0.5) this.addFloorPoint(x, y, door.bottom);
     }
   }
-}
-
-function encodeRLEInt16(values) {
-  // values: array of int16
-  const out = [];
-  let value = values[0], count = 0;
-  for (let i = 0; i < values.length; i++) {
-    if (values[i] === value && count < 65534) count++;
-    else { out.push(value, count); value = values[i]; count = 1; }
-  }
-  out.push(value, count);
-  const buf = Buffer.alloc(out.length * 2);
-  for (let i = 0; i < out.length; i++) buf.writeInt16LE(out[i], i * 2);
-  return buf.toString('base64');
 }
 
 async function main() {

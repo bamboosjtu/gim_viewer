@@ -46,17 +46,17 @@
 
 | 配置/状态 | 当前行为 |
 |---|---|
-| IFC 浏览策略 | 默认 `bim-lod`；完整 Fragments 缓存默认关闭，且默认路径不可达 |
+| IFC 浏览策略 | 默认 `bim-lod`；旧 `full` / `omit-rel-voids` 只作为内部兼容回退 |
 | 超大 IFC | `ifc.skipLargeFiles` 默认关闭；开启后跳过 >64 MiB 非关键 IFC，来源/诊断保留 |
 | 自动定位 | 默认开；`gim-auto-locate` 保存偏好；三维点击始终不自动定位 |
 | 底图 | 默认 OSM 在线；天地图可配置；PMTiles 未实现；Canvas 兜底 |
 | 设备 Worker | 按逻辑核约 60% 取 2–8；`gim-dev-workers` 可覆盖 |
 | 内存压力 | 按进程树 private 提交量对限额的百分比分档：高档暂停预取/自动 L1，临界档回收未保护模板/空闲 Worker；限额与分档阈值以 [memoryPressure.ts](../../desktop/src/utils/memoryPressure.ts) 为准，不在本文复制 |
-| 调试开关 | `gim-debug-fragments-cache`、`gim-debug-substation-early-semantic`、`gim-debug-substation-parse-copy`、`gim-debug-substation-extraction-trace`、`gim-debug-dev-instancing` 只用于诊断，不改变正式默认策略 |
+| 调试开关 | `gim-debug-substation-parse-copy`、`gim-debug-substation-extraction-trace` 只用于诊断，不改变正式默认策略 |
 
 完整配置代码在[features.ts](../../desktop/src/config/features.ts)；设置面板/底图选择另有持久化规则。
 
-桌面 Three 场景使用 `SimpleRenderer` 的公开 MANUAL 模式：静止场景不重复提交，树节点增删和 IFC 分块更新使画面失效；原地修改材质、显隐或矩阵通过 `viewer/demandRendering.ts` 请求刷新。Fragments 完成事件只检查该模型公开 tile 的几何、属性版本、组、材质（含颜色、透明度、面/深度状态）和矩阵变化，忽略没有视觉变化的周期性完成通知，不扫描场景或顶点数组。连续加载时合并场景刷新，冷却间隔为上次提交耗时的三倍，最小 80 ms、最大 1500 ms；相机更新、选择和窗口变化立即请求下一帧。相机与 Fragments 的更新循环继续运行，线路 MapLibre 保持自身刷新机制。DEV 实例化仍默认关闭。
+桌面 Three 场景使用 `SimpleRenderer` 的公开 MANUAL 模式：静止场景不重复提交，树节点增删和 IFC 分块更新使画面失效；原地修改材质、显隐或矩阵通过 `viewer/demandRendering.ts` 请求刷新。Fragments 完成事件只检查该模型公开 tile 的几何、属性版本、组、材质（含颜色、透明度、面/深度状态）和矩阵变化，忽略没有视觉变化的周期性完成通知，不扫描场景或顶点数组。连续加载时合并场景刷新，冷却间隔为上次提交耗时的三倍，最小 80 ms、最大 1500 ms；相机更新、选择和窗口变化立即请求下一帧。相机与 Fragments 的更新循环继续运行，线路 MapLibre 保持自身刷新机制。
 
 ## 诊断
 

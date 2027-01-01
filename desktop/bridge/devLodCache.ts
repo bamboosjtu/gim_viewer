@@ -224,7 +224,7 @@ async function flushNativeReads(group: {
 }
 
 export async function readDevArtifactBatch<T>(
-  store: 'templates' | 'catalog' | 'scenes',
+  store: 'templates' | 'catalog',
   keys: string[],
   context?: CacheContext,
   maxBytes?: number,
@@ -276,7 +276,7 @@ export async function readDevArtifactBatch<T>(
 }
 
 export async function readDevArtifactResult<T>(
-  store: 'templates' | 'catalog' | 'scenes',
+  store: 'templates' | 'catalog',
   key: string,
   context?: CacheContext,
 ): Promise<DevArtifactRead<T>> {
@@ -290,7 +290,7 @@ export async function readDevArtifactResult<T>(
 }
 
 export async function writeDevArtifactDetailed(
-  store: 'templates' | 'catalog' | 'scenes',
+  store: 'templates' | 'catalog',
   key: string,
   value: unknown,
   context?: CacheContext,
@@ -350,7 +350,7 @@ export async function writeDevArtifactDetailed(
 }
 
 export async function deleteDevArtifact(
-  store: 'templates' | 'catalog' | 'scenes',
+  store: 'templates' | 'catalog',
   key: string,
   context?: CacheContext,
 ): Promise<void> {

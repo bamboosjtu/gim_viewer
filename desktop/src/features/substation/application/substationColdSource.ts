@@ -15,7 +15,6 @@ export async function prepareSubstationColdSource(
   projectName: string | undefined,
   projectTypeName: string | undefined,
   session: ProjectLoadSession,
-  sourcePublication?: Promise<unknown>,
 ) {
   const scope = state.sessionScope(session);
   if (!scope.isCurrent()) return null;
@@ -39,7 +38,6 @@ export async function prepareSubstationColdSource(
         {
           projectId: isTauri() ? session.projectId : undefined,
           sourceSha256: session.sourceSha256,
-          beforeCacheWrite: sourcePublication,
           onIndexReady,
         },
       ),
@@ -48,7 +46,6 @@ export async function prepareSubstationColdSource(
     scope.withSession(() => {
       void Promise.resolve(
         beginEngineeringBuild(state, files, {
-          beforeCacheWrite: sourcePublication,
           ensureIfcSemantics: spatialSemantic.ready,
         }),
       ).catch(reportBackgroundError);

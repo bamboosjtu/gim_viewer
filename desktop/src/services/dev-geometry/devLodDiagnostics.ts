@@ -1,6 +1,5 @@
 /** Stable diagnostic shape; storage and scene owners update the same instance. */
 import type { BoxViewIndex } from '../../viewer/boxViewIndex.js';
-import type { DevInstanceBatches } from '../../viewer/devInstanceBatches.js';
 import type { DevGeometryPreprocessor } from './devGeometryWorkerClient.js';
 import type { CacheDecision, MemoryPressure } from './devLodTypes.js';
 export function createDevLodDiagnostics() {
@@ -87,11 +86,6 @@ export function createDevLodDiagnostics() {
     memoryTrimCount: 0,
     viewIndex: null as BoxViewIndex['diagnostics'] | null,
     backgroundPaused: false,
-    instancing: null as
-      | null
-      | ({
-          enabled: boolean;
-        } & DevInstanceBatches['statistics']),
     browseState: 'loading' as 'loading' | 'browseable' | 'base-settled' | 'partial',
     fineFailures: [] as string[],
     anchorReady: false,
@@ -104,17 +98,6 @@ export type DevLodDiagnostics = ReturnType<typeof createDevLodDiagnostics>;
 
 function cacheDiagnostics() {
   return {
-    sceneCache: {
-      enabled: false,
-      loadedShards: 0,
-      restored: 0,
-      placements: 0,
-      encoded: 0,
-      encodedBytes: 0,
-      readBytes: 0,
-      invalid: 0,
-      skipped: 0,
-    },
     catalogHits: 0,
     templateHits: 0,
     compiled: [0, 0, 0],

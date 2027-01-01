@@ -1,9 +1,8 @@
-import { hasErrorCode, type EarlySemanticEligibility } from '@desktop/contracts.js';
+import { hasErrorCode } from '@desktop/contracts.js';
 import { isTauri } from '@desktop/runtime.js';
 import type { AppState } from '../state.js';
 import type { SessionScope } from '../../shared/sessionScope.js';
 import type { ProjectLoadSession } from '../../shared/projectSession.js';
-import { SUBSTATION_EARLY_SEMANTIC_DEFAULT } from '../../config/features.js';
 import { DEBUG_RUNTIME_LOGS } from '../../config/debug.js';
 import { debugLog, logger } from '../../utils/logger.js';
 import { perfBegin, perfCurrentSession } from '../../utils/perfTimings.js';
@@ -26,32 +25,12 @@ import {
   type GimSourceDescriptor,
 } from '../../services/project/gimSourceService.js';
 
-export interface EarlyProjectSource {
-  inspectEarlySemanticEligibility(
-    filePath: string,
-    projectId: number,
-    sourceSha256: string,
-  ): Promise<EarlySemanticEligibility>;
-  withEarlySemanticCapability(
-    capability: EarlySemanticEligibility,
-    early: () => Promise<ExtractedGimSource>,
-    full: () => Promise<ExtractedGimSource>,
-  ): Promise<ExtractedGimSource>;
-  startSubstationExtractionJob(
-    state: AppState,
-    session: ProjectLoadSession,
-    path: string,
-    projectId: number,
-  ): Promise<ExtractedGimSource>;
-}
-
 export interface ProjectSourceInput {
   state: AppState;
   source: GimSourceDescriptor;
   projectId: number | null;
   nativeFilePath?: string;
   sourceBuffer?: ArrayBuffer;
-  loadEarlySubstation: () => Promise<EarlyProjectSource>;
 }
 
 export function canFallbackFromNativeExtraction(error: unknown): boolean {
@@ -186,13 +165,6 @@ async function extractNativeSource(
 ): Promise<ExtractedGimSource | null> {
   const { state, projectId, source, sourceBuffer } = input;
   let endNative: ReturnType<typeof perfBegin> | null = null;
-  const earlySourceSha = session.sourceSha256;
-  const earlyRequested =
-    source.magic === 'GIMPKGS' &&
-    projectId != null &&
-    !!earlySourceSha &&
-    (SUBSTATION_EARLY_SEMANTIC_DEFAULT ||
-      localStorage.getItem('gim-debug-substation-early-semantic') === '1');
   try {
     const { extractGimArchiveNative } = await import('../../infrastructure/native/gimExtract.js');
     // 上次解压成功但语义索引尚未提交时（首开期间切换/关闭工程），
@@ -226,26 +198,7 @@ async function extractNativeSource(
           },
           scope.isCurrent,
         );
-      let native: Awaited<ReturnType<typeof extractGimArchiveNative>> | ExtractedGimSource;
-      if (earlyRequested) {
-        const policy = await input.loadEarlySubstation();
-        const capability = await policy.inspectEarlySemanticEligibility(
-          nativeFilePath,
-          projectId,
-          earlySourceSha,
-        );
-        (await import('../../utils/perfTimings.js')).perfMark(
-          'early semantic eligibility',
-          { ...capability },
-          perfSession,
-        );
-        if (!state.isCurrentSession(session)) return null;
-        native = await policy.withEarlySemanticCapability(
-          capability,
-          () => policy.startSubstationExtractionJob(state, session, nativeFilePath, projectId),
-          fullNative,
-        );
-      } else native = await fullNative();
+      const native = await fullNative();
       if (!state.isCurrentSession(session)) {
         endNative?.('（取消）');
         return null;
@@ -255,7 +208,6 @@ async function extractNativeSource(
         extraction: native.extractionProfile ?? null,
         entryTrace: native.entryTrace ?? null,
         parseCopy: native.parseCopy ?? null,
-        earlySemantic: native.earlySemantic ?? false,
         semanticCheckpoint: native.semanticCheckpoint ?? null,
       });
       recordNativeExtractionStages(
@@ -263,7 +215,7 @@ async function extractNativeSource(
         perfSession,
         source.magic === 'GIMPKGS',
       );
-      if (source.magic === 'GIMPKGS' && !native.earlySemantic) {
+      if (source.magic === 'GIMPKGS') {
         (await import('../../utils/perfTimings.js')).perfMark(
           'sourceMaterializationComplete',
           { files: native.files.size },
@@ -279,7 +231,6 @@ async function extractNativeSource(
     }
     const nativeMessage = nativeError instanceof Error ? nativeError.message : String(nativeError);
     endNative?.('（失败）', { error: nativeMessage });
-    if (earlyRequested) throw nativeError;
     // 资源配额是安全边界，不得通过 WASM 回退绕过。
     if (!canRecoverNativeExtractionReceipt(nativeError)) {
       throw nativeError;
@@ -362,9 +313,7 @@ export async function acquireProjectSource(
   // Type detection reads CBM/DEV/FAM text. On a native manifest-only cold
   // open, doing so one File at a time can spend tens of seconds on IPC,
   // while the substation runtime would batch-hydrate the same inputs later.
-  // Early semantic extraction may still be materializing: preserve its
-  // independent fast path and hydrate only completed native sources here.
-  if (nativeFilePath && extracted.cacheProjectId != null && !extracted.earlySemantic) {
+  if (nativeFilePath && extracted.cacheProjectId != null) {
     const endHydrate = perfBegin('工程类型判定前小文件批量物化', undefined, perfSession);
     const { hydrateNativeSmallFiles } =
       await import('../../services/project/nativeSmallFileHydration.js');

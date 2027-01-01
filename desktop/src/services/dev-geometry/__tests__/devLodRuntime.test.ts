@@ -7,7 +7,6 @@ import type { ViewerContext } from '../../../viewer/viewerEngine.js';
 import { deviceTemplateCacheKey } from '../../../infrastructure/cache/devLodIdentity.js';
 import { perfProductMomentSnapshot, perfReset, perfSnapshot } from '../../../utils/perfTimings.js';
 import {ByteWorkBudget} from '../../../utils/byteWorkBudget.js';
-import {DevGlbTemplate} from '../devGlbTemplateRuntime.js';
 import {InvalidDevGeometryError,MissingDevDependencyError} from '../../../gim/geometry/sourceGeometryError.js';
 import {createDevWorkerMock} from '../../__tests__/helpers/devWorker.js';
 import {SourceGeometryState} from '../../../shared/sourceGeometryState.js';
@@ -198,33 +197,6 @@ it('resolves loaded roots from the live row and never retains a replaced or old-
   expect(runtime.getLoadedRoot('root')).toBeUndefined();
 });
 
-it('owns optional instance batches across LOD placement, only-selected visibility and project release',async()=>{
-  localStorage.setItem('gim-debug-dev-instancing','1');
-  const {runtime,internal}=fixture();
-  const source=new THREE.Group(),geometry=new THREE.BoxGeometry(1,1,1),material=new THREE.MeshStandardMaterial();
-  source.add(new THREE.Mesh(geometry,material));const template=new DevGlbTemplate('DEV/a.dev',source);
-  try {
-    internal.state.modRootGroup=new THREE.Group();internal.state.currentIfcEntries=[];
-    internal.ctx={world:{camera:{controls:{removeEventListener:vi.fn()}}}};
-    internal.anchor=new THREE.Matrix4();internal.schedule=vi.fn();internal.requestReady=vi.fn();
-    internal.submit=async(_priority:number,run:()=>void)=>run();
-    internal.template=async()=>({template,bounds:new THREE.Box3().setFromObject(source),sha:'sha',status:'complete',diagnostics:{}});
-    for(let i=0;i<3;i++) {
-      const row={...occurrence(i),group:undefined,key:undefined,entry:{...occurrence(i).entry,devPath:'DEV/a.dev',
-        rootOccurrence:`root${i}`,instanceKey:`instance${i}`,placementMatrix:new THREE.Matrix4().makeTranslation(i*10000,0,0).toArray()}};
-      internal.rows.set(`root${i}`,row);await internal.placement.renderOnce(row,0,0);
-    }
-    expect(internal.instances.statistics).toMatchObject({groups:3,batches:1,batchedMeshes:3});
-    expect(internal.state.loadedXmlModGroups.size).toBe(3);
-    internal.selected='root1';runtime.setOnlySelected(true);
-    expect(internal.instances.statistics.batchedMeshes).toBe(1);
-    expect(runtime.pick(new THREE.Raycaster(new THREE.Vector3(10,0,5),new THREE.Vector3(0,0,-1)))?.instanceKey).toBe('instance1');
-    runtime.setOnlySelected(false);expect(internal.instances.statistics.batchedMeshes).toBe(3);
-    const adapter=internal.instances;runtime.release();
-    expect(adapter.statistics).toMatchObject({groups:0,batches:0,instanceBufferBytes:0});
-    expect(internal.state.loadedXmlModGroups.size).toBe(0);
-  } finally {runtime.release();template.dispose();localStorage.removeItem('gim-debug-dev-instancing');}
-});
 
 it('indexed view candidates preserve visible and selected detail under pressure while unknown sources still request L0', () => {
   const {runtime, internal} = fixture();

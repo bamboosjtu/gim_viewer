@@ -104,7 +104,6 @@ export async function openSubstationCold(
       context.projectName,
       context.projectTypeName,
       session,
-      extractedSource.sourceMaterialization,
     ),
   );
 

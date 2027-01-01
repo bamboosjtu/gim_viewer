@@ -12,7 +12,7 @@ mod native_command;
 mod native_io_tests;
 mod plugins;
 mod seven_zip_cli;
-mod substation_extraction_job;
+mod source_sha;
 mod substation_extraction_profile;
 mod substation_parse_copy;
 mod tree_export;
@@ -512,14 +512,11 @@ pub fn run() {
             window_placement::observe(window, event);
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 let validating = validation_run::cancel_active();
-                if validating || substation_extraction_job::has_running_job() {
+                if validating {
                     api.prevent_close();
-                    substation_extraction_job::cancel_all();
                     let window = window.clone();
                     tauri::async_runtime::spawn_blocking(move || {
-                        while substation_extraction_job::has_running_job()
-                            || validation_run::is_running()
-                        {
+                        while validation_run::is_running() {
                             std::thread::sleep(std::time::Duration::from_millis(25));
                         }
                         let _ = window.close();
@@ -564,11 +561,6 @@ pub fn run() {
             gim_extract_command::extract_gim_archive,
             gim_extract_command::read_extraction_manifest,
             substation_parse_copy::read_substation_parse_copy,
-            substation_extraction_job::inspect_substation_early_eligibility,
-            substation_extraction_job::start_substation_extraction,
-            substation_extraction_job::substation_extraction_status,
-            substation_extraction_job::read_substation_extraction_source,
-            substation_extraction_job::cancel_substation_extraction,
             db::upsert_gim_project,
             db::save_gim_index,
             db::save_substation_semantic_rest,

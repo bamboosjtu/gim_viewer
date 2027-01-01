@@ -6,7 +6,6 @@ import type { ViewerState as AppState } from '../shared/viewerState.js';
 import type { SelectionCommitGuard } from '../shared/selectionContracts.js';
 import type { SelectionRequest } from '../shared/selectionContracts.js';
 import { frameBox } from './camera.js';
-import { setDevInstanceHighlight } from './devInstanceBatches.js';
 import { perfBegin } from '../utils/perfTimings.js';
 import {
   addSelectionOutline,
@@ -43,7 +42,6 @@ export function resetModHighlight(state: AppState): void {
     }
     mesh.material = originalMat;
     requestObjectRender(mesh);
-    setDevInstanceHighlight(mesh, false);
   }
   state.selection.highlightedModState = null;
 }
@@ -61,7 +59,6 @@ export function removeModHighlightGroup(state: AppState, group: THREE.Object3D):
     if (mesh.material !== original) materials.forEach((material) => material.dispose());
     mesh.material = original;
     requestObjectRender(mesh);
-    setDevInstanceHighlight(mesh, false);
     owned.originalMaterials.delete(mesh);
   });
   owned.groups = owned.groups.filter((value) => value !== group);
@@ -93,7 +90,6 @@ export function addModHighlightGroup(state: AppState, group: THREE.Object3D): vo
   group.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
     if (!mesh.isMesh || !mesh.material || originalMaterials.has(mesh)) return;
-    setDevInstanceHighlight(mesh, true);
 
     // 保存原始材质引用
     originalMaterials.set(mesh, mesh.material);

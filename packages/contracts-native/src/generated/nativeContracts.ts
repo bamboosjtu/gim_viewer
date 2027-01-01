@@ -55,11 +55,6 @@ export const DESKTOP_COMMANDS = {
   "extract_gim_archive": "extract_gim_archive",
   "read_extraction_manifest": "read_extraction_manifest",
   "read_substation_parse_copy": "read_substation_parse_copy",
-  "inspect_substation_early_eligibility": "inspect_substation_early_eligibility",
-  "start_substation_extraction": "start_substation_extraction",
-  "substation_extraction_status": "substation_extraction_status",
-  "read_substation_extraction_source": "read_substation_extraction_source",
-  "cancel_substation_extraction": "cancel_substation_extraction",
   "upsert_gim_project": "upsert_gim_project",
   "save_gim_index": "save_gim_index",
   "save_substation_semantic_rest": "save_substation_semantic_rest",
@@ -714,22 +709,6 @@ export interface ParseCopyEntry {
   size: number;
 }
 
-export interface JobSnapshot {
-  jobId: string;
-  projectId: number;
-  sourceSha256: string;
-  status: string;
-  entries: Array<[string, number]>;
-  semanticCopy: CopyReceipt | null;
-  semanticReadyAtMs: number | null;
-  materializationCompleteAtMs: number | null;
-  materializedEntries: number;
-  error: NativeError | null;
-  profile: ExtractionProfile | null;
-  trace: Array<ExtractionEntryTiming>;
-  cacheRoot: string | null;
-}
-
 export interface SemanticCheckpoint {
   [key: string]: number | boolean;
   semanticInputsDecodedAt: number;
@@ -802,20 +781,3 @@ export interface PickedFile {
   size: number;
   copyMs: number;
 }
-
-export interface SubstationEarlyEligibility {
-  eligible: boolean;
-  reason: string;
-  archiveFormat: string;
-  folderCount: number;
-  coreEntryCount: number;
-  coreBytes: number;
-  streamCoreEntries: number;
-  emptyCoreEntries: number;
-  coreOnlyFolders: Array<number>;
-  semanticPhysicalOrder: number;
-  checkpointDecodedBytes: number;
-  totalDecodedBytes: number;
-}
-
-export type EarlySemanticEligibility = SubstationEarlyEligibility;

@@ -324,7 +324,7 @@ catalogReady === true
 - `sample`、`coldWarm`、`sourceSha256`；
 - `productMoments`（如 `interactive`、`devCurrentViewReady`、`devBaseRepresentationsSettled`、`fullModelReady`）；
 - `longTasks`、`memorySamples`、`ifcProfiles` 和 DEV 任务阶段；
-- `fragmentsCacheProfile`、`cleanupProfile`。
+- `cleanupProfile`。
 
 手工 JSON 只到产品时刻与诊断快照；`modelTreeReadyMs`、`firstGeometryMs`、`allGeometryReadyMs`、`automaticLoadMs`、`cachePublishMs`、`settledMs` 和 `writeDrainMs` 由 [Benchmark CLI](benchmark.md#报告文件与判读边界) 的私有报告生成。`automaticLoadMs` 取核心语义、导航、全部 IFC、DEV 基础表示与 DEV 几何的最晚时刻，不能当作“基础表示”单项；后者用 `devBaseRepresentationsSettled`。
 
@@ -382,14 +382,6 @@ globalThis.__GIM_BENCHMARK_COLD_WARM__ = 'cold';
 - 原生调用与批读记录整个会话的次数、总耗时和最大值。P50 和 P95 按最近 4,096 次计算，`percentileSampleCount` 给出实际样本数。
 - 使用同一固定路线比较实际帧间隔和长任务；当前调度仍逐 occurrence 检查基础任务。
 - 桌面三维采用按需绘制：静止场景不重复提交，相机、选择、显隐、窗口或渐进几何变化才刷新。比较帧间隔和长任务时须区分主动交互、渐进加载与空闲；空闲无新帧不等于渲染冻结或帧率下降。
-
-**实例化 A/B**：
-
-- DEV 实例化仅作受控 A/B 试点，默认关闭。在验收 profile 中打开工程前设置 `localStorage.setItem('gim-debug-dev-instancing', '1')` 启用，设为 `'0'` 关闭；每次重启进程，保持同一构建、源文件、profile 和缓存。
-- 记录实际开关值及 `deviceLod.instancing` 的批次数、网格数、实例缓冲字节与失败数；`avoidedMeshDraws` 只是内部理论差值，实际 draw calls 以 renderer 测量为准。
-- 核对两次的 occurrence、LOD、矩阵、颜色和可见对象集合，再以同一相机与 30 秒真实输入路线比较。
-- 只有实际 draw calls 至少下降 30%、帧耗时不回退，且拾取、高亮、显隐、精化和工程切换通过，才可默认开启。
-- 保留原节点层级意味着场景节点数未必下降，不能只用批次数证明主线程收益。
 
 ### 判定完成
 

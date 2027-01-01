@@ -1,11 +1,6 @@
 import { reportBackgroundError } from '../../utils/backgroundErrors.js';
 import { selectionPresentation } from '../presentation/selectionPresentationPort.js';
 import { projectPresentation } from '../presentation/projectPresentationPort.js';
-import { perfMark } from '../../utils/perfTimings.js';
-import {
-  isSubstationSourceMaterializing,
-  substationSourcePreparationMessage,
-} from '../project/projectSourcePreparation.js';
 import type { CbmNode } from '../../gim/types.js';
 import type { AppState, SelectionRequest } from '../../app/state.js';
 import { collectIfcRefs } from '../../gim/cbmParser.js';
@@ -55,18 +50,6 @@ export async function handleNodeClick(
   // reset/apply commit waits behind an already-started external operation.
   const cleared = clearSelectionHighlight(state, request, message);
   await syncSelectionNavigation(state, request);
-  if (isSubstationSourceMaterializing(state)) {
-    await Promise.all([basic, cleared]);
-    if (isSelected()) {
-      message(substationSourcePreparationMessage(state));
-      perfMark('cold selected device geometry pending', {
-        path: node.path,
-        devPath: node.devPath,
-        reason: 'source-materializing',
-      });
-    }
-    return;
-  }
 
   const refs = collectIfcRefs(node, state.currentIfcEntries);
   const ifcModelId = node.ifcFile

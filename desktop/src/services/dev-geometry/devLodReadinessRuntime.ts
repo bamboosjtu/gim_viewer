@@ -11,7 +11,6 @@ import {
 } from '../../gim/geometry/sourceGeometryError.js';
 import type { PerfSession } from '../../utils/perfTimings.js';
 import type { DeviceLod } from '../../viewer/devLodPolicy.js';
-import type { DevInstanceBatches } from '../../viewer/devInstanceBatches.js';
 import type { DevGeometryPreprocessor } from './devGeometryWorkerClient.js';
 import type { DevLodDiagnostics } from './devLodDiagnostics.js';
 import { DevLodReadiness, contributionForRow } from './devLodReadiness.js';
@@ -43,8 +42,6 @@ export interface DevLodReadinessRuntimeHost {
   rows(): Map<string, Occurrence>;
   key(dev: string, lod: DeviceLod): string;
   worker(): DevGeometryPreprocessor | undefined;
-  instances(): DevInstanceBatches | undefined;
-  instancingEnabled(): boolean;
   measuresGeometryTracks(): boolean;
   cameraTimerActive(): boolean;
   scheduleTimerActive(): boolean;
@@ -91,9 +88,6 @@ export class DevLodReadinessRuntime {
   /** Publish the current readiness snapshot and recover a stranded scheduling turn. */
   ready(): void {
     const { host } = this;
-    const instances = host.instances();
-    if (instances)
-      host.diagnostics.instancing = { enabled: host.instancingEnabled(), ...instances.statistics };
     if (!host.current()) return;
     // The normal path is O(1): every row transition updates its contribution.
     // Vitest fixtures and diagnostic callers may replace/mutate the private

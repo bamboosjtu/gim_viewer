@@ -124,7 +124,7 @@ fn verify_runtime(dir: &Path) -> Result<(), NativeError> {
 }
 
 fn verify_file(path: &Path, expected: &str) -> Result<(), NativeError> {
-    if crate::substation_extraction_job::source_sha(path)? != expected {
+    if crate::source_sha::source_sha(path)? != expected {
         return Err(format!("校验运行时文件与发布版本不一致：{}", path.display()).into());
     }
     Ok(())
@@ -402,7 +402,7 @@ mod tests {
         let dir = tempfile::tempdir_in(root).unwrap();
         let file = dir.path().join("command.js");
         fs::write(&file, "reviewed").unwrap();
-        let digest = crate::substation_extraction_job::source_sha(&file).unwrap();
+        let digest = crate::source_sha::source_sha(&file).unwrap();
         verify_file(&file, &digest).unwrap();
         fs::write(&file, "changed").unwrap();
         assert!(verify_file(&file, &digest).is_err());
@@ -465,7 +465,7 @@ mod tests {
             .unwrap();
         let report = scratch.path().join("report.json");
         let dir = root.join("desktop/src-tauri/validation-cli");
-        let sha = crate::substation_extraction_job::source_sha(&source).unwrap();
+        let sha = crate::source_sha::source_sha(&source).unwrap();
         let opts = ValidationOptions {
             stage: "construction".into(),
             inventory: serde_json::json!({"sha256":sha,"magic":"GIMPKGS","recognitionVersion":"test",

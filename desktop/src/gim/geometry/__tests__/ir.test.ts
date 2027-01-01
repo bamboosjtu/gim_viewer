@@ -10,11 +10,7 @@ import {
   isStretchedBody,
   isWeakSchemaPrimitive,
   type GimGeometrySource,
-  type NoneReason,
   type XmlModPrimitive,
-  type XmlModEntity,
-  type PhmDocument,
-  type GimGeometryInstance,
 } from '@gim/gim-primitives/geometry/ir.js';
 
 describe('GimGeometrySource 类型守卫', () => {
@@ -88,40 +84,6 @@ describe('GimGeometrySource 类型守卫', () => {
   });
 });
 
-describe('NoneReason 9 种值', () => {
-  it('覆盖全部 reason 取值', () => {
-    const reasons: NoneReason[] = [
-      'empty-device-xml',
-      'phm-no-solidmodel',
-      'assembly-node-without-own-geometry',
-      'phm-missing-target',
-      'cbm-no-objectmodelpointer',
-      'dev-no-solidmodel',
-      'parser-unsupported',
-      'parse-failed',
-      'unknown',
-    ];
-    expect(reasons.length).toBe(9);
-    // 验证 reason 字段可赋值
-    const s: GimGeometrySource = { kind: 'none', reason: 'assembly-node-without-own-geometry' };
-    expect(s.kind).toBe('none');
-  });
-
-  it('区分 phm-no-solidmodel 与 assembly-node-without-own-geometry', () => {
-    const phmNoSolid: GimGeometrySource = {
-      kind: 'none',
-      reason: 'phm-no-solidmodel',
-    };
-    const assemblyNoOwn: GimGeometrySource = {
-      kind: 'none',
-      reason: 'assembly-node-without-own-geometry',
-    };
-    expect((phmNoSolid as { reason: NoneReason }).reason).not.toBe(
-      (assemblyNoOwn as { reason: NoneReason }).reason,
-    );
-  });
-});
-
 describe('XmlModPrimitive 类型守卫', () => {
   it('isCuboid 正确识别 Cuboid', () => {
     const cuboid: XmlModPrimitive = { type: 'Cuboid', l: 100, w: 50, h: 30 };
@@ -164,102 +126,5 @@ describe('XmlModPrimitive 类型守卫', () => {
     expect(isWeakSchemaPrimitive(ort)).toBe(true);
     expect(isWeakSchemaPrimitive(rr)).toBe(true);
     expect(isWeakSchemaPrimitive(cyl)).toBe(false);
-  });
-});
-
-describe('XmlModEntity interface', () => {
-  it('完整 Entity 含 transformMatrix + color', () => {
-    const entity: XmlModEntity = {
-      id: 1,
-      type: 'simple',
-      visible: true,
-      primitive: { type: 'Cylinder', r: 50, h: 200 },
-      transformMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
-      color: { r: 255, g: 0, b: 0, a: 100 },
-    };
-    expect(entity.id).toBe(1);
-    expect(entity.transformMatrix.length).toBe(16);
-    expect(entity.color?.a).toBe(100);
-  });
-
-  it('Entity color 可选', () => {
-    const entity: XmlModEntity = {
-      id: 2,
-      type: 'simple',
-      visible: true,
-      primitive: { type: 'Cuboid', l: 10, w: 20, h: 30 },
-      transformMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
-    };
-    expect(entity.color).toBeUndefined();
-  });
-});
-
-describe('PhmDocument interface', () => {
-  it('NUM=0 装配节点 isEmpty=true', () => {
-    const doc: PhmDocument = {
-      phmPath: 'PHM/empty.phm',
-      solidModels: [],
-      isEmpty: true,
-    };
-    expect(doc.isEmpty).toBe(true);
-    expect(doc.solidModels.length).toBe(0);
-  });
-
-  it('NUM=2 双 MOD 模型', () => {
-    const doc: PhmDocument = {
-      phmPath: 'PHM/dual.phm',
-      solidModels: [
-        {
-          solidModelPath: 'a.mod',
-          transformMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
-        },
-        {
-          solidModelPath: 'b.mod',
-          transformMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
-        },
-      ],
-      isEmpty: false,
-    };
-    expect(doc.isEmpty).toBe(false);
-    expect(doc.solidModels.length).toBe(2);
-    expect(doc.solidModels[0].color).toBeUndefined();
-  });
-
-  it('STL 引用带 color', () => {
-    const doc: PhmDocument = {
-      phmPath: 'PHM/stl.phm',
-      solidModels: [
-        {
-          solidModelPath: 'mesh.stl',
-          transformMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
-          color: { r: 215, g: 215, b: 215, a: 100 },
-        },
-      ],
-      isEmpty: false,
-    };
-    expect(doc.solidModels[0].color?.r).toBe(215);
-  });
-});
-
-describe('GimGeometryInstance 实例化', () => {
-  it('同一 source 多 instance', () => {
-    const source: GimGeometrySource = {
-      kind: 'stl',
-      stlPath: 'shared.stl',
-      format: 'binary',
-      triangleCount: 10,
-    };
-    const inst1: GimGeometryInstance = {
-      source,
-      transformMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
-      color: { r: 100, g: 100, b: 100, a: 100 },
-    };
-    const inst2: GimGeometryInstance = {
-      source,
-      transformMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 100, 200, 300, 1],
-    };
-    expect(inst1.source).toBe(inst2.source);
-    expect(inst1.color).toBeDefined();
-    expect(inst2.color).toBeUndefined();
   });
 });

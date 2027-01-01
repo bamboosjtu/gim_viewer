@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parseXmlMod, readDomXmlMod } from '../xmlModParser.js';
-import type { XmlModEntity, XmlModPrimitive } from '../ir.js';
+import type { XmlModPrimitive } from '../ir.js';
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
@@ -576,23 +576,6 @@ describe('parseXmlMod', () => {
     });
   });
 
-  describe('XmlModEntity 类型可用性', () => {
-    it('返回的 entity 满足 XmlModEntity interface', () => {
-      const xml = wrap(
-        `<Entity ID="42" Type="simple" Visible="True">
-          <Cylinder R="50" H="300" />
-          <TransformMatrix Value="1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1" />
-          <Color R="200" G="50" B="50" A="100" />
-        </Entity>`,
-      );
-      const e: XmlModEntity = parseXmlMod(xml, 'MOD/typed.mod').entities[0];
-      expect(e.id).toBe(42);
-      expect(e.type).toBe('simple');
-      expect(e.visible).toBe(true);
-      expect(e.transformMatrix.length).toBe(16);
-      expect(e.color?.r).toBe(200);
-    });
-  });
 });
 
 

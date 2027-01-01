@@ -1,7 +1,7 @@
 import {beforeEach,afterEach,it,expect,vi} from 'vitest';
 import {AppState} from '../../state.js';
 import {openGimProjectFromId,openGimWithDialog} from '../../composition/projectActions.js';
-const m=vi.hoisted(()=>({native:true,debugRuntime:false,authorize:vi.fn(),info:vi.fn(),head:vi.fn(),register:vi.fn(),cleanup:vi.fn(),station:vi.fn(),line:vi.fn(),equipment:vi.fn(),extract:vi.fn(),choose:vi.fn(),detect:vi.fn(),hide:vi.fn(),show:vi.fn(),scheduleHide:vi.fn(),manifest:vi.fn(),batchRead:vi.fn(),inspectEarly:vi.fn(),withEarly:vi.fn(),startSubstation:vi.fn()}));
+const m=vi.hoisted(()=>({native:true,debugRuntime:false,authorize:vi.fn(),info:vi.fn(),head:vi.fn(),register:vi.fn(),cleanup:vi.fn(),station:vi.fn(),line:vi.fn(),equipment:vi.fn(),extract:vi.fn(),choose:vi.fn(),detect:vi.fn(),hide:vi.fn(),show:vi.fn(),scheduleHide:vi.fn(),manifest:vi.fn(),batchRead:vi.fn()}));
 vi.mock('../../../config/debug.js',()=>({get DEBUG_RUNTIME_LOGS(){return m.debugRuntime;}}));
 vi.mock('@desktop/runtime.js',()=>({isTauri:()=>m.native}));
 vi.mock('@desktop/fileDialog.js',()=>({openGimFilePath:async()=> 'tmp/open.gim'}));
@@ -9,7 +9,6 @@ vi.mock("../../../infrastructure/native/fileReader.js",()=>({getFileInfo:m.info,
 vi.mock('../../../infrastructure/native/projectFiles.js', () => ({ authorizeCachedGimProject:m.authorize, batchReadCachedFiles:m.batchRead }));
 vi.mock('@desktop/database.js', () => ({ upsertGimProject:m.register, touchGimProjectOpened:async()=>{} }));
 vi.mock("../../../infrastructure/native/gimExtract.js",async original=>({...await original<typeof import("../../../infrastructure/native/gimExtract.js")>(),extractGimArchiveNative:m.extract,readExtractionManifest:m.manifest}));
-vi.mock('../../../features/substation/runtime/substationExtractionJob.js',()=>({inspectEarlySemanticEligibility:m.inspectEarly,withEarlySemanticCapability:m.withEarly,startSubstationExtractionJob:m.startSubstation}));
 vi.mock('../../composition/projectLifecycle.js',()=>({cleanupProject:m.cleanup}));
 vi.mock('../../../features/substation/application/substationRuntime.js',()=>({openSubstationProject:m.station}));
 vi.mock('../../../features/powerline/application/openPowerlineProject.js',()=>({openPowerlineProject:m.line}));
@@ -33,8 +32,7 @@ beforeEach(async()=>{
   m.cleanup.mockImplementation(async(state:AppState)=>{state.invalidatePendingLoads();return true;});
   m.station.mockResolvedValue(undefined);m.line.mockResolvedValue(undefined);m.equipment.mockResolvedValue(undefined);
   m.extract.mockResolvedValue({magic:'GIMPKGS',files:sourceFiles()});m.detect.mockResolvedValue({type:'substation'});
-  m.manifest.mockResolvedValue(null);m.inspectEarly.mockResolvedValue({eligible:true});m.withEarly.mockImplementation(async(_capability:unknown,_start:unknown,full:()=>Promise<unknown>)=>full());m.startSubstation.mockResolvedValue(undefined);
-  localStorage.removeItem('gim-debug-substation-early-semantic');
+  m.manifest.mockResolvedValue(null);
 });
 afterEach(()=>{vi.restoreAllMocks();});
 async function button(){return loadButton;}
@@ -56,53 +54,6 @@ it('reuses a same-SHA extraction manifest when the semantic index was not commit
   expect([...extracted.files.keys()]).toEqual(['unit.cbm']);
   await expect(extracted.files.get('unit.cbm').text()).resolves.toBe('ENTITYNAME=PROJECT');
   expect(m.extract).not.toHaveBeenCalled();
-});
-
-it('exercises the early-semantic extraction policy branch',async()=>{
-  localStorage.setItem('gim-debug-substation-early-semantic','1');
-  m.station.mockImplementationOnce(async (context:{getExtracted:()=>Promise<unknown>})=>{await context.getExtracted();});
-  const state=new AppState();
-  await openGimProjectFromId(state,vi.fn(),1);
-  expect(m.inspectEarly).toHaveBeenCalledOnce();expect(m.withEarly).toHaveBeenCalledOnce();expect(m.station).toHaveBeenCalledOnce();
-});
-
-it.each([null, ''])('uses full native extraction when early semantic is enabled without a source SHA (%j)', async sha256 => {
-  localStorage.setItem('gim-debug-substation-early-semantic','1');
-  m.register.mockResolvedValueOnce({id:1, sha256});
-  const extracted = vi.fn();
-  m.station.mockImplementationOnce(async (context: {getExtracted: () => Promise<unknown>}) => {
-    extracted(await context.getExtracted());
-  });
-
-  await openGimProjectFromId(new AppState(), vi.fn(), 1);
-
-  expect(m.inspectEarly).not.toHaveBeenCalled();
-  expect(m.withEarly).not.toHaveBeenCalled();
-  expect(m.startSubstation).not.toHaveBeenCalled();
-  expect(m.extract).toHaveBeenCalledOnce();
-  expect(m.extract).toHaveBeenCalledWith('tmp/open.gim', 1, {
-    traceEntries: false,
-    substationParseCopy: false,
-  }, expect.any(Function));
-  expect(extracted).toHaveBeenCalledWith(expect.objectContaining({status:'ok'}));
-});
-
-it('surfaces an admitted early semantic failure without retrying extraction', async () => {
-  localStorage.setItem('gim-debug-substation-early-semantic','1');
-  vi.spyOn(console, 'error').mockImplementation(() => {});
-  m.withEarly.mockImplementationOnce(async (_capability: unknown, start: () => Promise<unknown>) => start());
-  m.startSubstation.mockRejectedValueOnce(Error('early semantic failed'));
-  m.station.mockImplementationOnce(async (context: {getExtracted: () => Promise<unknown>}) => {
-    await context.getExtracted();
-  });
-
-  await openGimProjectFromId(new AppState(), vi.fn(), 1);
-
-  expect(m.inspectEarly).toHaveBeenCalledWith('tmp/open.gim', 1, 'source-a');
-  expect(m.startSubstation).toHaveBeenCalledOnce();
-  expect(m.extract).not.toHaveBeenCalled();
-  expect(m.show).toHaveBeenCalledWith('GIM 解析失败: early semantic failed');
-  expect((await button()).disabled).toBe(false);
 });
 
 it('keeps debug path sampling bounded and still opens the project',async()=>{

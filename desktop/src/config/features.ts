@@ -1,25 +1,6 @@
 /** 大于此值的 IFC 在加载队列中延后，并可按设置跳过非关键来源。 */
 export const LARGE_IFC_BYTES = 64 * 1024 * 1024;
 
-/** Trial stays opt-in until native draw-call and interaction gates pass. */
-export const DEV_INSTANCE_BATCHES_DEBUG_KEY = 'gim-debug-dev-instancing';
-export function isDevSceneCacheEnabled(): boolean {
-  try {
-    const flag = localStorage.getItem('gim-debug-dev-scene');
-    return flag == null ? import.meta.env.VITE_GIM_DEV_SCENE === '1' : flag === '1';
-  } catch {
-    return false;
-  }
-}
-export function isDevInstanceBatchesEnabled(): boolean {
-  if (isDevSceneCacheEnabled()) return true;
-  try {
-    return localStorage.getItem(DEV_INSTANCE_BATCHES_DEBUG_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
 /**
  * 线路底图模式。
  *
@@ -136,9 +117,6 @@ export function isWebIfcMultiThreadingAvailable(): boolean {
     return false;
   }
 }
-
-/** Product gate stays closed until cross-sample early-source acceptance completes. */
-export const SUBSTATION_EARLY_SEMANTIC_DEFAULT = false;
 
 /** Default BIM browsing representation; full remains an internal reference path. */
 export type IfcOpeningPolicy = 'full' | 'omit-rel-voids' | 'bim-lod';

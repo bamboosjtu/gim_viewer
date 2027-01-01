@@ -139,7 +139,7 @@ python tests/manual/render.py some.gim --out tag --views iso,front
 ## 技术备注
 
 1. **装配链优先**：几何位置来自 CBM/DEV/PHM 的矩阵链，mod 里只有局部几何。见「五、装配链」。
-2. **StretchedBody 语义**：`Normal` 模长恒为 304.8（1 ft 厂商常量），只是方向载体；几何 = 平面轮廓沿 `normalize(Normal)` 拉伸 `L`。项目 `gim_viewer/docs/schema/substation-mod.md`中「非单位 Normal 按完整位移解释」的约定不成立（按它算 L 全部失效、几何断裂）。
+2. **StretchedBody 语义**：标准路径几何 = 平面轮廓沿 `normalize(Normal)` 拉伸 `L`；只有显式 `stretch-displacement-v1` 来源才把 `Normal` 当作完整位移。当前契约见 [XML 图元](../../docs/schema/xml-primitives.md#stretchedbodyarraynormal-与位移语义)。
 3. **TransformMatrix 是 16 项列主序**，平移在 index 12/13/14，可直接 `Matrix4.fromArray`；但要 `decompose` 到 position/quaternion/scale，不要 `matrixAutoUpdate=false`，否则分解视图失效。
 4. **包围盒用 `geo.boundingBox.applyMatrix4(mesh.matrix)`**，不要用 `Box3.setFromObject()`——后者返回含 group 旋转的世界坐标，会让宽高互换。
 5. **Qt 的 `runJavaScript` 不会自动调用箭头函数**，必须写 `(() => {…})()`，否则回调永远为空；回调对 JS 对象序列化也不可靠，让 JS 返回 `JSON.stringify(...)` 字符串。

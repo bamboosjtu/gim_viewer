@@ -64,7 +64,7 @@ pub const LINE_PARSER_VERSION: &str = "gim-line-parser-v1";
 pub const SUBSTATION_PARSER_VERSION: &str = "gim-substation-parser-v1";
 pub const GEOMETRY_CACHE_VERSION: &str = "geometry-cache-v1-source-bound-stl";
 pub const MOBILE_PARSER_VERSION: &str = "mobile-powerline-v1";
-pub const DESKTOP_COMMAND_NAMES: &[&str] = &["save_engineering_tree_json", "plugin_management", "start_project_validation", "poll_project_validation", "open_validation_report", "read_validation_report", "finish_validation_report", "read_file_bytes", "read_file_head", "get_file_info", "get_process_memory", "authorize_gim_file_path_for_dev", "benchmark_authorize_sample", "pick_gim_file_path", "pick_ifc_file_paths", "extract_gim_archive", "read_extraction_manifest", "read_substation_parse_copy", "inspect_substation_early_eligibility", "start_substation_extraction", "substation_extraction_status", "read_substation_extraction_source", "cancel_substation_extraction", "upsert_gim_project", "save_gim_index", "save_substation_semantic_rest", "write_cache_file_binary", "read_cached_ifc", "read_cached_entry", "batch_read_cached_files", "read_line_semantic_pack", "read_line_semantic_pack_all", "read_device_lod_artifacts", "write_device_lod_artifact", "delete_device_lod_artifact", "get_gim_index", "get_gim_fam_properties", "validate_gim_cache", "get_db_path", "get_latest_project_cache_diagnostic", "get_line_gim_graph", "save_line_graph_begin", "save_line_attrs_chunk", "save_line_project_finish", "get_line_attributes", "list_cached_projects", "get_app_settings", "set_app_setting", "authorize_cached_gim_project", "touch_gim_project_opened", "delete_project_cache", "get_project_diagnostic", "save_geometry_refs"];
+pub const DESKTOP_COMMAND_NAMES: &[&str] = &["save_engineering_tree_json", "plugin_management", "start_project_validation", "poll_project_validation", "open_validation_report", "read_validation_report", "finish_validation_report", "read_file_bytes", "read_file_head", "get_file_info", "get_process_memory", "authorize_gim_file_path_for_dev", "benchmark_authorize_sample", "pick_gim_file_path", "pick_ifc_file_paths", "extract_gim_archive", "read_extraction_manifest", "read_substation_parse_copy", "upsert_gim_project", "save_gim_index", "save_substation_semantic_rest", "write_cache_file_binary", "read_cached_ifc", "read_cached_entry", "batch_read_cached_files", "read_line_semantic_pack", "read_line_semantic_pack_all", "read_device_lod_artifacts", "write_device_lod_artifact", "delete_device_lod_artifact", "get_gim_index", "get_gim_fam_properties", "validate_gim_cache", "get_db_path", "get_latest_project_cache_diagnostic", "get_line_gim_graph", "save_line_graph_begin", "save_line_attrs_chunk", "save_line_project_finish", "get_line_attributes", "list_cached_projects", "get_app_settings", "set_app_setting", "authorize_cached_gim_project", "touch_gim_project_opened", "delete_project_cache", "get_project_diagnostic", "save_geometry_refs"];
 pub const MOBILE_COMMAND_NAMES: &[&str] = &["available_model_memory", "plugin_management", "begin_source_session", "close_source_session", "prepare_source_catalog", "project_source_page", "project_source_bytes", "project_source_batch", "publish_project_route", "list_projects", "prepare_project", "cancel_import", "discard_import", "get_project_cache", "read_text_entries", "commit_project", "read_source", "read_project_header", "delete_project", "preview_cache", "get_settings", "save_settings"];
 pub const IMPORT_PLUGIN_COMMAND_NAMES: &[&str] = &["pick", "cancel", "check_location_permissions", "request_location_permissions", "get_position", "get_window_state", "set_immersive"];
 
@@ -835,24 +835,6 @@ pub struct ParseCopyEntry {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct JobSnapshot {
-    pub job_id: String,
-    pub project_id: i64,
-    pub source_sha256: String,
-    pub status: String,
-    pub entries: Vec<(String, u64)>,
-    pub semantic_copy: Option<CopyReceipt>,
-    pub semantic_ready_at_ms: Option<f64>,
-    pub materialization_complete_at_ms: Option<f64>,
-    pub materialized_entries: usize,
-    pub error: Option<NativeError>,
-    pub profile: Option<ExtractionProfile>,
-    pub trace: Vec<ExtractionEntryTiming>,
-    pub cache_root: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct SemanticCheckpoint {
     pub semantic_inputs_decoded_at: f64,
     pub semantic_inputs_written_at: f64,
@@ -937,25 +919,6 @@ pub struct PickedFile {
     pub copy_ms: f64,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct SubstationEarlyEligibility {
-    pub eligible: bool,
-    pub reason: String,
-    pub archive_format: String,
-    pub folder_count: usize,
-    pub core_entry_count: usize,
-    pub core_bytes: u64,
-    pub stream_core_entries: usize,
-    pub empty_core_entries: usize,
-    pub core_only_folders: Vec<usize>,
-    pub semantic_physical_order: usize,
-    pub checkpoint_decoded_bytes: u64,
-    pub total_decoded_bytes: u64,
-}
-
-pub type EarlySemanticEligibility = SubstationEarlyEligibility;
-
 fn required_nullable<'de,D,T>(deserializer:D)->Result<Option<T>,D::Error> where D:serde::Deserializer<'de>,T:Deserialize<'de>{Option::<T>::deserialize(deserializer)}
 fn native_is_false(value:&bool)->bool{!*value}
 #[cfg(test)]
@@ -1023,7 +986,6 @@ pub fn roundtrip_native_model(name:&str,value:serde_json::Value)->Result<serde_j
     "ExtractManifest" => serde_json::from_value::<ExtractManifest>(value).and_then(serde_json::to_value),
     "CopyReceipt" => serde_json::from_value::<CopyReceipt>(value).and_then(serde_json::to_value),
     "ParseCopyEntry" => serde_json::from_value::<ParseCopyEntry>(value).and_then(serde_json::to_value),
-    "JobSnapshot" => serde_json::from_value::<JobSnapshot>(value).and_then(serde_json::to_value),
     "SemanticCheckpoint" => serde_json::from_value::<SemanticCheckpoint>(value).and_then(serde_json::to_value),
     "ExtractionProfile" => serde_json::from_value::<ExtractionProfile>(value).and_then(serde_json::to_value),
     "ExtractionEntryTiming" => serde_json::from_value::<ExtractionEntryTiming>(value).and_then(serde_json::to_value),
@@ -1035,7 +997,5 @@ pub fn roundtrip_native_model(name:&str,value:serde_json::Value)->Result<serde_j
     "SubstationRestPayload" => serde_json::from_value::<SubstationRestPayload>(value).and_then(serde_json::to_value),
     "ImportProgress" => serde_json::from_value::<ImportProgress>(value).and_then(serde_json::to_value),
     "PickedFile" => serde_json::from_value::<PickedFile>(value).and_then(serde_json::to_value),
-    "SubstationEarlyEligibility" => serde_json::from_value::<SubstationEarlyEligibility>(value).and_then(serde_json::to_value),
-    "EarlySemanticEligibility" => serde_json::from_value::<EarlySemanticEligibility>(value).and_then(serde_json::to_value),
     _ => Err(<serde_json::Error as serde::de::Error>::custom("unknown native contract model")),
 }}

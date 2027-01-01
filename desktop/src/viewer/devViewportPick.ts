@@ -20,7 +20,7 @@ export interface DevViewportPick {
   hint: import('../engineering/representations.js').DevRepresentationHint;
 }
 
-/** Raycast ordinary DEV placement groups when the instancing pilot is off.
+/** Raycast ordinary DEV placement groups.
  * Hiding a source layer or using "only selected" must also remove it from
  * picking: a hidden model must never intercept the click that belongs to a
  * visible DEV object. */

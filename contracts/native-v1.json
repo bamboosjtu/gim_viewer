@@ -1782,81 +1782,6 @@
         "type": "usize"
       }
     },
-    "JobSnapshot": {
-      "job_id": {
-        "type": "string"
-      },
-      "project_id": {
-        "type": "i64"
-      },
-      "source_sha256": {
-        "type": "string"
-      },
-      "status": {
-        "type": "string"
-      },
-      "entries": {
-        "type": {
-          "array": {
-            "tuple": [
-              "string",
-              "u64"
-            ]
-          }
-        }
-      },
-      "semantic_copy": {
-        "type": "CopyReceipt",
-        "nullable": true,
-        "inputOptional": true,
-        "optional": false,
-        "skipNone": false
-      },
-      "semantic_ready_at_ms": {
-        "type": "f64",
-        "nullable": true,
-        "inputOptional": true,
-        "optional": false,
-        "skipNone": false
-      },
-      "materialization_complete_at_ms": {
-        "type": "f64",
-        "nullable": true,
-        "inputOptional": true,
-        "optional": false,
-        "skipNone": false
-      },
-      "materialized_entries": {
-        "type": "usize"
-      },
-      "error": {
-        "type": "NativeError",
-        "nullable": true,
-        "inputOptional": true,
-        "optional": false,
-        "skipNone": false
-      },
-      "profile": {
-        "type": "ExtractionProfile",
-        "nullable": true,
-        "inputOptional": true,
-        "optional": false,
-        "skipNone": false
-      },
-      "trace": {
-        "type": {
-          "array": "ExtractionEntryTiming"
-        }
-      },
-      "cache_root": {
-        "type": "string",
-        "nullable": true,
-        "inputOptional": true,
-        "optional": false,
-        "skipNone": false
-      },
-      "$renameAll": "camelCase"
-    },
     "SemanticCheckpoint": {
       "semantic_inputs_decoded_at": {
         "type": "f64"
@@ -2045,51 +1970,6 @@
         "type": "f64",
         "wireName": "copyMs"
       }
-    },
-    "SubstationEarlyEligibility": {
-      "$deriveDefault": true,
-      "$renameAll": "camelCase",
-      "eligible": {
-        "type": "bool"
-      },
-      "reason": {
-        "type": "string"
-      },
-      "archive_format": {
-        "type": "string"
-      },
-      "folder_count": {
-        "type": "usize"
-      },
-      "core_entry_count": {
-        "type": "usize"
-      },
-      "core_bytes": {
-        "type": "u64"
-      },
-      "stream_core_entries": {
-        "type": "usize"
-      },
-      "empty_core_entries": {
-        "type": "usize"
-      },
-      "core_only_folders": {
-        "type": {
-          "array": "usize"
-        }
-      },
-      "semantic_physical_order": {
-        "type": "usize"
-      },
-      "checkpoint_decoded_bytes": {
-        "type": "u64"
-      },
-      "total_decoded_bytes": {
-        "type": "u64"
-      }
-    },
-    "EarlySemanticEligibility": {
-      "$alias": "SubstationEarlyEligibility"
     }
   },
   "enums": {
@@ -2158,11 +2038,6 @@
         "extract_gim_archive",
         "read_extraction_manifest",
         "read_substation_parse_copy",
-        "inspect_substation_early_eligibility",
-        "start_substation_extraction",
-        "substation_extraction_status",
-        "read_substation_extraction_source",
-        "cancel_substation_extraction",
         "upsert_gim_project",
         "save_gim_index",
         "save_substation_semantic_rest",

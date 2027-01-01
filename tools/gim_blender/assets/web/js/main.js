@@ -1147,7 +1147,6 @@ function setupDebug() {
 // loop
 
 let dust = null;
-let dustPositions = null;
 let dustTime = 0;
 
 function animate() {

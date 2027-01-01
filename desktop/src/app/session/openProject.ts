@@ -2,11 +2,7 @@ import {
   beginStationColors,
   savedStationColorMode,
 } from '@gim/gim-primitives/geometry/stationPalette.js';
-import {
-  acquireProjectSource,
-  type EarlyProjectSource,
-  type ProjectSourceInput,
-} from './projectSourceAcquisition.js';
+import { acquireProjectSource, type ProjectSourceInput } from './projectSourceAcquisition.js';
 import { logger } from '../../utils/logger.js';
 import type { ProjectLoadSession } from '../../shared/projectSession.js';
 
@@ -36,7 +32,6 @@ export interface ProjectOpenRouting {
   loadCleanup: () => Promise<(state: AppState, generation?: number) => Promise<boolean>>;
   beforeOpen: (state: AppState, generation: number) => void;
   recentProjectsChanged: () => void;
-  loadEarlySubstation: () => Promise<EarlyProjectSource>;
 }
 
 /**
@@ -238,7 +233,6 @@ async function openTauriGim(
       requestGeneration,
       onSession: setSession,
       routing,
-      loadEarlySubstation: routing.loadEarlySubstation,
       nativeFilePath: filePath,
     });
     await opened;
@@ -291,7 +285,6 @@ async function openBrowserGim(
       requestGeneration,
       onSession: setSession,
       routing,
-      loadEarlySubstation: routing.loadEarlySubstation,
       sourceBuffer: bytes,
     });
   } catch (error) {

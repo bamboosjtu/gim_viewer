@@ -69,15 +69,6 @@ def mat_mul(a: list[float], b: list[float]) -> list[float]:
     return r
 
 
-def mat_point(m: list[float], p):
-    x, y, z = p
-    return (
-        m[0] * x + m[4] * y + m[8] * z + m[12],
-        m[1] * x + m[5] * y + m[9] * z + m[13],
-        m[2] * x + m[6] * y + m[10] * z + m[14],
-    )
-
-
 def lookup(name: str) -> str | None:
     return archive_index(EXTRACT).resolve(name)
 
