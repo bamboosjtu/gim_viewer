@@ -29,6 +29,7 @@ export const architectureModules = [
   '../app/src/projects/viewer/ifcConvert.worker.ts',
   'src/geometry-compiler/station/deviceBatch.ts',
   'src/infrastructure/cache/station/pages.ts',
+  'src/runtime/geometry/stationQueue.ts',
   'src/ui/stationScene.ts',
   'src/ui/stationTools.ts',
   'src/viewer/stationTools.ts',

@@ -1,3 +1,4 @@
+import { readWindows } from '../../runtime/geometry/stationQueue.js';
 import {
   SCENE_LIMIT,
   validScene,
@@ -100,11 +101,17 @@ export async function readStationScene(k: SceneKey, stream?: StationStream) {
     if (order.length !== h.pages.length || new Set(order.map((p) => p.id)).size !== h.pages.length)
       throw Error('场景计划不完整');
     const blocks: SceneBlock[] = [];
-    for (const info of order) {
-      const page = await request(store.get([k.projectId, info.id]) as IDBRequest<GeometryPage>);
-      const rows = decodePage(page, info, h.generation);
-      blocks.push(...rows);
-      stream?.add(rows, info);
+    for (const window of readWindows(order)) {
+      const pages = await Promise.all(
+        window.map((info) =>
+          request(store.get([k.projectId, info.id]) as IDBRequest<GeometryPage>),
+        ),
+      );
+      for (const [i, info] of window.entries()) {
+        const rows = decodePage(pages[i], info, h.generation);
+        blocks.push(...rows);
+        stream?.add(rows, info);
+      }
     }
     const directory = await request(
       store.get([k.projectId, 8192]) as IDBRequest<StationScene['directory']>,

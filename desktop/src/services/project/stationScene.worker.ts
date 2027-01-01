@@ -1,5 +1,6 @@
 import { readStationScene, writeStationScene } from '../../infrastructure/cache/stationScene.js';
 import type { StationRequest, StationResponse, StationScene } from '../../shared/stationScene.js';
+import { schedulePages } from '../../runtime/geometry/stationQueue.js';
 import { StationPack } from '../../viewer/stationPack.js';
 import { StationRender } from '../../viewer/stationRender.js';
 
@@ -26,13 +27,22 @@ function summary(s: StationScene) {
 }
 async function openScene(m: Extract<StationRequest, { type: 'open' }>) {
   const at = performance.now(),
-    scene = await readStationScene(m.key),
+    scene = await readStationScene(m.key, {
+      start(h) {
+        renderer = new StationRender(m.canvas, { ...h, blocks: [] }, m.width, m.height);
+        return schedulePages(h.pages, renderer.viewPriority());
+      },
+      add(blocks) {
+        renderer!.stage(blocks);
+      },
+    }),
     readMs = performance.now() - at;
   if (!scene?.directory) {
     reply({ type: 'miss' });
     return;
   }
-  renderer = new StationRender(m.canvas, scene, m.width, m.height);
+  if (!renderer) throw Error('场景尚未初始化');
+  renderer.finish(scene);
   reply({ type: 'shown', scene: summary(scene), ...renderer.render(), readMs });
   return;
 }

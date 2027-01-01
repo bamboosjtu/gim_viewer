@@ -71,6 +71,30 @@ export class StationRender {
     this.resize(width, height);
     this.home();
   }
+  stage(blocks: SceneBlock[]) {
+    for (const b of blocks) this.addBlock(b, false);
+  }
+  finish(model: StationScene) {
+    this.box.copy(stationFocus(model));
+    this.home();
+  }
+  viewPriority() {
+    this.camera.position.setFromSpherical(this.orbit).add(this.target);
+    this.camera.lookAt(this.target);
+    this.camera.updateMatrixWorld();
+    const frustum = new T.Frustum().setFromProjectionMatrix(
+      new T.Matrix4().multiplyMatrices(
+        this.camera.projectionMatrix,
+        this.camera.matrixWorldInverse,
+      ),
+    );
+    const box = new T.Box3();
+    return ({ extent }: { extent: readonly number[] }) => {
+      box.min.fromArray(extent);
+      box.max.fromArray(extent, 3);
+      return { visible: frustum.intersectsBox(box), distance: box.distanceToPoint(this.target) };
+    };
+  }
   private addBlock(b: SceneBlock, detail: boolean) {
     const g = blockGeometry(b);
     let object: T.Mesh | T.LineSegments;
@@ -89,6 +113,16 @@ export class StationRender {
       object.position.fromArray(b.origin);
       object.scale.setScalar(b.scale || 1);
       object.frustumCulled = !!b.scale;
+    }
+    if (b.extent && (!b.scale || b.matrices)) {
+      const sphere = new T.Box3(
+        new T.Vector3().fromArray(b.extent),
+        new T.Vector3().fromArray(b.extent, 3),
+      ).getBoundingSphere(new T.Sphere());
+      sphere.radius += 0.003;
+      if (object instanceof T.InstancedMesh) object.boundingSphere = sphere;
+      else g.boundingSphere = sphere;
+      object.frustumCulled = true;
     }
     object.userData.detail = detail;
     object.matrixAutoUpdate = false;
@@ -125,7 +159,8 @@ export class StationRender {
     update();
   }
   detail(root: string, model?: StationScene) {
-    this.picker.highlight(() => false);
+    this.picker.clear();
+    this.picker.changed();
     for (const undo of this.restore) undo();
     this.restore.length = 0;
     while (this.draws[this.draws.length - 1]?.object.userData.detail) {
@@ -141,13 +176,17 @@ export class StationRender {
           if (s.kind === 'dev' && s.placement.root === root) this.mask(d, i);
       for (const b of model.blocks) this.addBlock(b, true);
     }
-    if (root) this.picker.highlight((s) => s.kind === 'dev' && s.placement.root === root);
+    if (root)
+      this.picker.highlightSources(
+        [{ kind: 'dev', placement: { root } }],
+        (s) => s.kind === 'dev' && s.placement.root === root,
+      );
   }
   pick(x: number, y: number, part: boolean) {
     const hit = this.picker.pick(this.camera, x, y, part);
     if (this.picker.hidden && (hit?.kind !== 'dev' || hit.placement.root !== this.picker.hidden)) {
       this.detail('');
-      if (hit) this.picker.highlight((s) => sameSource(s, hit, part));
+      if (hit) this.picker.highlightSources([hit], (s) => sameSource(s, hit, part));
     }
     return hit;
   }
@@ -158,7 +197,7 @@ export class StationRender {
     )
       this.detail('');
     const ids = new Set(targets.map(selectionKey));
-    const b = this.picker.highlight((s) => ids.has(selectionKey(s)));
+    const b = this.picker.highlightSources(targets, (s) => ids.has(selectionKey(s)));
     if (fit && !b.isEmpty()) {
       b.getCenter(this.target);
       this.orbit.radius = Math.max(1, b.getSize(new T.Vector3()).length() * 1.25);

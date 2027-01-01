@@ -44,14 +44,66 @@ function paint({ object, block }: DrawBlock, i: number, undo: (() => void)[]) {
   }
   update();
 }
+type Piece = { draw: DrawBlock; i: number };
+function ownerKey(source: SceneSource) {
+  return source.kind === 'dev'
+    ? source.placement.root
+    : JSON.stringify([source.modelId, source.expressId]);
+}
 export class StationPick {
+  private owners?: Map<string, Piece[]>;
+  changed() {
+    this.owners = undefined;
+  }
+  private pieces() {
+    if (!this.owners) {
+      const owners = new Map<string, Piece[]>();
+      for (const draw of this.draws) {
+        for (const [i, s] of draw.block.sources.entries()) {
+          const k = ownerKey(s);
+          let list = owners.get(k);
+          if (!list) owners.set(k, (list = []));
+          list.push({ draw, i });
+        }
+      }
+      this.owners = owners;
+    }
+    return this.owners;
+  }
+  highlightSources(targets: SceneSource[], match: (source: SceneSource) => boolean) {
+    this.clear();
+    const bounds = new T.Box3(),
+      box = new T.Box3();
+    if (!targets.length) return bounds;
+    const owners = this.pieces();
+    for (const key of new Set(targets.map(ownerKey))) {
+      for (const { draw, i } of owners.get(key) ?? []) {
+        const s = draw.block.sources[i];
+        if (!match(s) || this.masked(s, draw.object)) continue;
+        box.min.fromArray(draw.block.ranges, i * RANGE);
+        box.max.fromArray(draw.block.ranges, i * RANGE + 3);
+        bounds.union(box);
+        paint(draw, i, this.undo);
+      }
+    }
+    return bounds;
+  }
+  private masked(s: SceneSource, o: T.Object3D) {
+    return s.kind === 'dev' && this.hidden === s.placement.root && !o.userData.detail;
+  }
+  clear() {
+    for (const undo of this.undo) undo();
+    this.undo = [];
+  }
+
   plane?: T.Plane;
   hidden?: string;
   private undo: (() => void)[] = [];
   constructor(private draws: DrawBlock[]) {}
   pick(camera: T.PerspectiveCamera, x: number, y: number, part: boolean) {
     const hit = this.cast(camera, x, y)?.source;
-    this.highlight(hit ? (s) => sameSource(s, hit, part) : () => false);
+    if (hit) this.highlightSources([hit], (s) => sameSource(s, hit, part));
+    else this.clear();
     return hit;
   }
   cast(camera: T.PerspectiveCamera, x: number, y: number) {
@@ -62,40 +114,24 @@ export class StationPick {
     ray.far = camera.far;
     return this.nearest(ray);
   }
-  highlight(match: (source: SceneSource) => boolean) {
-    const bounds = new T.Box3(),
-      box = new T.Box3();
-    for (const undo of this.undo) undo();
-    this.undo = [];
-    for (const d of this.draws) {
-      for (const [i, source] of d.block.sources.entries()) {
-        if (!match(source)) continue;
-        box.min.fromArray(d.block.ranges, i * RANGE);
-        box.max.fromArray(d.block.ranges, i * RANGE + 3);
-        bounds.union(box);
-        paint(d, i, this.undo);
-      }
-    }
-    return bounds;
-  }
   private nearest(ray: T.Raycaster) {
     const probe = new T.Mesh();
     const box = new T.Box3(),
       hits: T.Intersection[] = [];
     let nearest: { source: SceneSource; point: T.Vector3 } | undefined;
     for (const { object, block } of this.draws) {
+      if (block.extent) {
+        box.min.fromArray(block.extent);
+        box.max.fromArray(block.extent, 3);
+        if (!ray.ray.intersectsBox(box.expandByScalar(0.081))) continue;
+      }
       const { ranges, sources } = block,
         g = object.geometry;
       const pad = block.kind === 'line' ? 0.081 : 0.001;
       try {
         for (let i = 0; i < sources.length; i++) {
           const source = sources[i];
-          if (
-            source.kind === 'dev' &&
-            this.hidden === source.placement.root &&
-            !object.userData.detail
-          )
-            continue;
+          if (this.masked(source, object)) continue;
           const at = i * RANGE;
           box.min.fromArray(ranges, at);
           box.max.fromArray(ranges, at + 3);
@@ -139,10 +175,10 @@ export function stationFocus(model: { blocks: SceneBlock[]; min: number[]; max: 
   }
   if (coords[0].length < 2000) return box;
   for (const [axis, values] of coords.entries()) {
-    values.sort((a, b) => a - b);
+    const sorted = new Float32Array(values).sort();
     const trim = Math.floor(values.length * 0.002),
-      low = values[trim],
-      high = values[values.length - 1 - trim];
+      low = sorted[trim],
+      high = sorted[values.length - 1 - trim];
     const span = high - low;
     if (span < 1) continue;
     box.min.setComponent(axis, Math.max(box.min.getComponent(axis), low - span * 0.065));
