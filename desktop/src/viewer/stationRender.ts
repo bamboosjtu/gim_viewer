@@ -9,26 +9,26 @@ import {
 import { sameSource, StationPick, stationFocus, type DrawBlock } from './stationPick.js';
 import { StationTools } from './stationTools.js';
 export function blockGeometry(block: SceneBlock) {
-  const { vertices, indices, scale, data } = block;
+  const { vertices, indices, scale, data, offset = 0 } = block;
   const { normal, color, index } = sceneLayout(vertices, indices, scale);
   const g = new T.BufferGeometry();
   const pos = scale
-    ? new Uint16Array(data, 0, vertices * 3)
-    : new Float32Array(data, 0, vertices * 3);
+    ? new Uint16Array(data, offset, vertices * 3)
+    : new Float32Array(data, offset, vertices * 3);
   g.setAttribute('position', new T.BufferAttribute(pos, 3, !!scale));
   if (block.kind !== 'line')
     g.setAttribute(
       'normal',
-      new T.BufferAttribute(new Int8Array(data, normal, vertices * 3), 3, true),
+      new T.BufferAttribute(new Int8Array(data, offset + normal, vertices * 3), 3, true),
     );
   g.setAttribute(
     'color',
-    new T.BufferAttribute(new Uint8Array(data, color, vertices * 4), 4, true),
+    new T.BufferAttribute(new Uint8Array(data, offset + color, vertices * 4), 4, true),
   );
   const ids =
     vertices > 65535
-      ? new Uint32Array(data, index, indices)
-      : new Uint16Array(data, index, indices);
+      ? new Uint32Array(data, offset + index, indices)
+      : new Uint16Array(data, offset + index, indices);
   g.setIndex(new T.BufferAttribute(ids, 1));
   // Floating-point blocks contain very large parts or site surfaces. No second vertex scan.
   if (scale) g.boundingSphere = new T.Sphere(new T.Vector3(0.5, 0.5, 0.5), 0.867);

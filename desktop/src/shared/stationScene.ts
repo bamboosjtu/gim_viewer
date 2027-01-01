@@ -17,6 +17,8 @@ export interface SceneBlock {
   vertices: number;
   indices: number;
   data: ArrayBuffer;
+  offset?: number;
+  extent?: [number, number, number, number, number, number];
   /** World box, first index, index count, first vertex, vertex count per occurrence. */
   matrices?: Float32Array;
   ranges: Float32Array;
@@ -150,11 +152,7 @@ export function validScene(s: StationScene, k: SceneKey) {
       return false;
     if (![b.vertices, b.indices].every((n) => Number.isSafeInteger(n) && n > 0 && n < SCENE_LIMIT))
       return false;
-    if (
-      !(b.data instanceof ArrayBuffer) ||
-      sceneLayout(b.vertices, b.indices, b.scale).size !== b.data.byteLength
-    )
-      return false;
+    if (!(b.data instanceof ArrayBuffer) || !validBuffer(b)) return false;
     if (
       !(b.ranges instanceof Float32Array) ||
       !b.sources?.length ||
@@ -166,11 +164,24 @@ export function validScene(s: StationScene, k: SceneKey) {
       (!(b.matrices instanceof Float32Array) || b.matrices.length !== 16 * b.sources.length)
     )
       return false;
-    bytes += b.data.byteLength + b.ranges.byteLength + (b.matrices?.byteLength ?? 0);
+    bytes +=
+      sceneLayout(b.vertices, b.indices, b.scale).size +
+      b.ranges.byteLength +
+      (b.matrices?.byteLength ?? 0);
     if (b.kind === 'line') lines += b.indices / 2;
     else triangles += (b.indices / 3) * (b.matrices ? b.sources.length : 1);
   }
   return (
     bytes === s.bytes && bytes <= SCENE_LIMIT && triangles === s.triangles && lines === s.lines
   );
+}
+
+function validBuffer(b: SceneBlock) {
+  const length = sceneLayout(b.vertices, b.indices, b.scale).size;
+  return b.offset === undefined
+    ? b.data.byteLength === length
+    : Number.isSafeInteger(b.offset) &&
+        b.offset >= 0 &&
+        b.offset % 4 === 0 &&
+        b.offset + length <= b.data.byteLength;
 }

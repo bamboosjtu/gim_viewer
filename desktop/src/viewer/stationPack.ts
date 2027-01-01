@@ -238,6 +238,7 @@ export class StationPack {
     this.bytes +=
       block.data.byteLength + block.ranges.byteLength + (block.matrices?.byteLength ?? 0);
     if (this.bytes > SCENE_LIMIT || this.blocks.length >= 8192) throw Error('超出快开缓存容量');
+    block.extent = [b.lo[0], b.lo[1], b.lo[2], b.hi[0], b.hi[1], b.hi[2]];
     this.blocks.push(block);
     include(this.box, b.lo[0], b.lo[1], b.lo[2]);
     include(this.box, b.hi[0], b.hi[1], b.hi[2]);
@@ -250,7 +251,8 @@ export class StationPack {
     validatePart(part, n, count);
     if (this.repeated(part, n)) return;
     const kind = kindFor(part);
-    const key = kind + '/' + Math.floor(m[12] / 48) + '/' + Math.floor(m[14] / 48);
+    const key =
+      part.source.kind + '/' + kind + '/' + Math.floor(m[12] / 48) + '/' + Math.floor(m[14] / 48);
     const indices =
       part.line === 'strip' ? 2 * (count - 1) : part.line === 'loop' ? 2 * count : count;
     if (!indices) return;

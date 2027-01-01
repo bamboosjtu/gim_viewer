@@ -43,49 +43,95 @@ function request<T>(req: IDBRequest<T>) {
     req.onerror = () => reject(req.error ?? Error('场景缓存操作失败'));
   });
 }
-type Header = Omit<StationScene, 'blocks'> & { pages: number };
-export async function readStationScene(k: SceneKey) {
-  return transaction('readonly', async (store) => {
-    const h = await request(store.get(k.projectId) as IDBRequest<Header | undefined>);
+import {
+  decodePage,
+  encodePage,
+  planPages,
+  validExtent,
+  type PageInfo,
+  type GeometryPage,
+} from './station/pages.js';
+export type Header = Omit<StationScene, 'blocks' | 'directory'> & {
+  generation: string;
+  pages: PageInfo[];
+};
+function validHeader(h: Header, k: SceneKey) {
+  if (
+    !h ||
+    h.version !== 1 ||
+    h.projectId !== k.projectId ||
+    h.identity !== k.identity ||
+    !h.generation ||
+    !Number.isSafeInteger(h.bytes) ||
+    h.bytes <= 0 ||
+    h.bytes > SCENE_LIMIT ||
+    !Array.isArray(h.pages) ||
+    !h.pages.length ||
+    h.pages.length > 8192
+  )
+    return false;
+  let total = 0,
+    count = 0;
+  for (const [i, p] of h.pages.entries()) {
     if (
-      !h ||
-      h.projectId !== k.projectId ||
-      h.identity !== k.identity ||
-      h.bytes > SCENE_LIMIT ||
-      !Number.isInteger(h.pages) ||
-      h.pages < 1 ||
-      h.pages > 8192
+      p.id !== i ||
+      !validExtent(p.extent) ||
+      !Number.isSafeInteger(p.size) ||
+      p.size < 1 ||
+      !Number.isInteger(p.count) ||
+      p.count <= 0
     )
-      return;
-    const blocks: StationScene['blocks'] = [];
-    let bytes = 0;
-    for (let i = 0; i < h.pages; i++) {
-      const page = await request(store.get([k.projectId, i]) as IDBRequest<StationScene['blocks']>);
-      if (!Array.isArray(page) || blocks.length + page.length > 8192) return;
-      for (const b of page) bytes += b.data.byteLength;
-      if (bytes > h.bytes) return;
-      blocks.push(...page);
+      return false;
+    total += p.size;
+    count += p.count;
+  }
+  return count <= 8192 && total >= h.bytes && total <= h.bytes + count * 3;
+}
+export interface StationStream {
+  start(header: Header): PageInfo[];
+  add(blocks: SceneBlock[], page: PageInfo): void;
+}
+type SceneBlock = StationScene['blocks'][number];
+export async function readStationScene(k: SceneKey, stream?: StationStream) {
+  return transaction('readonly', async (store) => {
+    const h = await request(store.get(k.projectId) as IDBRequest<Header>);
+    if (!validHeader(h, k)) return;
+    const order = stream?.start(h) ?? h.pages;
+    if (order.length !== h.pages.length || new Set(order.map((p) => p.id)).size !== h.pages.length)
+      throw Error('场景计划不完整');
+    const blocks: SceneBlock[] = [];
+    for (const info of order) {
+      const page = await request(store.get([k.projectId, info.id]) as IDBRequest<GeometryPage>);
+      const rows = decodePage(page, info, h.generation);
+      blocks.push(...rows);
+      stream?.add(rows, info);
     }
-    const scene = { ...h, blocks };
+    const directory = await request(
+      store.get([k.projectId, 8192]) as IDBRequest<StationScene['directory']>,
+    );
+    const scene = { ...h, blocks, directory };
     return validScene(scene, k) ? scene : undefined;
   });
 }
 export async function writeStationScene(scene: StationScene) {
-  if (!validScene(scene, scene)) throw Error('场景不完整');
-  const { blocks, ...header } = scene;
+  if (!validScene(scene, scene) || !scene.directory) throw Error('场景不完整');
+  const { blocks, directory, ...header } = scene;
+  const generation = crypto.randomUUID(),
+    pages = planPages(blocks);
   await transaction('readwrite', async (store) => {
     await request(store.delete(range(scene.projectId)));
-    let pages = 0,
-      start = 0,
-      bytes = 0;
-    for (const [i, b] of blocks.entries()) {
-      bytes += b.data.byteLength;
-      if (bytes < 24 * 1024 * 1024 && i + 1 < blocks.length) continue;
-      await request(store.put(blocks.slice(start, i + 1), [scene.projectId, pages++]));
-      start = i + 1;
-      bytes = 0;
+    for (const page of pages) {
+      await request(
+        store.put(encodePage(generation, page.info, page.blocks), [scene.projectId, page.info.id]),
+      );
     }
-    await request(store.put({ ...header, pages }, scene.projectId));
+    await request(store.put(directory, [scene.projectId, 8192]));
+    await request(
+      store.put(
+        { ...header, generation, pages: pages.map((p) => p.info) } satisfies Header,
+        scene.projectId,
+      ),
+    );
   });
 }
 export async function removeStationScene(id: number) {

@@ -19,7 +19,7 @@ export function keyFor(scope: SessionScope) {
   return {
     projectId,
     identity: JSON.stringify([
-      'station-v1-base-fixed',
+      'station-v1-direct-pages',
       GEOMETRY_CACHE_VERSION,
       DEV_SHAPE_POLICY,
       sourceSha256,
