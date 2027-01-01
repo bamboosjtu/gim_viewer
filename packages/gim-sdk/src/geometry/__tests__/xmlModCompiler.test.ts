@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { parseXmlModRoot, type XmlModNode } from "../../parser/mod.js";
+import { parseXmlModRoot, type XmlModNode } from "../../parser/substationMod.js";
 import { compileXmlModDocument } from "../compileXmlModDocument.js";
 import * as compiler from "../compilePrimitive.js";
 import {

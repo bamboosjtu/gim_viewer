@@ -1,3 +1,4 @@
+import { lineSwitch } from '@gim/powerline-viewer/switch';
 import { geographicPaths } from '@gim/powerline-core/linePaths.js';
 import type {
   LineRenderOptions,
@@ -34,7 +35,7 @@ import { reportBackgroundError } from '../utils/backgroundErrors.js';
 
 import type { AppState } from '../app/state.js';
 import type { GimGraph, GimGraphNode } from '@gim/powerline-core/gimGraphTypes.js';
-import type { LineMapData, WireSegment } from '../gim/lineMapData.js';
+import { type LineMapData, type WireSegment } from '../gim/lineMapData.js';
 import { escapeHtml } from '../shared/html.js';
 import {
   cbmTreePanel,
@@ -120,6 +121,7 @@ function basemapStatusFromMode(mode: LineBasemapMode): BasemapStatus {
 }
 
 class LineViewResources {
+  scene?: ReturnType<typeof lineSwitch>;
   inspectorGeneration = 0;
   mapGeneration = 0;
   disposed = false;
@@ -271,12 +273,19 @@ function attachLineModelButton(
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'btn btn-secondary';
+  button.dataset.linePreview = '';
+  button.hidden = !!view.scene?.active;
   button.textContent = '查看三维模型';
   propsDrawerBody.querySelector('.props-header')?.append(button);
   button.onclick = () => {
     void import('./lineModelDialog.js')
       .then(({ showLineModel }) => {
-        if (generation !== view.inspectorGeneration || view.currentLineState !== state) return;
+        if (
+          view.scene?.active ||
+          generation !== view.inspectorGeneration ||
+          view.currentLineState !== state
+        )
+          return;
         view.closeLineModel?.();
         const spacing = entries.some((e) => e.source && 'OUTSIDEDIAMETER' in e.source.records)
           ? lineBundleSpacing(buildLineAttributeIndex(state), node.refs.famFiles, node.path)
@@ -445,6 +454,7 @@ function handleLinePropertyReference(
 function setInspectorSource(view: LineViewResources, node: GimGraphNode) {
   view.lineMapHandle?.setCrossPaths?.([]);
   view.currentLineInspectorNode = node;
+  view.scene?.focus(node.path);
   view.currentLineInspectorSourcePaths = new Set([
     node.path,
     ...node.refs.cbmFiles,
@@ -622,6 +632,8 @@ function destroyLineMapView(view: LineViewResources): void {
   if (view.disposed) return;
   if (view.currentLineState) projectViews.delete(view.currentLineState);
   view.disposed = true;
+  view.scene?.destroy();
+  view.scene = undefined;
   view.lineSearchHandle?.destroy();
   view.lineSearchHandle = null;
   view.removeBasemapSettingsListener?.();
@@ -803,6 +815,29 @@ export function renderLineProjectPanels(
   }
 }
 
+function mountLineMode(
+  view: LineViewResources,
+  projection: LineProjectProjection,
+  options: LineRenderOptions,
+) {
+  const { mapData } = projection.map;
+  if (options.model && mapData.towers.length) {
+    view.scene = lineSwitch(
+      container,
+      options.model(container, projection, (id) => selectLineReportSource(view, id)),
+      (active) => {
+        container.classList.toggle('line-model-active', active);
+        if (active) {
+          view.closeLineModel?.();
+          view.closeLineModel = undefined;
+        }
+        const preview = propsDrawerBody.querySelector<HTMLButtonElement>('[data-line-preview]');
+        if (preview) preview.hidden = active;
+      },
+    );
+  }
+}
+
 function mountLineProject(
   view: LineViewResources,
   projection: LineProjectProjection,
@@ -846,6 +881,7 @@ function mountLineProject(
   renderMapStats(mapData);
 
   mountLineCanvas(view, mapProjection, catenaryEnabled, perfSession);
+  mountLineMode(view, projection, options);
   // 5. 隐藏空提示（线路工程使用地图视口，不需要 3D 空提示）
   if (emptyTipEl) emptyTipEl.style.display = 'none';
 

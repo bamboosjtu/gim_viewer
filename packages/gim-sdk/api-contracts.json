@@ -514,6 +514,7 @@
           "parseKeyValue",
           "parsePhmResult",
           "parsePointLine",
+          "parsePowerlineModResult",
           "parseSch",
           "parseSectionKvRecord",
           "parseXmlModEntityId",

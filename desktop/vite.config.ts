@@ -72,6 +72,8 @@ export default defineConfig(({ mode }) => {
       },
     },
     server: {
+      // Vite loads the lazy geometry worker by its real workspace path.
+      fs: { allow: [__dirname, resolve(__dirname, '../packages/powerline-viewer/src')] },
       port: 14317,
       host: true,
       strictPort: true,

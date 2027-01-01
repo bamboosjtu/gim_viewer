@@ -8,6 +8,10 @@
 ```powershell
 cd packages/powerline-core
 npm ci
+cd ../powerline-viewer
+npm ci
+cd ../plugin-ui
+npm ci
 cd ../gim-sdk
 npm ci
 npm run build
@@ -91,6 +95,7 @@ Android 安装包不读取或内嵌 `.env` 密钥。首次安装的天地图密�
 
 ## 共享模块
 
+- `packages/powerline-viewer` 为双端按需加载的三维场景，复用移动 ViewerHost。地图启动时仅加载模式切换入口。
 - `packages/powerline-core`：桌面/移动共用的 CBM/FAM/DEV、线路 MOD、graph 与路径解析；移动领域投影、距离和 HNum 预览也在纯模块中。
 - `crates/gim-native-core`：两个平台共用的有界容器解压，移动路径输入无需经 JS 读取整包。
 - `crates/tauri-plugin-gim-import`：Android SAF、ContentResolver 流式复制、SHA、取消与进度，以及 Android 系统前台定位、WindowInsets 和地图沉浸窗口控制。

@@ -32,7 +32,7 @@ export function configurePresentation(): () => void {
     bindProjectOpenPresentation(projectOpenPresentation),
     bindSelectionPresentation(selectionPresentation),
     bindDiagramPresentation(diagramPresentation),
-    bindLinePresentation(linePresentation),
+    configureLinePresentation(),
     bindLineModSourceReader(async (state, node) => {
       const scope = state.sessionScope(state.captureProjectSession());
       const { loadLineModSourcesForNode } = await scope.read(
@@ -88,4 +88,37 @@ export function configurePresentation(): () => void {
   };
   disposeConfigured = dispose;
   return dispose;
+}
+
+function configureLinePresentation() {
+  return bindLinePresentation({
+    present(state, prepare, message, options, current) {
+      return linePresentation.present(
+        state,
+        prepare,
+        message,
+        {
+          ...options,
+          model: (container, projection, select) => async (panel, signal, exit) => {
+            const [runtime, viewer] = await Promise.all([
+              import('../../features/powerline/runtime/lineModRuntimeService.js'),
+              import('../../viewer/lineScene.js'),
+            ]);
+            if (signal.aborted || !current()) throw Error('线路已关闭');
+            const sources = await runtime.lineSceneSources(state, signal);
+            if (signal.aborted || !current()) throw Error('线路已关闭');
+            return viewer.openLineScene(
+              container,
+              panel,
+              runtime.sceneInput(state, projection.map.mapData, projection.graph, select),
+              sources,
+              signal,
+              exit,
+            );
+          },
+        },
+        current,
+      );
+    },
+  });
 }

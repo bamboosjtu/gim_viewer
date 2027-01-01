@@ -78,3 +78,9 @@
 #app.source-open { display: grid; grid-template: minmax(0,1fr) / minmax(0,1fr); padding: 0 }
 #app.source-open > .app-header, #app.source-open > #workspace, #app.source-open > .bottom-nav { display: none }
 .mobile-source-view { grid-area: 1 / 1; min-height: 0; min-width: 0; overflow: hidden }
+
+.map-region .line-mode {left:var(--control-left,12px)!important;transform:none!important;z-index:3!important}
+.map-region .line-3d {z-index:2!important}
+.map-region .map-caption {top:61px}
+.map-region.model-active > :is(.map-toolbar,.map-caption,.zoom-tools,.map-attribution,#map-host){visibility:hidden;pointer-events:none}
+.immersive-map .map-region .line-mode{display:none}

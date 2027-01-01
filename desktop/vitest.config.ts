@@ -56,6 +56,7 @@ export default defineConfig({
     include: [
       'src/**/__tests__/**/*.test.ts',
       'bridge/__tests__/**/*.test.ts',
+      '../packages/powerline-viewer/src/**/__tests__/**/*.test.ts',
       '../packages/powerline-core/src/**/__tests__/**/*.test.ts',
       '../packages/patrol-core/src/**/__tests__/**/*.test.ts',
       '../packages/contracts-native/src/**/__tests__/**/*.test.ts',

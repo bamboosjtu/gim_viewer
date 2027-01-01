@@ -141,6 +141,7 @@ jobs:
             app/package-lock.json
             packages/gim-sdk/package-lock.json
             packages/powerline-core/package-lock.json
+            packages/powerline-viewer/package-lock.json
 
       - name: Install frontend dependencies
         run: npm ci
@@ -151,6 +152,10 @@ jobs:
 
       - name: Install shared line package dependencies
         working-directory: packages/powerline-core
+        run: npm ci
+
+      - name: Install line viewer dependencies
+        working-directory: packages/powerline-viewer
         run: npm ci
 
       - name: Build shared GIM SDK

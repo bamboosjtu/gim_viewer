@@ -1,0 +1,16 @@
+{
+  "name": "@gim/powerline-viewer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/view.ts",
+    "./switch": "./src/switch.ts"
+  },
+  "dependencies": {
+    "@gim/gim-sdk": "file:../gim-sdk",
+    "@gim/powerline-core": "file:../powerline-core"
+  },
+  "peerDependencies": { "three": "0.184.0" },
+  "devDependencies": { "@types/three": "0.184.1" }
+}

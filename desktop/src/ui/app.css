@@ -923,3 +923,7 @@
 
 .validation-metrics {grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .validation-metrics small {grid-column:1/-1;line-height:1.5;color:var(--text-2)}
+
+#viewport.line-model-active canvas[data-gim-renderer=three] { display:block!important;position:absolute;inset:0;z-index:26; }
+#viewport.line-model-active :is(.line-map-canvas,.line-map-fit,.line-map-tip,.line-map-layers,.maplibregl-map){visibility:hidden;pointer-events:none}
+[data-line-preview][hidden]{display:none!important}

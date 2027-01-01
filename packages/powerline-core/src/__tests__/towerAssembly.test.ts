@@ -49,3 +49,44 @@ it("only counts a partly resolved rod when its known endpoint belongs to the sel
     missing: ["unresolved-rod:1:0"],
   });
 });
+
+it("applies four distinct MODLEG offsets from quadrant III clockwise within the specified leg", () => {
+  const d = parseHNumCommaRecord(
+    [
+      "HNum,1",
+      "H,10000,Body1,Leg1",
+      "Body1",
+      "P,1,0,0,7000",
+      "Leg1",
+      "P,2,0,0,2000",
+      ...[0, -500, -1000, -1500].flatMap((off, i) => [
+        "SubLeg" + (i + 1),
+        "HSubLeg" + (i + 1) + "," + off,
+        ...[
+          [-1, -1],
+          [-1, 1],
+          [1, 1],
+          [1, -1],
+        ].map(
+          ([x, y], j) =>
+            "P," + (10 * i + j + 10) + "," + x + "," + y + "," + -off,
+        ),
+      ]),
+    ].join("\n"),
+    "t",
+  );
+  const sel = selectTowerParts(d, {
+    heightMm: 10000,
+    reductionsMm: [0, -500, -1000, -1500],
+  });
+  expect(sel.confirmed).toBe(true);
+  expect(sel.sections.flatMap((q) => q.points.map((p) => p.id))).toEqual([
+    1, 2, 10, 21, 32, 43,
+  ]);
+  const bad = selectTowerParts(d, {
+    heightMm: 10000,
+    reductionsMm: [0, -500, -700, -1500],
+  });
+  expect(bad.confirmed).toBe(false);
+  expect(bad.missing).toContain("ambiguous-foot:2");
+});

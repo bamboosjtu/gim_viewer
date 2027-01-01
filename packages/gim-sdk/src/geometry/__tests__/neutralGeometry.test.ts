@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { parseXmlModRoot, type XmlModNode } from "../../parser/mod.js";
+import { parseXmlModRoot, type XmlModNode } from "../../parser/substationMod.js";
 import * as leaves from "../compilePrimitive.js";
 import * as stl from "../formats/stl.js";
 import {

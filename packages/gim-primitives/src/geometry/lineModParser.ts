@@ -235,23 +235,7 @@ export function parseHNumCommaRecord(
       };
       continue;
     }
-    const partHeader = /^(SubLeg|Leg)(\d+)$/i.exec(line);
-    if (partHeader && currentBody) {
-      const starts = (currentBody.partStarts ??= [
-        { kind: "body", point: 0, rod: 0, port: 0 },
-      ]);
-      const sub = partHeader[1].toLowerCase() === "subleg",
-        index = Number(partHeader[2]);
-      starts.push({
-        kind: sub ? "subleg" : "leg",
-        leg: sub ? starts[starts.length - 1].leg : index,
-        subleg: sub ? index : undefined,
-        point: currentBody.points.length,
-        rod: currentBody.rods.length,
-        port: currentBody.groundPoints.length,
-      });
-      continue;
-    }
+    if (currentBody && startPart(line, currentBody)) continue;
     // HBody1,26720.401
     m = RE_HBODY.exec(line);
     if (m) {
@@ -333,33 +317,7 @@ export function parseHNumCommaRecord(
       currentBody.groundPoints.push(g);
       continue;
     }
-    // HSubLegN,offset
-    m = RE_HSUBLEG.exec(line);
-    if (m) {
-      if (hSubLegs.length >= PARSER_LIMITS.maxGeometryInstances)
-        throw new Error(
-          `HSubLeg 记录数超过安全上限 ${PARSER_LIMITS.maxGeometryInstances}`,
-        );
-      hSubLegs.push({
-        index: parseInt(m[1], 10),
-        offset: parseFloat(m[2]),
-      });
-      continue;
-    }
-    // HLegN,X,Y
-    m = RE_HLEG.exec(line);
-    if (m) {
-      if (hLegs.length >= PARSER_LIMITS.maxGeometryInstances)
-        throw new Error(
-          `HLeg 记录数超过安全上限 ${PARSER_LIMITS.maxGeometryInstances}`,
-        );
-      hLegs.push({
-        index: parseInt(m[1], 10),
-        commonHeight: parseFloat(m[2]),
-        nonCommonHeight: parseFloat(m[3]),
-      });
-      continue;
-    }
+    readLegHeight(line, currentBody, hSubLegs, hLegs);
     // 其他行：忽略（保留扩展空间）
   }
   flushCurrentBody();
@@ -466,7 +424,9 @@ export function parseSectionKvRecord(
   let boltNum = 0;
   const bolts: BoltRecord[] = [];
 
-  for (const rawLine of lines) {
+  const diagnostics: NonNullable<BoltModFile["diagnostics"]> = [];
+  let standard = false;
+  for (const [i, rawLine] of lines.entries()) {
     const line = rawLine.trim();
     if (line === "") continue;
 
@@ -491,10 +451,45 @@ export function parseSectionKvRecord(
       bolts.push({ index, ...parsed });
       continue;
     }
-    // 其他行：忽略
+    if (!line.includes(",") || /^(#|;|\/\/)/.test(line)) continue;
+    const parts = line.split(/[,，]/).map((v) => v.trim());
+    const [x, y, z] = parts.slice(-3).map((v) => (v ? Number(v) : NaN));
+    const projectionMm = Number(parts[1]),
+      anchorMm = Number(parts[9]);
+    if (
+      parts.length >= 15 &&
+      /^M\d+$/i.test(parts[0]) &&
+      [x, y, z, projectionMm, anchorMm].every(Number.isFinite) &&
+      projectionMm >= 0 &&
+      anchorMm > 0
+    ) {
+      if (bolts.length >= PARSER_LIMITS.maxGeometryInstances)
+        throw Error("螺栓数量超过安全上限");
+      bolts.push({
+        index: bolts.length + 1,
+        spec: parts[0],
+        length: projectionMm,
+        projectionMm,
+        anchorMm,
+        restFields: parts.slice(2, -3),
+        position: { code: 0, x, y, z },
+      });
+      standard = true;
+    } else if (diagnostics.length < 256)
+      diagnostics.push({
+        path: modPath,
+        line: i + 1,
+        reason: "unsupported-bolt-fields",
+        raw: rawLine,
+      });
   }
 
-  return { section: "Bolt", boltNum, bolts };
+  return {
+    section: "Bolt",
+    boltNum: boltNum || (standard ? bolts.length : 0),
+    bolts,
+    ...(diagnostics.length ? { diagnostics } : {}),
+  };
 }
 
 /**
@@ -572,7 +567,10 @@ export function parseKeyValue(text: string, _modPath: string): KeyValueModFile {
   const lines = splitLines(text);
   /** 按首次出现顺序记录 key */
   const orderedKeys: string[] = [];
-  const kv: Record<string, string> = {};
+  const kv: Record<string, string> = Object.create(null) as Record<
+    string,
+    string
+  >;
   /** key 集合（用于签名判别） */
   const keySet = new Set<string>();
 
@@ -599,6 +597,13 @@ export function parseKeyValue(text: string, _modPath: string): KeyValueModFile {
   // 签名 2：WIRE（全大写 key）
   if (keySet.has("TYPE") && keySet.has("SECTIONALAREA")) {
     return parseWire(kv);
+  }
+  if (kv.TYPE != null) {
+    if (kv.type != null && kv.type !== kv.TYPE) conflicts.add("type");
+    if (conflicts.has("TYPE")) conflicts.add("type");
+    kv.type ??= kv.TYPE;
+    if (!sourceLines.has("type"))
+      sourceLines.set("type", sourceLines.get("TYPE")!);
   }
   return foundation(kv, signature, _modPath, sourceLines, conflicts);
 }
@@ -658,4 +663,63 @@ function groundPoint(m: RegExpExecArray) {
     z: parseFloat(m[5]),
   };
   return g;
+}
+
+function startPart(line: string, currentBody: BodySection) {
+  const partHeader = /^(SubLeg|Leg)(\d+)$/i.exec(line);
+  if (partHeader) {
+    const starts = (currentBody.partStarts ??= [
+      { kind: "body", point: 0, rod: 0, port: 0 },
+    ]);
+    const sub = partHeader[1].toLowerCase() === "subleg",
+      index = Number(partHeader[2]);
+    starts.push({
+      kind: sub ? "subleg" : "leg",
+      leg: sub ? starts[starts.length - 1].leg : index,
+      subleg: sub ? index : undefined,
+      point: currentBody.points.length,
+      rod: currentBody.rods.length,
+      port: currentBody.groundPoints.length,
+    });
+    return true;
+  }
+  return false;
+}
+function readLegHeight(
+  line: string,
+  currentBody: BodySection | null,
+  hSubLegs: HSubLegRecord[],
+  hLegs: HLegRecord[],
+) {
+  // HSubLegN,offset
+  let m = RE_HSUBLEG.exec(line);
+  if (m) {
+    if (hSubLegs.length >= PARSER_LIMITS.maxGeometryInstances)
+      throw new Error(
+        `HSubLeg 记录数超过安全上限 ${PARSER_LIMITS.maxGeometryInstances}`,
+      );
+    const starts = currentBody?.partStarts;
+    const part = starts?.[starts.length - 1];
+    if (part?.kind === "subleg" && part.subleg === Number(m[1]))
+      part.offsetMm = Number(m[2]);
+    hSubLegs.push({
+      index: parseInt(m[1], 10),
+      offset: parseFloat(m[2]),
+    });
+    return;
+  }
+  // HLegN,X,Y
+  m = RE_HLEG.exec(line);
+  if (m) {
+    if (hLegs.length >= PARSER_LIMITS.maxGeometryInstances)
+      throw new Error(
+        `HLeg 记录数超过安全上限 ${PARSER_LIMITS.maxGeometryInstances}`,
+      );
+    hLegs.push({
+      index: parseInt(m[1], 10),
+      commonHeight: parseFloat(m[2]),
+      nonCommonHeight: parseFloat(m[3]),
+    });
+    return;
+  }
 }

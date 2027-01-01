@@ -8,6 +8,7 @@ export default defineConfig({
     include: [
       "src/**/__tests__/**/*.test.ts",
       "../packages/plugin-api/__tests__/**/*.test.ts",
+      "../packages/powerline-viewer/src/**/__tests__/**/*.test.ts",
       "../packages/powerline-core/src/**/__tests__/**/*.test.ts",
       "../packages/contracts-native/src/**/__tests__/**/*.test.ts",
       "../packages/gim-primitives/src/**/__tests__/**/*.test.ts",

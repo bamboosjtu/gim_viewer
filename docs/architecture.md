@@ -6,7 +6,7 @@
 
 Browser 与 Validate 共享实体识别和相应的来源定位地址。Browser 独立解析用于展示的数据。Validate CLI 按清册归属读取 FAM 与 IFC 属性，Validate Core 检查当前设计阶段已启用的必填属性是否有值，桌面工具栏可按需启动独立 CLI，并导入本地 JSON 报告。[离线取证](../packages/validate-cli/README.md#识别与取证) · [项目粒度要求](validateCLI/README.md)
 
-当前桌面版本为 `0.3.1`。变电工程使用“设备材料清册 / 工程组成 / 来源”三个独立投影；工程实体识别与 GIM 文件组织、DEV/IFC 几何表达解耦——工程实体、几何编译和模型树是三个不同的问题，不必采用相同的对象粒度。桌面变电、线路、独立设备共享容器、打开和缓存基础能力；Android 提供线路地图、变电清册与独立设备装配浏览，并在支持的 WebView 上按来源加载 DEV 与 IFC。具体限额与验收见[移动端规格](app/spec.md)。
+当前桌面版本为 `0.3.1`。变电工程使用“设备材料清册 / 工程组成 / 来源”三个独立投影；工程实体识别与 GIM 文件组织、DEV/IFC 几何表达解耦——工程实体、几何编译和模型树是三个不同的问题，不必采用相同的对象粒度。桌面变电、线路、独立设备共享容器、打开和缓存基础能力；Android 提供线路地图及按需三维视图、变电清册与独立设备装配浏览，并在支持的 WebView 上按来源加载 DEV 与 IFC。具体限额与验收见[移动端规格](app/spec.md)。
 
 ## 目录
 
@@ -29,6 +29,7 @@ Browser 与 Validate 共享实体识别和相应的来源定位地址。Browser 
 | `desktop/local-tests/`、`benchmarks/l0/`、`benchmarks/l1/`、`benchmarks/l2/` | 开发者基础功能注册表与分级性能注册表；不存放 GIM 字节或运行报告 |
 | `app/` | Android 线路、变电与独立设备应用、SAF 导入与移动端界面；DEV/IFC 按 WebView 能力加载 |
 | `packages/gim-sdk/` | GIM 格式 Parser、来源、领域语义、独立物理目录、表示绑定与只读投影；自有测试和目录配置 |
+| `packages/powerline-viewer/` | 桌面与 Android 共用的[线路三维场景、地形和纵断面](architecture/line-mobile.md)，由宿主提供来源会话与渲染器。 |
 | `packages/powerline-core/`、`packages/measurement-core/`、`packages/plugin-api/`、`packages/plugin-ui/` | 跨端线路核心、无平台依赖的测量协议、Host API v1 和共享插件界面。宿主从签名 `.zip` 安装插件，管理配置、显式查询、取消和工程会话内的只读快照。两端执行环境见[平台权限边界](architecture/platform.md#安全边界)。                                                                                                                           |
 | `packages/contracts-native/`、`packages/gim-primitives/` | 原生 v1 TypeScript 契约、结构化错误和通用格式原语 |
 | `packages/validate-core/` | 属性映射、阶段选择、来源证据和缺项判定。[规则执行](../packages/validate-core/README.md) |

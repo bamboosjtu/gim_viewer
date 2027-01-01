@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { parseXmlModRoot, type XmlModNode } from "../mod.js";
+import { parseXmlModRoot, type XmlModNode } from "../substationMod.js";
 
 const node = (
   tagName: string,

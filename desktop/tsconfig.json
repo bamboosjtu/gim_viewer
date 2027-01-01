@@ -60,6 +60,7 @@
   },
   "include": [
     "src",
-    "bridge"
+    "bridge",
+    "../packages/powerline-viewer/src/compiler.worker.ts"
   ]
 }

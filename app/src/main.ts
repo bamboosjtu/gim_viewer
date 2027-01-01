@@ -1,3 +1,4 @@
+import { lineSwitch } from "@gim/powerline-viewer/switch";
 import { drawTowerPreview } from "./ui/drawTowerPreview";
 import { overviewFields } from "./ui/overviewFields";
 import "./style.css";
@@ -70,6 +71,7 @@ class MobileApp {
     () => this.runUiTask(this.showPluginManagement()),
     (error) => this.notify(String(error)),
   );
+  private lineMode?: ReturnType<typeof lineSwitch>;
   private mapPaused = true;
   private project?: PowerlineProject;
   private header?: ProjectHeader;
@@ -283,6 +285,7 @@ class MobileApp {
       this.setInspectorOpen(false);
       return true;
     }
+    if (this.lineMode?.back()) return true;
     this.persist();
     return false;
   }
@@ -536,6 +539,8 @@ class MobileApp {
   private clearLineView() {
     if (!this.project) return;
     this.persist();
+    this.lineMode?.destroy();
+    this.lineMode = undefined;
     this.project = undefined;
     this.header = undefined;
     this.selected = undefined;
@@ -566,6 +571,7 @@ class MobileApp {
     this.persist();
     this.pluginWorkspace.setProject(this.projects.pluginProject);
 
+    this.lineMode?.destroy();
     this.project = project;
     this.immersiveRendered = undefined;
     this.immersiveDismissed = undefined;
@@ -600,6 +606,7 @@ class MobileApp {
     this.el("workspace").classList.add("has-project");
     this.applyPanels(false);
     this.map.setProject(project, state.camera);
+    this.bindLineMode(project, this.selected);
     if (this.mapPaused || this.map.needsBaseRetry(this.settings)) {
       this.mapPaused = false;
       this.runUiTask(this.map.setBase(this.settings));
@@ -615,6 +622,36 @@ class MobileApp {
     this.renderInspector();
     this.persist();
   }
+  private bindLineMode(project: PowerlineProject, selected: string) {
+    const region = this.el("map-host").parentElement!;
+    const session = this.projects.lineSession;
+    this.lineMode = lineSwitch(
+      region,
+      async (panel, signal, exit) => {
+        const { mobileLineScene } = await import("./projects/viewer/lineScene");
+        if (signal.aborted || this.project !== project) throw Error("已取消");
+        return mobileLineScene(
+          project,
+          session,
+          (id) => this.select(id),
+          () => this.settings.tiandituKey,
+        )(panel, signal, exit);
+      },
+      (active) => {
+        region.classList.toggle("model-active", active);
+        if (!active) this.map.refreshLayout();
+        this.renderInspector();
+      },
+    );
+    this.lineMode.focus(selected);
+    const owner = this.lineMode;
+    this.projects.pluginProject?.signal.addEventListener(
+      "abort",
+      () => owner.destroy(),
+      { once: true },
+    );
+  }
+
   private readProjectHeader(project: PowerlineProject): void {
     const refresh = () => {
       if (this.objects.get(this.selected ?? "")?.kind === "project")
@@ -656,7 +693,8 @@ class MobileApp {
     this.selected = id;
     this.immersiveDismissed = undefined;
     this.tree.select(id);
-    this.map.select(id, focus);
+    this.lineMode?.focus(id);
+    this.map.select(id, focus && !this.lineMode?.active);
     if (this.immersive) {
       this.renderImmersiveOverview();
       this.persist();
@@ -684,7 +722,11 @@ class MobileApp {
     }
     title.innerHTML = `<span class="selection-icon ${object.kind}">${icon(["tower", "span", "cross"].includes(object.kind) ? object.kind : "folder", 26)}</span><div><span class="eyebrow">${kindNames[object.kind]}${object.type ? " · " + esc(object.type) : ""}</span><h2>${esc(object.name)}</h2></div><button class="icon-button" id="focus-object" aria-label="定位到所选对象">${icon("fit", 19)}</button><button class="icon-button" id="inspector-close" aria-label="关闭详情面板">${icon("close", 19)}</button>`;
     this.bind("inspector-close", () => this.setInspectorOpen(false));
-    this.bind("focus-object", () => this.map.fit(object));
+    this.bind("focus-object", () =>
+      this.lineMode?.active
+        ? this.lineMode.focus(object.id)
+        : this.map.fit(object),
+    );
     document.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((b) => {
       b.classList.toggle("active", b.dataset.tab === this.tab);
       b.setAttribute("aria-selected", String(b.dataset.tab === this.tab));
@@ -731,13 +773,14 @@ class MobileApp {
     const warnings = this.project!.findings.filter(
       (f) => f.objectId === o.id || o.kind === "project",
     ).slice(0, 5);
-    content.innerHTML = `${o.kind === "project" ? this.headerContent() : ""}<div class="overview-grid"><div>${this.values(fields)}${o.kind === "tower" ? '<div id="tower-distance" class="distance-box"></div><button class="text-button" id="distance-refresh">' + icon("locate", 16) + " 当前位置与该塔距离</button>" : ""}</div>${o.kind === "tower" ? '<section class="tower-preview"><div class="preview-title">塔形 · X/Z</div><div id="preview-host" class="preview-host"><span class="muted">' + (o.previewRef ? "读取塔形…" : "未提供 HNum 塔形") + '</span></div><button class="text-button" id="preview-reset">重置视图</button></section>' : ""}</div>${warnings.length ? `<button class="finding-strip" id="show-findings">${icon("info", 16)} ${this.project!.findings.filter((f) => f.objectId === o.id || o.kind === "project").length} 条工程诊断 · 查看详情</button>` : ""}`;
+    content.innerHTML = `${o.kind === "project" ? this.headerContent() : ""}<div class="overview-grid"><div>${this.values(fields)}${o.kind === "tower" ? '<div id="tower-distance" class="distance-box"></div><button class="text-button" id="distance-refresh">' + icon("locate", 16) + " 当前位置与该塔距离</button>" : ""}</div>${o.kind === "tower" && !this.lineMode?.active ? '<section class="tower-preview"><div class="preview-title">塔形 · X/Z</div><div id="preview-host" class="preview-host"><span class="muted">' + (o.previewRef ? "读取塔形…" : "未提供 HNum 塔形") + '</span></div><button class="text-button" id="preview-reset">重置视图</button></section>' : ""}</div>${warnings.length ? `<button class="finding-strip" id="show-findings">${icon("info", 16)} ${this.project!.findings.filter((f) => f.objectId === o.id || o.kind === "project").length} 条工程诊断 · 查看详情</button>` : ""}`;
     if (o.kind === "tower") {
       this.bind("distance-refresh", () =>
         this.runUiTask(this.mapTools.locate(false)),
       );
       this.mapTools.updateDistance(o);
-      if (o.previewRef) this.runUiTask(this.loadPreview(o));
+      if (o.previewRef && !this.lineMode?.active)
+        this.runUiTask(this.loadPreview(o));
     }
     if (warnings.length) this.bind("show-findings", () => this.showFindings(o));
   }

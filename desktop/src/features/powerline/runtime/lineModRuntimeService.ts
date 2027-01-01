@@ -1,7 +1,7 @@
 /** Resolve and load the line MOD sources of an inspector object. */
 import type { AppState } from '../../../app/state.js';
 import type { GimGraphNode } from '@gim/powerline-core/gimGraphTypes.js';
-import { parseLineMod } from '@gim/gim-primitives/geometry/lineModParser.js';
+
 import {
   resolveLineReference,
   type LineEntryLookup,
@@ -15,7 +15,7 @@ import { parseDev } from '../../../gim/geometry/devParser.js';
 import { parsePhm } from '../../../gim/geometry/phmParser.js';
 import { StaleSessionError, type SessionScope } from '../../../shared/sessionScope.js';
 import { composePlacement, identityPlacement, isUsableAffineMatrix } from '@gim/gim-sdk/geometry';
-import { SourceMatrixDecoder } from '@gim/gim-sdk/parser';
+import { parseLineMod, SourceMatrixDecoder } from '@gim/gim-sdk/parser';
 import { PARSER_LIMITS } from '@gim/gim-primitives/parserLimits.js';
 import type { LineModPlacement } from '../presentation/lineModSourcePort.js';
 
@@ -371,3 +371,29 @@ function withPlacements(entry: LineModRuntimeEntry, placements?: LineModPlacemen
   }
   return { ...entry, placements };
 }
+
+/** Reuse the inspector's session index, including on semantic-pack warm opens. */
+export async function lineSceneSources(
+  state: AppState,
+  signal: AbortSignal,
+): Promise<import('@gim/powerline-viewer/switch').Sources> {
+  const runtime = getSession(state),
+    index = await getEntryIndex(runtime);
+  const { files, scope } = runtime;
+  return {
+    resolve: index.resolve,
+    read: async (path) => {
+      if (signal.aborted || !scope.isCurrent()) throw new StaleSessionError();
+      return scope.read(async () => {
+        const file = files?.get(path);
+        if (file?.size) return new Uint8Array(await file.arrayBuffer());
+        const { projectId } = scope.session;
+        if (projectId == null) throw Error('源文件不可用');
+        const { readCachedEntry } = await import('../../../infrastructure/native/projectFiles.js');
+        return new Uint8Array(await readCachedEntry(projectId, path, scope.isCurrent));
+      });
+    },
+  };
+}
+
+export { sceneInput } from './lineSceneInput.js';

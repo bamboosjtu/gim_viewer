@@ -8,6 +8,11 @@ export interface LineMapEventTarget {
   off(type: string, listener: () => void): unknown;
 }
 export interface LineRenderOptions {
+  model?: (
+    container: HTMLElement,
+    projection: LineProjectProjection,
+    select: (id: string) => void,
+  ) => import('@gim/powerline-viewer/switch').Mount;
   perfSession?: PerfSession;
   enableCatenary?: boolean;
   /** Injected by the presentation binding so ui never imports measurement. */

@@ -51,7 +51,7 @@ interface ParseResult<T> {
 - `parser/dev.ts` 读取 DEV 的 SOLIDMODEL/SUBDEVICE 槽位、块内矩阵和设备字段。`isEmpty` 描述几何槽位。可读的设备类型、基族或符号名也计入 `ParseResult.status`，与坏行共存时报告 `partial`。
 - `parser/phm.ts`：PHM 的 SOLIDS/SOLIDMODELS 槽位、矩阵和颜色。
 - `parser/substationMod.ts`：变电 XML MOD 的 Device/Entities/Entity 语法；primitive 标签/属性由 Parser 读取，别名/几何近似映射由宿主 `xmlModPrimitiveAdapter` 提供；缺失矩阵与无效矩阵分开记录，无效矩阵保留原始值并给出 `invalid-source-matrix` 诊断。
-- `parser/mod.ts` 区分变电 XML 与线路文本 MOD。线路文本实现由 `gim-primitives` 的共享格式入口提供。
+- `parser/substationMod.ts` 解析变电 XML，`parser/powerlineMod.ts` 独立解析线路文本 MOD。线路文本实现由 `gim-primitives` 的共享格式入口提供。
 - `parser/ifcStep.ts`：IFC STEP 实体边界、引号/括号/注释扫描、参数拆分；字符串内的伪造实体头不会被识别，空间归属、坐标解释和空间索引仍在桌面 Geometry。
 - `parser/fileDevRelation.ts`：FileDevRelation 三种厂商写法的纯文本声明和诊断；文件发现、IFC 路径/重复 basename 与 modelId 生成留在桌面适配层。
 - `parser/sch.ts`：SCH 索引语法和 STD/SLD 条目分类；文件发现仍归桌面。

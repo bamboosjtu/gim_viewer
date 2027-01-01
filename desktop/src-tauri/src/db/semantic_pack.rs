@@ -483,13 +483,84 @@ pub(super) fn validate_line_semantic_pack_files(
     Ok(())
 }
 
+// A selection can request hundreds of CBM/DEV/PHM members. Keep only the
+// last validated index, never the source bytes. Full reads and validation
+// deliberately bypass this cache. Each seek still checks the actual pack.
+type LineIndex = std::sync::Arc<HashMap<String, LineSemanticPackEntry>>;
+type Revision = (u64, std::time::SystemTime);
+
+struct LazyLineIndex {
+    path: PathBuf,
+    index_revision: Revision,
+    pack_revision: Revision,
+    index: LineIndex,
+}
+
+static LAZY_LINE_INDEX: std::sync::Mutex<Option<LazyLineIndex>> = std::sync::Mutex::new(None);
+
+fn revision(path: &Path) -> Option<Revision> {
+    let meta = stdfs::metadata(path).ok()?;
+    Some((meta.len(), meta.modified().ok()?))
+}
+
+fn lazy_line_index(
+    root: &Path,
+    cache: &std::sync::Mutex<Option<LazyLineIndex>>,
+) -> Result<LineIndex, NativeError> {
+    let path = root.join(LINE_SEMANTIC_INDEX_FILE);
+    let pack = root.join(LINE_SEMANTIC_PACK_FILE);
+    let read =
+        || read_line_semantic_pack_files(root, false).map(|(index, _)| std::sync::Arc::new(index));
+    reject_link(&path, "线路语义 pack index")
+        .map_err(|e| semantic_error(NativeErrorCode::IndexInvalid, e))?;
+    reject_link(&pack, "线路语义 pack")
+        .map_err(|e| semantic_error(NativeErrorCode::PackInvalid, e))?;
+    let (Some(index_revision), Some(pack_revision)) = (revision(&path), revision(&pack)) else {
+        return read();
+    };
+    let Ok(mut guard) = cache.lock() else {
+        return read();
+    };
+    if let Some(old) = guard.as_ref() {
+        if old.path == path
+            && old.index_revision == index_revision
+            && old.pack_revision == pack_revision
+        {
+            return Ok(old.index.clone());
+        }
+    }
+    let index = read()?;
+    *guard = Some(LazyLineIndex {
+        path,
+        index_revision,
+        pack_revision,
+        index: index.clone(),
+    });
+    Ok(index)
+}
+
+#[test]
+fn line_lazy_reads_share_index_and_reject_truncated_pack() {
+    let root = crate::workspace_test_temp().join(format!("line-lazy-{}", std::process::id()));
+    stdfs::create_dir_all(&root).unwrap();
+    let mut writer = LineSemanticPackWriter::new(&root).unwrap();
+    writer.append_with_timing("model.cbm", b"x=1").unwrap();
+    writer.finish().unwrap();
+    let cache = std::sync::Mutex::new(None);
+    let a = lazy_line_index(&root, &cache).unwrap();
+    let b = lazy_line_index(&root, &cache).unwrap();
+    assert!(std::sync::Arc::ptr_eq(&a, &b));
+    stdfs::write(root.join(LINE_SEMANTIC_PACK_FILE), b"x").unwrap();
+    assert!(lazy_line_index(&root, &cache).is_err());
+}
+
 /// 从线路语义 pack 读取单个条目；供 DiskBackedFile 的普通 source/geometry
 /// 读取路径使用。按需只读取指定区间，不把整个 pack 复制到 JS。
 pub(super) fn read_line_semantic_pack_entry(
     root: &Path,
     entry_path: &str,
 ) -> Result<Option<Vec<u8>>, NativeError> {
-    let (index, _pack_len) = read_line_semantic_pack_files(root, false)?;
+    let index = lazy_line_index(root, &LAZY_LINE_INDEX)?;
     let key = normalize_cache_lookup_path(entry_path);
     let Some(entry) = index.get(&key) else {
         return Ok(None);

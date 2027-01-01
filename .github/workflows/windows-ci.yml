@@ -134,6 +134,7 @@ jobs:
             desktop/package-lock.json
             packages/gim-sdk/package-lock.json
             packages/powerline-core/package-lock.json
+            packages/powerline-viewer/package-lock.json
             packages/patrol-core/package-lock.json
             app/package-lock.json
 
@@ -176,6 +177,10 @@ jobs:
 
       - name: Install shared line package dependencies
         working-directory: packages/powerline-core
+        run: npm ci
+
+      - name: Install line viewer dependencies
+        working-directory: packages/powerline-viewer
         run: npm ci
 
       - name: Build the standalone patrol package

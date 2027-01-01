@@ -71,3 +71,17 @@ export function buildTiandituTileUrl(layer: TiandituLayerType, subdomain: number
 export function isTiandituKeyAvailable(): boolean {
   return tiandituKey.length > 0;
 }
+
+export function terrainUrl(x: number, y: number, level: number) {
+  if (!isTiandituKeyAvailable()) return;
+  return (
+    'https://t0.tianditu.gov.cn/mapservice/swdx?T=elv_c&x=' +
+    x +
+    '&y=' +
+    y +
+    '&l=' +
+    level +
+    '&tk=' +
+    encodeURIComponent(tiandituKey)
+  );
+}

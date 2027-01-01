@@ -37,6 +37,9 @@ export class MobileProjectController {
     return this.sourceHost.visible;
   }
 
+  get lineSession() {
+    return this.sourceHost.session;
+  }
   get pluginProject() {
     return this.sourceHost.pluginProject;
   }

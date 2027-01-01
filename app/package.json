@@ -25,6 +25,7 @@
     "@gim/plugin-api": "file:../packages/plugin-api",
     "@gim/plugin-ui": "file:../packages/plugin-ui",
     "@gim/powerline-core": "file:../packages/powerline-core",
+    "@gim/powerline-viewer": "file:../packages/powerline-viewer",
     "@tauri-apps/api": "^2.10.1",
     "@thatopen/fragments": "3.4.6",
     "fast-xml-parser": "5.7.2",

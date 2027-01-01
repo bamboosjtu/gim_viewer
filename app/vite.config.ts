@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { devTemplateFingerprint } from "./scripts/devTemplateFingerprint";
 export default defineConfig(({ mode }) => ({
   clearScreen: false,
+  resolve: { dedupe: ["three"] },
   server: { strictPort: true, fs: { allow: [".."] } },
   build: {
     target: "chrome74",

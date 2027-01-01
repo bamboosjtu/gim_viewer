@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  classifyLineMod,
-  parseLineMod,
-  parseXmlModRoot,
-  type XmlModNode,
-} from "../mod.js";
+import { parseXmlModRoot, type XmlModNode } from "../substationMod.js";
 
 function entityNode(id: string, children: XmlModNode[]): XmlModNode {
   return {
@@ -251,14 +246,5 @@ describe("substation XML MOD parser diagnostics", () => {
       path: "MOD/strict.mod",
       rawValue: value,
     });
-  });
-});
-
-describe("line MOD format family", () => {
-  it("keeps line MOD selection separate from substation XML MOD", () => {
-    const line = "KEY=VALUE\nOTHER=2";
-    expect(classifyLineMod(line)).toBe("text-key-value");
-    expect(parseLineMod(line, "MOD/line.mod").format).toBe("text-key-value");
-    expect(classifyLineMod("<Device><Entities /></Device>")).toBeNull();
   });
 });

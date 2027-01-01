@@ -371,6 +371,7 @@ export interface TowerPartStart {
   kind: "body" | "leg" | "subleg";
   leg?: number;
   subleg?: number;
+  offsetMm?: number;
   point: number;
   rod: number;
   port: number;
@@ -478,6 +479,8 @@ export interface BoltPosition {
 
 /** Bolt 记录：螺栓参数 + 法兰盘坐标 */
 export interface BoltRecord {
+  projectionMm?: number;
+  anchorMm?: number;
   /** 序号（1..boltNum） */
   index: number;
   /** 螺栓规格（"M64"） */
@@ -498,6 +501,7 @@ export interface BoltRecord {
 
 /** TEXT_SECTION_KV_RECORD 解析结果（螺栓参数表） */
 export interface BoltModFile {
+  diagnostics?: LineModDiagnostic[];
   /** section header（恒为 "Bolt"） */
   section: "Bolt";
   /** 螺栓总数（4 或 8） */
@@ -510,7 +514,20 @@ export interface BoltModFile {
 
 /** TEXT_KEY_VALUE 联合类型（按签名分发，未识别签名走 UnknownKvModFile 兜底） */
 export type KeyValueModFile =
-  TowerDeviceModFile | SteppedFootingModFile | WireModFile | UnknownKvModFile;
+  | TowerDeviceModFile
+  | SteppedFootingModFile
+  | WireModFile
+  | UnknownKvModFile
+  | ParametricFooting;
+export interface ParametricFooting {
+  signature: "foundation";
+  type: string;
+  table: number;
+  dimensions: Record<string, number>;
+  positions: [number, number, number][];
+  raw: Record<string, string>;
+  diagnostics: LineModDiagnostic[];
+}
 export interface SteppedFootingModFile {
   signature: "stepped-footing";
   type: string;

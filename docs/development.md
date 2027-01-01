@@ -25,8 +25,16 @@
 ```powershell
 cd packages/powerline-core
 npm ci
+cd ../powerline-viewer
+npm ci
+cd ../plugin-ui
+npm ci
+cd ../gim-sdk
+npm ci
+npm run build
 cd ../patrol-core
 npm ci
+npm run build
 cd ../../desktop
 npm ci
 npm run tauri:dev     # Tauri 开发窗口
