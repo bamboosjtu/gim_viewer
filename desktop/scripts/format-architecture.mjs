@@ -489,6 +489,7 @@ export const architectureModules = [
   'src/infrastructure/native/fileReader.ts',
   'src/infrastructure/native/gimExtract.ts',
   'src/infrastructure/native/invokeTimed.ts',
+  'src/infrastructure/native/nativePages.ts',
   'src/infrastructure/native/projectFileEnvelope.ts',
   'src/infrastructure/native/boundedFileBatch.ts',
   'src/infrastructure/cache/devLodIdentity.ts',

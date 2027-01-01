@@ -62,6 +62,7 @@ export class StationResidency {
     const stale = [...this.resident.values()]
       .filter((s) => s.epoch !== epoch)
       .sort((a, b) => a.epoch - b.epoch);
+    let burst = 0;
     const trimBatch = () => {
       if (epoch !== this.epoch) return;
       let freed = 0;
@@ -72,8 +73,13 @@ export class StationResidency {
         freed += slot.bytes;
         if (freed >= this.slice) break;
       }
-      if (cursor < stale.length && this.total - this.drawn > this.margin)
-        this.armed = setTimeout(trimBatch, 0);
+      burst += freed;
+      if (cursor < stale.length && this.total - this.drawn > this.margin) {
+        // An immediate return to the previous view must not re-upload the entire station.
+        const pause = burst >= 64 * MIB;
+        this.armed = setTimeout(trimBatch, pause ? 750 : 0);
+        if (pause) burst = 0;
+      }
     };
     let cursor = 0;
     trimBatch();

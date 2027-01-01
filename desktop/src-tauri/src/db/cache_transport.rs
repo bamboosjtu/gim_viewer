@@ -88,6 +88,31 @@ pub async fn read_cached_ifc(
     .await
 }
 
+/// Split only large in-memory responses. Use one authorized read and preserve
+/// the SQLite snapshot. A separate channel per invoke keeps sessions isolated.
+pub(super) fn page_reply(
+    bytes: Vec<u8>,
+    pages: Option<tauri::ipc::Channel<tauri::ipc::Response>>,
+) -> Result<tauri::ipc::Response, NativeError> {
+    const PAGE: usize = 1024 * 1024;
+    let Some(channel) = pages.filter(|_| (4 * PAGE..=512 * PAGE).contains(&bytes.len())) else {
+        return Ok(tauri::ipc::Response::new(bytes));
+    };
+    let total = (bytes.len() as u32).to_le_bytes();
+    for (i, chunk) in bytes.chunks(PAGE).enumerate() {
+        let mut packet = Vec::with_capacity(chunk.len() + 8);
+        packet.extend_from_slice(&total);
+        packet.extend_from_slice(&((i * PAGE) as u32).to_le_bytes());
+        packet.extend_from_slice(chunk);
+        channel
+            .send(tauri::ipc::Response::new(packet))
+            .map_err(|error| error.to_string())?;
+    }
+    let mut receipt = b"GWS1".to_vec();
+    receipt.extend_from_slice(&total);
+    Ok(tauri::ipc::Response::new(receipt))
+}
+
 /// Tauri command：读取 extracted/{project_id} 下的任意 GIM 条目。
 ///
 /// 与 read_cached_ifc 相同，目标路径只由 project_id + entry_path 计算，
@@ -96,9 +121,12 @@ pub async fn read_cached_ifc(
 pub async fn read_cached_entry(
     app_handle: tauri::AppHandle,
     project_id: i64,
+    webview: tauri::Webview,
+    pages: Option<tauri::ipc::JavaScriptChannelId>,
     entry_path: String,
 ) -> Result<tauri::ipc::Response, NativeError> {
     crate::native_command::blocking("read_cached_entry", move || {
+        let pages = pages.map(|id| id.channel_on(webview));
         {
             let conn = app_handle.state::<DbState>();
             let guard = conn
@@ -130,7 +158,7 @@ pub async fn read_cached_entry(
             }
             Err(error) => return Err(format!("读取缓存条目失败: {}", error).into()),
         };
-        Ok(tauri::ipc::Response::new(bytes))
+        page_reply(bytes, pages)
     })
     .await
 }

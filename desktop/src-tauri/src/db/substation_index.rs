@@ -589,8 +589,11 @@ pub async fn get_gim_index(
     app_handle: tauri::AppHandle,
     project_id: i64,
     include_fam_properties: Option<bool>,
+    webview: tauri::Webview,
+    pages: Option<tauri::ipc::JavaScriptChannelId>,
 ) -> Result<tauri::ipc::Response, NativeError> {
     crate::native_command::blocking("get_gim_index", move || {
+        let pages = pages.map(|id| id.channel_on(webview));
         let state = app_handle.state::<DbState>();
         let conn = state
             .0
@@ -599,7 +602,7 @@ pub async fn get_gim_index(
         let index =
             get_gim_index_connection(&conn, project_id, include_fam_properties.unwrap_or(true))?;
         drop(conn);
-        encode_index(index).map(tauri::ipc::Response::new)
+        super::cache_transport::page_reply(encode_index(index)?, pages)
     })
     .await
 }

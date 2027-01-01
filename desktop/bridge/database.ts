@@ -120,10 +120,14 @@ export async function getGimIndex(
   projectId: number,
   includeFamProperties = true,
 ): Promise<GimIndexResult> {
-  const bytes = await invokeTimed<ArrayBuffer>(DESKTOP_COMMANDS.get_gim_index, {
-    projectId,
-    includeFamProperties,
-  });
+  const bytes = await invokeTimed<ArrayBuffer>(
+    DESKTOP_COMMANDS.get_gim_index,
+    {
+      projectId,
+      includeFamProperties,
+    },
+    { paged: !includeFamProperties },
+  );
   return readIndexPages(bytes);
 }
 

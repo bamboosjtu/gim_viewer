@@ -69,7 +69,7 @@ export async function readCachedEntry(
       projectId,
       entryPath,
     },
-    { isCurrent },
+    { isCurrent, paged: entryPath.startsWith('__derived__/') },
   );
   return toUint8Array(bytes);
 }

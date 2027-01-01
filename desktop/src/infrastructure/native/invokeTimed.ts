@@ -6,7 +6,8 @@
  * 自动按工程 session 清空；await 期间切换工程时，旧响应不会提交指标。
  */
 
-import { invoke } from '@tauri-apps/api/core';
+import { NativePages } from './nativePages.js';
+import { Channel, invoke } from '@tauri-apps/api/core';
 import { nativeError } from '@desktop/contracts.js';
 import { perfCurrentSession, perfRecordInvoke } from '../../utils/perfTimings.js';
 import { StaleSessionError } from '../../shared/sessionScope.js';
@@ -45,6 +46,7 @@ function measureByteLength(value: unknown): ByteMeasurement {
 }
 
 export interface InvokeTimedOptions {
+  paged?: boolean;
   /** File requests reject a reply once its owning project or open intent expires. */
   isCurrent?: NativeOwner;
   /** 需要显式绑定旧异步任务时传入；默认捕获当前 perf session。 */
@@ -77,9 +79,11 @@ export async function invokeTimed<T>(
     // Tauri invoke 的 payload 类型在运行时可为对象或 Uint8Array；桥接层
     // 保持原始值，不额外 structured clone / JSON stringify。
     result =
-      args === undefined
-        ? await invoke<T>(command)
-        : await invoke<T>(command, args as Record<string, unknown>);
+      options.paged && typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+        ? ((await invokePaged(command, args as Record<string, unknown>, options.isCurrent)) as T)
+        : args === undefined
+          ? await invoke<T>(command)
+          : await invoke<T>(command, args as Record<string, unknown>);
   } catch (error) {
     perfRecordInvoke(
       command,
@@ -108,3 +112,15 @@ export async function invokeTimed<T>(
   return result;
 }
 import type { DesktopCommand } from '@desktop/contracts.js';
+
+/** One authorized native snapshot. Include page delivery in the original invoke timing. */
+async function invokePaged(
+  command: string,
+  args: Record<string, unknown>,
+  current?: () => boolean,
+) {
+  const receiver = new NativePages(current);
+  const pages = new Channel<ArrayBuffer>((message) => receiver.accept(message));
+  const reply = await invoke<ArrayBuffer>(command, { ...args, pages });
+  return receiver.finish(reply);
+}

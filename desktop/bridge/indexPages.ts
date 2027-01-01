@@ -1,7 +1,7 @@
 import type { GimIndexResult } from './contracts.js';
 function yieldIndex() {
-  const scheduler = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
-  return scheduler?.yield?.() ?? new Promise<void>((r) => setTimeout(r, 0));
+  // Boosted scheduler continuations can run ahead of consecutive canvas frame replies.
+  return new Promise<void>((resolve) => setTimeout(resolve, 0));
 }
 const decoder = new TextDecoder('utf-8', { fatal: true });
 /** GIX1 keeps all source fields. No state is published until every table has arrived. */
