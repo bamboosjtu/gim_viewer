@@ -1,3 +1,4 @@
+import { sendInventory } from './engineeringInventory.js';
 import { createWorkerProbe } from '../../measurement/workerProbe.js';
 import { createEngineeringWorkerHandler } from '../../services/engineering/engineeringWorkerHandler.js';
 import type {
@@ -60,6 +61,9 @@ self.onmessage = (event: MessageEvent<EngineeringWorkerRequest>) => {
         const reply = await handle(request, trace, (stage, completed) =>
           send({ type: 'progress', stage, completed, requestId }),
         );
+        if (reply.type === 'evidence-checkpoint' && reply.checkpoint) {
+          reply.size = sendInventory(reply.checkpoint, (page) => send({ ...page, requestId }));
+        }
         const transfers = replyTransfers(reply);
         trace.produced({ transferBuffers: transfers.length });
         send(trace.result({ ...reply, requestId }), transfers);

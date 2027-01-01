@@ -115,7 +115,12 @@ export type EngineeringWorkerCommand =
     };
 export type EngineeringWorkerRequest = EngineeringWorkerCommand & { requestId: number };
 export type EngineeringWorkerReply =
-  | { type: 'evidence-checkpoint'; checkpoint?: EngineeringEvidenceCheckpoint }
+  | import('./engineeringInventory.js').InventoryChunk
+  | {
+      type: 'evidence-checkpoint';
+      checkpoint?: EngineeringEvidenceCheckpoint;
+      size?: import('./engineeringInventory.js').InventorySize;
+    }
   | { type: 'evidence'; snapshot?: EvidenceInventory; page?: EvidencePage; bytes?: Uint8Array }
   | { type: 'ready' }
   | {

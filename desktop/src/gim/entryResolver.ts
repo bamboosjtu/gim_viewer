@@ -2,6 +2,7 @@
 export {
   getFileEntryResolver,
   getFileEntryIndex,
+  prepareFileEntryIndex,
   createEntryResolver,
   createEntryIndex,
   sourceReferenceCandidates,

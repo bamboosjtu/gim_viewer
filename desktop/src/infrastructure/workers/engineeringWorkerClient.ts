@@ -1,3 +1,4 @@
+import { PendingInventory } from './engineeringInventory.js';
 import measuredWorkerAsset from './engineeringWorker.ts?worker&url';
 import {
   createMeasuredWorker,
@@ -67,6 +68,7 @@ export class EngineeringWorkerClient {
   private checkpoint?: EngineeringEvidenceCheckpoint;
   private metadataEntries = new Map<string, EvidenceInventory['entries'][number]>();
   private metadataCoverage = new Map<string, EvidenceInventory['coverage'][number]>();
+  private inventory?: { requestId: number; buffer: PendingInventory };
   private parking?: Promise<void>;
   private resuming?: Promise<void>;
   private idleTimer?: ReturnType<typeof setTimeout>;
@@ -90,6 +92,17 @@ export class EngineeringWorkerClient {
     port.onmessage = (event) => {
       if (!this.usesPort(port)) return;
       const response = event.data;
+      if (response.type === 'inventory-chunk') {
+        if (!this.pending.touch(response.requestId)) return;
+        try {
+          if (!this.inventory || this.inventory.requestId !== response.requestId)
+            throw Error('Unexpected evidence page');
+          this.inventory.buffer.append(response);
+        } catch (e) {
+          this.close(e instanceof Error ? e : new Error(String(e)));
+        }
+        return;
+      }
       if (response.type === 'read-sources') {
         if (!this.pending.touch(response.requestId)) return;
         void this.replyToSourceRequest(port, response).catch((error) => {
@@ -176,6 +189,7 @@ export class EngineeringWorkerClient {
     this.checkpoint = undefined;
     this.metadataEntries.clear();
     this.metadataCoverage.clear();
+    this.inventory = undefined;
     this.pending.rejectAll(error);
     this.stopPort();
   }
@@ -188,11 +202,13 @@ export class EngineeringWorkerClient {
   private async send(
     command: EngineeringWorkerCommand,
     transfer: Transferable[] = [],
+    inventory?: PendingInventory,
   ): Promise<EngineeringWorkerResponse> {
     this.assertCurrent();
     const port = this.port;
     if (!port) throw Error('Engineering worker unavailable');
     const requestId = ++this.sequence;
+    if (inventory) this.inventory = { requestId, buffer: inventory };
     const response = await this.pending.request(
       requestId,
       () => port.postMessage({ ...command, requestId }, transfer),
@@ -259,16 +275,22 @@ export class EngineeringWorkerClient {
     const task = (async () => {
       if (releasableBuildId !== undefined)
         await this.send({ type: 'release-model', buildId: releasableBuildId });
-      const response = await this.send({ type: 'checkpoint-evidence' });
+      const buffer = new PendingInventory();
+      const response = await this.send({ type: 'checkpoint-evidence' }, [], buffer);
+      this.inventory = undefined;
       if (response.type !== 'evidence-checkpoint') throw Error('Evidence checkpoint expected');
       if (!response.checkpoint) return; // Partial/unencoded facts must stay in their original Worker.
       await drainMeasuredWorker(port);
       this.assertCurrent();
+      if (response.size) buffer.finish(response.checkpoint, response.size);
+      else {
+        const { entries, coverage } = response.checkpoint.snapshot;
+        for (const e of entries) buffer.byId.set(e.id, e);
+        for (const e of coverage) buffer.byEntry.set(e.entryId, e);
+      }
       this.checkpoint = response.checkpoint;
-      this.metadataEntries = new Map(response.checkpoint.snapshot.entries.map((e) => [e.id, e]));
-      this.metadataCoverage = new Map(
-        response.checkpoint.snapshot.coverage.map((e) => [e.entryId, e]),
-      );
+      this.metadataEntries = buffer.byId;
+      this.metadataCoverage = buffer.byEntry;
       this.stopPort();
     })().catch((error) => {
       this.close(error instanceof Error ? error : Error(String(error)));

@@ -1,8 +1,9 @@
 import type { AppState } from '../../../app/state.js';
 import type { CbmNode, FileDevEntry, IfcEntry } from '../../../gim/types.js';
 import type { GimIndexResult } from '@desktop/database.js';
-import { buildIfcGuidIndex } from '../../../gim/gimIndexer.js';
-import { buildCbmNodeIndex, readSubstationSystemNames } from '../../../gim/cbmParser.js';
+import { indexCbmNodes } from '../../../gim/gimIndexer.js';
+import { yieldWarmWork } from './warmWork.js';
+import { readSubstationSystemNames } from '../../../gim/cbmParser.js';
 import { getFirstNonEmptyKv, isGimEmptyValue } from '../../../gim/gimValueSemantics.js';
 import {
   substationDevIdentity,
@@ -26,58 +27,21 @@ export function restoreGimIndexToState(
   state: AppState,
   index: GimIndexResult,
   restoreFam = true,
-  tree = rebuildCbmTree(index),
+  prepared?: ReturnType<typeof readCore>,
 ): void {
-  // 1. currentFiles = null
+  const data = prepared ?? readCore(index);
   state.currentFiles = null;
-  state.substationEntryPaths = index.entries.map((entry) => entry.entry_path);
-  state.substationEntrySizes = new Map(
-    index.entries.map((entry) => [entry.entry_path, entry.file_size]),
-  );
-  try {
-    state.substationCapabilities = index.capability_summary_json
-      ? (JSON.parse(index.capability_summary_json) as SubstationCapabilitySummary)
-      : null;
-  } catch {
-    state.substationCapabilities = null;
-  }
-
-  // 2. 恢复 currentIfcEntries
-  const ifcEntries: IfcEntry[] = index.ifc_models.map((m) => ({
-    name: m.name,
-    path: m.entry_path,
-    modelId: m.model_id,
-  }));
-  state.currentIfcEntries = ifcEntries;
-
-  // 3. 恢复 cachedIfcPaths
-  state.properties.cachedIfcPaths.clear();
-  for (const entry of index.entries) {
-    if (entry.entry_type === 'IFC' && entry.local_cache_path) {
-      state.properties.cachedIfcPaths.set(entry.entry_path, entry.local_cache_path);
-    }
-  }
-
-  // 4. 恢复 CBM 树
-  state.currentCbmTree = tree;
-
-  // 5. 重建索引
-  state.ifcGuidIndex = buildIfcGuidIndex(state.currentCbmTree, ifcEntries);
-  state.cbmNodeIndex = buildCbmNodeIndex(state.currentCbmTree);
-
-  // 6. 恢复 fileDevRelations
-  state.fileDevRelations = rebuildFileDevRelations(index);
-
-  // 7. 重建 deviceToIfcFile
-  state.deviceToIfcFile.clear();
-  for (const entry of state.fileDevRelations) {
-    // Bentley 等样本的 FileDevRelation 可能只有 DGN 图纸名，model_id/ifc_file
-    // 为空；这类来源仍由空间索引保留，但不能进入 IFC 模型映射。
-    if (!entry.modelId || !/\.ifc$/i.test(entry.ifcFile)) continue;
-    for (const devCbm of entry.deviceCbms) {
-      state.deviceToIfcFile.set(devCbm, entry.modelId);
-    }
-  }
+  state.substationEntryPaths = data.paths;
+  state.substationEntrySizes = data.sizes;
+  state.substationCapabilities = data.capabilities;
+  state.currentIfcEntries = data.ifcEntries;
+  state.properties.cachedIfcPaths = data.cached;
+  state.currentCbmTree = data.tree;
+  state.ifcGuidIndex = data.ifcGuidIndex;
+  state.cbmNodeIndex = data.cbmNodeIndex;
+  state.fileDevRelations = data.relations;
+  state.deviceToIfcFile = data.devices;
+  state.properties.cachedDevProperties = data.properties;
 
   // 8. 恢复 cachedFamProperties: sourcePath → sectionName → key → value
   if (restoreFam) {
@@ -89,43 +53,77 @@ export function restoreGimIndexToState(
     );
     state.properties.restoreFamProperties(index.fam_properties, emptyFamilies);
   }
-
-  restoreDevProperties(state, index);
 }
-function restoreDevProperties(state: AppState, index: GimIndexResult) {
-  // 9. 恢复 cachedDevProperties: devPath → key → value
-  state.properties.cachedDevProperties.clear();
-  for (const dp of index.dev_properties) {
-    let kv = state.properties.cachedDevProperties.get(dp.dev_path);
-    if (!kv) {
-      kv = {};
-      state.properties.cachedDevProperties.set(dp.dev_path, kv);
-    }
-    if (!isGimEmptyValue(dp.prop_value) && typeof dp.prop_value === 'string') {
-      kv[dp.prop_key] = dp.prop_value;
-    }
-  }
-}
-
-/** 从扁平 cbm_nodes 重建 CbmNode 树 */
-function rebuildCbmTree(index: GimIndexResult) {
-  const steps = cbmSteps(index);
+function readCore(index: GimIndexResult) {
+  const steps = coreSteps(index);
   let next = steps.next();
   while (!next.done) next = steps.next();
   return next.value;
 }
-export async function prepareWarmTree(index: GimIndexResult, current: () => boolean) {
-  const steps = cbmSteps(index);
-  let next = steps.next();
-  while (!next.done) {
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+export async function prepareWarmCore(index: GimIndexResult, current: () => boolean) {
+  const steps = coreSteps(index);
+  let until = performance.now() + 4;
+  for (;;) {
     if (!current()) throw Error('工程已切换');
-    next = steps.next();
+    const next = steps.next();
+    if (next.done) return next.value;
+    if (performance.now() >= until) {
+      await yieldWarmWork();
+      until = performance.now() + 4;
+    }
   }
-  return next.value;
+}
+function* coreSteps(index: GimIndexResult) {
+  const paths: string[] = [],
+    sizes = new Map<string, number>(),
+    cached = new Map<string, string>();
+  let n = 0;
+  for (const e of index.entries) {
+    paths.push(e.entry_path);
+    sizes.set(e.entry_path, e.file_size);
+    if (e.entry_type === 'IFC' && e.local_cache_path) cached.set(e.entry_path, e.local_cache_path);
+    if ((++n & 511) === 0) yield;
+  }
+  let capabilities: SubstationCapabilitySummary | null = null;
+  try {
+    if (index.capability_summary_json)
+      capabilities = JSON.parse(index.capability_summary_json) as SubstationCapabilitySummary;
+  } catch {
+    /* Optional summary is independent of geometry. */
+  }
+  const ifcEntries: IfcEntry[] = index.ifc_models.map((m) => ({
+    name: m.name,
+    path: m.entry_path,
+    modelId: m.model_id,
+  }));
+  const properties = yield* warmProperties(index);
+  const tree = yield* cbmSteps(index);
+  const { cbmNodeIndex, ifcGuidIndex } = yield* indexCbmNodes(tree, ifcEntries);
+  const relations = yield* rebuildFileDevRelations(index),
+    devices = new Map<string, string>();
+  for (const entry of relations) {
+    if (!entry.modelId || !/\.ifc$/i.test(entry.ifcFile)) continue;
+    for (const dev of entry.deviceCbms) {
+      devices.set(dev, entry.modelId);
+      if ((++n & 511) === 0) yield;
+    }
+  }
+  return {
+    paths,
+    sizes,
+    cached,
+    capabilities,
+    ifcEntries,
+    properties,
+    tree,
+    cbmNodeIndex,
+    ifcGuidIndex,
+    relations,
+    devices,
+  };
 }
 function* cbmSteps(index: GimIndexResult): Generator<void, CbmNode | null> {
-  let budget = performance.now() + 8;
   let count = 0;
   if (index.cbm_nodes.length === 0) return null;
 
@@ -139,20 +137,14 @@ function* cbmSteps(index: GimIndexResult): Generator<void, CbmNode | null> {
   const map = new Map<string, NodeWrap>();
   const devMetadata = new Map<string, Record<string, string>>();
   for (const property of index.dev_properties) {
-    if ((++count & 255) === 0 && performance.now() > budget) {
-      yield;
-      budget = performance.now() + 8;
-    }
+    if ((++count & 255) === 0) yield;
     const key = substationDevIdentity(property.dev_path);
     const kv = devMetadata.get(key) ?? {};
     if (property.prop_value != null) kv[property.prop_key] = property.prop_value;
     devMetadata.set(key, kv);
   }
   for (const r of index.cbm_nodes) {
-    if ((++count & 255) === 0 && performance.now() > budget) {
-      yield;
-      budget = performance.now() + 8;
-    }
+    if ((++count & 255) === 0) yield;
     const node = restoreNode(r, devMetadata);
     map.set(r.node_key, {
       node,
@@ -165,10 +157,7 @@ function* cbmSteps(index: GimIndexResult): Generator<void, CbmNode | null> {
 
   const rootlessNodes: CbmNode[] = [];
   for (const wrap of map.values()) {
-    if ((++count & 255) === 0 && performance.now() > budget) {
-      yield;
-      budget = performance.now() + 8;
-    }
+    if ((++count & 255) === 0) yield;
     if (wrap.parentKey && map.has(wrap.parentKey)) {
       map.get(wrap.parentKey)!.node.children.push(wrap.node);
     } else {
@@ -179,10 +168,7 @@ function* cbmSteps(index: GimIndexResult): Generator<void, CbmNode | null> {
 
   // 同级 children 按 sort_order 排序
   for (const wrap of map.values()) {
-    if ((++count & 255) === 0 && performance.now() > budget) {
-      yield;
-      budget = performance.now() + 8;
-    }
+    if ((++count & 255) === 0) yield;
     wrap.node.children.sort((a, b) => {
       const aWrap = map.get(a.path);
       const bWrap = map.get(b.path);
@@ -194,7 +180,8 @@ function* cbmSteps(index: GimIndexResult): Generator<void, CbmNode | null> {
 }
 
 /** 从扁平 file_dev_entries 重建 FileDevEntry[] */
-function rebuildFileDevRelations(index: GimIndexResult): FileDevEntry[] {
+function* rebuildFileDevRelations(index: GimIndexResult): Generator<void, FileDevEntry[]> {
+  let n = 0;
   // 按 model_id + ifc_name + ifc_file 分组
   const groupMap = new Map<
     string,
@@ -209,6 +196,7 @@ function rebuildFileDevRelations(index: GimIndexResult): FileDevEntry[] {
   >();
 
   for (const r of index.file_dev_entries) {
+    if ((++n & 511) === 0) yield;
     const key = `${r.model_id}\u0000${r.ifc_name}\u0000${r.ifc_file}\u0000${r.source_design_file ?? ''}`;
     let g = groupMap.get(key);
     if (!g) {
@@ -227,6 +215,7 @@ function rebuildFileDevRelations(index: GimIndexResult): FileDevEntry[] {
 
   const result: FileDevEntry[] = [];
   for (const g of groupMap.values()) {
+    if ((++n & 511) === 0) yield;
     g.deviceCbms.sort((a, b) => a.sortOrder - b.sortOrder);
     result.push({
       ...(g.sourceDesignFile !== undefined ? { sourceDesignFile: g.sourceDesignFile } : {}),
@@ -292,4 +281,20 @@ function rootOf(rootlessNodes: CbmNode[]) {
   }
 
   return rootCandidate;
+}
+
+function* warmProperties(index: GimIndexResult) {
+  let n = 0;
+  const properties = new Map<string, Record<string, string>>();
+  for (const dp of index.dev_properties) {
+    let kv = properties.get(dp.dev_path);
+    if (!kv) {
+      kv = {};
+      properties.set(dp.dev_path, kv);
+    }
+    if (!isGimEmptyValue(dp.prop_value) && typeof dp.prop_value === 'string')
+      kv[dp.prop_key] = dp.prop_value;
+    if ((++n & 511) === 0) yield;
+  }
+  return properties;
 }

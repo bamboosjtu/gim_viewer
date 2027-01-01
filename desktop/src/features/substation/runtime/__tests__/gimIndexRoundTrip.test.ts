@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildGimIndexPayload } from '../gimIndexPersistenceService.js';
-import { restoreGimIndexToState } from '../gimIndexRestoreService.js';
+import { prepareWarmCore, restoreGimIndexToState } from '../gimIndexRestoreService.js';
 import { AppState } from '../../../../app/state.js';
 import type {
   GimIndexPayload,
@@ -38,9 +38,19 @@ function makeFile(content: string, name: string): File {
   return new File([content], name, { type: 'text/plain' });
 }
 
-it('does not publish a complete core index for a locally failed or ambiguous source',async()=>{
-  const node=makeNode({path:'project.cbm',name:'partial',sourceDiagnostics:[{kind:'read-failed',path:'child.cbm',field:'',lines:[],values:[]}]});
-  await expect(buildGimIndexPayload(1,new Map(),[],node,[],undefined,'sha',()=>true,{coreOnly:true})).rejects.toThrow('拒绝发布完整索引');
+it('does not publish a complete core index for a locally failed or ambiguous source', async () => {
+  const node = makeNode({
+    path: 'project.cbm',
+    name: 'partial',
+    sourceDiagnostics: [
+      { kind: 'read-failed', path: 'child.cbm', field: '', lines: [], values: [] },
+    ],
+  });
+  await expect(
+    buildGimIndexPayload(1, new Map(), [], node, [], undefined, 'sha', () => true, {
+      coreOnly: true,
+    }),
+  ).rejects.toThrow('拒绝发布完整索引');
 });
 
 // ===== 模拟 DB 往返：payload → record =====
@@ -105,7 +115,8 @@ function payloadToResult(payload: GimIndexPayload, projectId: number): GimIndexR
   }));
 
   const fam_properties: FamPropertyRecord[] = payload.fam_properties.map((p) => ({
-    source_line:p.source_line ?? 0, raw_property_json:p.raw_property_json ?? null,
+    source_line: p.source_line ?? 0,
+    raw_property_json: p.raw_property_json ?? null,
     id: nextId(),
     project_id: projectId,
     source_path: p.source_path,
@@ -137,27 +148,47 @@ describe('GIM 索引缓存往返：buildGimIndexPayload → restoreGimIndexToSta
     // --- 构造最小化 GIM 解压后文件集合 ---
     const files = new Map<string, File>([
       // CBM 层级
-      ['CBM/project.cbm', makeFile(
-        `ENTITYNAME=F1System
-SUBSYSTEM=area.cbm`, 'project.cbm')],
-      ['CBM/area.cbm', makeFile(
-        `ENTITYNAME=F4System
+      [
+        'CBM/project.cbm',
+        makeFile(
+          `ENTITYNAME=F1System
+SUBSYSTEM=area.cbm`,
+          'project.cbm',
+        ),
+      ],
+      [
+        'CBM/area.cbm',
+        makeFile(
+          `ENTITYNAME=F4System
 OBJECTMODELPOINTER=device.dev
 IFC.NUM=1
-IFC0=device.ifc`, 'area.cbm')],
+IFC0=device.ifc`,
+          'area.cbm',
+        ),
+      ],
       // DEV 文件（含 BASEFAMILY 指向 FAM）
-      ['DEV/device.dev', makeFile(
-        `SYMBOLNAME=断路器
+      [
+        'DEV/device.dev',
+        makeFile(
+          `SYMBOLNAME=断路器
 TYPE=OTHERS
 BASEFAMILY=fam001.fam
-SOLIDMODELS.NUM=0`, 'device.dev')],
+SOLIDMODELS.NUM=0`,
+          'device.dev',
+        ),
+      ],
       // FAM 文件（含分节属性）
-      ['DEV/fam001.fam', makeFile(
-        `[设计参数]
+      [
+        'DEV/fam001.fam',
+        makeFile(
+          `[设计参数]
 RATED_VOLTAGE=110kV
 RATED_CURRENT=2000A
 [制造信息]
-MANUFACTURER=某厂`, 'fam001.fam')],
+MANUFACTURER=某厂`,
+          'fam001.fam',
+        ),
+      ],
       // IFC 文件（占位，仅用于 entry 清单）
       ['DEV/device.ifc', makeFile('ISO-10303-21 placeholder', 'device.ifc')],
     ]);
@@ -206,7 +237,10 @@ MANUFACTURER=某厂`, 'fam001.fam')],
     const result = payloadToResult(payload, PROJECT_ID);
 
     const state = new AppState();
-    restoreGimIndexToState(state, result);
+    await expect(prepareWarmCore(result, () => false)).rejects.toThrow('工程已切换');
+    expect(state.currentCbmTree).toBeNull();
+    const warm = await prepareWarmCore(result, () => true);
+    restoreGimIndexToState(state, result, true, warm);
 
     // --- 验证 1: currentFiles = null（缓存命中语义） ---
     expect(state.currentFiles).toBeNull();
@@ -347,33 +381,50 @@ MANUFACTURER=某厂`, 'fam001.fam')],
   it('BASEFAMILYPOINTER 进入同一 FAM persistence/source-tracing 链，空 sentinel 不入库', async () => {
     const files = new Map<string, File>([
       ['CBM/project.cbm', makeFile('ENTITYNAME=F1System\nSUBSYSTEM=device.cbm', 'project.cbm')],
-      ['CBM/device.cbm', makeFile('ENTITYNAME=F4System\nOBJECTMODELPOINTER=pointer.dev\nBASEFAMILY=-', 'device.cbm')],
-      ['dEv/pointer.dev', makeFile(
-        'BASEFAMILY= /\nBASEFAMILYPOINTER=Pointer.FAM\nSYMBOLNAME=设备\nZERO=0\nFALSE=false\nNULL=null\nSOLIDMODELS.NUM=0',
-        'pointer.dev',
-      )],
+      [
+        'CBM/device.cbm',
+        makeFile('ENTITYNAME=F4System\nOBJECTMODELPOINTER=pointer.dev\nBASEFAMILY=-', 'device.cbm'),
+      ],
+      [
+        'dEv/pointer.dev',
+        makeFile(
+          'BASEFAMILY= /\nBASEFAMILYPOINTER=Pointer.FAM\nSYMBOLNAME=设备\nZERO=0\nFALSE=false\nNULL=null\nSOLIDMODELS.NUM=0',
+          'pointer.dev',
+        ),
+      ],
       ['DEV/Pointer.FAM', makeFile('[属性]\n显示名=中文名=设备\n空值=null\n零值=0', 'Pointer.FAM')],
     ]);
     const tree = makeNode({
       path: 'CBM/project.cbm',
       name: 'root',
       entityName: 'F1System',
-      children: [makeNode({
-        path: 'CBM/device.cbm',
-        name: 'device',
-        entityName: 'F4System',
-        devPath: 'pointer.dev',
-        famPath: '-',
-      })],
+      children: [
+        makeNode({
+          path: 'CBM/device.cbm',
+          name: 'device',
+          entityName: 'F4System',
+          devPath: 'pointer.dev',
+          famPath: '-',
+        }),
+      ],
     });
 
     const payload = await buildGimIndexPayload(PROJECT_ID, files, [], tree, []);
-    expect(payload.fam_properties.some((item) => item.source_path.toLowerCase() === 'dev/pointer.fam'))
-      .toBe(true);
+    expect(
+      payload.fam_properties.some((item) => item.source_path.toLowerCase() === 'dev/pointer.fam'),
+    ).toBe(true);
     expect(payload.fam_properties.some((item) => item.prop_key === '空值')).toBe(true);
-    expect(payload.fam_properties.some((item) => item.prop_key === '零值' && item.prop_value === '0')).toBe(true);
+    expect(
+      payload.fam_properties.some((item) => item.prop_key === '零值' && item.prop_value === '0'),
+    ).toBe(true);
     expect(payload.dev_properties.some((item) => item.prop_key === 'NULL')).toBe(false);
-    expect(payload.dev_properties.some((item) => item.prop_key === 'ZERO' && item.prop_value === '0')).toBe(true);
-    expect(payload.dev_properties.some((item) => item.prop_key === 'FALSE' && item.prop_value === 'false')).toBe(true);
+    expect(
+      payload.dev_properties.some((item) => item.prop_key === 'ZERO' && item.prop_value === '0'),
+    ).toBe(true);
+    expect(
+      payload.dev_properties.some(
+        (item) => item.prop_key === 'FALSE' && item.prop_value === 'false',
+      ),
+    ).toBe(true);
   });
 });

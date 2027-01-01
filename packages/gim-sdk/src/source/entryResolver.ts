@@ -43,6 +43,34 @@ export function createEntryResolver(paths: Iterable<string>): EntryResolver {
 }
 
 export function createEntryIndex(paths: Iterable<string>): EntryIndex {
+  const work = indexSteps(paths);
+  let next = work.next();
+  while (!next.done) next = work.next();
+  return next.value;
+}
+
+/** Register only a complete index. Value-only hydration may proceed during construction. */
+export async function prepareFileEntryIndex(
+  files: ReadonlyMap<string, unknown>,
+  checkpoint: () => Promise<void> | undefined,
+): Promise<EntryIndex> {
+  const size = files.size;
+  const existing = fileResolvers.get(files);
+  if (existing?.size === size) return existing.index;
+  const work = indexSteps(files.keys());
+  let next = work.next();
+  while (!next.done) {
+    const pending = checkpoint();
+    if (pending) await pending;
+    if (size !== files.size) throw Error("Entry inventory changed during indexing");
+    const shared = fileResolvers.get(files);
+    if (shared?.size === size) return shared.index;
+    next = work.next();
+  }
+  fileResolvers.set(files, {size, index: next.value});
+  return next.value;
+}
+function* indexSteps(paths: Iterable<string>): Generator<void,EntryIndex> {
   const exact = new Map<string, string[]>(),
     bases = new Map<string, string[]>();
   const normalize = (value: string) => {
@@ -53,15 +81,18 @@ export function createEntryIndex(paths: Iterable<string>): EntryIndex {
     }
     return parts.join("/").toLowerCase();
   };
-  for (const path of paths)
-    for (const [map, key] of [
-      [exact, normalize(path)],
-      [bases, normalize(path).split("/").pop()!],
-    ] as const) {
-      const values = map.get(key) ?? [];
-      values.push(path);
-      map.set(key, values);
-    }
+  const append = (map: Map<string,string[]>, key: string, path: string) => {
+    const values = map.get(key);
+    if (values) values.push(path);
+    else map.set(key, [path]);
+  };
+  let n = 0;
+  for (const path of paths) {
+    const key = normalize(path);
+    append(exact,key,path);
+    append(bases,key.slice(key.lastIndexOf("/") + 1),path);
+    if (++n % 512 === 0) yield;
+  }
   const candidates = (reference: string, owner = ""): readonly string[] => {
     const folder = normalizeFilePath(owner).split("/").slice(0, -1).join("/");
     for (const key of [

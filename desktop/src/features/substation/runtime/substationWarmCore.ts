@@ -1,3 +1,4 @@
+import { yieldWarmWork } from './warmWork.js';
 import { collectCbmNodeCount } from '../../../services/project/projectResourceTelemetry.js';
 import { logger } from '../../../utils/logger.js';
 import type { GimRuntimeOpenContext } from '../../../services/project/gimOpenCore.js';
@@ -32,13 +33,19 @@ export interface WarmCoreResult {
 async function warmSources(
   entries: import('@desktop/contracts.js').GimIndexResult['entries'],
   createFile: (path: string, size: number) => File,
+  current: () => boolean,
 ) {
   const engineeringFiles = new Map<string, File>();
   const cachedIfcFiles = new Map<string, File>();
   const ifcSourceSizes = new Map<string, number>();
-  let offset = 0;
+  let offset = 0,
+    end = performance.now() + 4;
   for (const entry of entries) {
-    if (++offset % 4096 === 0) await new Promise<void>((r) => setTimeout(r, 0));
+    if ((++offset & 511) === 0 && performance.now() >= end) {
+      await yieldWarmWork();
+      if (!current()) throw Error('工程已切换');
+      end = performance.now() + 4;
+    }
     const path = entry.entry_path;
     const file = createFile(path, entry.file_size);
     engineeringFiles.set(path, file);
@@ -102,13 +109,7 @@ export async function publishSubstationWarmCore(
   const index = await scope.read(async () => getGimIndex(projectId, false));
 
   await restoreCore(state, index, scope);
-  const { createDiskBackedFile: createEngineeringSourceFile } = await scope.read(
-    async () => import('../../../infrastructure/native/gimExtract.js'),
-  );
-
-  const files = await warmSources(index.entries, (path, size) =>
-    createEngineeringSourceFile(projectId, path, size, false, scope.isCurrent),
-  );
+  const files = await warmFiles(scope, index, projectId);
   const { engineeringFiles } = files;
   scope.withSession(() => {
     state.properties.setWarmFamReader(
@@ -209,10 +210,26 @@ async function restoreCore(
   scope: import('../../../shared/sessionScope.js').SessionScope,
 ) {
   const indexService = await scope.read(() => import('./gimIndexRestoreService.js'));
-  const tree = state.viewState.station
-    ? await scope.read(() => indexService.prepareWarmTree(index, scope.isCurrent))
+  const prepared = state.viewState.station
+    ? await scope.read(() => indexService.prepareWarmCore(index, scope.isCurrent))
     : undefined;
   scope.withSession(() => {
-    indexService.restoreGimIndexToState(state, index, false, tree);
+    indexService.restoreGimIndexToState(state, index, false, prepared);
   });
+}
+
+async function warmFiles(
+  scope: import('../../../shared/sessionScope.js').SessionScope,
+  index: import('@desktop/contracts.js').GimIndexResult,
+  projectId: number,
+) {
+  const { createDiskBackedFile: createEngineeringSourceFile } = await scope.read(
+    async () => import('../../../infrastructure/native/gimExtract.js'),
+  );
+
+  return warmSources(
+    index.entries,
+    (path, size) => createEngineeringSourceFile(projectId, path, size, false, scope.isCurrent),
+    scope.isCurrent,
+  );
 }

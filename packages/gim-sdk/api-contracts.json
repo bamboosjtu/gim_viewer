@@ -184,6 +184,7 @@
           "parseIfcModel",
           "parseIfcModelSegments",
           "parseSourceDocument",
+          "prepareFileEntryIndex",
           "resolveBaseFamilyReference",
           "resolveBaseFamilyReferences",
           "resolveSubstationBusinessIdentity",

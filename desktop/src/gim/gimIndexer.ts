@@ -133,6 +133,33 @@ export function buildIfcGuidIndex(
   ifcEntries: readonly import('./types.js').IfcEntry[] = [],
 ): Map<string, CbmNode> {
   const index = new Map<string, CbmNode>();
+  const register = createGuidRegistration(ifcEntries, index);
+  function walk(n: CbmNode) {
+    register(n);
+    for (const child of n.children) walk(child);
+  }
+  if (node) walk(node);
+  return index;
+}
+
+/** Same pre-order as the cold path. Build both inverse maps without a second tree walk. */
+export function* indexCbmNodes(node: CbmNode | null, entries: readonly IfcEntry[]) {
+  const ifcGuidIndex = new Map<string, CbmNode>(),
+    cbmNodeIndex = new Map<string, CbmNode>();
+  const register = createGuidRegistration(entries, ifcGuidIndex);
+  const queue = node ? [node] : [];
+  let n = 0;
+  while (queue.length) {
+    const row = queue.pop()!;
+    register(row);
+    const name = row.path.slice(row.path.lastIndexOf('/') + 1);
+    if (name) cbmNodeIndex.set(name, row);
+    for (let i = row.children.length - 1; i >= 0; i--) queue.push(row.children[i]);
+    if ((++n & 255) === 0) yield;
+  }
+  return { ifcGuidIndex, cbmNodeIndex };
+}
+function createGuidRegistration(ifcEntries: readonly IfcEntry[], index: Map<string, CbmNode>) {
   const exact = new Map<string, string | null>(),
     names = new Map<string, string | null>();
   for (const e of ifcEntries) {
@@ -141,7 +168,7 @@ export function buildIfcGuidIndex(
     exact.set(path, exact.has(path) ? null : e.modelId);
     names.set(name, names.has(name) ? null : e.modelId);
   }
-  function walk(n: CbmNode) {
+  return (n: CbmNode) => {
     if (n.ifcGuid && n.ifcFile) {
       const modelId =
         exact.get(normalizeEntryPath(n.ifcFile)) || names.get(normalizedIfcBasename(n.ifcFile));
@@ -149,8 +176,5 @@ export function buildIfcGuidIndex(
         index.set(`${modelId}:${n.ifcGuid}`, n);
       }
     }
-    for (const child of n.children) walk(child);
-  }
-  if (node) walk(node);
-  return index;
+  };
 }

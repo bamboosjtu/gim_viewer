@@ -1,6 +1,8 @@
 /** Resolve and parse the schematic documents for the current CBM source. */
 import type { AppState } from '../../../app/state.js';
 import type { SchEntry } from '../../../gim/schParser.js';
+import { prepareFileEntryIndex } from '../../../gim/entryResolver.js';
+import { yieldWarmWork } from './warmWork.js';
 import { discoverStdSldFromSCH } from '../../../gim/schParser.js';
 import { parseStd, type StdDocument } from '../../../gim/stdParser.js';
 import { parseSld, type SldDocument } from '../../../gim/sldParser.js';
@@ -47,8 +49,7 @@ export async function parseAndIndexStdSld(
   files: Map<string, File>,
   cacheProjectId?: number,
 ): Promise<StdSldParseResult | null> {
-  const cbmTree = state.currentCbmTree;
-  const entries = await discoverStdSldFromSCH(files, cbmTree);
+  const { entries, cbmTree } = await drawingEntries(state, files, cacheProjectId);
   if (!entries.length) return null;
 
   const fileTextMap = new Map<string, string>();
@@ -136,4 +137,20 @@ export async function parseAndIndexStdSld(
   });
 
   return { schEntries: entries, entryResults, stdDoc, sldDoc, index };
+}
+
+async function drawingEntries(state: AppState, files: Map<string, File>, cacheProjectId?: number) {
+  const cbmTree = state.currentCbmTree;
+  if (cacheProjectId != null && files.size >= 4096 && state.viewState?.station) {
+    const session = state.captureProjectSession();
+    let until = performance.now() + 4;
+    await prepareFileEntryIndex(files, () => {
+      if (performance.now() < until) return;
+      return yieldWarmWork().then(() => {
+        if (!state.isCurrentSession(session)) throw new DOMException('工程已切换', 'AbortError');
+        until = performance.now() + 4;
+      });
+    });
+  }
+  return { entries: await discoverStdSldFromSCH(files, cbmTree), cbmTree };
 }
