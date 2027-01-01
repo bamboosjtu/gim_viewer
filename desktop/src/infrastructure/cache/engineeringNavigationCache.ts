@@ -403,6 +403,7 @@ export async function receiveNavigation(
   sources: EngineeringSources,
   snapshot: EngineeringSnapshot,
   current: () => boolean,
+  prepared = false,
 ) {
   if (snapshot.memberships.length > 1024) await yieldEngineeringCodec();
   if (!current()) throw new DOMException('Navigation expired', 'AbortError');
@@ -418,6 +419,10 @@ export async function receiveNavigation(
     next = build.next();
   }
   const view = next.value;
+  // A worker-prepared result was already fully checked against the same
+  // sources/snapshot before transport. Unmarked payloads (and persisted or
+  // external input) still pay for the complete structure check.
+  if (prepared) return view;
   const steps = navigationChecks(view, sources, snapshot, true);
   while (!steps.next().done) {
     if (performance.now() < end) continue;

@@ -97,4 +97,23 @@ describe('renderSearchBox', () => {
     expect(rows()[0].firstElementChild?.textContent).toBe('端子箱');
     rows()[0].click(); expect(picks).toEqual(['transformer', 'box']);
   });
+  it('builds normalized search text only when the user first searches', () => {
+    host.replaceChildren();
+    let reads = 0;
+    const item: SearchItem = {
+      key: 'lazy',
+      get title() {
+        reads++;
+        return 'Lazy Title';
+      },
+      subtitle: 'Subtitle',
+    };
+    renderSearchBox(host, [item], (key) => picks.push(key));
+    expect(reads).toBe(0);
+    input().value = 'lazy';
+    input().dispatchEvent(new Event('input'));
+    expect(reads).toBeGreaterThan(0);
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0].textContent).toContain('Lazy Title');
+  });
 });

@@ -16,6 +16,7 @@ import type {
   ProjectionOutput,
 } from '../../infrastructure/workers/compositionProjectionWorker.js';
 import { categoryLabel } from '../../engineering/catalogLabels.js';
+import type { EngineeringSnapshot } from '../../engineering/types.js';
 import { EngineeringQuery } from '../../gim/engineering/projection.js';
 import { perfMarkProductMoment } from '../../utils/perfTimings.js';
 
@@ -52,6 +53,26 @@ export async function reconcileProjectionSelection(state: AppState): Promise<voi
   }
 }
 
+function projectionMessage(
+  snapshot: EngineeringSnapshot,
+  input: NonNullable<EngineeringNavigationData['compositionInput']>,
+  bounds: CompositionBounds[],
+): ProjectionInput {
+  return {
+    snapshot: {
+      ...snapshot,
+      entities: EngineeringQuery.browseEntities(snapshot).map((e) => ({ ...e, sourceIds: [] })),
+      memberships: [],
+      relationships: [],
+      aliases: [],
+      diagnostics: [],
+    },
+    facts: input.facts,
+    declarations: input.declarations,
+    bounds,
+  };
+}
+
 /** Bounds refine only the composition projection. The semantic cache and all
  * entity/source/representation identities remain independent of runtime geometry. */
 export function installCompositionProjection(
@@ -64,6 +85,7 @@ export function installCompositionProjection(
     revision = 0;
   let baseView: EngineeringNavigationData | undefined,
     publishedView: EngineeringNavigationData | undefined;
+  let firstProjection = true;
   const current = () => !disposed && state.isCurrentSession(session);
   const cancelProjection = () => {
     const owned = worker;
@@ -91,7 +113,9 @@ export function installCompositionProjection(
     revision++;
     cancelProjection();
     clearTimeout(timer);
-    timer = setTimeout(run, 500);
+    const leading = firstProjection;
+    firstProjection = false;
+    timer = setTimeout(run, leading ? 0 : 500);
   };
   function run() {
     if (
@@ -241,19 +265,7 @@ export function installCompositionProjection(
         onReady?.(false);
       }
     };
-    const message: ProjectionInput = {
-      snapshot: {
-        ...snapshot,
-        entities: EngineeringQuery.browseEntities(snapshot).map((e) => ({ ...e, sourceIds: [] })),
-        memberships: [],
-        relationships: [],
-        aliases: [],
-        diagnostics: [],
-      },
-      facts: input.facts,
-      declarations: input.declarations,
-      bounds,
-    };
+    const message = projectionMessage(snapshot, input, bounds);
     try {
       owned.postMessage(message);
     } catch (error) {

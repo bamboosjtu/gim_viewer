@@ -24,6 +24,8 @@ export interface EngineeringWorkerPayload {
   /** Header followed by independently decodable row pages. */
   body: Uint8Array[];
   metrics?: EngineeringBuildResult['metrics'];
+  /** The producing worker validated navigation against this exact snapshot. */
+  navigationPrepared?: boolean;
 }
 const MAX_ENGINEERING_TRANSPORT_BYTES = 1024 * 1024 * 1024;
 const encoder = new TextEncoder();
@@ -35,6 +37,7 @@ const decoder = new TextDecoder('utf-8', { fatal: true });
 export function encodeEngineeringWorkerResult(
   result: EngineeringBuildResult,
   cache?: TransportGraphCache,
+  navigationPrepared = false,
 ): EngineeringWorkerPayload {
   const started = performance.now(),
     { navigation, ...data } = result;
@@ -83,6 +86,7 @@ export function encodeEngineeringWorkerResult(
     encoding: 'engineering-worker-table-pages-v1',
     body,
     ...(cache ? { graphFrame: { scope, revision, reference } } : {}),
+    ...(navigationPrepared ? { navigationPrepared: true } : {}),
     metrics: {
       buildMs: result.metrics?.buildMs ?? 0,
       transportEncodeMs: performance.now() - started,
@@ -93,6 +97,34 @@ export function encodeEngineeringWorkerResult(
 
 export function engineeringWorkerResultTransfers(payload: EngineeringWorkerPayload): ArrayBuffer[] {
   return payload.body.map((page) => page.buffer as ArrayBuffer);
+}
+
+function applyGraphFrame(
+  data: Omit<EngineeringBuildResult, 'navigation'> & { navigation: unknown },
+  frame: EngineeringWorkerPayload['graphFrame'],
+  cache?: TransportGraphCache,
+): void {
+  if (!frame) return;
+  if (
+    !Number.isSafeInteger(frame.revision) ||
+    frame.revision < 0 ||
+    typeof frame.reference !== 'boolean' ||
+    frame.scope !== data.snapshot.scope
+  )
+    throw Error('Engineering graph frame scope mismatch');
+  if (frame.reference) {
+    if (!cache?.graph || cache.scope !== frame.scope || cache.revision !== frame.revision)
+      throw Error('Engineering graph reference unavailable');
+    data.sources = { ...data.sources, graph: cache.graph };
+    return;
+  }
+  if ((data.sources.graph?.revision ?? 0) !== frame.revision)
+    throw Error('Engineering graph revision mismatch');
+  if (cache) {
+    cache.scope = frame.scope;
+    cache.revision = frame.revision;
+    cache.graph = data.sources.graph;
+  }
 }
 
 export async function decodeEngineeringWorkerResult(
@@ -140,29 +172,7 @@ export async function decodeEngineeringWorkerResult(
     }
   }
   const data = decoded as Omit<EngineeringBuildResult, 'navigation'> & { navigation: unknown };
-  if (payload.graphFrame) {
-    const frame = payload.graphFrame;
-    if (
-      !Number.isSafeInteger(frame.revision) ||
-      frame.revision < 0 ||
-      typeof frame.reference !== 'boolean' ||
-      frame.scope !== data.snapshot.scope
-    )
-      throw Error('Engineering graph frame scope mismatch');
-    if (frame.reference) {
-      if (!cache?.graph || cache.scope !== frame.scope || cache.revision !== frame.revision)
-        throw Error('Engineering graph reference unavailable');
-      data.sources = { ...data.sources, graph: cache.graph };
-    } else {
-      if ((data.sources.graph?.revision ?? 0) !== frame.revision)
-        throw Error('Engineering graph revision mismatch');
-      if (cache) {
-        cache.scope = frame.scope;
-        cache.revision = frame.revision;
-        cache.graph = data.sources.graph;
-      }
-    }
-  }
+  applyGraphFrame(data, payload.graphFrame, cache);
   if (data.snapshot.evidenceBinding?.scope !== data.snapshot.scope)
     throw Error('Engineering evidence scope mismatch');
   const navigation = await receiveNavigation(
@@ -170,6 +180,7 @@ export async function decodeEngineeringWorkerResult(
     data.sources,
     data.snapshot,
     isCurrent,
+    payload.navigationPrepared === true,
   );
   if (!isCurrent()) throw new DOMException('Engineering hydration cancelled', 'AbortError');
   return {

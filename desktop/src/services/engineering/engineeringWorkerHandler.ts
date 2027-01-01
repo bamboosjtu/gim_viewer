@@ -72,7 +72,7 @@ function modelReply(
 ): EngineeringWorkerReply {
   const reply: EngineeringWorkerReply = {
     type: 'model',
-    result: encodeEngineeringWorkerResult(result, cache),
+    result: encodeEngineeringWorkerResult(result, cache, result.navigationCacheHit === true),
   };
   // A partial restore still owns the only result that can repair its cache.
   if (

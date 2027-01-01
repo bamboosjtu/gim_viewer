@@ -104,6 +104,19 @@ it('does not rebuild a cached navigation projection on warm geometry evidence',a
   } finally { f.dispose(); }
 });
 
+it('starts the first composition projection without the 500ms debounce and debounces later updates',async()=>{
+  const f=await fixture();
+  try{
+    f.state.engineeringGeometryEvidenceChanged?.();
+    vi.advanceTimersByTime(0);
+    expect(ProjectionWorker.instances).toHaveLength(1);
+    f.state.engineeringGeometryEvidenceChanged?.();
+    expect(ProjectionWorker.instances).toHaveLength(1);
+    vi.advanceTimersByTime(499);expect(ProjectionWorker.instances).toHaveLength(1);
+    vi.advanceTimersByTime(1);expect(ProjectionWorker.instances).toHaveLength(2);
+  }finally{f.dispose();}
+});
+
 it('rejects workers superseded during debounce, snapshot replacement, project switch and disposal',async()=>{
   const f=await fixture(),base=f.state.engineering.navigation;
   const first=f.run();f.state.engineeringGeometryEvidenceChanged?.();first.reply();expect(f.state.engineering.navigation).toBe(base);

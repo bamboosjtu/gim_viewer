@@ -19,6 +19,15 @@ export type { SearchItem } from '../shared/searchTypes.js';
 const MAX_HITS = 50;
 let searchInstanceId = 0;
 
+function searchIndex(items: SearchItem[]) {
+  return items.map((item) => ({
+    item,
+    title: item.title.toLowerCase(),
+    subtitle: item.subtitle?.toLowerCase() ?? '',
+    text: item.searchText ?? [item.title, item.subtitle ?? '', item.key].join('\n').toLowerCase(),
+  }));
+}
+
 export function renderSearchBox(
   host: HTMLElement,
   items: SearchItem[],
@@ -26,12 +35,8 @@ export function renderSearchBox(
 ): { destroy(): void } {
   let blurTimer: number | undefined;
   let destroyed = false;
-  const index = items.map((item) => ({
-    item,
-    title: item.title.toLowerCase(),
-    subtitle: item.subtitle?.toLowerCase() ?? '',
-    text: item.searchText ?? [item.title, item.subtitle ?? '', item.key].join('\n').toLowerCase(),
-  }));
+  let index: ReturnType<typeof searchIndex> | undefined;
+  const ensureIndex = () => (index ??= searchIndex(items));
   const wrap = document.createElement('div');
   wrap.className = 'search-box-wrap';
   wrap.classList.add('search-box-wrap');
@@ -63,9 +68,10 @@ export function renderSearchBox(
       hideList();
       return;
     }
+    const entries = ensureIndex();
     const ranked: SearchItem[][] = Array.from({ length: 5 }, () => []);
     let total = 0;
-    for (const { item: e, title, subtitle, text } of index) {
+    for (const { item: e, title, subtitle, text } of entries) {
       if (text.includes(q)) {
         total++;
         // Keep a named whole or its category ahead of matches found only in

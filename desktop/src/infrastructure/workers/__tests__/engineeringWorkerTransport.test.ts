@@ -66,3 +66,13 @@ it('rejects invalid transport and cancels a decoded result before publication wh
   let current = true; const pending = decodeEngineeringWorkerResult(wire, () => current); current = false;
   await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
 });
+
+it('marks only worker-prepared navigation so the host skips the duplicate full check', async () => {
+  const result = await fixture();
+  const plain = encodeEngineeringWorkerResult(result);
+  expect(plain.navigationPrepared).toBeUndefined();
+  const prepared = encodeEngineeringWorkerResult(result, undefined, true);
+  expect(prepared.navigationPrepared).toBe(true);
+  const restored = await decodeEngineeringWorkerResult(prepared, () => true);
+  expect(restored.navigation).toEqual(result.navigation);
+});
