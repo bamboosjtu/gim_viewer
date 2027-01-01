@@ -227,6 +227,9 @@ export class StationPack {
   private bytes = 0;
   private pending = 0;
 
+  openRelations = 0;
+  deferredOpenings = 0;
+  unknownOpenings = 0;
   devRoots = 0;
   ifcFiles = 0;
   private flush(key: string, tile: Tile) {

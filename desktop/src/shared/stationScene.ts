@@ -98,6 +98,9 @@ export type StationRequest =
   | {
       type: 'ifc';
       modelId: string;
+      openings: { id: number; host: number; opening: number }[];
+      unitScale: number;
+      referenceSpan: number;
       labels: Map<number, string>;
       bytes: Uint8Array;
       matrix: number[];

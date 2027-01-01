@@ -364,7 +364,9 @@ class StationLayer {
           counts.viewL2 +
           '，精化回退 ' +
           counts.viewFallback +
-          '，IFC 保留原始开洞关系';
+          '，IFC 远景暂缓的小孔 ' +
+          counts.deferredOpenings +
+          '，门窗及未确认尺寸的开洞保留';
         this.canvas.dataset.ready = '1';
         this.levels.disabled = !this.detailRoot;
         if (this.picked) applyScenePick(this.state, this.scope, this.picked);

@@ -21,7 +21,7 @@ export function keyFor(scope: SessionScope) {
     projectId,
     fine,
     identity: JSON.stringify([
-      'station-v1-view-detail',
+      'station-v1-projected-openings',
       fine,
       GEOMETRY_CACHE_VERSION,
       DEV_SHAPE_POLICY,

@@ -1,4 +1,6 @@
 import { IfcAPI, type FlatMesh } from 'web-ifc';
+import { IfcOpeningRelationEditor } from './ifcOpeningPolicy.js';
+import { classifyRegionalOpenings } from './ifcRegionalData.js';
 import { Matrix4 } from 'three';
 import { beginStationColors } from '@gim/gim-primitives/geometry/stationPalette.js';
 import {
@@ -72,7 +74,50 @@ function capture(
     releaseIfcFlatMesh(flat);
   }
 }
-/** Capture from the original IFC before the far-view opening and fastener policy.
+// For a 60 degree reference view the nearest possible surface is half a
+// station diagonal away. Only defer a <=50 mm cut below one projected pixel.
+export function tinyVoids(span: number, unit: number) {
+  return (
+    Number.isFinite(span) &&
+    span > 0 &&
+    Number.isFinite(unit) &&
+    unit > 0 &&
+    (0.05 * 1080) / (span * Math.tan(Math.PI / 6)) < 1
+  );
+}
+function openStationModel(reader: IfcAPI, input: Request, pack: StationPack) {
+  const open = () => {
+    const id = reader.OpenModel(input.bytes, {
+      COORDINATE_TO_ORIGIN: false,
+      CIRCLE_SEGMENTS: STATION_IFC_SEGMENTS,
+    });
+    if (id < 0) throw Error('无法读取 IFC');
+    return id;
+  };
+  const id = open();
+  const { openings, referenceSpan, unitScale } = input;
+  pack.openRelations += openings.length;
+  if (!openings.length || !tinyVoids(referenceSpan, unitScale)) return id;
+  let removed = 0;
+  try {
+    const { small, unknown } = classifyRegionalOpenings(
+      reader,
+      id,
+      { objects: [], openingRelations: openings, unitScale },
+      new Set(openings.map((r) => r.host)),
+    );
+    pack.unknownOpenings += unknown;
+    if (small.length) removed = new IfcOpeningRelationEditor(input.bytes).omit(small);
+  } catch (error) {
+    reader.CloseModel(id);
+    throw error;
+  }
+  if (!removed) return id;
+  pack.deferredOpenings += removed;
+  reader.CloseModel(id);
+  return open();
+}
+/** Capture from the original IFC using the station opening policy.
  * Coordinate alignment is supplied by the corresponding live IFC runtime. */
 export async function addFile(input: Request, pack: StationPack) {
   beginStationColors(input.colors);
@@ -82,12 +127,7 @@ export async function addFile(input: Request, pack: StationPack) {
     await api.Init(undefined, true);
   }
   const reader = api;
-  // The station cache is built once. Keep the source opening relationships even in large files.
-  const id = reader.OpenModel(input.bytes, {
-    COORDINATE_TO_ORIGIN: false,
-    CIRCLE_SEGMENTS: STATION_IFC_SEGMENTS,
-  });
-  if (id < 0) throw Error('无法读取 IFC');
+  const id = openStationModel(reader, input, pack);
   try {
     const transform = new Matrix4().fromArray(input.matrix);
     const shape = sourceShapes(reader, id);

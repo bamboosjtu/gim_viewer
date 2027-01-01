@@ -1,6 +1,6 @@
 import { it, expect, vi } from 'vitest';
 import type { IfcAPI } from 'web-ifc';
-import { sourceShapes } from '../stationIfc.js';
+import { tinyVoids, sourceShapes } from '../stationIfc.js';
 it('shares mesh buffers within the source while releasing each wasm handle', () => {
   const dispose = vi.fn();
   const api = {
@@ -20,4 +20,11 @@ it('shares mesh buffers within the source while releasing each wasm handle', () 
   expect(a(17)).not.toBe(b(17));
   expect(api.GetGeometry).toHaveBeenCalledTimes(2);
   expect(dispose).toHaveBeenCalledTimes(2);
+});
+
+it('defers known subpixel voids only for a station-scale frame', () => {
+  expect(tinyVoids(250, 0.001)).toBe(true);
+  expect(tinyVoids(75, 1)).toBe(false);
+  expect(tinyVoids(999, NaN)).toBe(false);
+  expect(tinyVoids(Infinity, 1)).toBe(false);
 });

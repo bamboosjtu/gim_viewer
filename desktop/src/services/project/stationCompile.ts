@@ -3,7 +3,7 @@ import type { SessionScope } from '../../shared/sessionScope.js';
 import type { ScenePart, StationRequest } from '../../shared/stationScene.js';
 import { stationColorMode } from '@gim/gim-primitives/geometry/stationPalette.js';
 import { stationDemand, keepsSources, type ViewDemand } from './stationQuality.js';
-import { Matrix4 } from 'three';
+import { Box3, Matrix4, Vector3 } from 'three';
 import { deviceSlices, type DeviceSlice } from '../../geometry-compiler/station/deviceBatch.js';
 import { createSourcePlacementMatrix } from '../dev-geometry/devGlbTemplateRuntime.js';
 import { getIfcBufferForEntry } from './ifcGeometrySource.js';
@@ -164,6 +164,19 @@ export async function compileIfc(
     .slice()
     .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   const byPath = new Map([...state.ifc.regionalRuntimes.values()].map((r) => [r.sourcePath, r]));
+  const reference = new Box3();
+  for (const entry of entries) {
+    const runtime = byPath.get(entry.path);
+    if (!runtime) continue;
+    const local = new Box3(),
+      point = new Vector3();
+    for (const o of runtime.index.objects) {
+      local.expandByPoint(point.fromArray(o.bounds));
+      local.expandByPoint(point.fromArray(o.bounds, 3));
+    }
+    reference.union(local.applyMatrix4(new Matrix4().fromArray(runtime.stationSceneMatrix())));
+  }
+  const referenceSpan = reference.getSize(new Vector3()).length();
   for (const [i, entry] of entries.entries()) {
     const source = byPath.get(entry.path);
     if (!source || state.ifc.attachmentDigests.size) throw Error('缺少 IFC 来源或含追加模型');
@@ -177,6 +190,9 @@ export async function compileIfc(
       send({
         type: 'ifc',
         modelId: source.modelId,
+        openings: source.index.openingRelations,
+        unitScale: source.index.unitScale,
+        referenceSpan,
         labels,
         bytes,
         matrix,

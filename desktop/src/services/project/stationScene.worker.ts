@@ -111,7 +111,12 @@ async function saveScene(m: Extract<StationRequest, { type: 'save' }>) {
   if (m.devRoots !== pack.devRoots || m.ifcFiles !== pack.ifcFiles) throw Error('工程来源变化');
   const scene = pack.finish(m.key);
   scene.directory = m.directory;
-  scene.directory.counts.ifcCircleSegments = STATION_IFC_SEGMENTS;
+  Object.assign(scene.directory.counts, {
+    ifcCircleSegments: STATION_IFC_SEGMENTS,
+    openingRelations: pack.openRelations,
+    deferredOpenings: pack.deferredOpenings,
+    unknownOpenings: pack.unknownOpenings,
+  });
   await writeStationScene(scene);
   reply({ type: 'saved', scene: summary(scene), draws: scene.blocks.length });
   return;
