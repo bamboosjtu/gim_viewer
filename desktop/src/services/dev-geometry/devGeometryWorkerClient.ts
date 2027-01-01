@@ -157,6 +157,7 @@ export class DevGeometryPreprocessor {
     private current: () => boolean,
     private sourceReader?: (path: string) => Promise<File | undefined>,
     private readonly matrixReading?: import('@gim/gim-sdk/parser').SourceMatrixPolicy,
+    private readonly direct = false,
   ) {
     const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
     const cores = navigator.hardwareConcurrency || 4;
@@ -1052,48 +1053,52 @@ export class DevGeometryPreprocessor {
         this.queueByTemplate.set(templateKey, stats);
       }
       try {
-        const address = {
-          id: task.id,
-          traceId: task.traceId,
-          key: task.key,
-          path: task.path,
-          lod: task.lod,
-          session: this.session,
-          _gimMeasurementContext: task.observation?.context,
-          parentTaskId: task.parent ? this.slots.get(task.parent)?.traceId : undefined,
-        };
-        let message: DevGeometryWorkerRequest;
-        const transfer: Transferable[] = [];
-        if (task.kind === 'merge') {
-          const parts = task.mergeParts ?? [];
-          message = { ...address, kind: 'merge', parts };
-          for (const bytes of parts) transfer.push(bytes.buffer as ArrayBuffer);
-          task.mergeParts = undefined;
-        } else if (task.kind === 'compile') {
-          message = {
-            ...address,
-            kind: 'compile',
-            partition: task.partition,
-            noSplit:
-              task.noSplit || this.memoryPressure === 'high' || this.memoryPressure === 'critical',
-          };
-        } else
-          message = {
-            ...address,
-            kind: 'bounds',
-            ...(task.key.startsWith('patrol-range:') ? { patrolRange: true } : {}),
-          };
-        worker.postMessage(message, transfer);
-        task.measuredContext = measurementWorkerTask(worker);
-        for (const owner of task.measuredInputs ?? [])
-          this.outputResources.release(owner, 'transferred', 'transport');
-        task.measuredInputs = [];
+        this.dispatch(worker, task);
       } catch (error) {
         this.workerFailed(worker, error instanceof Error ? error : Error(String(error)));
       }
     }
     this.trackIdle();
     this.onActivity();
+  }
+  private dispatch(worker: Worker, task: Slot) {
+    const address = {
+      id: task.id,
+      traceId: task.traceId,
+      key: task.key,
+      path: task.path,
+      lod: task.lod,
+      session: this.session,
+      _gimMeasurementContext: task.observation?.context,
+      parentTaskId: task.parent ? this.slots.get(task.parent)?.traceId : undefined,
+    };
+    let message: DevGeometryWorkerRequest;
+    const transfer: Transferable[] = [];
+    if (task.kind === 'merge') {
+      const parts = task.mergeParts ?? [];
+      message = { ...address, kind: 'merge', parts };
+      for (const bytes of parts) transfer.push(bytes.buffer as ArrayBuffer);
+      task.mergeParts = undefined;
+    } else if (task.kind === 'compile') {
+      message = {
+        ...address,
+        kind: 'compile',
+        partition: task.partition,
+        direct: this.direct && !task.partition,
+        noSplit:
+          task.noSplit || this.memoryPressure === 'high' || this.memoryPressure === 'critical',
+      };
+    } else
+      message = {
+        ...address,
+        kind: 'bounds',
+        ...(task.key.startsWith('patrol-range:') ? { patrolRange: true } : {}),
+      };
+    worker.postMessage(message, transfer);
+    task.measuredContext = measurementWorkerTask(worker);
+    for (const owner of task.measuredInputs ?? [])
+      this.outputResources.release(owner, 'transferred', 'transport');
+    task.measuredInputs = [];
   }
   private async receive(worker: Worker, data: unknown): Promise<void> {
     if (this.stopped || !this.workers.includes(worker)) return;
@@ -1437,6 +1442,7 @@ export function createDevGeometryPreprocessor(
   session: ProjectLoadSession,
   files: Map<string, File>,
   sourceReader?: (path: string) => Promise<File | undefined>,
+  direct = false,
 ): DevGeometryPreprocessor {
   clients.get(state)?.cancel();
   const client = new DevGeometryPreprocessor(
@@ -1445,6 +1451,7 @@ export function createDevGeometryPreprocessor(
     () => state.isCurrentSession(session),
     sourceReader,
     matrixPolicy(session, state.sourceGeometry),
+    direct,
   );
   clients.set(state, client);
   return client;

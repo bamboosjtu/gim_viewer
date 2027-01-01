@@ -298,6 +298,26 @@ export class DevLodPlacementRuntime {
     return task;
   }
 
+  async useBase(path: string, consume: (group: THREE.Group) => void) {
+    const { host } = this,
+      key = host.key(path, 0);
+    this.placementUsers.set(key, (this.placementUsers.get(key) ?? 0) + 1);
+    this.pinKeys.add(key);
+    try {
+      const template = await host.template(path, 0, 1);
+      if (!host.current() || !template) throw Error('缺少设备基础模板');
+      consume(template.template.scene);
+    } finally {
+      this.dropPin(key);
+    }
+  }
+  private dropPin(key: string) {
+    const users = (this.placementUsers.get(key) ?? 1) - 1;
+    if (users) this.placementUsers.set(key, users);
+    else this.placementUsers.delete(key);
+    if (!users && !this.displayedPins.has(key)) this.pinKeys.delete(key);
+    this.host.templateStore.templates.trim(this.pinned());
+  }
   private async renderOnce(row: Occurrence, lod: DeviceLod, priority: number): Promise<void> {
     const { host } = this;
     const key = host.key(row.entry.devPath, lod);
@@ -344,11 +364,7 @@ export class DevLodPlacementRuntime {
         host.perf,
       );
     } finally {
-      const users = (this.placementUsers.get(key) ?? 1) - 1;
-      if (users) this.placementUsers.set(key, users);
-      else this.placementUsers.delete(key);
-      if (!this.placementUsers.has(key) && !this.displayedPins.has(key)) this.pinKeys.delete(key);
-      host.templateStore.templates.trim(this.pinned());
+      this.dropPin(key);
     }
   }
 
@@ -436,7 +452,7 @@ export class DevLodPlacementRuntime {
     row.key = key;
     row.displayed = lod;
     row.entry.templateStatus = 'ready';
-    if (import.meta.env.VITE_GIM_BENCHMARK === '1' && lod === 0)
+    if (lod === 0)
       row.baseEvidence = {
         id: row.entry.rootOccurrence,
         sha: template.sha,

@@ -97,6 +97,7 @@ function appendSourceDiagnostics(
 }
 
 export interface DevGlbSerializationResult {
+  directParts?: import('../../geometry-compiler/station/deviceBatch.js').DeviceSlice[];
   /** Computed by the owning Worker before transferring the result. */
   sha256?: string;
   status: DevGlbSerializationStatus;
@@ -525,6 +526,7 @@ export async function serializeDevToGlbDetailed(
   devPath: string,
   files: Map<string, File>,
   options: {
+    direct?: boolean;
     parseXml?: (text: string, path: string) => XmlModDocument;
     discovery?: import('./modGeometryDiscovery.js').GeometryDiscoveryOptions;
     lod?: import('../../geometry-compiler/xmlModGeometry.js').DeviceLod;
@@ -890,13 +892,7 @@ export async function serializeDevToGlbDetailed(
       );
     }
 
-    // 3. 序列化 devGroup → GLB
-    const exportStarted = performance.now();
-    const bytes = await exportGroupToGlb(devGroup, canonicalDevPath);
-    if (options.timings)
-      options.timings.exportWallMs =
-        (options.timings.exportWallMs ?? 0) + performance.now() - exportStarted;
-    return { status: diagnostics.status, bytes, diagnostics };
+    return await outputTemplate(devGroup, canonicalDevPath, diagnostics, options);
   } finally {
     // Includes dependency/placement failures before export and groups not yet
     // attached to devGroup. Cache-owned MOD resources keep their own lifetime.
@@ -1109,4 +1105,24 @@ export function parseDevGlbAsset(
       },
     );
   });
+}
+
+async function outputTemplate(
+  devGroup: THREE.Group,
+  canonicalDevPath: string,
+  diagnostics: DevGlbSerializationDiagnostics,
+  options: NonNullable<Parameters<typeof serializeDevToGlbDetailed>[2]>,
+): Promise<DevGlbSerializationResult> {
+  const { timings } = options;
+  if (options.direct && !options.partition) {
+    const { ownedDeviceBatch } = await import('../../geometry-compiler/station/deviceBatch.js');
+    const { bytes, parts } = ownedDeviceBatch(devGroup, canonicalDevPath, DEV_GLB_MAX_BYTES);
+    return { status: diagnostics.status, bytes, diagnostics, directParts: parts };
+  }
+  // 3. 序列化 devGroup → GLB
+  const exportStarted = performance.now();
+  const bytes = await exportGroupToGlb(devGroup, canonicalDevPath);
+  if (timings)
+    timings.exportWallMs = (timings.exportWallMs ?? 0) + performance.now() - exportStarted;
+  return { status: diagnostics.status, bytes, diagnostics };
 }

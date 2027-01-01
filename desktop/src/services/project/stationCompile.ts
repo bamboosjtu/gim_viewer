@@ -2,11 +2,12 @@ import type { AppState } from '../../app/state.js';
 import type { SessionScope } from '../../shared/sessionScope.js';
 import type { ScenePart, StationRequest } from '../../shared/stationScene.js';
 import { stationColorMode } from '@gim/gim-primitives/geometry/stationPalette.js';
-import type { Group, Mesh, Line, BufferAttribute, MeshStandardMaterial } from 'three';
+import { Matrix4 } from 'three';
+import { deviceSlices, type DeviceSlice } from '../../geometry-compiler/station/deviceBatch.js';
+import { createSourcePlacementMatrix } from '../dev-geometry/devGlbTemplateRuntime.js';
 import { getIfcBufferForEntry } from './ifcGeometrySource.js';
 import { peekViewerRuntime } from '../../viewer/viewerRuntime.js';
-import { devRepresentationHint } from '../../viewer/devRepresentationIdentity.js';
-import { getEngineeringRepresentations } from '../engineering/engineeringRepresentationService.js';
+
 type Send = (request: StationRequest) => Promise<void>;
 
 export function stationDirectory(state: AppState) {
@@ -34,66 +35,34 @@ export function stationDirectory(state: AppState) {
     anchor: state.projectSourceToViewerMatrix?.toArray() ?? [],
   };
 }
-export function deviceParts(
-  root: Group,
-  state: AppState,
-  labels: Map<string, string>,
-  placement: { root: string },
-) {
-  const parts: ScenePart[] = [];
-  const index = getEngineeringRepresentations(state)?.index;
-  root.updateWorldMatrix(true, true);
-  root.traverse((o) => {
-    const mesh = o as Mesh,
-      line = o as unknown as Line;
-    if (!mesh.isMesh && !line.isLine) return;
-    const g = mesh.geometry;
-    const m = state.selection.highlightedModState?.originalMaterials.get(mesh) ?? mesh.material;
-    if (Array.isArray(m) || !('color' in m) || !g.attributes.position || 'isInstancedMesh' in o)
-      throw Error('设备含不支持的渲染类型');
-    const mat = m as MeshStandardMaterial;
-    const a = g.attributes.position as BufferAttribute;
-    const n = g.attributes.normal as BufferAttribute | undefined;
-    if (
-      'data' in a ||
-      (n && 'data' in n) ||
-      mat.map ||
-      mat.vertexColors ||
-      a.itemSize !== 3 ||
-      !(a.array instanceof Float32Array)
-    )
-      throw Error('设备属性不支持快开');
-    const indices = g.index?.array;
-    if (
-      indices &&
-      !(
-        indices instanceof Uint32Array ||
-        indices instanceof Uint16Array ||
-        indices instanceof Uint8Array
-      )
-    )
-      throw Error('不支持的索引格式');
-    const hint = devRepresentationHint(o, root);
-    const owner = index?.resolveDev(placement.root, hint);
-    const label = owner?.status === 'bound' ? labels.get(owner.ownerIds[0]) : undefined;
-    parts.push({
-      source: { kind: 'dev', placement, ...hint, label },
-      template: g.uuid,
-      positions: a.array,
-      normals: n?.array as Float32Array | undefined,
-      indices,
-      matrix: o.matrixWorld.toArray(),
-      color: [mat.color.r, mat.color.g, mat.color.b, mat.opacity],
-      line: line.isLine
-        ? o.type === 'LineSegments'
-          ? 'pairs'
-          : o.type === 'LineLoop'
-            ? 'loop'
-            : 'strip'
-        : undefined,
-    });
-  });
-  return parts;
+export function placedParts(
+  slices: readonly DeviceSlice[],
+  root: string,
+  transform: Matrix4,
+  label?: string,
+): ScenePart[] {
+  const placement = { root };
+  return slices.map(({ devPath, assemblyPath, referencePath, matrix, ...mesh }) => ({
+    ...mesh,
+    matrix: new Matrix4().fromArray(matrix).premultiply(transform).toArray(),
+    source: { kind: 'dev', placement, devPath, assemblyPath, referencePath, label },
+  }));
+}
+type Physical = import('../../gim/engineering/geometryOccurrences.js').SourceGeometryOccurrence;
+function baseGroups(state: AppState) {
+  const events = state.deviceLodRuntime?.baseRepresentationEvidence?.() ?? [];
+  const ids = new Set(events.map((e) => e.id));
+  if (events.length !== ids.size) throw Error('重复的设备放置地址');
+  const groups = new Map<string, Physical[]>();
+  for (const entry of state.sourceGeometry.catalog?.occurrences ?? []) {
+    if (!ids.delete(entry.id)) continue;
+    const path = entry.devPath.replace(/\\/g, '/').replace(/^(?:\.\/)+/, '');
+    let rows = groups.get(path);
+    if (!rows) groups.set(path, (rows = []));
+    rows.push(entry);
+  }
+  if (ids.size) throw Error('基础表示地址不一致');
+  return new Map([...groups].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 }
 export async function compileDevices(
   state: AppState,
@@ -101,37 +70,54 @@ export async function compileDevices(
   send: Send,
   progress: (text: string) => void,
 ) {
-  const runtime = state.deviceLodRuntime,
-    roots: { root: string; group: Group }[] = [];
-  const labels = new Map(state.engineering.snapshot?.entities.map((e) => [e.id, e.name]));
-  runtime?.forEachLoadedRoot?.((root, group) => roots.push({ root, group }));
+  const runtime = state.deviceLodRuntime;
+  if (!runtime) return 0;
   if (
-    runtime &&
-    (!runtime.diagnostics.baseRepresentationsSettled ||
-      runtime.diagnostics.failedOccurrences ||
-      runtime.diagnostics.shown !== roots.length)
+    !runtime.useBaseTemplate ||
+    !runtime.diagnostics.baseRepresentationsSettled ||
+    runtime.diagnostics.failedOccurrences
   )
-    throw Error('设备基础表示未齐备');
-  let i = 0;
-  while (i < roots.length) {
-    const start = i,
-      parts: ScenePart[] = [];
-    let bytes = 0;
-    while (i < roots.length && i - start < 128 && bytes < 4 * 1024 * 1024) {
-      const { root, group } = roots[i++];
-      if (!group.parent) throw Error('设备层级已切换，请重试');
-      for (const part of deviceParts(group, state, labels, { root })) {
+    throw Error('缺少设备基础表示');
+  const anchor = state.projectSourceToViewerMatrix?.clone();
+  if (!anchor) throw Error('缺少工程坐标系');
+  const groups = baseGroups(state);
+  let total = 0,
+    roots = 0,
+    bytes = 0,
+    parts: ScenePart[] = [];
+  const flush = async () => {
+    if (!roots) return;
+    progress('设备 ' + total + ' / ' + String(runtime.diagnostics.shown));
+    await scope.read(() => send({ type: 'dev', parts, roots }));
+    roots = 0;
+    bytes = 0;
+    parts = [];
+  };
+  for (const [path, rows] of groups) {
+    const batch: DeviceSlice[] = [];
+    await scope.read(() =>
+      runtime.useBaseTemplate!(path, (g) => {
+        for (const p of deviceSlices(g, path)) batch.push(p);
+      }),
+    );
+    if (!batch.length) throw Error('缺少设备网格');
+    for (const row of rows) {
+      const matrix = anchor.clone().multiply(createSourcePlacementMatrix(row.placementMatrix));
+      for (const part of placedParts(batch, row.id, matrix, row.name)) {
         parts.push(part);
         bytes +=
           part.positions.byteLength +
           (part.normals?.byteLength ?? 0) +
           (part.indices?.byteLength ?? 0);
       }
+      roots++;
+      total++;
+      if (roots >= 128 || bytes >= 4 * 1024 * 1024) await flush();
     }
-    progress('设备 ' + i + ' / ' + roots.length);
-    await scope.read(() => send({ type: 'dev', parts, roots: i - start }));
   }
-  return roots.length;
+  await flush();
+  if (total !== runtime.diagnostics.shown) throw Error('设备覆盖不完整');
+  return total;
 }
 export async function compileIfc(
   state: AppState,
@@ -143,7 +129,9 @@ export async function compileIfc(
   if (!viewer || !scope.isCurrent()) throw Error('绘图区未就绪');
   const { ctx } = viewer,
     wasm = { ...ctx.ifcLoader.settings.wasm };
-  const entries = state.currentIfcEntries.slice();
+  const entries = state.currentIfcEntries
+    .slice()
+    .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   const byPath = new Map([...state.ifc.regionalRuntimes.values()].map((r) => [r.sourcePath, r]));
   for (const [i, entry] of entries.entries()) {
     const source = byPath.get(entry.path);

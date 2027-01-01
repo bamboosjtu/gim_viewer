@@ -28,7 +28,12 @@ type TaskRequest = TaskAddress & {
   _gimMeasurementContext?: TraceContext;
 } & (
     | { kind: 'bounds'; patrolRange?: boolean }
-    | { kind: 'compile'; noSplit?: boolean; partition?: DevGeometryWorkerPartition }
+    | {
+        kind: 'compile';
+        direct?: boolean;
+        noSplit?: boolean;
+        partition?: DevGeometryWorkerPartition;
+      }
     | { kind: 'merge'; parts: Uint8Array[] }
   );
 

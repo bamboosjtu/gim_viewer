@@ -28,8 +28,9 @@ export async function createDetail(state: AppState, scope: SessionScope) {
     { createDevGeometryPreprocessor },
     { createLazyGeometrySourceFiles },
     { parseDevGlbAsset },
-    { DevGlbTemplate },
-    { deviceParts },
+    { DevGlbTemplate, createSourcePlacementMatrix },
+    { placedParts },
+    { deviceSlices },
   ] = await scope.read(() =>
     Promise.all([
       import('three'),
@@ -38,6 +39,7 @@ export async function createDetail(state: AppState, scope: SessionScope) {
       import('../dev-geometry/glbCacheService.js'),
       import('../dev-geometry/devGlbTemplateRuntime.js'),
       import('./stationCompile.js'),
+      import('../../geometry-compiler/station/deviceBatch.js'),
     ]),
   );
   const directory = state.ifc.station?.directory;
@@ -50,7 +52,7 @@ export async function createDetail(state: AppState, scope: SessionScope) {
     state.substationEntrySizes,
     scope.isCurrent,
   );
-  const client = createDevGeometryPreprocessor(state, scope.session, files);
+  const client = createDevGeometryPreprocessor(state, scope.session, files, undefined, true);
   scope.own(() => client.cancel());
   return {
     release: () => client.cancel(),
@@ -61,16 +63,16 @@ export async function createDetail(state: AppState, scope: SessionScope) {
       try {
         const result = await scope.read(() => client.compile(entry.devPath, level, key, 0));
         if (!result.bytes) throw Error('此设备无可用精细表示');
+        const matrix = new Matrix4()
+          .fromArray(directory.anchor)
+          .multiply(createSourcePlacementMatrix(entry.placementMatrix));
+        if (result.directParts) return placedParts(result.directParts, root, matrix, entry.name);
+        // Split templates retain the existing merge path.
         const glb = await scope.read(() => parseDevGlbAsset(entry.devPath, result.bytes!));
         if (!glb) throw Error('设备解码失败');
         const template = new DevGlbTemplate(entry.devPath, glb.scene, scope.session);
         try {
-          const group = template.createPlacement({
-            rootOccurrence: root,
-            placementMatrix: entry.placementMatrix,
-            projectSourceToViewerMatrix: new Matrix4().fromArray(directory.anchor),
-          });
-          return deviceParts(group, state, new Map(), { root });
+          return placedParts(deviceSlices(template.scene, entry.devPath), root, matrix, entry.name);
         } finally {
           template.dispose();
         }

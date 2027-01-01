@@ -41,6 +41,7 @@ export type DeviceRuntime = {
     sharedMaterialCount: number;
     sharedTextureCount: number;
   };
+  useBaseTemplate?(path: string, consume: (group: THREE.Group) => void): Promise<void>;
   forEachLoadedRoot?(
     visit: (
       occurrence: string,

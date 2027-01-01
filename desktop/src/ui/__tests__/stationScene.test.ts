@@ -47,6 +47,7 @@ function fixture(partial = 0) {
     ifc: { loadedModels: new Map(), attachmentDigests: new Map() },
     ifcLoading: { pending: false },
     currentIfcEntries: [],
+    sourceGeometry: { catalog: null },
     deviceLodRuntime: {
       diagnostics: {
         pending: 0,
@@ -77,7 +78,7 @@ it('refuses a late cache hit after project replacement', () => {
   expect(worker.terminate).toHaveBeenCalledOnce();
   expect(parent.childElementCount).toBe(0);
 });
-it('requires an engineering snapshot before publication', () => {
+it('requires the physical directory before publication', () => {
   const { worker, parent } = fixture(1);
   worker.onmessage({ data: { type: 'miss' } });
   expect(mocks.spawnSceneWorker).toHaveBeenCalledOnce();

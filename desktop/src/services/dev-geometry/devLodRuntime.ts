@@ -146,6 +146,7 @@ export class DevLodRuntime {
       this.ready();
     }, 100);
   }
+  private readonly building = new Set<string>();
   private wanted = new Set<string>();
   private selected = '';
   /** Explicit L2 requests owned by the active selection. */
@@ -200,7 +201,8 @@ export class DevLodRuntime {
       worker: () => this.worker,
       key: (...args) => this.key(...args),
       pinned: () => this.placement.pinned(),
-      isWanted: (key) => this.wanted.has(key) || this.patrol.isWanted(key),
+      isWanted: (key) =>
+        this.wanted.has(key) || this.patrol.isWanted(key) || this.building.has(key),
       taskIdentity: (...args) => this.taskIdentity(...args),
       catalogHint: (dev) => this.catalogHint(dev),
       markEmptyDev: (dev) => this.markEmptyDev(dev),
@@ -543,7 +545,7 @@ export class DevLodRuntime {
     }
     const candidates = this.viewIndex.query(view.frustum);
     this.diagnostics.viewIndex = { ...this.viewIndex.diagnostics };
-    const wanted = new Set<string>(this.patrol.wantedKeys());
+    const wanted = new Set([...this.patrol.wantedKeys(), ...this.building]);
     this.wanted = wanted;
     const requests: Array<
       Array<{ row: Occurrence; key: string; lod: DeviceLod; priority: number }>
@@ -660,6 +662,15 @@ export class DevLodRuntime {
     if (!this.current()) return;
     for (const [id, row] of this.rows)
       if (row.group) visit(id, row.group, row.displayed, row.key, row.residencyDecision);
+  }
+  async useBaseTemplate(path: string, consume: (g: THREE.Group) => void) {
+    const key = this.key(path, 0);
+    this.building.add(key);
+    try {
+      await this.placement.useBase(path, consume);
+    } finally {
+      this.building.delete(key);
+    }
   }
   baseRepresentationEvidence(): readonly import('../../shared/deviceRuntime.js').DevBaseEvidence[] {
     return this.current()

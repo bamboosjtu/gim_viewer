@@ -27,6 +27,7 @@ export const architectureModules = [
   '../app/src/projects/geometry/devSource.ts',
   '../app/src/projects/geometry/xmlMod.ts',
   '../app/src/projects/viewer/ifcConvert.worker.ts',
+  'src/geometry-compiler/station/deviceBatch.ts',
   'src/ui/stationScene.ts',
   'src/ui/stationTools.ts',
   'src/viewer/stationTools.ts',

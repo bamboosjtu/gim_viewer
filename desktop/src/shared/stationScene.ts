@@ -5,6 +5,7 @@ export type SceneSource =
       placement: { root: string };
       devPath?: string;
       assemblyPath?: string;
+      referencePath?: string;
       label?: string;
     }
   | { kind: 'ifc'; modelId: string; expressId: number; label?: string };

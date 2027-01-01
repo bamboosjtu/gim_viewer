@@ -78,8 +78,7 @@ function complete(state: AppState) {
   return (
     state.currentProjectType === 'substation' &&
     !state.ifcLoading.pending &&
-    (state.engineering.status === 'ready' || state.engineering.status === 'partial') &&
-    !state.engineering.buildPending &&
+    !!state.sourceGeometry.catalog &&
     state.ifc.loadedModels.size === state.currentIfcEntries.length &&
     (dev
       ? dev.baseRepresentationsSettled === true &&
@@ -335,7 +334,7 @@ class StationLayer {
       this.close();
       return;
     }
-    if (this.state.engineering.status === 'error') {
+    if (this.hit && this.state.engineering.status === 'error') {
       if (this.state.ifc.station?.openTools) {
         this.tools();
         return;
@@ -492,7 +491,7 @@ class StationLayer {
   private async prepare() {
     if (!this.current() || this.state.ifc.attachmentDigests.size) return;
     const dev = this.state.deviceLodRuntime?.diagnostics;
-    if (dev?.failedOccurrences || !this.state.engineering.snapshot) {
+    if (dev?.failedOccurrences || !this.state.sourceGeometry.catalog) {
       this.close();
       return;
     }

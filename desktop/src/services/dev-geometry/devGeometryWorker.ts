@@ -323,6 +323,7 @@ self.onmessage = createWorkerProbe().wrap<DevGeometryWorkerRequest>(async ({ dat
             timings: stages,
             onStage: trace.enabled ? trace.observe.bind(trace) : undefined,
             canonicalDevPath: analysis.canonicalDevPath,
+            direct: data.direct,
             discovered: analysis.discovered,
           });
         }
@@ -331,12 +332,7 @@ self.onmessage = createWorkerProbe().wrap<DevGeometryWorkerRequest>(async ({ dat
     const bytes = 'bytes' in result ? result.bytes : null;
     if (partition?.maxBytes && bytes && bytes.byteLength > partition.maxBytes)
       throw Error('DEV split part exceeds reserved output budget');
-    if (bytes && 'bytes' in result)
-      result.sha256 = [
-        ...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>)),
-      ]
-        .map((v) => v.toString(16).padStart(2, '0'))
-        .join('');
+    if ('bytes' in result) await recordOutputIdentity(result);
     for (const [stage, ms] of Object.entries({ ...stats, ...stages })) {
       if (stage.endsWith('Ms')) trace.record(`dev.${stage}`, ms);
     }
@@ -410,3 +406,15 @@ self.onmessage = createWorkerProbe().wrap<DevGeometryWorkerRequest>(async ({ dat
     }
   }
 });
+
+async function recordOutputIdentity(
+  result: import('./glbCacheService.js').DevGlbSerializationResult,
+) {
+  const { bytes } = result;
+  if (bytes && 'bytes' in result && !result.directParts)
+    result.sha256 = [
+      ...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>)),
+    ]
+      .map((v) => v.toString(16).padStart(2, '0'))
+      .join('');
+}
