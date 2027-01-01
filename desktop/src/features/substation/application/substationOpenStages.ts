@@ -13,6 +13,8 @@ import type { validateGimCache } from '@desktop/database.js';
 import { hydrateNativeSmallFiles } from '../../../services/project/nativeSmallFileHydration.js';
 import type { IfcEntry } from '../../../gim/types.js';
 import type { SubstationIfcDeferredOptions } from '../runtime/substationIfcDeferred.js';
+import { perfMarkProductMoment } from '../../../utils/perfTimings.js';
+import { setSubstationViewerInteractive } from '../runtime/substationLoadingState.js';
 import { perfBegin, perfMark } from '../../../utils/perfTimings.js';
 import { showLoading, hideLoading } from '../../../services/project/gimOpenCore.js';
 import { createWarmSpatialSemanticStarter } from '../runtime/spatial/substationSpatialWorkflow.js';
@@ -147,6 +149,60 @@ export async function openSubstationCold(
   });
 }
 
+async function warmDisplay(
+  context: GimRuntimeOpenContext,
+  scope: SessionScope,
+  entries: IfcEntry[],
+  tasks: SubstationIfcDeferredOptions,
+  sizes: Map<string, number>,
+) {
+  const state = context.state,
+    host = state.ifc.station;
+  const ordinary = () => openPreparedSubstation(context, scope, entries, tasks, sizes);
+  if (!host) return ordinary();
+  const { models, diagnostics, base, counts } = host.directory;
+  const paths = new Map(models);
+  if (
+    host.scene.devRoots !== counts.shown ||
+    base.length !== counts.shown ||
+    host.scene.ifcFiles !== entries.length ||
+    entries.some((e) => paths.get(e.modelId) !== e.path)
+  ) {
+    host.close();
+    return ordinary();
+  }
+  state.geometryDiagnosticsByDevPath = diagnostics;
+  state.engineering.ifcGeometryFinished = true;
+  state.ifcLoading.pending = false;
+  setSubstationViewerInteractive(state, scope, true);
+  hideLoading();
+  host.openTools = (pose) => {
+    if (!scope.isCurrent()) return;
+    state.engineering.ifcGeometryFinished = false;
+    setSubstationViewerInteractive(state, scope, false);
+    state.geometryDiagnosticsByDevPath = new Map();
+    void openPreparedSubstation(context, scope, entries, {}, sizes)
+      .then(async () => {
+        if (!scope.isCurrent()) return;
+        if (pose)
+          (await import('../../../services/project/stationScene.js')).applyScenePose(scope, pose);
+      })
+      .catch(reportBackgroundError);
+  };
+  const info = { source: 'station-scene', devRoots: host.scene.devRoots, ifcFiles: entries.length };
+  for (const m of [
+    'allIfcReady',
+    'devBaseRepresentationsSettled',
+    'devGeometryReady',
+    'devBaseSettled',
+    'ifcBaseSettled',
+  ] as const)
+    perfMarkProductMoment(m, info);
+  await Promise.all([tasks.startSpatialSemantic?.(), tasks.startStdSld?.()]).catch(
+    reportBackgroundError,
+  );
+}
+
 export async function tryOpenSubstationWarm(
   context: GimRuntimeOpenContext,
   scope: SessionScope,
@@ -159,24 +215,8 @@ export async function tryOpenSubstationWarm(
   try {
     const warm = await publishSubstationWarmCore(context, showMessage, perfSession, validation);
     warmCorePublished = true;
-    const {
-      engineeringFiles,
-      cachedIfcFiles,
-      ifcSourceSizes,
-      cbmTree,
-      fileDevRelations,
-      cachedIfcEntries,
-    } = warm;
-    const spatialInput = {
-      state,
-      files: cachedIfcFiles,
-      ifcEntries: cachedIfcEntries,
-      cbmTree,
-      fileDevRelations,
-      session,
-      perfSession,
-      showMessage,
-    };
+    const { engineeringFiles, ifcSourceSizes, cachedIfcEntries } = warm;
+    const spatialInput = warmSpatialInput(context, perfSession, warm);
     const sourceSpatial = createWarmSpatialSemanticStarter(spatialInput, scope);
     const startSourceSpatial = sourceSpatial.complete;
     scope.withSession(() => {
@@ -187,7 +227,7 @@ export async function tryOpenSubstationWarm(
       ).catch(reportBackgroundError);
     });
 
-    await openPreparedSubstation(
+    await warmDisplay(
       context,
       scope,
       cachedIfcEntries,
@@ -267,6 +307,7 @@ export async function tryOpenSubstationWarm(
     return true;
   } catch (err) {
     if (!scope.isCurrent()) return true;
+    state.ifc.station?.close();
     releaseWarmIfcAttempt(state);
     if (warmCorePublished) {
       // The cache was structurally valid and the semantic tree/UI were
@@ -281,4 +322,24 @@ export async function tryOpenSubstationWarm(
     logger.warn('[Substation Runtime] warm cache restore failed, falling back to cold path:', err);
   }
   return false;
+}
+
+function warmSpatialInput(
+  context: GimRuntimeOpenContext,
+  perfSession: PerfSession,
+  warm: Awaited<ReturnType<typeof publishSubstationWarmCore>>,
+) {
+  const { state, session, showMessage } = context;
+  const { cachedIfcFiles, cachedIfcEntries, cbmTree, fileDevRelations } = warm;
+  const spatialInput = {
+    state,
+    files: cachedIfcFiles,
+    ifcEntries: cachedIfcEntries,
+    cbmTree,
+    fileDevRelations,
+    session,
+    perfSession,
+    showMessage,
+  };
+  return spatialInput;
 }

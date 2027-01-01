@@ -17,7 +17,12 @@ export function createWarmSpatialSemanticStarter(
     if (!scope.isCurrent()) return false;
     if (state.substationSpatialIndex) return true;
     const cached = await scope.read(() =>
-      readSubstationSpatialSemanticCache(session.projectId, session.sourceSha256),
+      readSubstationSpatialSemanticCache(
+        session.projectId,
+        session.sourceSha256,
+        undefined,
+        scope.signal,
+      ),
     );
     if (!scope.isCurrent()) return false;
     if (cached.hit)

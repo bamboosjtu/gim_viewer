@@ -1,6 +1,10 @@
 import { createPortBinding } from '../../shared/portBinding.js';
 export type ProjectInputKind = 'gim' | 'ifc';
 export interface ProjectOpenPresentation {
+  startStationScene?(
+    state: import('../../app/state.js').AppState,
+    scope: import('../../shared/sessionScope.js').SessionScope,
+  ): Promise<void>;
   chooseGim(): Promise<File | null>;
   chooseIfc(): Promise<File[]>;
   setBusy(kind: ProjectInputKind, busy: boolean): void;

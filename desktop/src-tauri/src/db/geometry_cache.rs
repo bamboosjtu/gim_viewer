@@ -27,6 +27,14 @@ fn validate_device_lod_entry<'a>(
     let parts: Vec<&str> = key.split('|').collect();
     let bound_sha = match store {
         "templates" if parts.len() == 4 && parts[0] == GEOMETRY_CACHE_VERSION => parts[1],
+        "scenes"
+            if parts.len() == 5
+                && parts[0] == "dev-scene-v1"
+                && parts[1] == GEOMETRY_CACHE_VERSION
+                && parts[4] == "lod0" =>
+        {
+            parts[2]
+        }
         "catalog"
             if parts.len() == 4
                 && parts[0] == "dev-spatial-catalog-v1"
@@ -265,6 +273,13 @@ mod device_lod_key_tests {
             "catalog/dev-spatial-catalog-v1|{}|{}|DEV/x.dev",
             GEOMETRY_CACHE_VERSION, sha
         );
+        let scene = format!(
+            "scenes/dev-scene-v1|{}|{}|policy:scene/1|lod0",
+            GEOMETRY_CACHE_VERSION, sha
+        );
+        assert!(validate_device_lod_entry(&scene, &sha).is_ok());
+        assert!(validate_device_lod_entry(&scene.replace("lod0", "lod1"), &sha).is_err());
+        assert!(validate_device_lod_entry(&scene, &"b".repeat(64)).is_err());
         assert!(validate_device_lod_entry(&template, &sha).is_ok());
         assert!(validate_device_lod_entry(&catalog, &sha).is_ok());
         assert!(validate_device_lod_entry(&template, &"b".repeat(64)).is_err());

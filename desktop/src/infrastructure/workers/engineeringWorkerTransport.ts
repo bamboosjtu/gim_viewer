@@ -2,7 +2,7 @@ import { releaseOwnedBytes } from '../../shared/ownedBytes.js';
 import { GimError } from '@gim/contracts-native/errors.js';
 import type { EngineeringBuildResult } from './engineeringWorkerProtocol.js';
 import {
-  engineeringNavigationFromWire,
+  receiveNavigation,
   engineeringNavigationToWire,
 } from '../cache/engineeringNavigationCache.js';
 import {
@@ -165,11 +165,11 @@ export async function decodeEngineeringWorkerResult(
   }
   if (data.snapshot.evidenceBinding?.scope !== data.snapshot.scope)
     throw Error('Engineering evidence scope mismatch');
-  const navigation = engineeringNavigationFromWire(
+  const navigation = await receiveNavigation(
     data.navigation,
     data.sources,
     data.snapshot,
-    true,
+    isCurrent,
   );
   if (!isCurrent()) throw new DOMException('Engineering hydration cancelled', 'AbortError');
   return {

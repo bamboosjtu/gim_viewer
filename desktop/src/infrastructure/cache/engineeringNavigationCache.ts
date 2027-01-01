@@ -1,3 +1,4 @@
+import { yieldEngineeringCodec } from './engineeringTableJson.js';
 import { engineeringSourceRecords } from '../../gim/engineering/sourceGraph.js';
 import { EngineeringQuery } from '../../gim/engineering/projection.js';
 import {
@@ -142,7 +143,18 @@ export function assertEngineeringNavigation(
   sources: EngineeringSources,
   snapshot: EngineeringSnapshot,
   allowPartial = false,
-): void {
+) {
+  const work = navigationChecks(view, sources, snapshot, allowPartial);
+  while (!work.next().done) {
+    /* synchronous cache owner */
+  }
+}
+function* navigationChecks(
+  view: EngineeringNavigationData,
+  sources: EngineeringSources,
+  snapshot: EngineeringSnapshot,
+  allowPartial = false,
+): Generator<void> {
   snapshot = { ...snapshot, entities: EngineeringQuery.browseEntities(snapshot) };
   valid(
     object(view) &&
@@ -176,122 +188,16 @@ export function assertEngineeringNavigation(
   const entities = new Set(snapshot.entities.map((e) => e.id));
   const sourceIds = navigationSourceIds(sources);
   const contexts = new Set(sources.graph.cbmOccurrences.map((node) => node.id));
-  function tree(
-    nodes: Map<string, CacheTreeNode>,
-    root: string,
-    composition: boolean,
-    inventory = false,
-  ) {
-    valid(nodes instanceof Map && typeof root === 'string' && nodes.has(root), 'root');
-    for (const [key, node] of nodes) {
-      valid(
-        typeof key === 'string' &&
-          object(node) &&
-          node.key === key &&
-          typeof node.title === 'string' &&
-          strings(node.children) &&
-          new Set(node.children).size === node.children.length,
-        'node',
-      );
-      valid(
-        (inventory
-          ? ['project', 'group', 'template', 'entity']
-          : composition
-            ? ['project', 'group', 'entity']
-            : ['group', 'cbm', 'record', 'ifc-file', 'spatial']
-        ).includes(node.kind),
-        'node kind',
-      );
-      valid(
-        key === root
-          ? node.parent === undefined
-          : typeof node.parent === 'string' && nodes.has(node.parent),
-        'parent',
-      );
-      for (const child of node.children) valid(nodes.get(child)?.parent === key, 'child edge');
-      if (composition)
-        valid(
-          Number.isSafeInteger(node.entityCount) &&
-            node.entityCount! >= 0 &&
-            (node.targetId === undefined || entities.has(node.targetId)),
-          'entity reference',
-        );
-      if (composition && node.kind === 'entity')
-        valid(entities.has(node.targetId!) && node.children.length === 0, 'entity leaf');
-      if (inventory && node.kind === 'template')
-        valid(typeof node.template === 'string' && node.template.length > 0, 'inventory template');
-      if (inventory && node.confirmedCount !== undefined)
-        valid(
-          Number.isSafeInteger(node.confirmedCount) &&
-            node.confirmedCount >= 0 &&
-            node.confirmedCount <= node.entityCount!,
-          'inventory confirmed count',
-        );
-      valid(node.sourceId === undefined || sourceIds.has(node.sourceId), 'source reference');
-      if (composition && node.declaredContextIds !== undefined)
-        valid(
-          strings(node.declaredContextIds) &&
-            new Set(node.declaredContextIds).size === node.declaredContextIds.length &&
-            node.declaredContextIds.every((id: string) => contexts.has(id)),
-          'declared context',
-        );
-    }
-    const visited = new Set<string>(),
-      stack = [root];
-    while (stack.length) {
-      const key = stack.pop()!;
-      valid(!visited.has(key), 'cycle or repeated parent');
-      visited.add(key);
-      for (const child of nodes.get(key)!.children) stack.push(child);
-    }
-    valid(visited.size === nodes.size, 'unreachable rows');
-  }
-  tree(view.composition.nodes, view.composition.rootKey, true);
-  tree(view.sourceNodes, view.sourceRoot, false);
+  const tree = checkTree.bind(null, { entities, sourceIds, contexts });
+  yield* tree(view.composition.nodes, view.composition.rootKey, true);
+  yield* tree(view.sourceNodes, view.sourceRoot, false);
   valid(
     view.composition.rowsByEntity instanceof Map &&
       (failed('composition') || view.composition.rowsByEntity.size === entities.size),
     'entity coverage',
   );
-  for (const [id, rows] of view.composition.rowsByEntity)
-    valid(
-      entities.has(id) &&
-        strings(rows) &&
-        rows.length &&
-        rows.every((key) => view.composition.nodes.get(key)?.targetId === id),
-      'entity rows',
-    );
-  valid(
-    view.sourceRows instanceof Map && (failed('source') || view.sourceRows.size === sourceIds.size),
-    'source coverage',
-  );
-  for (const [id, row] of view.sourceRows)
-    valid(
-      sourceIds.has(id) && typeof row === 'string' && view.sourceNodes.get(row)?.sourceId === id,
-      'source rows',
-    );
-  for (const [items, ids] of [
-    [view.compositionSearch, entities],
-    [view.sourceSearch, new Set(view.sourceNodes.keys())],
-  ] as const) {
-    valid(
-      Array.isArray(items) &&
-        items.every(
-          (item) =>
-            object(item) &&
-            typeof item.key === 'string' &&
-            ids.has(item.key) &&
-            typeof item.title === 'string' &&
-            typeof item.subtitle === 'string',
-        ),
-      'search',
-    );
-  }
-  valid(
-    view.compositionSearch.every((item) => typeof item.searchText === 'string'),
-    'engineering search text',
-  );
-  assertCachedInventory(
+  yield* checkSearch(view, entities, sourceIds, failed);
+  yield* assertCachedInventory(
     view,
     snapshot,
     entities,
@@ -307,7 +213,7 @@ function navigationSourceIds(sources: EngineeringSources) {
   return new Set(engineeringSourceRecords(sources.graph, sources.ifcRecords).map((r) => r.id));
 }
 
-function assertCachedInventory(
+function* assertCachedInventory(
   view: EngineeringNavigationData,
   snapshot: EngineeringSnapshot,
   entities: ReadonlySet<string>,
@@ -316,10 +222,10 @@ function assertCachedInventory(
     root: string,
     composition: boolean,
     inventory?: boolean,
-  ) => void,
+  ) => Generator<void>,
   inventoryFailed: boolean,
   searchFailed: boolean,
-): void {
+): Generator<void> {
   if (!inventoryFailed || view.inventory) {
     valid(
       view.inventory?.nodes instanceof Map &&
@@ -333,7 +239,7 @@ function assertCachedInventory(
       'inventory entity coverage',
     );
     const inventory = view.inventory!;
-    tree(inventory.nodes, inventory.rootKey, true, true);
+    yield* tree(inventory.nodes, inventory.rootKey, true, true);
     valid(
       inventory.nodes
         .get(inventory.rootKey)!
@@ -347,35 +253,7 @@ function assertCachedInventory(
           Number.isSafeInteger(node.attachmentCount) && node.attachmentCount >= 0,
           'inventory attachment count',
         );
-    for (const entity of snapshot.entities) {
-      const rows = inventory.rowsByEntity.get(entity.id);
-      const node =
-        Array.isArray(rows) && rows.length === 1 && typeof rows[0] === 'string'
-          ? inventory.nodes.get(rows[0])
-          : undefined;
-      if (!node || node.targetId !== entity.id)
-        throw Error('工程视图缓存无效：inventory entity rows');
-      valid(
-        [
-          'category',
-          'subtype',
-          'subtypeLabel',
-          'classificationStatus',
-          'boundaryStatus',
-          'unknownReason',
-          'grain',
-        ].every((key) => node[key as keyof typeof node] === entity[key as keyof typeof entity]) &&
-          node.sourceCount === entity.sourceIds.length,
-        'inventory entity facts',
-      );
-    }
-    let memberRows = 0;
-    for (const member of snapshot.memberships) {
-      const row = member.ownerId ? inventory.rowsByEntity.get(member.ownerId)?.[0] : undefined;
-      if (row) memberRows++;
-      valid(inventory.rowsBySource.get(member.sourceId) === row, 'inventory source owner row');
-    }
-    valid(inventory.rowsBySource.size === memberRows, 'inventory source coverage');
+    yield* checkInventoryOwners(snapshot, inventory);
     if (searchFailed)
       valid(
         Array.isArray(view.inventorySearch) && view.inventorySearch.length === 0,
@@ -511,6 +389,30 @@ export function engineeringNavigationFromWire(
   snapshot: EngineeringSnapshot,
   allowPartial = false,
 ): EngineeringNavigationData {
+  const view = unpackNavigation(payload);
+  assertEngineeringNavigation(view, sources, snapshot, allowPartial);
+  return view;
+}
+export async function receiveNavigation(
+  payload: unknown,
+  sources: EngineeringSources,
+  snapshot: EngineeringSnapshot,
+  current: () => boolean,
+) {
+  if (snapshot.memberships.length > 1024) await yieldEngineeringCodec();
+  if (!current()) throw new DOMException('Navigation expired', 'AbortError');
+  const view = unpackNavigation(payload);
+  let end = performance.now() + 5;
+  const steps = navigationChecks(view, sources, snapshot, true);
+  while (!steps.next().done) {
+    if (performance.now() < end) continue;
+    await yieldEngineeringCodec();
+    if (!current()) throw new DOMException('Navigation expired', 'AbortError');
+    end = performance.now() + 5;
+  }
+  return view;
+}
+function unpackNavigation(payload: unknown) {
   valid(object(payload) && object(payload.composition), 'payload');
   const raw = payload as ReturnType<typeof engineeringNavigationToWire>;
   const view: EngineeringNavigationData = {
@@ -531,7 +433,7 @@ export function engineeringNavigationFromWire(
         }
       : undefined,
   };
-  assertEngineeringNavigation(view, sources, snapshot, allowPartial);
+
   return view;
 }
 export async function decodeEngineeringNavigation(
@@ -543,4 +445,176 @@ export async function decodeEngineeringNavigation(
 ): Promise<EngineeringNavigationData> {
   const { payload } = await decodeEngineeringArtifact('navigation', bytes, id, entityDependency);
   return engineeringNavigationFromWire(payload, sources, snapshot);
+}
+
+function* checkTree(
+  {
+    entities,
+    sourceIds,
+    contexts,
+  }: { entities: Set<string>; sourceIds: Set<string>; contexts: Set<string> },
+  nodes: Map<string, CacheTreeNode>,
+  root: string,
+  composition: boolean,
+  inventory = false,
+) {
+  valid(nodes instanceof Map && typeof root === 'string' && nodes.has(root), 'root');
+  let step = 0;
+  for (const [key, node] of nodes) {
+    if ((++step & 2047) === 0) yield;
+    valid(
+      typeof key === 'string' &&
+        object(node) &&
+        node.key === key &&
+        typeof node.title === 'string' &&
+        strings(node.children) &&
+        new Set(node.children).size === node.children.length,
+      'node',
+    );
+    valid(
+      (inventory
+        ? ['project', 'group', 'template', 'entity']
+        : composition
+          ? ['project', 'group', 'entity']
+          : ['group', 'cbm', 'record', 'ifc-file', 'spatial']
+      ).includes(node.kind),
+      'node kind',
+    );
+    valid(
+      key === root
+        ? node.parent === undefined
+        : typeof node.parent === 'string' && nodes.has(node.parent),
+      'parent',
+    );
+    for (const child of node.children) valid(nodes.get(child)?.parent === key, 'child edge');
+    if (composition)
+      valid(
+        Number.isSafeInteger(node.entityCount) &&
+          node.entityCount! >= 0 &&
+          (node.targetId === undefined || entities.has(node.targetId)),
+        'entity reference',
+      );
+    if (composition && node.kind === 'entity')
+      valid(entities.has(node.targetId!) && node.children.length === 0, 'entity leaf');
+    if (inventory && node.kind === 'template')
+      valid(typeof node.template === 'string' && node.template.length > 0, 'inventory template');
+    if (inventory && node.confirmedCount !== undefined)
+      valid(
+        Number.isSafeInteger(node.confirmedCount) &&
+          node.confirmedCount >= 0 &&
+          node.confirmedCount <= node.entityCount!,
+        'inventory confirmed count',
+      );
+    valid(node.sourceId === undefined || sourceIds.has(node.sourceId), 'source reference');
+    if (composition && node.declaredContextIds !== undefined)
+      valid(
+        strings(node.declaredContextIds) &&
+          new Set(node.declaredContextIds).size === node.declaredContextIds.length &&
+          node.declaredContextIds.every((id: string) => contexts.has(id)),
+        'declared context',
+      );
+  }
+  yield* checkReachable(nodes, root);
+}
+function* checkReachable(nodes: Map<string, CacheTreeNode>, root: string) {
+  let step = 0;
+  const visited = new Set<string>(),
+    stack = [root];
+  while (stack.length) {
+    if ((++step & 2047) === 0) yield;
+    const key = stack.pop()!;
+    valid(!visited.has(key), 'cycle or repeated parent');
+    visited.add(key);
+    for (const child of nodes.get(key)!.children) stack.push(child);
+  }
+  valid(visited.size === nodes.size, 'unreachable rows');
+}
+
+function* checkInventoryOwners(
+  snapshot: EngineeringSnapshot,
+  inventory: NonNullable<EngineeringNavigationData['inventory']>,
+) {
+  let count = 0;
+  for (const entity of snapshot.entities) {
+    if ((++count & 2047) === 0) yield;
+    const rows = inventory.rowsByEntity.get(entity.id);
+    const node =
+      Array.isArray(rows) && rows.length === 1 && typeof rows[0] === 'string'
+        ? inventory.nodes.get(rows[0])
+        : undefined;
+    if (!node || node.targetId !== entity.id)
+      throw Error('工程视图缓存无效：inventory entity rows');
+    valid(
+      [
+        'category',
+        'subtype',
+        'subtypeLabel',
+        'classificationStatus',
+        'boundaryStatus',
+        'unknownReason',
+        'grain',
+      ].every((key) => node[key as keyof typeof node] === entity[key as keyof typeof entity]) &&
+        node.sourceCount === entity.sourceIds.length,
+      'inventory entity facts',
+    );
+  }
+  let memberRows = 0;
+  for (const member of snapshot.memberships) {
+    if ((++count & 2047) === 0) yield;
+    const row = member.ownerId ? inventory.rowsByEntity.get(member.ownerId)?.[0] : undefined;
+    if (row) memberRows++;
+    valid(inventory.rowsBySource.get(member.sourceId) === row, 'inventory source owner row');
+  }
+  valid(inventory.rowsBySource.size === memberRows, 'inventory source coverage');
+}
+
+function* checkSearch(
+  view: EngineeringNavigationData,
+  entities: Set<string>,
+  sourceIds: Set<string>,
+  failed: (key: string) => boolean,
+) {
+  let count = 0;
+  for (const [id, rows] of view.composition.rowsByEntity) {
+    if ((++count & 2047) === 0) yield;
+    valid(
+      entities.has(id) &&
+        strings(rows) &&
+        rows.length &&
+        rows.every((key) => view.composition.nodes.get(key)?.targetId === id),
+      'entity rows',
+    );
+  }
+  valid(
+    view.sourceRows instanceof Map && (failed('source') || view.sourceRows.size === sourceIds.size),
+    'source coverage',
+  );
+  for (const [id, row] of view.sourceRows) {
+    if ((++count & 2047) === 0) yield;
+    valid(
+      sourceIds.has(id) && typeof row === 'string' && view.sourceNodes.get(row)?.sourceId === id,
+      'source rows',
+    );
+  }
+  for (const [items, ids] of [
+    [view.compositionSearch, entities],
+    [view.sourceSearch, new Set(view.sourceNodes.keys())],
+  ] as const) {
+    valid(
+      Array.isArray(items) &&
+        items.every(
+          (item) =>
+            object(item) &&
+            typeof item.key === 'string' &&
+            ids.has(item.key) &&
+            typeof item.title === 'string' &&
+            typeof item.subtitle === 'string',
+        ),
+      'search',
+    );
+  }
+  valid(
+    view.compositionSearch.every((item) => typeof item.searchText === 'string'),
+    'engineering search text',
+  );
 }

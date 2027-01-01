@@ -589,16 +589,56 @@ pub async fn get_gim_index(
     app_handle: tauri::AppHandle,
     project_id: i64,
     include_fam_properties: Option<bool>,
-) -> Result<GetGimIndexResult, NativeError> {
+) -> Result<tauri::ipc::Response, NativeError> {
     crate::native_command::blocking("get_gim_index", move || {
         let state = app_handle.state::<DbState>();
         let conn = state
             .0
             .lock()
             .map_err(|e| format!("获取数据库锁失败: {}", e))?;
-        get_gim_index_connection(&conn, project_id, include_fam_properties.unwrap_or(true))
+        let index =
+            get_gim_index_connection(&conn, project_id, include_fam_properties.unwrap_or(true))?;
+        drop(conn);
+        encode_index(index).map(tauri::ipc::Response::new)
     })
     .await
+}
+
+// One SQLite snapshot and one raw IPC reply. Each table is a row count followed
+// by length-prefixed JSON arrays. The host can parse a page without concatenation.
+fn write_index_page<T: serde::Serialize + ?Sized>(
+    out: &mut Vec<u8>,
+    page: &T,
+) -> Result<(), NativeError> {
+    let start = out.len();
+    out.extend_from_slice(&[0; 4]);
+    serde_json::to_writer(&mut *out, page).map_err(|e| e.to_string())?;
+    let size =
+        u32::try_from(out.len() - start - 4).map_err(|_| "Index page too large".to_owned())?;
+    out[start..start + 4].copy_from_slice(&size.to_le_bytes());
+    Ok(())
+}
+fn write_index_rows<T: serde::Serialize>(
+    out: &mut Vec<u8>,
+    rows: Vec<T>,
+) -> Result<(), NativeError> {
+    let count = u32::try_from(rows.len()).map_err(|_| "Index table too large".to_owned())?;
+    out.extend_from_slice(&count.to_le_bytes());
+    for page in rows.chunks(512) {
+        write_index_page(out, page)?;
+    }
+    Ok(())
+}
+fn encode_index(index: GetGimIndexResult) -> Result<Vec<u8>, NativeError> {
+    let mut out = b"GIX1".to_vec();
+    write_index_page(&mut out, &index.capability_summary_json)?;
+    write_index_rows(&mut out, index.entries)?;
+    write_index_rows(&mut out, index.cbm_nodes)?;
+    write_index_rows(&mut out, index.ifc_models)?;
+    write_index_rows(&mut out, index.file_dev_entries)?;
+    write_index_rows(&mut out, index.fam_properties)?;
+    write_index_rows(&mut out, index.dev_properties)?;
+    Ok(out)
 }
 
 const MAX_FAM_PATHS_PER_QUERY: usize = 128;
@@ -1360,5 +1400,29 @@ mod property_publication_tests {
             .unwrap(),
             0
         );
+    }
+}
+
+#[cfg(test)]
+mod index_page_tests {
+    use super::write_index_rows;
+
+    #[test]
+    fn frames_complete_rows_with_utf8_byte_lengths() {
+        let rows: Vec<_> = (0..513).map(|i| format!("设备 {i}")).collect();
+        let mut out = Vec::new();
+        write_index_rows(&mut out, rows.clone()).unwrap();
+        assert_eq!(u32::from_le_bytes(out[..4].try_into().unwrap()), 513);
+        let mut at = 4;
+        for chunk in rows.chunks(512) {
+            let n = u32::from_le_bytes(out[at..at + 4].try_into().unwrap()) as usize;
+            at += 4;
+            assert_eq!(
+                serde_json::from_slice::<Vec<String>>(&out[at..at + n]).unwrap(),
+                chunk
+            );
+            at += n;
+        }
+        assert_eq!(at, out.len());
     }
 }

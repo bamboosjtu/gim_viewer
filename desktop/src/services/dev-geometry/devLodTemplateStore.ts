@@ -1,3 +1,4 @@
+import { DevSceneCache } from './devSceneCache.js';
 import { reportBackgroundError } from '../../utils/backgroundErrors.js';
 /** Owns template deduplication, cache input leases, compilation, validation and LRU lifetime. */
 import {
@@ -56,6 +57,7 @@ export interface TemplateLifecycle {
 }
 export interface DevLodTemplateStoreOptions {
   session: ProjectLoadSession;
+  sceneRows?: () => Iterable<import('./devLodTypes.js').Occurrence>;
   perf: ReturnType<typeof perfCurrentSession>;
   diagnostics: DevLodDiagnostics;
   worker: () => DevGeometryPreprocessor;
@@ -90,10 +92,12 @@ export interface DevLodTemplateStoreOptions {
 }
 export class DevLodTemplateStore {
   private released = false;
+  readonly sceneCache?: DevSceneCache;
   private get worker() {
     return this.options.worker();
   }
   constructor(private readonly options: DevLodTemplateStoreOptions) {
+    if (options.sceneRows) this.sceneCache = new DevSceneCache(options, options.sceneRows);
     this.cacheReader = new DevTemplateCacheReader(this.inputBudget, options.session);
   }
   pending = new Map<string, Promise<TemplateRow | null>>();
@@ -320,6 +324,83 @@ export class DevLodTemplateStore {
     }
   }
 
+  private async rememberEmpty(
+    artifact: CachedTemplate,
+    dev: string,
+    key: string,
+    lod: DeviceLod,
+    identity: PerfTaskIdentity,
+    release?: () => void,
+  ) {
+    let handedOff = false;
+    try {
+      if (artifact.result.status === 'empty' || artifact.result.status === 'unsupported') {
+        this.nullResults.set(key, artifact.result.status);
+        // Only L0 keeps the terminal tombstone. L1/L2 empty states are
+        // recoverable from the catalog and must not grow the cache.
+        if (this.options.session.sourceSha256 && lod === 0) {
+          handedOff = true;
+          await this.options.persistArtifact(
+            'templates',
+            key,
+            artifact,
+            lod,
+            dev,
+            identity,
+            release,
+          );
+        }
+      }
+    } finally {
+      if (!handedOff) release?.();
+    }
+  }
+  private async sceneHit(dev: string, key: string, identity: PerfTaskIdentity, at: number) {
+    const restored = await this.sceneCache!.restore(dev, key);
+    if (!this.options.current()) {
+      restored?.template.dispose();
+      return;
+    }
+    if (!restored) return;
+    identity.cacheSource = 'disk';
+    this.options.diagnostics.lodHits[0]++;
+    this.options.diagnostics.templateHits++;
+    this.options.diagnostics.cacheHits++;
+    this.options.recordCacheDecision(dev, 0, 'hit', 'scene');
+    this.options.reportDiagnostic(diagnosticFromSerialization(dev, restored.diagnostics, 'warm'));
+    restored.task = identity;
+    return this.publish(key, restored, identity, at);
+  }
+  private publish(
+    key: string,
+    row: TemplateRow,
+    identity: PerfTaskIdentity,
+    templateStarted: number,
+  ) {
+    const pinned = this.options.pinned();
+    pinned.add(key); // caller commits or releases before next trim
+    const buffers = new Set<ArrayBufferLike>();
+    for (const geometry of row.template.geometryRefs) {
+      for (const attribute of [...Object.values(geometry.attributes), geometry.index].filter(
+        Boolean,
+      )) {
+        const data = attribute as THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
+        buffers.add(('data' in data ? data.data.array : data.array).buffer);
+      }
+    }
+    const bytes = [...buffers].reduce((total, buffer) => total + buffer.byteLength, 0);
+    this.templates.set(key, row, bytes, pinned);
+    this.options.diagnostics.templateResidentBytes = this.templates.bytes;
+    perfRecordTaskPhase(
+      identity,
+      'templateBuild',
+      performance.now() - templateStarted,
+      this.options.perf,
+      'completed',
+      bytes,
+    );
+    return row;
+  }
   private persistable(
     artifact: CachedTemplate,
     lod: DeviceLod,
@@ -396,6 +477,15 @@ export class DevLodTemplateStore {
       try {
         // Concurrent requests share one bounded native batch reservation.
         const cacheReadAt = performance.now();
+        if (lod === 0 && this.sceneCache) {
+          const restored = await this.sceneHit(dev, key, identity, cacheReadAt);
+          if (!this.options.current()) return null;
+          if (restored) {
+            cacheReadMs = performance.now() - cacheReadAt;
+            observedCacheStatus = 'hit';
+            return restored;
+          }
+        }
         const lease = await perfMeasureTaskPhase(
           identity,
           'cacheRead',
@@ -552,24 +642,8 @@ export class DevLodTemplateStore {
           ),
         );
         if (!artifact.result.bytes) {
-          if (artifact.result.status === 'empty' || artifact.result.status === 'unsupported') {
-            this.nullResults.set(key, artifact.result.status);
-            // Only L0 keeps the terminal tombstone. L1/L2 empty states are
-            // recoverable from the catalog and must not grow the cache.
-            if (this.options.session.sourceSha256 && lod === 0) {
-              const inputOwner = releaseInput;
-              releaseInput = undefined;
-              await this.options.persistArtifact(
-                'templates',
-                key,
-                artifact,
-                lod,
-                dev,
-                identity,
-                inputOwner,
-              );
-            }
-          }
+          await this.rememberEmpty(artifact, dev, key, lod, identity, releaseInput);
+          releaseInput = undefined;
           return null;
         }
         parsed ??= await perfMeasureTaskPhase(
@@ -623,29 +697,8 @@ export class DevLodTemplateStore {
           row.template.dispose();
           return null;
         }
-        const pinned = this.options.pinned();
-        pinned.add(key); // caller commits or releases before next trim
-        const buffers = new Set<ArrayBufferLike>();
-        for (const geometry of row.template.geometryRefs) {
-          for (const attribute of [...Object.values(geometry.attributes), geometry.index].filter(
-            Boolean,
-          )) {
-            const data = attribute as THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
-            buffers.add(('data' in data ? data.data.array : data.array).buffer);
-          }
-        }
-        const bytes = [...buffers].reduce((total, buffer) => total + buffer.byteLength, 0);
-        this.templates.set(key, row, bytes, pinned);
-        this.options.diagnostics.templateResidentBytes = this.templates.bytes;
-        perfRecordTaskPhase(
-          identity,
-          'templateBuild',
-          performance.now() - templateStarted,
-          this.options.perf,
-          'completed',
-          bytes,
-        );
-        return row;
+        if (lod === 0) this.sceneCache?.capture(dev, key, row);
+        return this.publish(key, row, identity, templateStarted);
       } finally {
         releaseInput?.();
         slotOccupancyMs = performance.now() - admittedAt;
@@ -713,6 +766,7 @@ export class DevLodTemplateStore {
   cancel(): void {
     this.released = true;
     this.inputBudget.close();
+    this.sceneCache?.close();
     this.cacheReader.close();
     this.slotOwners.clear();
     for (const waiter of this.templateWaiters.values())

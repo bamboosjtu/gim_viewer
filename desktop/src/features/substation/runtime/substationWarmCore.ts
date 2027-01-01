@@ -29,14 +29,16 @@ export interface WarmCoreResult {
   cachedIfcEntries: IfcEntry[];
 }
 
-function warmSources(
+async function warmSources(
   entries: import('@desktop/contracts.js').GimIndexResult['entries'],
   createFile: (path: string, size: number) => File,
 ) {
   const engineeringFiles = new Map<string, File>();
   const cachedIfcFiles = new Map<string, File>();
   const ifcSourceSizes = new Map<string, number>();
+  let offset = 0;
   for (const entry of entries) {
+    if (++offset % 4096 === 0) await new Promise<void>((r) => setTimeout(r, 0));
     const path = entry.entry_path;
     const file = createFile(path, entry.file_size);
     engineeringFiles.set(path, file);
@@ -67,7 +69,7 @@ export async function publishSubstationWarmCore(
   const projectId = context.projectId;
   if (projectId == null) throw new Error('warm project ID missing');
 
-  if (validation.ifc_entry_count > 0) {
+  if (validation.ifc_entry_count > 0 && !state.ifc.station) {
     // This is a confirmed IFC-backed open. Start module loading while
     // the native index is being read; no Viewer or session state is created.
     void Promise.all([
@@ -92,10 +94,6 @@ export async function publishSubstationWarmCore(
   scope.withSession(() => {
     showLoading('正在从本地缓存恢复 GIM 索引...');
   });
-  const { restoreGimIndexToState } = await scope.read(
-    async () => import('./gimIndexRestoreService.js'),
-  );
-
   const endRestoreCore = perfBegin(
     '变电 CBM/FAM/DEV/FileDevRelation（缓存命中）',
     undefined,
@@ -103,14 +101,12 @@ export async function publishSubstationWarmCore(
   );
   const index = await scope.read(async () => getGimIndex(projectId, false));
 
-  scope.withSession(() => {
-    restoreGimIndexToState(state, index, false);
-  });
+  await restoreCore(state, index, scope);
   const { createDiskBackedFile: createEngineeringSourceFile } = await scope.read(
     async () => import('../../../infrastructure/native/gimExtract.js'),
   );
 
-  const files = warmSources(index.entries, (path, size) =>
+  const files = await warmSources(index.entries, (path, size) =>
     createEngineeringSourceFile(projectId, path, size, false, scope.isCurrent),
   );
   const { engineeringFiles } = files;
@@ -205,4 +201,18 @@ export async function publishSubstationWarmCore(
     fileDevRelations: state.fileDevRelations.slice(),
     cachedIfcEntries: state.currentIfcEntries.slice(),
   };
+}
+
+async function restoreCore(
+  state: GimRuntimeOpenContext['state'],
+  index: import('@desktop/contracts.js').GimIndexResult,
+  scope: import('../../../shared/sessionScope.js').SessionScope,
+) {
+  const indexService = await scope.read(() => import('./gimIndexRestoreService.js'));
+  const tree = state.ifc.station
+    ? await scope.read(() => indexService.prepareWarmTree(index, scope.isCurrent))
+    : undefined;
+  scope.withSession(() => {
+    indexService.restoreGimIndexToState(state, index, false, tree);
+  });
 }

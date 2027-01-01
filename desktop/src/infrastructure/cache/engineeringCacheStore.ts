@@ -7,7 +7,12 @@ import {
   type EngineeringCacheIdentity,
   type EngineeringCacheResult,
 } from './engineeringCacheCodec.js';
-import { decodeSourceGeometryCache, sourceGeometryCacheEntry } from './sourceGeometryCache.js';
+import { readWarmCache, useCacheWorker } from './warmCacheReader.js';
+import {
+  validatePhysicalTable,
+  decodeSourceGeometryCache,
+  sourceGeometryCacheEntry,
+} from './sourceGeometryCache.js';
 
 type WriteResult = { status: 'saved' } | { status: 'disabled' | 'error'; error: string };
 
@@ -74,7 +79,14 @@ export class EngineeringCacheStore {
     );
     try {
       this.requireCurrent();
-      return decodeSourceGeometryCache(bytes, sourceSha256, entries);
+      if (!useCacheWorker(bytes)) return decodeSourceGeometryCache(bytes, sourceSha256, entries);
+      const catalog = await readWarmCache(
+        { type: 'physical', bytes, scope: sourceSha256 },
+        this.cancellation.signal,
+      );
+      this.requireCurrent();
+      validatePhysicalTable(catalog, entries);
+      return catalog;
     } finally {
       releaseOwnedBytes(bytes);
     }

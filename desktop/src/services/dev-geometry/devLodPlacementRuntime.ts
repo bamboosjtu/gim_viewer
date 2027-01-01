@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { measurementRun } from '../../measurement/runtime.js';
 import type { AppState, ProjectLoadSession } from '../../app/state.js';
-import { isDevInstanceBatchesEnabled } from '../../config/features.js';
+import { isDevInstanceBatchesEnabled, isDevSceneCacheEnabled } from '../../config/features.js';
 import { logger } from '../../utils/logger.js';
 import {
   perfMark,
@@ -456,7 +456,7 @@ export class DevLodPlacementRuntime {
     if (this.batchEnabled) {
       let instances = host.instances();
       if (!instances) {
-        instances = new DevInstanceBatches(host.state.modRootGroup!);
+        instances = new DevInstanceBatches(host.state.modRootGroup!, isDevSceneCacheEnabled());
         host.setInstances(instances);
       }
       instances.add(group, lod < 2);

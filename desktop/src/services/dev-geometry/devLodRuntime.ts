@@ -1,3 +1,5 @@
+import { isDevSceneCacheEnabled } from '../../config/features.js';
+import { isTauri } from '@desktop/runtime.js';
 import { matrixPolicy } from '../../shared/matrixPolicy.js';
 /** Session owner for catalog, templates and camera-driven occurrence representations. */
 import * as THREE from 'three';
@@ -186,6 +188,10 @@ export class DevLodRuntime {
       recordCacheDecision: (...args) => this.recordCacheDecision(...args),
     });
     this.templateStore = new DevLodTemplateStore({
+      sceneRows:
+        isDevSceneCacheEnabled() && session.sourceSha256 && isTauri()
+          ? () => this.rows.values()
+          : undefined,
       session,
       perf: this.perf,
       diagnostics: this.diagnostics,
@@ -592,6 +598,8 @@ export class DevLodRuntime {
   }
   private ready(): void {
     this.readinessRuntime.ready();
+    if (this.current() && this.diagnostics.baseRepresentationsSettled)
+      this.templateStore.sceneCache?.finish();
   }
   clearSelection(): void {
     this.selection.clearSelection();

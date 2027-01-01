@@ -3,7 +3,16 @@ export const LARGE_IFC_BYTES = 64 * 1024 * 1024;
 
 /** Trial stays opt-in until native draw-call and interaction gates pass. */
 export const DEV_INSTANCE_BATCHES_DEBUG_KEY = 'gim-debug-dev-instancing';
+export function isDevSceneCacheEnabled(): boolean {
+  try {
+    const flag = localStorage.getItem('gim-debug-dev-scene');
+    return flag == null ? import.meta.env.VITE_GIM_DEV_SCENE === '1' : flag === '1';
+  } catch {
+    return false;
+  }
+}
 export function isDevInstanceBatchesEnabled(): boolean {
+  if (isDevSceneCacheEnabled()) return true;
   try {
     return localStorage.getItem(DEV_INSTANCE_BATCHES_DEBUG_KEY) === '1';
   } catch {

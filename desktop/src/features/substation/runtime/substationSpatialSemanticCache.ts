@@ -1,3 +1,4 @@
+import { readWarmCache, useCacheWorker } from '../../../infrastructure/cache/warmCacheReader.js';
 import type { SubstationSpatialIndex } from '../../../gim/ifcSpatialParser.js';
 import { readCachedEntry, writeCacheFile } from '../../../infrastructure/native/projectFiles.js';
 import {
@@ -19,6 +20,7 @@ export async function readSubstationSpatialSemanticCache(
   projectId: number | null | undefined,
   sourceSha256: string | null | undefined,
   parserVersion = SUBSTATION_PARSER_DOMAIN_VERSION,
+  signal?: AbortSignal,
 ): Promise<SubstationSpatialCacheReadResult> {
   const started = performance.now();
   if (projectId == null) {
@@ -71,9 +73,15 @@ export async function readSubstationSpatialSemanticCache(
     };
   }
   const deserializeStarted = performance.now();
+  const useWorker = useCacheWorker(bytes);
   let parsed: unknown;
   try {
-    parsed = JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+    parsed = useWorker
+      ? await readWarmCache(
+          { type: 'spatial', bytes, scope: sourceSha256.trim(), parserVersion },
+          signal,
+        )
+      : (JSON.parse(new TextDecoder().decode(bytes)) as unknown);
   } catch {
     return {
       hit: false,
@@ -86,10 +94,12 @@ export async function readSubstationSpatialSemanticCache(
     };
   }
   const deserializeMs = Math.max(0, performance.now() - deserializeStarted);
-  const validation = validateSubstationSpatialSnapshot(parsed, {
-    sourceSha256: sourceSha256.trim(),
-    parserVersion,
-  });
+  const validation = useWorker
+    ? { valid: true }
+    : validateSubstationSpatialSnapshot(parsed, {
+        sourceSha256: sourceSha256.trim(),
+        parserVersion,
+      });
   if (!validation.valid) {
     return {
       hit: false,
@@ -101,9 +111,22 @@ export async function readSubstationSpatialSemanticCache(
       snapshotBytes,
     };
   }
+  return restoreSpatial(
+    parsed as SubstationSpatialSemanticSnapshot,
+    readMs,
+    deserializeMs,
+    snapshotBytes,
+  );
+}
+function restoreSpatial(
+  parsed: SubstationSpatialSemanticSnapshot,
+  readMs: number,
+  deserializeMs: number,
+  snapshotBytes: number,
+): SubstationSpatialCacheReadResult {
   const hydrateStarted = performance.now();
   try {
-    const index = hydrateSubstationSpatialIndex(parsed as SubstationSpatialSemanticSnapshot, true);
+    const index = hydrateSubstationSpatialIndex(parsed, true);
     const hydrateMs = Math.max(0, performance.now() - hydrateStarted);
     return {
       hit: true,

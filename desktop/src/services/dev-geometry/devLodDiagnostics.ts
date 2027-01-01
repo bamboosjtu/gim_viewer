@@ -5,21 +5,13 @@ import type { DevGeometryPreprocessor } from './devGeometryWorkerClient.js';
 import type { CacheDecision, MemoryPressure } from './devLodTypes.js';
 export function createDevLodDiagnostics() {
   return {
+    ...cacheDiagnostics(),
     catalogReady: false,
     currentViewReady: false,
     currentViewSettled: false,
     baseRepresentationsSettled: false,
     baseRepresentationsReady: false,
     allStationReady: false,
-    catalogHits: 0,
-    templateHits: 0,
-    compiled: [0, 0, 0],
-    /** Per-LOD cache/compile facts; index is LOD. */ lodHits: [0, 0, 0],
-    lodCompiled: [0, 0, 0],
-    lodReadErrors: [0, 0, 0],
-    lodInvalid: [0, 0, 0],
-    lodWriteFailed: [0, 0, 0],
-    lodPersisted: [0, 0, 0],
     occurrences: 0,
     uniqueDevSources: 0,
     sceneCommitCount: 0,
@@ -109,3 +101,28 @@ export function createDevLodDiagnostics() {
   };
 }
 export type DevLodDiagnostics = ReturnType<typeof createDevLodDiagnostics>;
+
+function cacheDiagnostics() {
+  return {
+    sceneCache: {
+      enabled: false,
+      loadedShards: 0,
+      restored: 0,
+      placements: 0,
+      encoded: 0,
+      encodedBytes: 0,
+      readBytes: 0,
+      invalid: 0,
+      skipped: 0,
+    },
+    catalogHits: 0,
+    templateHits: 0,
+    compiled: [0, 0, 0],
+    /** Per-LOD cache/compile facts; index is LOD. */ lodHits: [0, 0, 0],
+    lodCompiled: [0, 0, 0],
+    lodReadErrors: [0, 0, 0],
+    lodInvalid: [0, 0, 0],
+    lodWriteFailed: [0, 0, 0],
+    lodPersisted: [0, 0, 0],
+  };
+}

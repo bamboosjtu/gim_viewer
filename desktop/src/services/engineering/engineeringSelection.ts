@@ -81,6 +81,8 @@ export async function clearEngineeringHighlight(
   state: AppState,
   request: SelectionRequest,
 ): Promise<void> {
+  if (state.ifc.station && state.selection.isCurrentSelection(request))
+    state.ifc.station.focus(null, false);
   if (!state.initialized || !state.selection.isCurrentSelection(request)) return;
   const [{ getViewerRuntimeWithUI }, { commitSelectionHighlight }] = await Promise.all([
     import('../presentation/viewerUIBinding.js'),
@@ -260,6 +262,10 @@ export async function updateEngineeringHighlight(
       state.selection.engineeringSelection === scope &&
       state.engineering.snapshot === scope?.snapshot,
   };
+  if (scope && guard.isCurrent() && state.ifc.station) {
+    state.ifc.station.focus(scope, fit);
+    return;
+  }
   const representations = getEngineeringRepresentations(state);
   if (
     !guard.isCurrent() ||
@@ -373,20 +379,8 @@ export async function updateEngineeringHighlight(
     const box = new graphics.Box3();
     for (const object of selected) if (visible(object)) box.expandByObject(object);
     bounds.forEach((value) => box.union(value));
-    if (!whole && request.target?.kind !== 'engineering-group' && !box.isEmpty()) {
-      const widths = box.getSize(new graphics.Vector3()).toArray(),
-        sorted = [...widths].sort((a, b) => b - a);
-      if (sorted[0] > 30 && sorted[0] > 10 * Math.max(sorted[1], 0.01)) {
-        const axis = widths.indexOf(sorted[0]),
-          centre = box.getCenter(new graphics.Vector3()).getComponent(axis);
-        box.min.setComponent(axis, Math.max(box.min.getComponent(axis), centre - 6));
-        box.max.setComponent(axis, Math.min(box.max.getComponent(axis), centre + 6));
-        projectPresentation().geometryFeedback(
-          detail + ' 长构件当前显示中心局部，可定位整件。',
-          true,
-        );
-      }
-    }
+    if (!whole && request.target?.kind !== 'engineering-group' && !box.isEmpty())
+      fitLongPart(box, detail, new graphics.Vector3());
     if (!box.isEmpty() && guard.isCurrent()) await frameBox(ctx, box, guard);
   }
 }
@@ -420,17 +414,7 @@ export async function selectEngineeringTarget(
         : !groupNode || !['group', 'project', 'template'].includes(groupNode.kind)
   )
     return false;
-  const unbound = !!groupNode && 'unbound' in groupNode && groupNode.unbound === true;
-  const declaredUnbound =
-    !!groupNode &&
-    'declaredContextIds' in groupNode &&
-    !!groupNode.declaredContextIds?.length &&
-    groupNode.entityCount === 0;
-  if (groupNode?.kind === 'group' && (unbound || declaredUnbound)) {
-    // Keep the empty declaration inspectable; it has no geometry scope, so the
-    // normal empty-group path must not create isolation or a fake highlight.
-    state.selection.selectionMessage = '该分组来自来源声明，尚未绑定工程整体，暂不可选择空间范围。';
-  }
+  noteUnboundGroup(state, groupNode);
   const request = existing ?? state.selection.beginSelection(target),
     baseGuard = state.selection.selectionGuard(request);
   const guard = {
@@ -456,6 +440,10 @@ export async function selectEngineeringTarget(
   const scope = makeScope(state, request, ownerIds, sourceIds);
   if (!scope) return false;
   state.selection.engineeringSelection = scope;
+  state.ifc.station?.focus(
+    scope,
+    options.fit ?? (request.origin !== 'viewport' && state.selection.canAutoLocate(request)),
+  );
   state.selection.representationSelection = {
     requestId: request.id,
     devRoots: scope.devRoots,
@@ -563,6 +551,7 @@ export async function selectEngineeringTarget(
           : undefined,
       onReleaseFine: () => {
         if (!guard.isCurrent() || state.selection.engineeringSelection !== scope) return;
+        if (state.ifc.station) void state.ifc.station.refine('', 0).catch(reportBackgroundError);
         for (const root of scope.devRoots) state.deviceLodRuntime?.releaseFine?.(root);
         for (const ref of scope.ifc)
           state.ifc.regionalRuntimes.get(ref.modelId)?.releaseFine(ref.expressId);
@@ -570,10 +559,7 @@ export async function selectEngineeringTarget(
       onDetails: single?.ifcOccurrence
         ? async () => {
             if (!guard.isCurrent()) throw new DOMException('选择已变化', 'AbortError');
-            const ref = single.ifcOccurrence!,
-              runtime = state.ifc.regionalRuntimes.get(ref.modelId);
-            if (!runtime) throw Error('该来源的模型尚未准备好，请在加载后重试');
-            const properties = await readInspectorIfcProperties(runtime, ref.expressId);
+            const properties = await sourceAttributes(state, single.ifcOccurrence!);
             if (!guard.isCurrent()) throw new DOMException('选择已变化', 'AbortError');
             return {
               sections: [
@@ -591,7 +577,7 @@ export async function selectEngineeringTarget(
     },
     guard.isCurrent,
   );
-  if (!state.initialized) return true;
+  if (!state.initialized || state.ifc.station) return true;
   await updateEngineeringHighlight(state, request, false);
   if (options.load !== false) {
     // A whole/building can own hundreds of DEV occurrences. Loading them
@@ -634,6 +620,13 @@ async function refineEngineeringRange(
     state.selection.engineeringSelection === scope &&
     state.engineering.snapshot === scope.snapshot;
   let count = 0;
+  if (state.ifc.station) {
+    if (scope.devRoots.size !== 1) {
+      state.ifc.station.openTools?.();
+      return;
+    }
+    return state.ifc.station.refine([...scope.devRoots][0], 2);
+  }
   const total = scope.devRoots.size + scope.ifc.length;
   const indexed = new Map(
     [...state.ifc.regionalRuntimes].map(([id, runtime]) => [
@@ -859,4 +852,50 @@ function inspectorComposition(
     relationships,
     relatedNames,
   };
+}
+
+function fitLongPart(box: THREE.Box3, detail: string, vector: THREE.Vector3) {
+  const widths = box.getSize(vector).toArray(),
+    sorted = [...widths].sort((a, b) => b - a);
+  if (sorted[0] > 30 && sorted[0] > 10 * Math.max(sorted[1], 0.01)) {
+    const axis = widths.indexOf(sorted[0]),
+      centre = box.getCenter(vector).getComponent(axis);
+    box.min.setComponent(axis, Math.max(box.min.getComponent(axis), centre - 6));
+    box.max.setComponent(axis, Math.min(box.max.getComponent(axis), centre + 6));
+    projectPresentation().geometryFeedback(detail + ' 长构件当前显示中心局部，可定位整件。', true);
+  }
+}
+
+function noteUnboundGroup(
+  state: AppState,
+  groupNode?: {
+    kind: string;
+    unbound?: boolean;
+    declaredContextIds?: readonly string[];
+    entityCount?: number;
+  },
+) {
+  const unbound = !!groupNode && 'unbound' in groupNode && groupNode.unbound === true;
+  const declaredUnbound =
+    !!groupNode &&
+    'declaredContextIds' in groupNode &&
+    !!groupNode.declaredContextIds?.length &&
+    groupNode.entityCount === 0;
+  if (groupNode?.kind === 'group' && (unbound || declaredUnbound)) {
+    // Keep the empty declaration inspectable; it has no geometry scope, so the
+    // normal empty-group path must not create isolation or a fake highlight.
+    state.selection.selectionMessage = '该分组来自来源声明，尚未绑定工程整体，暂不可选择空间范围。';
+  }
+}
+
+async function sourceAttributes(state: AppState, ref: { modelId: string; expressId: number }) {
+  const runtime = state.ifc.regionalRuntimes.get(ref.modelId);
+  if (runtime) return readInspectorIfcProperties(runtime, ref.expressId);
+  if (state.ifc.station)
+    return (await import('../project/stationDetail.js')).stationProperties(
+      state,
+      ref.modelId,
+      ref.expressId,
+    );
+  throw Error('该来源的模型尚未准备好，请在加载后重试');
 }

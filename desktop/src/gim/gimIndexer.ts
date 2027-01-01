@@ -133,19 +133,18 @@ export function buildIfcGuidIndex(
   ifcEntries: readonly import('./types.js').IfcEntry[] = [],
 ): Map<string, CbmNode> {
   const index = new Map<string, CbmNode>();
+  const exact = new Map<string, string | null>(),
+    names = new Map<string, string | null>();
+  for (const e of ifcEntries) {
+    const path = normalizeEntryPath(e.path),
+      name = normalizedIfcBasename(e.path);
+    exact.set(path, exact.has(path) ? null : e.modelId);
+    names.set(name, names.has(name) ? null : e.modelId);
+  }
   function walk(n: CbmNode) {
     if (n.ifcGuid && n.ifcFile) {
-      const exactMatches = ifcEntries.filter(
-        (entry) => normalizeEntryPath(entry.path) === normalizeEntryPath(n.ifcFile),
-      );
-      // 同一规范化路径出现多条 entry 时也视为歧义；不能因为 find()
-      // 的迭代顺序而把 GUID 绑定到任意一个模型。
-      const exact = exactMatches.length === 1 ? exactMatches[0] : undefined;
-      const byName = ifcEntries.filter(
-        (entry) => normalizedIfcBasename(entry.path) === normalizedIfcBasename(n.ifcFile),
-      );
-      const modelId = exact?.modelId || (byName.length === 1 ? byName[0].modelId : null);
-      // 重复 basename 且 CBM 只给裸文件名时，拒绝建立可能串模的索引。
+      const modelId =
+        exact.get(normalizeEntryPath(n.ifcFile)) || names.get(normalizedIfcBasename(n.ifcFile));
       if (modelId) {
         index.set(`${modelId}:${n.ifcGuid}`, n);
       }

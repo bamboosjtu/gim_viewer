@@ -176,6 +176,9 @@ export class IfcRegionalRuntime {
     }, 1000);
     this.schedule();
   }
+  stationSceneMatrix() {
+    return this.transform.toArray();
+  }
   /** Horizontal source Z-up correction in metres. The cached IFC index stays source-local. */
   siteOffset?: readonly [number, number];
   alignSite(dx: number, dy: number) {

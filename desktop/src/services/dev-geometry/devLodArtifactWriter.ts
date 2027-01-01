@@ -86,7 +86,7 @@ export class DevLodArtifactWriter {
   /** Persist a derived artifact without blocking geometry availability.
    * Source SHA, project identity and atomic native replacement still apply. */
   persistArtifact(
-    store: 'templates' | 'catalog',
+    store: 'templates' | 'catalog' | 'scenes',
     key: string,
     value: unknown,
     lod?: DeviceLod,
@@ -177,8 +177,7 @@ export class DevLodArtifactWriter {
             );
             this.options.diagnostics.artifactWriteAttempts++;
             const writeAt = performance.now();
-            const writeStage =
-              store === 'catalog' ? 'cacheWrite.catalog' : `cacheWrite.templates.L${lod ?? 0}`;
+            const writeStage = writePhase(store, lod);
             const recordWrite = (status: 'completed' | 'failed') => {
               const elapsed = performance.now() - writeAt;
               perfRecordTaskPhase(
@@ -305,4 +304,9 @@ export class DevLodArtifactWriter {
       waiter.reject(new DOMException('DEV cache write cancelled', 'AbortError'));
     this.writeWaiters = [];
   }
+}
+
+function writePhase(store: string, lod?: DeviceLod) {
+  if (store === 'scenes') return 'cacheWrite.scenes';
+  return store === 'catalog' ? 'cacheWrite.catalog' : 'cacheWrite.templates.L' + (lod ?? 0);
 }

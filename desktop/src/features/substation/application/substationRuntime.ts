@@ -1,3 +1,4 @@
+import { projectOpenPresentation } from '../../../services/presentation/projectOpenPresentationPort.js';
 import { logger } from '../../../utils/logger.js';
 import { isTauri } from '@desktop/runtime.js';
 import type { GimRuntimeOpenContext } from '../../../services/project/gimOpenCore.js';
@@ -15,27 +16,7 @@ export async function openSubstationProject(
 ): Promise<'equipment' | void> {
   const scope = context.state.sessionScope(context.session);
   if (!scope.isCurrent()) return;
-  const port = context.state.navigation;
-  if (port) {
-    let activation: Promise<void> | undefined;
-    port.execute = (action) => {
-      if (action !== 'prepare' || activation) return;
-      activation = import('../presentation/patrolBinding.js')
-        .then(async ({ bindPatrol }) => {
-          if (scope.isCurrent()) await bindPatrol(context.state, scope, context.showMessage);
-        })
-        .catch((error) => {
-          if (scope.isCurrent()) port.set('orbit', String(error));
-        })
-        .finally(() => {
-          activation = undefined;
-        });
-    };
-    scope.own(() => {
-      port.execute = undefined;
-      port.set('orbit');
-    });
-  }
+  navigation(context, scope);
   try {
     const perfSession = perfCurrentSession();
     let validation: Awaited<ReturnType<typeof validateGimCache>> | null = null;
@@ -44,6 +25,11 @@ export async function openSubstationProject(
       scope.withSession(() => {
         showLoading('正在检查本地缓存...');
       });
+      const scene = projectOpenPresentation().startStationScene?.(context.state, scope);
+      if (scene)
+        context.state.ifc.stationRead = scene.catch((e) => {
+          logger.warn('[Station quick scene]', e);
+        });
       const endValidation = perfBegin('变电缓存校验（快速路径）', undefined, perfSession);
       try {
         validation = await scope.read(async () =>
@@ -67,6 +53,9 @@ export async function openSubstationProject(
       }
     }
 
+    await context.state.ifc.stationRead;
+    if (!scope.isCurrent()) return;
+    if (!validation?.valid) context.state.ifc.station?.close();
     if (!validation?.valid)
       scope.withSession(() => {
         showLoading('正在解压并校验 GIM 文件...');
@@ -79,5 +68,32 @@ export async function openSubstationProject(
   } catch (error) {
     if (!scope.isCurrent()) return;
     throw error;
+  }
+}
+
+function navigation(
+  context: GimRuntimeOpenContext,
+  scope: import('../../../shared/sessionScope.js').SessionScope,
+) {
+  const port = context.state.navigation;
+  if (port) {
+    let activation: Promise<void> | undefined;
+    port.execute = (action) => {
+      if (action !== 'prepare' || activation) return;
+      activation = import('../presentation/patrolBinding.js')
+        .then(async ({ bindPatrol }) => {
+          if (scope.isCurrent()) await bindPatrol(context.state, scope, context.showMessage);
+        })
+        .catch((error) => {
+          if (scope.isCurrent()) port.set('orbit', String(error));
+        })
+        .finally(() => {
+          activation = undefined;
+        });
+    };
+    scope.own(() => {
+      port.execute = undefined;
+      port.set('orbit');
+    });
   }
 }

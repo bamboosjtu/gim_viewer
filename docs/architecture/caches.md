@@ -25,6 +25,12 @@
 
 型材开口截面策略以 `open-steel-section-v1` 参与 DEV 模板、DEV 目录和巡视资产的身份计算。源 SHA 和原生四字段缓存键约束保留，旧外廓盒不命中新策略。
 
+桌面变电单场景在确认源身份后与原生校验并行读取。Worker 用 OffscreenCanvas 绘制已装配的空间分块与共享模板实例。普通工程恢复时核对模型 ID 和来源路径，成功后保留这张画布，正常建立工程语义、来源、图纸、空间索引和工程树，不再另建整站 DEV 放置树或 IFC 图形运行时。画布、工程树和后台结算分别计时。读取失败、来源变化或环境不支持时走原渲染流程。
+
+拾取使用 DEV 放置来源、装配路径及 IFC 模型 ID 与 Express ID。工程面板用当前会话的表示索引解析归属。选择单台设备后可切换浏览、近景及精细表示。精细表示复用 DEV 几何编译器，按放置矩阵装配，只替换相应设备的绘制范围。清除局部表示时恢复原几何。首次生成包含当前设备浏览几何与源 IFC 网格，超过 16 MiB 的 IFC 按浏览策略延后处理开洞关系。单场景直接在同一 Worker 内支持表面两点测距、轴向剖切和自由巡视，剖切可见性也约束拾取。自由巡视以命中位置上方 1.65 m 为起点，支持键盘移动和环视，不提供碰撞约束。切回浏览恢复原轨道视角。碰撞巡视和门扇操作等仍通过“完整工具”先释放单场景再按需加载。
+
+IndexedDB 事务按页写入几何、拾取范围和来源目录。目录保留基础 DEV 凭据、诊断和部分可绘等状态。暂不支持的来源不补造网格。读取故障、DEV 装配失败、附加 IFC、缺少来源凭据或几何和选区缓冲超过 1536 MiB 等情况不发布。该上限只约束派生缓冲。删除对应工程缓存同步删除头和分块。
+
 应用内巡视页使用 IndexedDB `gim-patrol-scene-v1` 保存场景清单和碰撞资产。首次打开物理库 v1 时创建 `assets` 和 `coverage` 两个派生存储。清单按工程源 SHA、几何编译、坐标、角色和 BVH 策略定位，记录构件放置、来源与门扇地址、入口候选和不可用来源。
 
 碰撞资产按 DEV 模板或 IFC 对象复用，只有资产写入成功后才提交清单。进入巡视加载整站碰撞索引和已缓存的 DEV/IFC 浏览表示。暖入读取有效清单和碰撞资产，缺失资产时补建对应模板。范围未知与近似来源随清单记录。`unavailable` 只保存有来源依据的空、无效或不受支持的资产。
@@ -58,6 +64,8 @@ SQLite 共享 `gim_project`；变电表使用 `substation_*`，线路表使用 `
 |---|---|---|---|
 | 线路语义 | `gim-line-parser-v1` | [db.rs](../../desktop/src-tauri/src/db.rs) | 源 SHA、完整事务、graph/属性 |
 | 变电语义 | `gim-substation-parser-v1` | [db.rs](../../desktop/src-tauri/src/db.rs) | 原始属性、CBM/DEV/IFC 引用、索引 receipt |
+| 桌面变电快开 | IndexedDB `gim-station-scene-v1` | [场景缓存](../../desktop/src/infrastructure/cache/stationScene.ts)、[空间合批](../../desktop/src/viewer/stationPack.ts)、[视口](../../desktop/src/ui/stationScene.ts) | 每工程一个目录和若干数据页，绑定源 SHA、几何版本、DEV 形状、矩阵模式和配色。命中后直接承担正式展示。 |
+| DEV 场景原型（桌面端，默认关闭） | `dev-scene-v1`，位于 `device-lod/<projectId>/scenes` | [场景分片](../../desktop/src/services/dev-geometry/devSceneCache.ts)、[二进制布局](../../desktop/src/services/dev-geometry/devSceneCodec.ts) | 绑定工程与源 SHA，沿用几何版本、矩阵与配色策略。仅保存静态 L0，按模板键分片。缺失或不适用时回落 GLB。 |
 | DEV LOD 派生 | `geometry-cache-v1-source-bound-stl` 与 `dev-spatial-catalog-v1`；浏览器使用 IndexedDB `gim-dev-lod-v1` | [DEV 目录](../../desktop/src/services/dev-geometry/devSpatialCatalog.ts)、[LOD 缓存](../../desktop/bridge/devLodCache.ts) | 源 SHA、DEV 路径、几何版本与 LOD。L0 持久化、仅热点 L1 选择性持久化、L2 默认内存。模板和目录逐条原子提交并按需检查，节点点击复用同一 L0 键。 |
 | 变电 Spatial | `substation-spatial-semantic-v1` | [Spatial codec](../../desktop/src/infrastructure/cache/substationSpatialCodec.ts)、[缓存 I/O](../../desktop/src/features/substation/runtime/substationSpatialSemanticCache.ts) | 精确大小写身份、宿主链、原始 IFC Name；缺失/损坏重建 |
 | IFC Spatial parser | `gim-substation-parser-v1` | [Spatial codec](../../desktop/src/infrastructure/cache/substationSpatialCodec.ts) | 独立于变电语义域 |

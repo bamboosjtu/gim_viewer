@@ -109,12 +109,17 @@ export async function readCachedProjectReport(
 export async function removeProjectCache(projectId: number): Promise<CacheResult<void | string>> {
   if (!validId(projectId)) return fail('工程记录无效');
   return cacheOperation('删除缓存', async (database) => {
-    const [index, patrol] = await Promise.allSettled([
+    const [index, patrol, scene] = await Promise.allSettled([
       database.deleteProjectCache(projectId),
       import('../../infrastructure/cache/navigation/patrolCache.js').then(
         ({ removePatrolProject }) => removePatrolProject(projectId),
       ),
+      import('../../infrastructure/cache/stationScene.js').then((m) =>
+        m.removeStationScene(projectId),
+      ),
     ]);
+    if (scene.status === 'rejected' && index.status === 'fulfilled')
+      return '工程索引已删除，快开缓存清理失败';
     if (index.status === 'rejected') throw index.reason;
     if (patrol.status === 'rejected')
       return '工程索引已删除，巡视缓存清理失败：' + String(patrol.reason);

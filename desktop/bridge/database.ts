@@ -1,3 +1,4 @@
+import { readIndexPages } from './indexPages.js';
 import { DESKTOP_COMMANDS } from './contracts.js';
 import type {
   GimProjectRecord,
@@ -119,10 +120,11 @@ export async function getGimIndex(
   projectId: number,
   includeFamProperties = true,
 ): Promise<GimIndexResult> {
-  return invokeTimed<GimIndexResult>(DESKTOP_COMMANDS.get_gim_index, {
+  const bytes = await invokeTimed<ArrayBuffer>(DESKTOP_COMMANDS.get_gim_index, {
     projectId,
     includeFamProperties,
   });
+  return readIndexPages(bytes);
 }
 
 export async function getGimFamProperties(

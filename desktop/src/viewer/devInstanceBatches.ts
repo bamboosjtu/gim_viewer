@@ -10,6 +10,7 @@ interface Binding {
   highlighted: boolean;
 }
 interface Bucket {
+  key: string;
   bindings: Binding[];
   active: Binding[];
   mesh?: THREE.InstancedMesh;
@@ -93,12 +94,16 @@ export class DevInstanceBatches {
   private lastFailure: string | null = null;
   private inverse = new THREE.Matrix4();
   private readonly minimum = 3;
-  constructor(parent: THREE.Object3D) {
+  private dirty = new Set<Bucket>();
+  constructor(
+    parent: THREE.Object3D,
+    private readonly spatial = false,
+  ) {
     this.root.name = 'DEV shared draw batches';
     this.root.matrixAutoUpdate = false;
     parent.add(this.root);
   }
-  private matrix(mesh: THREE.Mesh): THREE.Matrix4 {
+  private matrix(mesh: THREE.Object3D): THREE.Matrix4 {
     return this.inverse.clone().multiply(mesh.matrixWorld);
   }
   add(group: THREE.Group, batching = true): void {
@@ -109,14 +114,17 @@ export class DevInstanceBatches {
     const bindings: Binding[] = [],
       touched = new Set<Bucket>();
     this.groups.set(group, bindings);
+    const cell = this.spatial ? this.cell(group) : '';
     group.traverse((object) => {
       const mesh = object as THREE.Mesh;
       if (!batching || !mesh.isMesh || !compatible(mesh) || !supportedMatrix(this.matrix(mesh)))
         return;
-      const key = `${mesh.geometry.uuid}|${(mesh.material as THREE.Material).uuid}|${mesh.layers.mask}|${mesh.castShadow}|${mesh.receiveShadow}|${mesh.renderOrder}`;
+      const key =
+        cell +
+        `${mesh.geometry.uuid}|${(mesh.material as THREE.Material).uuid}|${mesh.layers.mask}|${mesh.castShadow}|${mesh.receiveShadow}|${mesh.renderOrder}`;
       let bucket = this.buckets.get(key);
       if (!bucket) {
-        bucket = { bindings: [], active: [], capacity: 0 };
+        bucket = { key, bindings: [], active: [], capacity: 0 };
         this.buckets.set(key, bucket);
       }
       const binding = { root: group, mesh, layers: mesh.layers.mask, bucket, highlighted: false };
@@ -125,7 +133,25 @@ export class DevInstanceBatches {
       touched.add(bucket);
       owners.set(mesh, { owner: this, binding });
     });
-    for (const bucket of touched) this.refresh(bucket);
+    for (const bucket of touched) this.enqueue(bucket);
+  }
+  private cell(group: THREE.Group) {
+    const p = this.matrix(group).elements;
+    return Math.floor(p[12] / 96) + ',' + Math.floor(p[14] / 96) + '|';
+  }
+  // Coalesce additions in the same time slice before the next render.
+  // Selection, removal and visibility still refresh synchronously.
+  private enqueue(bucket: Bucket) {
+    if (!this.spatial) {
+      this.refresh(bucket);
+      return;
+    }
+    if (!this.dirty.size)
+      queueMicrotask(() => {
+        if (!this.released) for (const b of this.dirty) this.refresh(b);
+        this.dirty.clear();
+      });
+    this.dirty.add(bucket);
   }
   remove(group: THREE.Group): void {
     const bindings = this.groups.get(group);
@@ -140,8 +166,13 @@ export class DevInstanceBatches {
       touched.add(binding.bucket);
     }
     this.groups.delete(group);
-    for (const bucket of touched) this.refresh(bucket);
-    for (const [key, bucket] of this.buckets) if (!bucket.bindings.length) this.buckets.delete(key);
+    for (const bucket of touched) {
+      this.refresh(bucket);
+      if (!bucket.bindings.length) {
+        this.buckets.delete(bucket.key);
+        this.dirty.delete(bucket);
+      }
+    }
   }
   /** Called on anchor/visibility changes, never in the renderer's frame loop. */
   sync(): void {
@@ -308,5 +339,6 @@ export class DevInstanceBatches {
     this.buckets.clear();
     this.root.removeFromParent();
     this.released = true;
+    this.dirty.clear();
   }
 }

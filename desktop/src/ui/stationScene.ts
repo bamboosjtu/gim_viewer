@@ -1,0 +1,571 @@
+import {
+  spawnSceneWorker,
+  keyFor,
+  applyScenePick,
+  targetsFor,
+} from '../services/project/stationScene.js';
+import type { AppState } from '../app/state.js';
+import type { SessionScope } from '../shared/sessionScope.js';
+import type {
+  StationRequest,
+  StationResponse,
+  Pose,
+  SceneKey,
+  SceneSource,
+} from '../shared/stationScene.js';
+
+import { perfMarkProductMoment } from '../utils/perfTimings.js';
+import { StationToolbar } from './stationTools.js';
+type Move = Extract<StationRequest, { type: 'move' }>;
+function dimensions(el: HTMLElement) {
+  const scale = Math.min(devicePixelRatio || 1, 2);
+  return {
+    width: Math.max(1, Math.round(el.clientWidth * scale)),
+    height: Math.max(1, Math.round(el.clientHeight * scale)),
+  };
+}
+function gestures(
+  canvas: HTMLCanvasElement,
+  send: (m: Move) => void,
+  pick: (x: number, y: number, part: boolean) => void,
+) {
+  let last: PointerEvent | undefined, down: PointerEvent | undefined;
+  canvas.onclick = (e) => e.stopPropagation();
+  canvas.onpointerup = (e) => {
+    if (
+      e.button !== 0 ||
+      !down ||
+      down.pointerId !== e.pointerId ||
+      Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) > 4
+    )
+      return;
+    const rect = canvas.getBoundingClientRect();
+    pick(
+      ((e.clientX - rect.left) * 2) / rect.width - 1,
+      1 - ((e.clientY - rect.top) * 2) / rect.height,
+      e.altKey,
+    );
+  };
+  canvas.oncontextmenu = (e) => e.preventDefault();
+  canvas.onpointerdown = (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    last = down = e;
+  };
+  canvas.onlostpointercapture = () => {
+    last = undefined;
+  };
+  canvas.onpointermove = (e) => {
+    if (down && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) > 4)
+      down = undefined;
+    if (!last || !e.buttons || e.pointerId !== last.pointerId) return;
+    const h = Math.max(1, canvas.clientHeight);
+    send({
+      type: 'move',
+      mode: e.shiftKey || e.buttons !== 1 ? 'pan' : 'rotate',
+      x: (e.clientX - last.clientX) / h,
+      y: (e.clientY - last.clientY) / h,
+    });
+    last = e;
+  };
+  canvas.onwheel = (e) => {
+    e.preventDefault();
+    send({ type: 'move', mode: 'zoom', x: 0, y: Math.max(-0.5, Math.min(0.5, e.deltaY * 0.0015)) });
+  };
+  canvas.ondblclick = () => send({ type: 'move', mode: 'home', x: 0, y: 0 });
+}
+function complete(state: AppState) {
+  const dev = state.deviceLodRuntime?.diagnostics;
+  return (
+    state.currentProjectType === 'substation' &&
+    !state.ifcLoading.pending &&
+    (state.engineering.status === 'ready' || state.engineering.status === 'partial') &&
+    !state.engineering.buildPending &&
+    state.ifc.loadedModels.size === state.currentIfcEntries.length &&
+    (dev
+      ? dev.baseRepresentationsSettled === true &&
+        dev.pending === 0 &&
+        dev.viewPendingOccurrences === 0
+      : !state.sourceGeometry.catalog?.occurrences?.length)
+  );
+}
+export function startStationScene(state: AppState, scope: SessionScope, parent: HTMLElement) {
+  if (
+    !scope.isCurrent() ||
+    typeof OffscreenCanvas === 'undefined' ||
+    !HTMLCanvasElement.prototype.transferControlToOffscreen
+  )
+    return;
+  const key = keyFor(scope);
+  if (!key) return;
+  const owner = new StationLayer(state, scope, parent, key);
+  scope.own(() => owner.close());
+  owner.open();
+  return owner.read;
+}
+class StationLayer {
+  private resolve!: () => void;
+  readonly read = new Promise<void>((r) => {
+    this.resolve = r;
+  });
+  private detail?: ReturnType<typeof import('../services/project/stationDetail.js').createDetail>;
+  private detailId = 0;
+  private detailReply?: (error?: string) => void;
+  private detailRoot = '';
+  private levels = document.createElement('select');
+  private toolbar?: StationToolbar;
+  private worker?: Worker;
+  private timer?: number;
+  private reader?: number;
+  private readonly canvas = document.createElement('canvas');
+  private readonly badge = document.createElement('div');
+  private readonly label = document.createElement('span');
+  private readonly action = document.createElement('button');
+  private resize?: ResizeObserver;
+  private pose?: Pose;
+  private done = false;
+  private picked?: SceneSource;
+  private serial = 0;
+  private readonly note = document.createElement('span');
+
+  private ready = false;
+  private hit = false;
+  private saving = false;
+  private reject?: (error: Error) => void;
+  private ack?: () => void;
+  private queued?: Move;
+  private drawing = false;
+  constructor(
+    private state: AppState,
+    private scope: SessionScope,
+    private parent: HTMLElement,
+    private key: SceneKey,
+  ) {
+    this.canvas.className = 'station-quick-view';
+    this.canvas.setAttribute('aria-label', '全站快开三维视图');
+    this.badge.className = 'station-quick-status';
+    this.action.type = 'button';
+    this.note.className = 'station-quick-note';
+    this.note.textContent = '单击选择 · Alt 单击选部件 · 双击复位';
+    this.note.hidden = true;
+    this.badge.append(this.label, this.note, this.action);
+  }
+  private current() {
+    return !this.done && this.scope.isCurrent();
+  }
+  private spawn() {
+    const worker = spawnSceneWorker();
+    this.worker = worker;
+    worker.onmessage = (event: MessageEvent<StationResponse>) => {
+      if (this.current() && worker === this.worker) this.receive(event.data);
+    };
+    worker.onerror = worker.onmessageerror = () => {
+      if (this.current() && worker === this.worker)
+        this.receive({ type: 'failed', reason: '快开线程不可用' });
+    };
+    return worker;
+  }
+  open() {
+    const view = this.canvas.transferControlToOffscreen();
+    const worker = this.spawn();
+    worker.postMessage(
+      {
+        type: 'open',
+        key: this.key,
+        canvas: view,
+        ...dimensions(this.parent),
+      } satisfies StationRequest,
+      [view],
+    );
+    this.reader = window.setTimeout(() => this.close(), 15000);
+  }
+  private detailReady(msg: Extract<StationResponse, { type: 'detail' }>) {
+    if (msg.type === 'detail') {
+      if (msg.serial !== this.detailId) return;
+      if (!msg.error) {
+        this.canvas.dataset.lod = String(msg.level);
+        this.canvas.dataset.detailTriangles = String(msg.triangles);
+        this.levels.value = String(msg.level);
+      }
+      this.detailReply?.(msg.error);
+      this.detailReply = undefined;
+      return;
+    }
+  }
+  private receive(msg: StationResponse) {
+    if (msg.type === 'tool') {
+      this.toolbar?.receive(msg);
+      this.pose = msg.pose;
+      this.canvas.dataset.frame = String(msg.frame);
+      return;
+    }
+    if (msg.type === 'detail') return this.detailReady(msg);
+    if (msg.type === 'failed') {
+      if (this.reject) this.reject(Error(msg.reason ?? '处理失败'));
+      else this.fail(msg.reason ?? '处理失败');
+      return;
+    }
+    if (msg.type === 'picked') {
+      if (this.serial === msg.serial) this.describe(msg.source, msg.part);
+      return;
+    }
+    if (msg.type === 'pose') {
+      this.pose = msg.pose;
+      this.canvas.dataset.frame = String(msg.frame);
+      this.drawing = false;
+      if (this.queued) {
+        const m = this.queued;
+        this.queued = undefined;
+        this.move(m);
+      }
+      return;
+    }
+    if (msg.type === 'ack' || msg.type === 'saved') {
+      if (msg.type === 'saved') {
+        this.badge.dataset.saved = String(msg.scene.bytes);
+        this.label.textContent =
+          '快开场景已保存 · ' + (msg.scene.bytes / 1048576).toFixed(1) + ' MiB';
+        this.action.hidden = true;
+        this.timer = window.setTimeout(() => this.close(), 5000);
+      }
+      this.ack?.();
+      this.ack = undefined;
+      this.reject = undefined;
+      return;
+    }
+    clearTimeout(this.reader);
+    if (msg.type === 'shown' && msg.scene.directory) {
+      this.pose = msg.pose;
+      this.hit = true;
+      this.present(msg);
+      this.install(msg.scene, msg.scene.directory);
+    } else {
+      this.worker?.terminate();
+      this.worker = undefined;
+    }
+    this.resolve();
+    this.poll();
+  }
+  private install(
+    scene: import('../shared/stationScene.js').StationHost['scene'],
+    directory: import('../shared/stationScene.js').StationDirectory,
+  ) {
+    this.state.ifc.station = {
+      directory,
+      scene,
+      close: () => this.close(),
+      focus: (sel, fit) => {
+        if (!this.current()) return;
+        if (sel && this.state.selection.selectionRequest?.origin === 'viewport' && !fit) return;
+        if (!sel) this.describe(undefined, false);
+        if (this.toolbar?.mode === 'walk') this.toolbar.change('orbit');
+        this.serial++;
+        this.changeRoot(sel?.devRoots.size === 1 ? [...sel.devRoots][0] : '');
+        this.levels.disabled = !this.detailRoot;
+        this.worker?.postMessage({ type: 'select', targets: targetsFor(this.state, sel), fit });
+      },
+      refine: (root, level = 2) => this.refine(root ?? this.detailRoot, level),
+    };
+    this.action.textContent = '完整工具…';
+    this.action.title = '切换到完整渲染器，使用碰撞巡视、门扇交互和其他高级功能，需重新载入几何';
+    this.action.disabled = true;
+    this.canvas.dataset.lod = '0';
+    this.levels.setAttribute('aria-label', '选中设备精度');
+    for (const [i, t] of ['L0 浏览', 'L1 近景', 'L2 精细'].entries())
+      this.levels.add(new Option(t, String(i)));
+    this.levels.disabled = true;
+    this.levels.onchange = () => {
+      void this.refine(this.detailRoot, Number(this.levels.value) as 0 | 1 | 2).catch(() => {
+        this.levels.value = this.canvas.dataset.lod ?? '0';
+      });
+    };
+    this.badge.insertBefore(this.levels, this.action);
+    this.action.onclick = () => this.tools();
+  }
+  private tools() {
+    const open = this.state.ifc.station?.openTools;
+    if (!open) return;
+    const pose = this.pose;
+    this.close();
+    open(pose);
+  }
+  private async refine(root: string, level: 0 | 1 | 2) {
+    if (!this.current() || (!root && level)) return;
+    this.detailReply?.('选择已改变');
+    this.detailReply = undefined;
+    const serial = ++this.detailId;
+    this.levels.disabled = true;
+    try {
+      if (level) this.note.textContent = '正在装配选中设备…';
+      const parts = level ? await this.loadParts(root, level) : [];
+      if (!this.current() || serial !== this.detailId) return;
+      await new Promise<void>((resolve, reject) => {
+        this.detailReply = (error) => (error ? reject(Error(error)) : resolve());
+        this.worker?.postMessage({
+          type: 'detail',
+          root,
+          level,
+          parts,
+          serial,
+        } satisfies StationRequest);
+      });
+      if (this.current() && serial === this.detailId && !level) this.releaseClient();
+      if (this.current() && serial === this.detailId)
+        this.note.textContent = level ? '已切换至 L' + level : '已恢复浏览精度';
+    } catch (e) {
+      if (this.current() && serial === this.detailId)
+        this.note.textContent = '切换失败，保留原表示';
+      throw e;
+    } finally {
+      if (serial === this.detailId) this.levels.disabled = !this.detailRoot;
+    }
+  }
+  private releaseClient() {
+    if (this.detail) void this.detail.then((c) => c.release()).catch(() => {});
+    this.detail = undefined;
+  }
+  private async loadParts(root: string, level: 1 | 2) {
+    const mod = await import('../services/project/stationDetail.js');
+    if (!this.current()) throw Error('会话已关闭');
+    this.detail ??= mod.createDetail(this.state, this.scope);
+    return (await this.detail).parts(root, level);
+  }
+  private poll() {
+    if (!this.current()) return;
+    if (this.state.currentProjectType && this.state.currentProjectType !== 'substation') {
+      this.close();
+      return;
+    }
+    if (this.state.engineering.status === 'error') {
+      if (this.state.ifc.station?.openTools) {
+        this.tools();
+        return;
+      }
+      this.close();
+      return;
+    }
+    if (this.hit && this.state.ifc.station) {
+      if (
+        this.state.engineering.treeStatus === 'ready' &&
+        !this.state.engineering.buildPending &&
+        this.state.ifc.station.openTools
+      ) {
+        this.ready = true;
+        this.action.disabled = false;
+        const counts = this.state.ifc.station.directory.counts;
+        this.label.textContent =
+          counts.partialOccurrences || counts.unsupportedOccurrences
+            ? '全站 · 部分来源受限'
+            : '全站 · 工程已就绪';
+        this.label.title =
+          '部分可绘 ' +
+          counts.partialOccurrences +
+          '，暂不支持 ' +
+          counts.unsupportedOccurrences +
+          '，浏览时延期处理开洞关系 ' +
+          counts.deferredOpenings;
+        this.canvas.dataset.ready = '1';
+        this.levels.disabled = !this.detailRoot;
+        if (this.picked) applyScenePick(this.state, this.scope, this.picked);
+        return;
+      }
+      this.timer = window.setTimeout(() => this.poll(), 100);
+      return;
+    }
+    if (complete(this.state)) {
+      this.ready = true;
+
+      this.prepare().catch((e: unknown) => this.fail(e instanceof Error ? e.message : '保存失败'));
+      return;
+    }
+    this.timer = window.setTimeout(() => this.poll(), 300);
+  }
+  private describe(source: SceneSource | undefined, part: boolean) {
+    this.picked = source;
+    this.changeRoot(source?.kind === 'dev' ? source.placement.root : '');
+    this.levels.disabled = !this.ready || !this.detailRoot;
+    if (this.ready && source) applyScenePick(this.state, this.scope, source);
+    if (!source) {
+      this.note.textContent = '单击选择 · Alt 单击选部件 · 双击复位';
+      return;
+    }
+    const kind = source.kind === 'dev' ? (part ? '部件' : '设备') : 'IFC 构件';
+    const detail = source.kind === 'ifc' ? '#' + source.expressId : part ? source.assemblyPath : '';
+    this.note.textContent = [kind, source.label, detail].filter(Boolean).join(' · ');
+  }
+  private move(m: Move) {
+    if (this.drawing) {
+      if (this.queued?.mode === m.mode) {
+        this.queued.x += m.x;
+        this.queued.y += m.y;
+      } else this.queued = m;
+      return;
+    }
+    this.drawing = true;
+    this.worker?.postMessage(m);
+  }
+  private present(msg: Extract<StationResponse, { type: 'shown' | 'saved' }>) {
+    this.parent.append(this.canvas, this.badge);
+    this.parent.classList.add('station-quick-active');
+    Object.assign(this.canvas.dataset, {
+      triangles: String(msg.scene.triangles),
+      devices: String(msg.scene.devRoots),
+      ifc: String(msg.scene.ifcFiles),
+      bytes: String(msg.scene.bytes),
+      calls: String(msg.draws),
+      readMs: String(msg.readMs),
+      frame: '1',
+    });
+    this.toolbar = new StationToolbar(
+      (m) => this.worker?.postMessage(m),
+      () => this.move({ type: 'move', mode: 'home', x: 0, y: 0 }),
+      this.canvas,
+    );
+    this.parent.append(this.toolbar.el);
+    this.label.textContent = '全站快开 · 工程数据加载中';
+
+    this.note.hidden = false;
+
+    this.canvas.title = '左键旋转 · 右键平移 · 滚轮缩放 · 双击复位';
+    gestures(
+      this.canvas,
+      (m) => this.move(m),
+      (x, y, part) => {
+        if (this.toolbar?.point(x, y)) return;
+        this.picked = undefined;
+        this.worker?.postMessage({
+          type: 'pick',
+          x,
+          y,
+          part,
+          serial: ++this.serial,
+        } satisfies StationRequest);
+      },
+    );
+    performance.mark('gim-station-first-draw');
+    if (
+      msg.scene.directory &&
+      msg.draws > 0 &&
+      this.canvas.isConnected &&
+      this.canvas.clientWidth > 0 &&
+      this.canvas.clientHeight > 0
+    ) {
+      const meta = { source: 'station-scene', draws: msg.draws };
+      for (const name of [
+        'firstUsableGeometryReady',
+        'firstVisibleGeometryReady',
+        'firstGeometryReady',
+        'interactive',
+      ] as const)
+        perfMarkProductMoment(name, meta);
+    }
+    this.resize = new ResizeObserver(() =>
+      this.worker?.postMessage({ type: 'size', ...dimensions(this.parent) }),
+    );
+    this.resize.observe(this.parent);
+
+    document.addEventListener('keydown', this.escape, true);
+  }
+  private escape = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || !this.hit) return;
+    if (this.toolbar && this.toolbar.mode !== 'orbit') this.toolbar.change('orbit');
+    else this.state.ifc.station?.focus(null, false);
+  };
+  private changeRoot(root: string) {
+    if (root === this.detailRoot) return;
+    this.detailRoot = root;
+    this.detailReply?.('选择已更改');
+    this.detailReply = undefined;
+    this.detailId++;
+    this.levels.value = '0';
+    this.canvas.dataset.lod = '0';
+  }
+  private send = (message: StationRequest) =>
+    new Promise<void>((resolve, reject) => {
+      if (!this.current() || !this.worker) {
+        reject(Error('工程已关闭'));
+        return;
+      }
+      this.ack = resolve;
+      this.reject = reject;
+      this.worker.postMessage(message, message.type === 'ifc' ? [message.bytes.buffer] : []);
+    });
+  private async prepare() {
+    if (!this.current() || this.state.ifc.attachmentDigests.size) return;
+    const dev = this.state.deviceLodRuntime?.diagnostics;
+    if (dev?.failedOccurrences || !this.state.engineering.snapshot) {
+      this.close();
+      return;
+    }
+    this.saving = true;
+    this.state.ifc.stationSceneSaving = true;
+    this.spawn();
+    this.parent.append(this.badge);
+    const progress = (s: string) => {
+      this.label.textContent = '准备下次快开 · ' + s;
+    };
+    this.action.hidden = false;
+    this.action.textContent = '取消';
+    this.action.onclick = () => this.close();
+    const compiler = await import('../services/project/stationCompile.js');
+    const ifcFiles = await compiler.compileIfc(this.state, this.scope, this.send, progress);
+    const devRoots = await compiler.compileDevices(this.state, this.scope, this.send, progress);
+    if (
+      !this.current() ||
+      this.state.ifc.attachmentDigests.size ||
+      !complete(this.state) ||
+      keyFor(this.scope)?.identity !== this.key.identity
+    )
+      throw Error('工程状态已变更');
+    progress('写入本地');
+    await this.send({
+      type: 'save',
+      directory: compiler.stationDirectory(this.state),
+      key: this.key,
+      devRoots,
+      ifcFiles,
+    });
+    this.stop();
+  }
+  private stop() {
+    this.worker?.terminate();
+    this.worker = undefined;
+    if (this.saving && this.scope.isCurrent()) this.state.ifc.stationSceneSaving = false;
+    this.saving = false;
+    this.reject?.(Error('快开已取消'));
+    this.reject = undefined;
+    this.ack = undefined;
+  }
+  private fail(reason: string) {
+    if (!this.current()) return;
+    if (!this.saving) {
+      if (this.state.ifc.station?.openTools) {
+        this.tools();
+        return;
+      }
+      this.close();
+      return;
+    }
+    this.stop();
+    this.label.textContent = '未生成快开场景 · ' + reason.slice(0, 100);
+    this.action.textContent = '重试';
+    this.action.onclick = () => this.prepare().catch(() => this.fail('请重新打开工程后重试'));
+  }
+  close() {
+    if (this.done) return;
+    this.done = true;
+    this.resolve();
+    this.detailReply?.('场景已关闭');
+    if (this.scope.isCurrent() && this.hit) this.state.ifc.station = undefined;
+    this.releaseClient();
+    clearTimeout(this.timer);
+    clearTimeout(this.reader);
+    this.resize?.disconnect();
+
+    document.removeEventListener('keydown', this.escape, true);
+    this.toolbar?.close();
+    this.canvas.remove();
+    this.badge.remove();
+    if (this.hit) this.parent.classList.remove('station-quick-active');
+    this.stop();
+  }
+}

@@ -6,7 +6,15 @@ import { perfIfcPublicationSnapshot, perfProductMomentSnapshot } from '../utils/
 const n = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
 
 /** Read existing owners/counters only. No parser, source scan, refinement or validation rules. */
+function publicationReady(state: AppState, semantic: boolean) {
+  return (
+    !state.ifc.stationSceneSaving &&
+    (state.currentProjectType !== 'substation' || semantic) &&
+    !state.sourceGeometry.cachePending
+  );
+}
 export function benchmarkProgress(state: AppState) {
+  const station = state.ifc.station;
   const dev = state.deviceLodRuntime?.diagnostics;
   const ifcPublication = perfIfcPublicationSnapshot();
   const line = state.currentProjectType === 'transmission_line';
@@ -47,7 +55,8 @@ export function benchmarkProgress(state: AppState) {
     ['ready', 'error'].includes(state.engineering.treeStatus);
   const baseSettled = dev
     ? dev.baseRepresentationsSettled === true
-    : !state.ifcLoading.pending && state.ifc.loadedModels.size === state.currentIfcEntries.length;
+    : !state.ifcLoading.pending &&
+      (station?.scene.ifcFiles ?? state.ifc.loadedModels.size) === state.currentIfcEntries.length;
   const engineeringBuildPending =
     state.currentProjectType === 'substation' && state.engineering.buildPending;
   return {
@@ -71,34 +80,16 @@ export function benchmarkProgress(state: AppState) {
     backgroundStatus,
     cachePersistenceStatus,
     cacheSettled:
-      (state.currentProjectType !== 'substation' || semantic) &&
+      publicationReady(state, semantic) &&
       !engineeringBuildPending &&
-      !state.sourceGeometry.cachePending &&
       (!dev || dev.cacheWritesSettled === true) &&
       !['loading', 'saving'].includes(state.engineering.cacheStatus) &&
-      ifcPublication.settled >= state.currentIfcEntries.length &&
+      (station !== undefined || ifcPublication.settled >= state.currentIfcEntries.length) &&
       (!line ||
         linePersistence === 'saved' ||
         linePersistence === 'failed' ||
         linePersistence === 'not-applicable'),
-    workload: {
-      cbmNodes: state.cbmNodeIndex.size,
-      lineNodes: state.currentGimGraph?.nodesByPath.size ?? 0,
-      sources: state.engineering.snapshot?.memberships.length ?? 0,
-      entities: state.engineering.snapshot?.entities.length ?? 0,
-      ifcSources: state.currentIfcEntries.length,
-      loadedIfcSources: state.ifc.loadedModels.size,
-      connectionObjects: n(state.substationConnectionPreview?.diagnostics?.objects),
-      occurrences: n(dev?.occurrences),
-      devSources: n(dev?.uniqueDevSources),
-      shown: n(dev?.shown),
-      failed: n(dev?.failedOccurrences),
-      empty: n(dev?.emptyOccurrences),
-      partial: n(dev?.partialOccurrences),
-      unsupported: n(dev?.unsupportedOccurrences),
-      pending: n(dev?.pending),
-      sourcePlacementWarnings: n(dev?.sourcePlacementWarnings),
-    },
+    workload: sceneWorkload(state),
     cache: {
       engineering: state.engineering.cacheStatus,
       linePersistence,
@@ -400,26 +391,7 @@ export async function benchmarkEvidence(state: AppState, capture?: DevResidencyP
     failedReasons: failedGeometryReasons,
     sourceEvidenceComplete,
   };
-  const catalogMissPaths = state.deviceLodRuntime?.catalogMissSources?.();
-  const failedSourceSet = new Set(failedSourcePaths);
-  const uniqueCatalogMisses = catalogMissPaths
-    ? new Set(catalogMissPaths.map((path) => path.replace(/\\/g, '/').toLowerCase()))
-    : null;
-  const sourceFailureMissCount = uniqueCatalogMisses
-    ? [...uniqueCatalogMisses].filter((path) => failedSourceSet.has(path)).length
-    : 0;
-  const catalogCacheEvidence = {
-    available: uniqueCatalogMisses !== null,
-    missCount: uniqueCatalogMisses?.size ?? null,
-    sourceFailureMissCount,
-    unexplainedMissCount: uniqueCatalogMisses
-      ? uniqueCatalogMisses.size - sourceFailureMissCount
-      : null,
-    accounted: uniqueCatalogMisses
-      ? progress.cache.devCatalogHits + uniqueCatalogMisses.size === progress.workload.devSources
-      : false,
-    missSetDigest: uniqueCatalogMisses?.size ? await hash([...uniqueCatalogMisses].sort()) : null,
-  };
+  const catalogCacheEvidence = await cacheMissEvidence(state, failedSourcePaths, progress);
   const checks: { name: string; passed: boolean }[] = [
     { name: 'source-identity', passed: !!session.sourceSha256 },
     { name: 'automatic-settled', passed: progress.automaticSettled },
@@ -486,7 +458,7 @@ export async function benchmarkEvidence(state: AppState, capture?: DevResidencyP
       )
     : null;
   const geometry = await geometryEvidence(state, capture);
-  const baseRows = state.deviceLodRuntime?.baseRepresentationEvidence?.() ?? [];
+  const baseRows = baseEvidence(state);
   const quantize = (values: number[]) => values.map((v) => Math.round(v * 1e6) / 1e6);
   const baseGeometryDigest = baseRows.length
     ? await hash(
@@ -584,6 +556,7 @@ export async function benchmarkEvidence(state: AppState, capture?: DevResidencyP
     partialGeometryReasons,
     geometryDiagnosticScope: 'requested-templates-only',
     geometryDefects,
+    stationDraw: stationDraw(state),
     geometryStructuralFingerprint: geometry.structuralFingerprint,
     contentEvidence,
     baseGeometryDigest,
@@ -592,4 +565,77 @@ export async function benchmarkEvidence(state: AppState, capture?: DevResidencyP
     sourceSha256: session.sourceSha256,
     passed: checks.every((c) => c.passed),
   };
+}
+
+function sceneWorkload(state: AppState) {
+  const station = state.ifc.station,
+    dev = state.deviceLodRuntime?.diagnostics;
+  return {
+    cbmNodes: state.cbmNodeIndex.size,
+    lineNodes: state.currentGimGraph?.nodesByPath.size ?? 0,
+    sources: state.engineering.snapshot?.memberships.length ?? 0,
+    entities: state.engineering.snapshot?.entities.length ?? 0,
+    ifcSources: state.currentIfcEntries.length,
+    loadedIfcSources: station?.scene.ifcFiles ?? state.ifc.loadedModels.size,
+    connectionObjects: n(state.substationConnectionPreview?.diagnostics?.objects),
+    occurrences: n(station?.directory.counts.occurrences ?? dev?.occurrences),
+    devSources: n(station?.directory.counts.uniqueDevSources ?? dev?.uniqueDevSources),
+    shown: n(station?.directory.counts.shown ?? dev?.shown),
+    failed: n(station?.directory.counts.failedOccurrences ?? dev?.failedOccurrences),
+    empty: n(station?.directory.counts.emptyOccurrences ?? dev?.emptyOccurrences),
+    partial: n(station?.directory.counts.partialOccurrences ?? dev?.partialOccurrences),
+    unsupported: n(station?.directory.counts.unsupportedOccurrences ?? dev?.unsupportedOccurrences),
+    pending: n(dev?.pending),
+    sourcePlacementWarnings: n(
+      station?.directory.counts.sourcePlacementWarnings ?? dev?.sourcePlacementWarnings,
+    ),
+  };
+}
+
+function stationDraw(state: AppState) {
+  return state.ifc.station
+    ? {
+        bytes: state.ifc.station.scene.bytes,
+        roots: state.ifc.station.scene.devRoots,
+        ifcFiles: state.ifc.station.scene.ifcFiles,
+        triangles: state.ifc.station.scene.triangles,
+      }
+    : undefined;
+}
+
+function baseEvidence(state: AppState) {
+  return (
+    state.ifc.station?.directory.base ??
+    state.deviceLodRuntime?.baseRepresentationEvidence?.() ??
+    []
+  );
+}
+
+async function cacheMissEvidence(
+  state: AppState,
+  failedSourcePaths: string[],
+  progress: ReturnType<typeof benchmarkProgress>,
+) {
+  const catalogMissPaths = state.deviceLodRuntime?.catalogMissSources?.();
+  const failedSourceSet = new Set(failedSourcePaths);
+  const uniqueCatalogMisses = catalogMissPaths
+    ? new Set(catalogMissPaths.map((path) => path.replace(/\\/g, '/').toLowerCase()))
+    : null;
+  const sourceFailureMissCount = uniqueCatalogMisses
+    ? [...uniqueCatalogMisses].filter((path) => failedSourceSet.has(path)).length
+    : 0;
+  const catalogCacheEvidence = {
+    available: uniqueCatalogMisses !== null,
+    missCount: uniqueCatalogMisses?.size ?? null,
+    sourceFailureMissCount,
+    unexplainedMissCount: uniqueCatalogMisses
+      ? uniqueCatalogMisses.size - sourceFailureMissCount
+      : null,
+    accounted: uniqueCatalogMisses
+      ? progress.cache.devCatalogHits + uniqueCatalogMisses.size === progress.workload.devSources
+      : false,
+    missSetDigest: uniqueCatalogMisses?.size ? await hash([...uniqueCatalogMisses].sort()) : null,
+  };
+
+  return catalogCacheEvidence;
 }

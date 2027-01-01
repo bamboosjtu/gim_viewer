@@ -107,6 +107,14 @@ export function decodeSourceGeometryCache(
   scope: string,
   entries: ReadonlyMap<string, unknown>,
 ): SourceGeometryOccurrenceCatalog {
+  const catalog = parsePhysicalTable(bytes, scope);
+  validatePhysicalTable(catalog, entries);
+  return catalog;
+}
+export function parsePhysicalTable(
+  bytes: Uint8Array,
+  scope: string,
+): SourceGeometryOccurrenceCatalog {
   if (bytes.byteLength < 4 || bytes.byteLength > MAX_BYTES)
     throw Error('Physical source cache exceeds budget');
   const size = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0, true);
@@ -171,11 +179,10 @@ export function decodeSourceGeometryCache(
       };
     }),
   };
-  checkCatalog(catalog, entries);
   return catalog;
 }
 
-function checkCatalog(
+export function validatePhysicalTable(
   catalog: SourceGeometryOccurrenceCatalog,
   entries: ReadonlyMap<string, unknown>,
 ) {

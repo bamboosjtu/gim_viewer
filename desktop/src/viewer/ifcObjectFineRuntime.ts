@@ -161,6 +161,14 @@ export class IfcObjectFineRuntime {
       clearTimeout(this.idle);
       this.idle = null;
     }
+    if (this.released) return Promise.reject(Error('Object fine released'));
+    if (!this.opened) {
+      const generation = this.generation;
+      this.opened = this.open().catch((e: unknown) => {
+        if (generation === this.generation) this.stop(e instanceof Error ? e : Error(String(e)));
+        throw e;
+      });
+    }
     return Promise.resolve(this.opened)
       .then(() => this.send({ type: 'properties', expressId }))
       .finally(() => this.armIdle());

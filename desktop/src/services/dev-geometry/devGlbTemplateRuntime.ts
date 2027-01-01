@@ -268,12 +268,13 @@ export function createSourcePlacementMatrix(rawPlacementMatrix?: number[] | null
 export function placeSourceGeometry(
   source: THREE.Group,
   options: DevGlbPlacementOptions,
+  cachedPlacement?: THREE.Matrix4,
 ): THREE.Group {
   const wrapper = new THREE.Group();
   wrapper.matrixAutoUpdate = false;
   wrapper.matrix.copy(
     (options.projectSourceToViewerMatrix?.clone() ?? IDENTITY.clone()).multiply(
-      createSourcePlacementMatrix(options.placementMatrix),
+      cachedPlacement ?? createSourcePlacementMatrix(options.placementMatrix),
     ),
   );
   wrapper.add(source);
@@ -295,6 +296,7 @@ export class DevGlbTemplate {
     readonly devPath: string,
     readonly scene: THREE.Group,
     readonly session?: ProjectSessionIdentity,
+    private readonly recipe?: { create(): THREE.Group; matrices: Map<string, THREE.Matrix4> },
   ) {
     if (!preparedInspections.has(scene)) validateDevGlbTemplate({ scene });
     const inspection = preparedInspections.get(scene)!;
@@ -307,8 +309,9 @@ export class DevGlbTemplate {
 
   createPlacement(options: DevGlbPlacementOptions = {}): THREE.Group {
     if (this.disposed) throw new Error(`DEV template 已释放: ${this.devPath}`);
-    const clone = this.scene.clone(true);
-    const placed = placeSourceGeometry(clone, options);
+    const cached = this.recipe?.matrices.get(options.rootOccurrence ?? '');
+    const clone = cached && this.recipe ? this.recipe.create() : this.scene.clone(true);
+    const placed = placeSourceGeometry(clone, options, cached);
     placed.userData.devPath = this.devPath;
     return placed;
   }

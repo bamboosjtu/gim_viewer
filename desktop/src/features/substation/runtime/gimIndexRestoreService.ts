@@ -26,6 +26,7 @@ export function restoreGimIndexToState(
   state: AppState,
   index: GimIndexResult,
   restoreFam = true,
+  tree = rebuildCbmTree(index),
 ): void {
   // 1. currentFiles = null
   state.currentFiles = null;
@@ -58,7 +59,7 @@ export function restoreGimIndexToState(
   }
 
   // 4. 恢复 CBM 树
-  state.currentCbmTree = rebuildCbmTree(index);
+  state.currentCbmTree = tree;
 
   // 5. 重建索引
   state.ifcGuidIndex = buildIfcGuidIndex(state.currentCbmTree, ifcEntries);
@@ -89,6 +90,9 @@ export function restoreGimIndexToState(
     state.properties.restoreFamProperties(index.fam_properties, emptyFamilies);
   }
 
+  restoreDevProperties(state, index);
+}
+function restoreDevProperties(state: AppState, index: GimIndexResult) {
   // 9. 恢复 cachedDevProperties: devPath → key → value
   state.properties.cachedDevProperties.clear();
   for (const dp of index.dev_properties) {
@@ -104,7 +108,25 @@ export function restoreGimIndexToState(
 }
 
 /** 从扁平 cbm_nodes 重建 CbmNode 树 */
-function rebuildCbmTree(index: GimIndexResult): CbmNode | null {
+function rebuildCbmTree(index: GimIndexResult) {
+  const steps = cbmSteps(index);
+  let next = steps.next();
+  while (!next.done) next = steps.next();
+  return next.value;
+}
+export async function prepareWarmTree(index: GimIndexResult, current: () => boolean) {
+  const steps = cbmSteps(index);
+  let next = steps.next();
+  while (!next.done) {
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    if (!current()) throw Error('工程已切换');
+    next = steps.next();
+  }
+  return next.value;
+}
+function* cbmSteps(index: GimIndexResult): Generator<void, CbmNode | null> {
+  let budget = performance.now() + 8;
+  let count = 0;
   if (index.cbm_nodes.length === 0) return null;
 
   // 节点 + parent_key + sort_order
@@ -117,31 +139,21 @@ function rebuildCbmTree(index: GimIndexResult): CbmNode | null {
   const map = new Map<string, NodeWrap>();
   const devMetadata = new Map<string, Record<string, string>>();
   for (const property of index.dev_properties) {
+    if ((++count & 255) === 0 && performance.now() > budget) {
+      yield;
+      budget = performance.now() + 8;
+    }
     const key = substationDevIdentity(property.dev_path);
     const kv = devMetadata.get(key) ?? {};
     if (property.prop_value != null) kv[property.prop_key] = property.prop_value;
     devMetadata.set(key, kv);
   }
   for (const r of index.cbm_nodes) {
-    const rawProperties = parseRawProperties(r.raw_properties_json);
-    const devProperties = devMetadata.get(substationDevIdentity(r.dev_path ?? '')) ?? {};
-    const node: CbmNode = {
-      rawProperties,
-      path: r.path,
-      name: r.name,
-      entityName: r.entity_name || '',
-      children: [],
-      famPath: r.fam_path || '',
-      devPath: r.dev_path || '',
-      ifcFile: r.ifc_file || '',
-      ifcGuid: r.ifc_guid || '',
-      classifyName: r.classify_name || '',
-      transformMatrix: r.transform_matrix || '',
-      systemNames: readSubstationSystemNames(rawProperties ?? {}),
-      devSymbolName: getFirstNonEmptyKv(devProperties, ['SYMBOLNAME']),
-      devType: getFirstNonEmptyKv(devProperties, ['TYPE', 'DEVICETYPE']),
-      devExpanded: false,
-    };
+    if ((++count & 255) === 0 && performance.now() > budget) {
+      yield;
+      budget = performance.now() + 8;
+    }
+    const node = restoreNode(r, devMetadata);
     map.set(r.node_key, {
       node,
       parentKey: r.parent_key,
@@ -150,9 +162,13 @@ function rebuildCbmTree(index: GimIndexResult): CbmNode | null {
   }
 
   // 挂载 children
-  let rootCandidate: CbmNode | null = null;
+
   const rootlessNodes: CbmNode[] = [];
   for (const wrap of map.values()) {
+    if ((++count & 255) === 0 && performance.now() > budget) {
+      yield;
+      budget = performance.now() + 8;
+    }
     if (wrap.parentKey && map.has(wrap.parentKey)) {
       map.get(wrap.parentKey)!.node.children.push(wrap.node);
     } else {
@@ -163,6 +179,10 @@ function rebuildCbmTree(index: GimIndexResult): CbmNode | null {
 
   // 同级 children 按 sort_order 排序
   for (const wrap of map.values()) {
+    if ((++count & 255) === 0 && performance.now() > budget) {
+      yield;
+      budget = performance.now() + 8;
+    }
     wrap.node.children.sort((a, b) => {
       const aWrap = map.get(a.path);
       const bWrap = map.get(b.path);
@@ -170,18 +190,7 @@ function rebuildCbmTree(index: GimIndexResult): CbmNode | null {
     });
   }
 
-  // root 优先 path === 'CBM/project.cbm'
-  for (const n of rootlessNodes) {
-    if (n.path === 'CBM/project.cbm') {
-      rootCandidate = n;
-      break;
-    }
-  }
-  if (!rootCandidate && rootlessNodes.length > 0) {
-    rootCandidate = rootlessNodes[0];
-  }
-
-  return rootCandidate;
+  return rootOf(rootlessNodes);
 }
 
 /** 从扁平 file_dev_entries 重建 FileDevEntry[] */
@@ -242,4 +251,45 @@ function parseRawProperties(json: string | null | undefined): Record<string, str
   } catch {
     return undefined;
   }
+}
+
+function restoreNode(
+  r: GimIndexResult['cbm_nodes'][number],
+  devMetadata: Map<string, Record<string, string>>,
+): CbmNode {
+  const rawProperties = parseRawProperties(r.raw_properties_json);
+  const devProperties = devMetadata.get(substationDevIdentity(r.dev_path ?? '')) ?? {};
+  return {
+    rawProperties,
+    path: r.path,
+    name: r.name,
+    entityName: r.entity_name || '',
+    children: [],
+    famPath: r.fam_path || '',
+    devPath: r.dev_path || '',
+    ifcFile: r.ifc_file || '',
+    ifcGuid: r.ifc_guid || '',
+    classifyName: r.classify_name || '',
+    transformMatrix: r.transform_matrix || '',
+    systemNames: readSubstationSystemNames(rawProperties ?? {}),
+    devSymbolName: getFirstNonEmptyKv(devProperties, ['SYMBOLNAME']),
+    devType: getFirstNonEmptyKv(devProperties, ['TYPE', 'DEVICETYPE']),
+    devExpanded: false,
+  };
+}
+
+function rootOf(rootlessNodes: CbmNode[]) {
+  let rootCandidate: CbmNode | null = null;
+  // root 优先 path === 'CBM/project.cbm'
+  for (const n of rootlessNodes) {
+    if (n.path === 'CBM/project.cbm') {
+      rootCandidate = n;
+      break;
+    }
+  }
+  if (!rootCandidate && rootlessNodes.length > 0) {
+    rootCandidate = rootlessNodes[0];
+  }
+
+  return rootCandidate;
 }

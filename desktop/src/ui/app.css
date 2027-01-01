@@ -927,3 +927,26 @@
 #viewport.line-model-active canvas[data-gim-renderer=three] { display:block!important;position:absolute;inset:0;z-index:26; }
 #viewport.line-model-active :is(.line-map-canvas,.line-map-fit,.line-map-tip,.line-map-layers,.maplibregl-map){visibility:hidden;pointer-events:none}
 [data-line-preview][hidden]{display:none!important}
+
+/* The first station frame owns the viewport only until engineering handoff. */
+.station-quick-view { position:absolute; inset:0; width:100%;height:100%;display:block; z-index:65; cursor:grab;touch-action:none; }
+.station-quick-view:active {cursor:grabbing}
+.station-quick-status {position:absolute;bottom:16px;left:14px;z-index:66;display:flex;gap:10px;align-items:center;padding:6px 8px 6px 13px;max-width:95%;color:#183449;background:#fffffff5;font:13px system-ui;border:1px solid #cadae7;box-shadow:0 3px 12px #1834491c;border-radius:9px}
+.station-quick-status button {font:inherit;cursor:pointer;padding:6px 11px;background:#1858b5;color:#fff;border:0;border-radius:6px}
+#viewport.station-quick-active #loading {visibility:hidden}
+
+.station-quick-note{min-width:0;max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:10px;border-left:1px solid #cadae7;color:#4b657d}
+
+.station-quick-status select {padding:5px 8px;font:inherit;color:#164c73;background:#f2f8fd;border:1px solid #bdd2e2;border-radius:6px;cursor:pointer}
+.station-quick-status select:disabled {color:#697f90;background:#f3f5f7;cursor:default}
+.station-quick-status button:disabled {background:#e1e9f0;color:#496477;cursor:default}
+
+.station-tools {position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px;z-index:66;padding:5px;border:1px solid #cadae7;background:#fffffff5;color:#19364d;border-radius:10px;box-shadow:0 3px 12px #18344921;font:13px system-ui;white-space:nowrap}
+.station-tools button,.station-tools select {background:transparent;color:inherit;font:inherit;cursor:pointer;border:0;border-radius:6px;padding:7px 13px}
+.station-tools button:hover{background:#ebf1f7}
+.station-tools button[aria-pressed=true] {color:white;background:#1858b5}
+.station-tools>div:not([hidden]){display:flex;align-items:center;gap:6px;border-left:1px solid #cadae7}
+.station-tools input{accent-color:#1858b5;width:min(16vw,220px)}
+.station-tools output:not([hidden]){position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);display:block;color:white;background:#1a344bdd;font-variant-numeric:tabular-nums;padding:7px 13px;border-radius:6px}
+.station-quick-view:focus {outline:none}
+@media(max-width:1200px){.station-tools button,.station-tools select{padding:6px 8px}.station-tools input{width:85px}}

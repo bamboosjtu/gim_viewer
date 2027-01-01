@@ -58,14 +58,24 @@ self.onmessage = createWorkerProbe().wrap<Request>(async ({ data }, trace) => {
           false,
         ),
         propertySets: unknown = await api.properties.getPropertySets(model, data.expressId, true);
+      const typeProperties = await api.properties.getTypeProperties(model, data.expressId, true);
+      const materials = await api.properties.getMaterialsProperties(
+        model,
+        data.expressId,
+        true,
+        true,
+      );
       const result: unknown = JSON.parse(
-        JSON.stringify({ attributes, propertySets }, (_key, value: unknown) => {
-          if (value && typeof value === 'object' && value.constructor?.name === 'NumberHandle') {
-            const handle = value as { type: unknown; value: unknown };
-            return { type: handle.type, value: handle.value };
-          }
-          return value;
-        }),
+        JSON.stringify(
+          { attributes, propertySets, typeProperties, materials },
+          (_key, value: unknown) => {
+            if (value && typeof value === 'object' && value.constructor?.name === 'NumberHandle') {
+              const handle = value as { type: unknown; value: unknown };
+              return { type: handle.type, value: handle.value };
+            }
+            return value;
+          },
+        ),
       );
       trace.produced();
       trace.reply({ id: data.id, data: result });
