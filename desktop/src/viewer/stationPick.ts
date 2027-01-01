@@ -170,18 +170,21 @@ export class StationPick {
 /** Limit distant lead-ins' influence on initial framing only. Keep all draws. */
 export function stationFocus(model: { blocks: SceneBlock[]; min: number[]; max: number[] }) {
   const box = new T.Box3(new T.Vector3(...model.min), new T.Vector3(...model.max));
-  const coords: number[][] = [[], [], []];
-  for (const { ranges } of model.blocks) {
-    for (let i = 0; i < ranges.length; i += RANGE) {
-      for (let k = 0; k < 3; k++) coords[k].push(ranges[i + k], ranges[i + k + 3]);
-    }
-  }
-  if (coords[0].length < 2000) return box;
-  for (const [axis, values] of coords.entries()) {
-    const sorted = new Float32Array(values).sort();
-    const trim = Math.floor(values.length * 0.002),
+  let count = 0;
+  for (const b of model.blocks) count += 2 * b.sources.length;
+  if (count < 2000) return box;
+  const sorted = new Float32Array(count);
+  for (let axis = 0; axis < 3; axis++) {
+    let at = 0;
+    for (const { ranges } of model.blocks)
+      for (let i = axis; i < ranges.length; i += RANGE) {
+        sorted[at++] = ranges[i];
+        sorted[at++] = ranges[i + 3];
+      }
+    sorted.sort();
+    const trim = Math.floor(count * 0.002),
       low = sorted[trim],
-      high = sorted[values.length - 1 - trim];
+      high = sorted[count - 1 - trim];
     const span = high - low;
     if (span < 1) continue;
     box.min.setComponent(axis, Math.max(box.min.getComponent(axis), low - span * 0.065));

@@ -62,15 +62,16 @@ export async function prepareFileEntryIndex(
   while (!next.done) {
     const pending = checkpoint();
     if (pending) await pending;
-    if (size !== files.size) throw Error("Entry inventory changed during indexing");
+    if (size !== files.size)
+      throw Error("Entry inventory changed during indexing");
     const shared = fileResolvers.get(files);
     if (shared?.size === size) return shared.index;
     next = work.next();
   }
-  fileResolvers.set(files, {size, index: next.value});
+  fileResolvers.set(files, { size, index: next.value });
   return next.value;
 }
-function* indexSteps(paths: Iterable<string>): Generator<void,EntryIndex> {
+function* indexSteps(paths: Iterable<string>): Generator<void, EntryIndex> {
   const exact = new Map<string, string[]>(),
     bases = new Map<string, string[]>();
   const normalize = (value: string) => {
@@ -81,7 +82,7 @@ function* indexSteps(paths: Iterable<string>): Generator<void,EntryIndex> {
     }
     return parts.join("/").toLowerCase();
   };
-  const append = (map: Map<string,string[]>, key: string, path: string) => {
+  const append = (map: Map<string, string[]>, key: string, path: string) => {
     const values = map.get(key);
     if (values) values.push(path);
     else map.set(key, [path]);
@@ -89,8 +90,8 @@ function* indexSteps(paths: Iterable<string>): Generator<void,EntryIndex> {
   let n = 0;
   for (const path of paths) {
     const key = normalize(path);
-    append(exact,key,path);
-    append(bases,key.slice(key.lastIndexOf("/") + 1),path);
+    append(exact, key, path);
+    append(bases, key.slice(key.lastIndexOf("/") + 1), path);
     if (++n % 512 === 0) yield;
   }
   const candidates = (reference: string, owner = ""): readonly string[] => {

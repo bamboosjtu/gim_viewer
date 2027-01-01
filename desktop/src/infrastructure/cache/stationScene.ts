@@ -101,13 +101,25 @@ export async function readStationScene(k: SceneKey, stream?: StationStream) {
     if (order.length !== h.pages.length || new Set(order.map((p) => p.id)).size !== h.pages.length)
       throw Error('场景计划不完整');
     const blocks: SceneBlock[] = [];
-    for (const window of readWindows(order)) {
-      const pages = await Promise.all(
-        window.map((info) =>
+    const windows = readWindows(order);
+    const readNext = () => {
+      const batch = windows.next();
+      if (batch.done) return;
+      const pages = Promise.all(
+        batch.value.map((info) =>
           request(store.get([k.projectId, info.id]) as IDBRequest<GeometryPage>),
         ),
       );
-      for (const [i, info] of window.entries()) {
+      // A failed decode aborts the transaction while the next window is in flight.
+      void pages.catch(() => {});
+      return { infos: batch.value, pages };
+    };
+    let pending = readNext();
+    while (pending) {
+      const { infos } = pending,
+        pages = await pending.pages;
+      pending = readNext();
+      for (const [i, info] of infos.entries()) {
         const rows = decodePage(pages[i], info, h.generation);
         blocks.push(...rows);
         stream?.add(rows, info);

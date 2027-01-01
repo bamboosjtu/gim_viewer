@@ -7,6 +7,7 @@ import {
 } from '../shared/stationScene.js';
 
 import { sameSource, StationPick, stationFocus, type DrawBlock } from './stationPick.js';
+import { StationResidency } from './stationResidency.js';
 import { StationTools } from './stationTools.js';
 export function blockGeometry(block: SceneBlock) {
   const { vertices, indices, scale, data, offset = 0 } = block;
@@ -35,6 +36,7 @@ export function blockGeometry(block: SceneBlock) {
   return g;
 }
 export class StationRender {
+  private readonly residency = new StationResidency();
   private readonly draws: DrawBlock[] = [];
   readonly picker = new StationPick(this.draws);
   private readonly solid = new T.MeshPhongMaterial({
@@ -111,6 +113,8 @@ export class StationRender {
       inst.instanceMatrix.array.set(b.matrices);
       const color = new T.Color().fromBufferAttribute(g.getAttribute('color'), 0);
       for (let i = 0; i < inst.count; i++) inst.setColorAt(i, color);
+      // This shader reads the per-instance attribute. Do not allocate an unused vertex VBO.
+      g.deleteAttribute('color');
       inst.frustumCulled = false;
       object = inst;
     } else {
@@ -135,6 +139,7 @@ export class StationRender {
     object.userData.detail = detail;
     object.matrixAutoUpdate = false;
     object.updateMatrix();
+    this.residency.track(object);
     this.draws.push({ object, block: b });
     this.scene.add(object);
   }
@@ -175,8 +180,7 @@ export class StationRender {
     while (this.draws[this.draws.length - 1]?.object.userData.detail) {
       const { object } = this.draws.pop()!;
       this.scene.remove(object);
-      object.geometry.dispose();
-      if (object instanceof T.InstancedMesh) object.dispose();
+      this.residency.release(object);
     }
     this.picker.hidden = model ? root : undefined;
     if (model) {
@@ -260,7 +264,9 @@ export class StationRender {
     this.camera.position.setFromSpherical(this.orbit).add(this.target);
     this.camera.lookAt(this.target);
     const target = this.tools.orient() ?? this.target;
+    this.residency.begin();
     this.renderer.render(this.scene, this.camera);
+    this.residency.end();
     const { calls, frame } = this.renderer.info.render;
     if ((!calls && frame === 1) || this.renderer.getContext().isContextLost())
       throw Error('快开场景无法绘制');
