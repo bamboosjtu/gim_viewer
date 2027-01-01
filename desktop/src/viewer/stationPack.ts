@@ -226,7 +226,7 @@ export class StationPack {
   private box = bounds();
   private bytes = 0;
   private pending = 0;
-  openings = 0;
+
   devRoots = 0;
   ifcFiles = 0;
   private flush(key: string, tile: Tile) {

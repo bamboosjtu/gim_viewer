@@ -17,12 +17,12 @@ function scene() {
 }
 it('binds the fixed base once per template, with no scene traversal or semantic snapshot', async () => {
   const root = scene(),
-    lookup = vi.fn(async (_path, visit) => visit(root));
+    lookup = vi.fn(async (_path, _level, visit) => visit(root, 'complete'));
   const state = {
     deviceLodRuntime: {
       diagnostics: { baseRepresentationsSettled: true, shown: 2 },
       baseRepresentationEvidence: () => [{ id: 'b' }, { id: 'a' }],
-      useBaseTemplate: lookup,
+      useStationTemplate: lookup,
     },
     sourceGeometry: {
       catalog: {
@@ -89,4 +89,61 @@ it('returns the same STL triangle bounds with a direct compiler result and a GLB
       new T.Box3().setFromArray(p.positions).applyMatrix4(new T.Matrix4().fromArray(p.matrix)),
     );
   expect(box.max.distanceTo(new T.Box3().setFromObject(parsed!.scene).max)).toBeLessThan(0.000001);
+});
+
+import { keepsSources, stationDemand } from '../stationQuality.js';
+it('derives stable first view demand from physical placements, only allowing L2 on explicit demand', () => {
+  const eye = new T.Matrix4();
+  const base = Array.from({ length: 60 }, (_, i) => ({
+    id: String(i),
+    sha: 'sha',
+    status: 'complete',
+    matrix: eye.toArray(),
+    bounds: [0, 0, 0, 10, 8, 4],
+  }));
+  const groups = new Map(base.map((r) => [r.id, [r]]));
+  const initial = stationDemand(groups, base, eye, false);
+  expect(initial.size).toBe(48);
+  expect([...initial.values()].every((r) => r.level === 1)).toBe(true);
+  const fine = stationDemand(groups, base, eye, true);
+  expect([...fine.values()].filter((r) => r.level === 2)).toHaveLength(12);
+  expect([...stationDemand(new Map([...groups].reverse()), base, eye, true)]).toEqual([...fine]);
+});
+it('rejects a fine result which drops a source or has an empty mesh', () => {
+  const a = deviceSlices(scene(), 'a');
+  expect(keepsSources(a, a)).toBe(true);
+  expect(keepsSources(a, [{ ...a[0], assemblyPath: 'other' }])).toBe(false);
+  expect(keepsSources(a, [{ ...a[0], indices: new Uint16Array() }])).toBe(false);
+});
+it('keeps the entire base placement when its detail request fails', async () => {
+  const quality = { fine: true, levels: new Map(), requested: 0, failed: 0 };
+  const useStationTemplate = vi.fn(async (_p, level, visit) => {
+    if (level === 2) throw Error('unavailable');
+    visit(scene(), 'complete');
+  });
+  const m = new T.Matrix4();
+  const state = {
+    projectSourceToViewerMatrix: m,
+    sourceGeometry: { catalog: { occurrences: [{ id: 'root', devPath: 'one' }] } },
+    deviceLodRuntime: {
+      diagnostics: { shown: 1, baseRepresentationsSettled: true },
+      useStationTemplate,
+      baseRepresentationEvidence: () => [
+        { id: 'root', matrix: m.toArray(), bounds: [0, 0, 0, 1, 1, 1] },
+      ],
+    },
+  } as unknown as AppState;
+  const sent = vi.fn();
+  expect(
+    await compileDevices(
+      state,
+      { read: (f) => f(), isCurrent: () => true } as SessionScope,
+      sent,
+      () => {},
+      quality,
+    ),
+  ).toBe(1);
+  expect(sent.mock.calls[0][0].parts[0].source.placement.root).toBe('root');
+  expect(quality).toMatchObject({ failed: 1, requested: 1 });
+  expect(quality.levels.size).toBe(0);
 });

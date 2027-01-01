@@ -663,11 +663,15 @@ export class DevLodRuntime {
     for (const [id, row] of this.rows)
       if (row.group) visit(id, row.group, row.displayed, row.key, row.residencyDecision);
   }
-  async useBaseTemplate(path: string, consume: (g: THREE.Group) => void) {
-    const key = this.key(path, 0);
+  async useStationTemplate(
+    path: string,
+    level: DeviceLod,
+    consume: (g: THREE.Group, status: string) => void,
+  ) {
+    const key = this.key(path, level);
     this.building.add(key);
     try {
-      await this.placement.useBase(path, consume);
+      await this.placement.useStationTemplate(path, level, consume);
     } finally {
       this.building.delete(key);
     }

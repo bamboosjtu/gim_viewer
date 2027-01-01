@@ -270,7 +270,7 @@ class StationLayer {
     this.action.disabled = true;
     this.canvas.dataset.lod = '0';
     this.levels.setAttribute('aria-label', '选中设备精度');
-    for (const [i, t] of ['L0 浏览', 'L1 近景', 'L2 精细'].entries())
+    for (const [i, t] of ['首视图', 'L1 近景', 'L2 精细'].entries())
       this.levels.add(new Option(t, String(i)));
     this.levels.disabled = true;
     this.levels.onchange = () => {
@@ -310,7 +310,7 @@ class StationLayer {
       });
       if (this.current() && serial === this.detailId && !level) this.releaseClient();
       if (this.current() && serial === this.detailId)
-        this.note.textContent = level ? '已切换至 L' + level : '已恢复浏览精度';
+        this.note.textContent = level ? '已切换至 L' + level : '已恢复首视图精度';
     } catch (e) {
       if (this.current() && serial === this.detailId)
         this.note.textContent = '切换失败，保留原表示';
@@ -350,7 +350,7 @@ class StationLayer {
         this.action.disabled = false;
         const counts = this.state.viewState.station.directory.counts;
         this.label.textContent =
-          counts.partialOccurrences || counts.unsupportedOccurrences
+          counts.partialOccurrences || counts.unsupportedOccurrences || counts.viewFallback
             ? '全站 · 部分来源受限'
             : '全站 · 工程已就绪';
         this.label.title =
@@ -358,8 +358,13 @@ class StationLayer {
           counts.partialOccurrences +
           '，暂不支持 ' +
           counts.unsupportedOccurrences +
-          '，浏览时延期处理开洞关系 ' +
-          counts.deferredOpenings;
+          '，首视图 L1 ' +
+          counts.viewL1 +
+          '，L2 ' +
+          counts.viewL2 +
+          '，精化回退 ' +
+          counts.viewFallback +
+          '，IFC 保留原始开洞关系';
         this.canvas.dataset.ready = '1';
         this.levels.disabled = !this.detailRoot;
         if (this.picked) applyScenePick(this.state, this.scope, this.picked);
@@ -483,6 +488,8 @@ class StationLayer {
     this.detailReply = undefined;
     this.detailId++;
     this.levels.value = '0';
+    const lod = this.state.viewState.station?.directory.viewLevels?.get(root) ?? 0;
+    if (this.levels.options[0]) this.levels.options[0].text = root ? '首视图 L' + lod : '首视图';
     this.canvas.dataset.lod = '0';
   }
   private send = (message: StationRequest) =>

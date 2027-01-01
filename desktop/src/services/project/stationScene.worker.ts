@@ -1,6 +1,7 @@
 import { readStationScene, writeStationScene } from '../../infrastructure/cache/stationScene.js';
 import {
   RANGE,
+  STATION_IFC_SEGMENTS,
   type StationRequest,
   type StationResponse,
   type StationScene,
@@ -110,7 +111,7 @@ async function saveScene(m: Extract<StationRequest, { type: 'save' }>) {
   if (m.devRoots !== pack.devRoots || m.ifcFiles !== pack.ifcFiles) throw Error('工程来源变化');
   const scene = pack.finish(m.key);
   scene.directory = m.directory;
-  scene.directory.counts.deferredOpenings = pack.openings;
+  scene.directory.counts.ifcCircleSegments = STATION_IFC_SEGMENTS;
   await writeStationScene(scene);
   reply({ type: 'saved', scene: summary(scene), draws: scene.blocks.length });
   return;

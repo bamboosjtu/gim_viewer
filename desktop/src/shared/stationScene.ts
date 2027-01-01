@@ -9,6 +9,7 @@ export type SceneSource =
       label?: string;
     }
   | { kind: 'ifc'; modelId: string; expressId: number; label?: string };
+export const STATION_IFC_SEGMENTS = 32;
 export const RANGE = 10;
 export interface SceneBlock {
   kind: 'surface' | 'line' | 'glass';
@@ -24,8 +25,9 @@ export interface SceneBlock {
   ranges: Float32Array;
   sources: SceneSource[];
 }
-export type SceneKey = { projectId: number; identity: string };
+export type SceneKey = { fine?: boolean; projectId: number; identity: string };
 export interface StationDirectory {
+  viewLevels?: Map<string, 1 | 2>;
   models: [string, string][];
   anchor: number[];
   diagnostics: Map<string, import('../gim/geometry/geometryDiagnostics.js').GeometryDiagnostic>;

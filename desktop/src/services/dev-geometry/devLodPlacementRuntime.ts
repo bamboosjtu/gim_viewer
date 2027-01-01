@@ -298,15 +298,19 @@ export class DevLodPlacementRuntime {
     return task;
   }
 
-  async useBase(path: string, consume: (group: THREE.Group) => void) {
+  async useStationTemplate(
+    path: string,
+    level: DeviceLod,
+    consume: (group: THREE.Group, status: string) => void,
+  ) {
     const { host } = this,
-      key = host.key(path, 0);
+      key = host.key(path, level);
     this.placementUsers.set(key, (this.placementUsers.get(key) ?? 0) + 1);
     this.pinKeys.add(key);
     try {
-      const template = await host.template(path, 0, 1);
+      const template = await host.template(path, level, 1);
       if (!host.current() || !template) throw Error('缺少设备基础模板');
-      consume(template.template.scene);
+      consume(template.template.scene, template.status);
     } finally {
       this.dropPin(key);
     }

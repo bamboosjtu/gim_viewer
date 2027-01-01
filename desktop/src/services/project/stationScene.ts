@@ -16,10 +16,13 @@ export function keyFor(scope: SessionScope) {
     localStorage.getItem('gim-station-quick') === '0'
   )
     return;
+  const fine = localStorage.getItem('gim-station-fine') === '1';
   return {
     projectId,
+    fine,
     identity: JSON.stringify([
-      'station-v1-direct-pages',
+      'station-v1-view-detail',
+      fine,
       GEOMETRY_CACHE_VERSION,
       DEV_SHAPE_POLICY,
       sourceSha256,

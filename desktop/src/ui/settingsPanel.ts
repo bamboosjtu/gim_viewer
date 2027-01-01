@@ -52,6 +52,12 @@ function settingsMarkup(skipLarge: boolean, largeMb: number) {
             <option value="standard">标准色（表 A.1）</option><option value="original">模型原色</option>
           </select><span class="settings-note">重新打开工程后生效。</span>
         </label>
+        <label class="settings-section">变电快开首视图
+          <select class="settings-input" id="settings-station-fine">
+           <option value="0">自动精化（L1）</option>
+           <option value="1">重点设备精细建模（L2）</option>
+          </select><span class="settings-note">按投影尺寸选择重点设备。L2 会计算布尔细节，首次准备较慢。更改后需重新打开并等待快开场景保存。</span>
+        </label>
         <div id="settings-status" class="settings-status" role="status"></div>
       </div>
       <div class="cache-foot">
@@ -77,6 +83,8 @@ export function openSettingsPanel(): void {
   const keyInput = modal.querySelector<HTMLInputElement>('#settings-tianditu-key')!;
   const colors = modal.querySelector<HTMLSelectElement>('#settings-station-colors')!;
   colors.value = savedStationColorMode();
+  const fine = modal.querySelector<HTMLSelectElement>('#settings-station-fine')!;
+  fine.value = localStorage.getItem('gim-station-fine') === '1' ? '1' : '0';
   keyInput.value = key;
   const skipInput = modal.querySelector<HTMLInputElement>('#settings-skip-large')!;
   const status = modal.querySelector<HTMLElement>('#settings-status')!;
@@ -98,6 +106,7 @@ export function openSettingsPanel(): void {
     try {
       await updateSetting(SETTING_TIANDITU_KEY, keyInput.value.trim());
       await updateSetting(SETTING_SKIP_LARGE_IFC, skipInput.checked ? '1' : '0');
+      localStorage.setItem('gim-station-fine', fine.value === '1' ? '1' : '0');
       saveStationColorMode(colors.value === 'original' ? 'original' : 'standard');
       setStatus('已保存');
       setTimeout(() => {

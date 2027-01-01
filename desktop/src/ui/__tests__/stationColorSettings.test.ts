@@ -12,6 +12,7 @@ vi.mock('../../services/project/appSettings.js', () => ({
 afterEach(() => {
   document.querySelector<HTMLElement>('#settings-close')?.click();
   localStorage.removeItem('gim-station-color-mode');
+  localStorage.removeItem('gim-station-fine');
 });
 it('defaults to standard, cancels an edit and persists original on save', async () => {
   openSettingsPanel();
@@ -24,6 +25,10 @@ it('defaults to standard, cancels an edit and persists original on save', async 
   expect(savedStationColorMode()).toBe('standard');
   openSettingsPanel();
   select().value = 'original';
+  const quality = document.querySelector<HTMLSelectElement>('#settings-station-fine')!;
+  expect(quality.value).toBe('0');
+  quality.value = '1';
   document.querySelector<HTMLElement>('#settings-save')!.click();
   await vi.waitFor(() => expect(savedStationColorMode()).toBe('original'));
+  expect(localStorage.getItem('gim-station-fine')).toBe('1');
 });

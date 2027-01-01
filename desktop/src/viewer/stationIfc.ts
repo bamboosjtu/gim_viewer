@@ -5,7 +5,7 @@ import {
   stationIfcMesh,
   forgetIfcPalette,
 } from '@gim/gim-primitives/geometry/ifcStationPalette.js';
-import type { StationRequest } from '../shared/stationScene.js';
+import { STATION_IFC_SEGMENTS, type StationRequest } from '../shared/stationScene.js';
 import type { StationPack } from './stationPack.js';
 import { normalizeIfcColor } from './ifcObjectFineData.js';
 import { releaseIfcFlatMesh } from './ifcWasmHandles.js';
@@ -32,7 +32,7 @@ export function sourceShapes(reader: IfcAPI, id: number) {
   };
 }
 type Request = Extract<StationRequest, { type: 'ifc' }>;
-import { omitIfcOpeningRelations } from './ifcOpeningPolicy.js';
+
 let api: IfcAPI | undefined;
 function capture(
   reader: IfcAPI,
@@ -82,9 +82,11 @@ export async function addFile(input: Request, pack: StationPack) {
     await api.Init(undefined, true);
   }
   const reader = api;
-  if (input.bytes.byteLength > 16 * 1024 * 1024)
-    pack.openings += omitIfcOpeningRelations(input.bytes);
-  const id = reader.OpenModel(input.bytes, { COORDINATE_TO_ORIGIN: false, CIRCLE_SEGMENTS: 24 });
+  // The station cache is built once. Keep the source opening relationships even in large files.
+  const id = reader.OpenModel(input.bytes, {
+    COORDINATE_TO_ORIGIN: false,
+    CIRCLE_SEGMENTS: STATION_IFC_SEGMENTS,
+  });
   if (id < 0) throw Error('无法读取 IFC');
   try {
     const transform = new Matrix4().fromArray(input.matrix);
