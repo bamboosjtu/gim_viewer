@@ -67,8 +67,10 @@ export interface ScenePart {
   line?: 'strip' | 'pairs' | 'loop';
 }
 export type Pose = { eye: number[]; target: number[] };
-export type StationMode = 'orbit' | 'distance' | 'section' | 'walk';
+export type StationMode = 'orbit' | 'distance' | 'section' | 'walk' | 'patrol';
 export type StationTool =
+  | { action: 'door' }
+  | { action: 'roles'; rows: Map<string, Map<number, string>> }
   | { action: 'mode'; mode: StationMode }
   | { action: 'slice'; axis: 0 | 1 | 2; ratio: number; reverse: boolean }
   | { action: 'point'; x: number; y: number }

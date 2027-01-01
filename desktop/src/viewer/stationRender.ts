@@ -67,7 +67,15 @@ export class StationRender {
     this.instanced.vertexColors = false;
     for (const b of model.blocks) this.addBlock(b, false);
     this.box = stationFocus(model);
-    this.tools = new StationTools(this.scene, this.camera, this.picker, this.renderer, this.box);
+    this.tools = new StationTools(
+      this.scene,
+      this.camera,
+      this.picker,
+      this.renderer,
+      this.box,
+      this.draws,
+      (d, i, undo) => this.mask(d, i, undo),
+    );
     this.resize(width, height);
     this.home();
   }
@@ -130,7 +138,7 @@ export class StationRender {
     this.draws.push({ object, block: b });
     this.scene.add(object);
   }
-  private mask(draw: DrawBlock, i: number) {
+  private mask(draw: DrawBlock, i: number, undo = this.restore) {
     const { object, block } = draw;
     if (object instanceof T.InstancedMesh) {
       const m = new T.Matrix4();
@@ -139,7 +147,7 @@ export class StationRender {
         object.setMatrixAt(i, v);
         object.instanceMatrix.needsUpdate = true;
       };
-      this.restore.push(() => set(m));
+      undo.push(() => set(m));
       set(new T.Matrix4().makeScale(0, 0, 0));
       return;
     }
@@ -151,7 +159,7 @@ export class StationRender {
       idx.addUpdateRange(start, count);
       idx.needsUpdate = true;
     };
-    this.restore.push(() => {
+    undo.push(() => {
       idx.array.set(old, start);
       update();
     });
@@ -159,6 +167,7 @@ export class StationRender {
     update();
   }
   detail(root: string, model?: StationScene) {
+    this.tools.invalidate();
     this.picker.clear();
     this.picker.changed();
     for (const undo of this.restore) undo();

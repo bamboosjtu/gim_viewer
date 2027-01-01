@@ -156,3 +156,19 @@ export async function compileIfc(
   }
   return entries.length;
 }
+
+export async function publishStation(
+  state: AppState,
+  scope: SessionScope,
+  send: Send,
+  progress: (s: string) => void,
+  key: import('../../shared/stationScene.js').SceneKey,
+  ready: () => boolean,
+) {
+  const ifcFiles = await compileIfc(state, scope, send, progress);
+  const devRoots = await compileDevices(state, scope, send, progress);
+  if (!ready() || !scope.isCurrent() || state.ifc.attachmentDigests.size)
+    throw Error('工程状态已变更');
+  progress('写入本地');
+  await send({ type: 'save', directory: stationDirectory(state), key, devRoots, ifcFiles });
+}

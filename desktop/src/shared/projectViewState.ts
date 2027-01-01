@@ -1,6 +1,10 @@
 import type { ViewerViewHistory } from '../viewer/viewHistory.js';
 
 export class ProjectViewState {
+  station?: import('./stationScene.js').StationHost;
+  stationRead?: Promise<void>;
+  stationSceneSaving = false;
+
   viewHistory:
     | (Pick<
         ViewerViewHistory,
@@ -27,6 +31,10 @@ export class ProjectViewState {
     inventory: new Set<string>(),
   };
   reset(): void {
+    this.station = undefined;
+    this.stationRead = undefined;
+    this.stationSceneSaving = false;
+
     this.hasFittedCamera = false;
     this.viewerUserInteracted = false;
     this.mode = 'inventory';

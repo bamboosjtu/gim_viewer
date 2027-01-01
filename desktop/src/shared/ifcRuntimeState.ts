@@ -72,9 +72,6 @@ class LoadedModels extends Map<string, LoadedModel> {
   }
 }
 export class IfcRuntimeState {
-  station?: import('./stationScene.js').StationHost;
-  stationRead?: Promise<void>;
-  stationSceneSaving = false;
   readonly runtimeModelIds = new Map<string, string>();
   readonly logicalModelIds = new Map<string, string>();
   readonly modelOwners = new Map<string, ProjectLoadSession>();
@@ -162,9 +159,6 @@ export class IfcRuntimeState {
       }
   }
   reset(): void {
-    this.station = undefined;
-    this.stationRead = undefined;
-    this.stationSceneSaving = false;
     this.releaseRuntimes();
     this.runtimeModelIds.clear();
     this.logicalModelIds.clear();

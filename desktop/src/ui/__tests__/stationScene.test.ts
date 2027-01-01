@@ -43,6 +43,7 @@ function fixture(partial = 0) {
   mocks.spawnSceneWorker.mockReturnValue(worker);
   const state = {
     currentProjectType: 'substation',
+    viewState: {},
     engineering: { status: 'ready', buildPending: false },
     ifc: { loadedModels: new Map(), attachmentDigests: new Map() },
     ifcLoading: { pending: false },
@@ -90,15 +91,15 @@ it('keeps an adopted scene on sidebar clicks and disposes it before opening othe
   worker.onmessage({
     data: { ...shown, scene: { ...shown.scene, directory: { counts: { partialOccurrences: 1 } } } },
   });
-  expect(state.ifc.station?.directory.counts.partialOccurrences).toBe(1);
+  expect(state.viewState.station?.directory.counts.partialOccurrences).toBe(1);
   document.dispatchEvent(new Event('pointerdown'));
   expect(parent.querySelector('.station-quick-view')).toBeTruthy();
   const open = vi.fn((pose: unknown) => {
     expect(pose).toEqual(shown.pose);
     expect(worker.terminate).toHaveBeenCalledOnce();
-    expect(state.ifc.station).toBeUndefined();
+    expect(state.viewState.station).toBeUndefined();
   });
-  state.ifc.station!.openTools = open;
+  state.viewState.station!.openTools = open;
   const button = parent.querySelector('button')!;
   button.disabled = false;
   button.click();

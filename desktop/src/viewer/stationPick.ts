@@ -88,7 +88,10 @@ export class StationPick {
     }
     return bounds;
   }
-  private masked(s: SceneSource, o: T.Object3D) {
+  forSource(s: SceneSource) {
+    return this.pieces().get(ownerKey(s)) ?? [];
+  }
+  masked(s: SceneSource, o: T.Object3D) {
     return s.kind === 'dev' && this.hidden === s.placement.root && !o.userData.detail;
   }
   clear() {

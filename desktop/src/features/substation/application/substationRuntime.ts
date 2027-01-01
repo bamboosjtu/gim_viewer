@@ -27,7 +27,7 @@ export async function openSubstationProject(
       });
       const scene = projectOpenPresentation().startStationScene?.(context.state, scope);
       if (scene)
-        context.state.ifc.stationRead = scene.catch((e) => {
+        context.state.viewState.stationRead = scene.catch((e) => {
           logger.warn('[Station quick scene]', e);
         });
       const endValidation = perfBegin('变电缓存校验（快速路径）', undefined, perfSession);
@@ -53,9 +53,9 @@ export async function openSubstationProject(
       }
     }
 
-    await context.state.ifc.stationRead;
+    await context.state.viewState.stationRead;
     if (!scope.isCurrent()) return;
-    if (!validation?.valid) context.state.ifc.station?.close();
+    if (!validation?.valid) context.state.viewState.station?.close();
     if (!validation?.valid)
       scope.withSession(() => {
         showLoading('正在解压并校验 GIM 文件...');

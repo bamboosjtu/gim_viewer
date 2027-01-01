@@ -356,13 +356,15 @@ export const engineeringNavigationToWire = (view: EngineeringNavigationData) => 
       }
     : undefined,
 });
-function map<T>(value: Array<[string, T]>): Map<string, T> {
-  valid(
-    Array.isArray(value) &&
-      value.every((row) => Array.isArray(row) && row.length === 2 && typeof row[0] === 'string'),
-    'map shape',
-  );
-  const result = new Map(value);
+function* map<T>(value: Array<[string, T]>): Generator<void, Map<string, T>> {
+  valid(Array.isArray(value), 'map shape');
+  const result = new Map<string, T>();
+  for (let i = 0; i < value.length; i++) {
+    const row = value[i];
+    valid(Array.isArray(row) && row.length === 2 && typeof row[0] === 'string', 'map shape');
+    result.set(row[0], row[1]);
+    if ((i & 2047) === 2047) yield;
+  }
   valid(result.size === value.length, 'duplicate map identity');
   return result;
 }
@@ -389,7 +391,10 @@ export function engineeringNavigationFromWire(
   snapshot: EngineeringSnapshot,
   allowPartial = false,
 ): EngineeringNavigationData {
-  const view = unpackNavigation(payload);
+  const steps = unpackNavigation(payload);
+  let next = steps.next();
+  while (!next.done) next = steps.next();
+  const view = next.value;
   assertEngineeringNavigation(view, sources, snapshot, allowPartial);
   return view;
 }
@@ -401,8 +406,18 @@ export async function receiveNavigation(
 ) {
   if (snapshot.memberships.length > 1024) await yieldEngineeringCodec();
   if (!current()) throw new DOMException('Navigation expired', 'AbortError');
-  const view = unpackNavigation(payload);
+  const build = unpackNavigation(payload);
   let end = performance.now() + 5;
+  let next = build.next();
+  while (!next.done) {
+    if (performance.now() >= end) {
+      await yieldEngineeringCodec();
+      if (!current()) throw new DOMException('Navigation expired', 'AbortError');
+      end = performance.now() + 5;
+    }
+    next = build.next();
+  }
+  const view = next.value;
   const steps = navigationChecks(view, sources, snapshot, true);
   while (!steps.next().done) {
     if (performance.now() < end) continue;
@@ -412,24 +427,24 @@ export async function receiveNavigation(
   }
   return view;
 }
-function unpackNavigation(payload: unknown) {
+function* unpackNavigation(payload: unknown): Generator<void, EngineeringNavigationData> {
   valid(object(payload) && object(payload.composition), 'payload');
   const raw = payload as ReturnType<typeof engineeringNavigationToWire>;
   const view: EngineeringNavigationData = {
     ...raw,
     composition: {
       ...raw.composition,
-      nodes: map(raw.composition.nodes),
-      rowsByEntity: map(raw.composition.rowsByEntity),
+      nodes: yield* map(raw.composition.nodes),
+      rowsByEntity: yield* map(raw.composition.rowsByEntity),
     },
-    sourceNodes: map(raw.sourceNodes),
-    sourceRows: map(raw.sourceRows),
+    sourceNodes: yield* map(raw.sourceNodes),
+    sourceRows: yield* map(raw.sourceRows),
     inventory: raw.inventory
       ? {
           ...raw.inventory,
-          nodes: map(raw.inventory.nodes),
-          rowsByEntity: map(raw.inventory.rowsByEntity),
-          rowsBySource: map(raw.inventory.rowsBySource),
+          nodes: yield* map(raw.inventory.nodes),
+          rowsByEntity: yield* map(raw.inventory.rowsByEntity),
+          rowsBySource: yield* map(raw.inventory.rowsBySource),
         }
       : undefined,
   };

@@ -42,7 +42,7 @@ export async function createDetail(state: AppState, scope: SessionScope) {
       import('../../geometry-compiler/station/deviceBatch.js'),
     ]),
   );
-  const directory = state.ifc.station?.directory;
+  const directory = state.viewState.station?.directory;
   if (!directory || directory.anchor.length !== 16) throw Error('坐标基准尚未就绪');
   const entries = await scope.read(() => state.sourceGeometry.read(scope.isCurrent));
   const lookup = new Map(entries.map((e) => [e.id, e]));
@@ -86,7 +86,7 @@ export async function createDetail(state: AppState, scope: SessionScope) {
 /** Property-only requests own one source, never a second renderer or a second station. */
 export async function stationProperties(state: AppState, modelId: string, expressId: number) {
   const scope = state.sessionScope(state.captureProjectSession());
-  const host = state.ifc.station;
+  const host = state.viewState.station;
   const file = state.currentIfcEntries.find((e) => e.modelId === modelId);
   if (!host || !file) throw Error('找不到 IFC 来源');
   const [
@@ -104,7 +104,7 @@ export async function stationProperties(state: AppState, modelId: string, expres
   );
   const unlock = await acquireRegionalSource();
   try {
-    if (!scope.isCurrent() || host !== state.ifc.station) throw Error('工程已切换');
+    if (!scope.isCurrent() || host !== state.viewState.station) throw Error('工程已切换');
     const path = await scope.read(() => resolveWebIfcWasmBaseUrl());
     const worker = new IfcObjectFineRuntime({
       sourcePath: file.path,

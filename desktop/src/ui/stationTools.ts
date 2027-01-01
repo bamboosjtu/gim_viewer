@@ -4,11 +4,18 @@ import type {
   StationResponse,
   StationTool,
 } from '../shared/stationScene.js';
-const labels = { orbit: '浏览', distance: '测距', section: '剖切', walk: '巡视' };
+const labels = {
+  orbit: '浏览',
+  distance: '测距',
+  section: '剖切',
+  walk: '自由巡视',
+  patrol: '贴地行走',
+};
 const tips = {
   orbit: '',
   distance: '单击表面选择两点 · 按当前模型量测',
   section: '移动滑块剖切模型',
+  patrol: '点击地面 · 按当前网格判断通行 · E 开关门',
   walk: '点击地面进入自由巡视 · 无碰撞检测',
 };
 const steps = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ShiftLeft', 'ShiftRight']);
@@ -32,6 +39,7 @@ export class StationToolbar {
     private send: (m: StationRequest) => void,
     private home: () => void,
     private canvas: HTMLCanvasElement,
+    private readonly roles?: () => Map<string, Map<number, string>>,
   ) {
     this.el.className = 'station-tools';
     this.el.setAttribute('aria-label', '全站工具');
@@ -93,7 +101,8 @@ export class StationToolbar {
     this.output.dataset.points = '[]';
     this.post({ action: 'mode', mode });
     if (mode === 'section') this.slice();
-    if (mode === 'walk') this.canvas.focus({ preventScroll: true });
+    if (mode === 'patrol' && this.roles) this.post({ action: 'roles', rows: this.roles() });
+    if (mode === 'walk' || mode === 'patrol') this.canvas.focus({ preventScroll: true });
   }
   private sliceFrame = 0;
   private queueSlice() {
@@ -112,7 +121,7 @@ export class StationToolbar {
     });
   }
   point(x: number, y: number) {
-    if (this.mode !== 'distance' && this.mode !== 'walk') return false;
+    if (this.mode !== 'distance' && this.mode !== 'walk' && this.mode !== 'patrol') return false;
     this.canvas.focus({ preventScroll: true });
     this.post({ action: 'point', x, y });
     return true;
@@ -129,6 +138,10 @@ export class StationToolbar {
     if (!this.walking || !steps.has(e.code)) return;
     e.preventDefault();
     e.stopPropagation();
+    if (this.mode === 'patrol' && e.code === 'KeyE') {
+      if (e.type === 'keydown' && !e.repeat) this.post({ action: 'door' });
+      return;
+    }
     if (e.type === 'keydown') this.keys.add(e.code);
     else this.keys.delete(e.code);
     if (!this.frame) {
@@ -142,8 +155,13 @@ export class StationToolbar {
     const held = (k: string) => Number(this.keys.has(k));
     if (!this.pending) {
       const speed =
-        (held('ShiftLeft') || held('ShiftRight') ? 10 : 3) *
-        Math.min(0.08, Math.max(0, at - this.last) / 1000);
+        (this.mode === 'patrol'
+          ? held('ShiftLeft') || held('ShiftRight')
+            ? 2.8
+            : 1.45
+          : held('ShiftLeft') || held('ShiftRight')
+            ? 10
+            : 3) * Math.min(0.08, Math.max(0, at - this.last) / 1000);
       this.last = at;
       const f = held('KeyW') - held('KeyS'),
         s = held('KeyD') - held('KeyA'),

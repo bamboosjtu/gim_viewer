@@ -69,7 +69,7 @@ export async function publishSubstationWarmCore(
   const projectId = context.projectId;
   if (projectId == null) throw new Error('warm project ID missing');
 
-  if (validation.ifc_entry_count > 0 && !state.ifc.station) {
+  if (validation.ifc_entry_count > 0 && !state.viewState.station) {
     // This is a confirmed IFC-backed open. Start module loading while
     // the native index is being read; no Viewer or session state is created.
     void Promise.all([
@@ -209,7 +209,7 @@ async function restoreCore(
   scope: import('../../../shared/sessionScope.js').SessionScope,
 ) {
   const indexService = await scope.read(() => import('./gimIndexRestoreService.js'));
-  const tree = state.ifc.station
+  const tree = state.viewState.station
     ? await scope.read(() => indexService.prepareWarmTree(index, scope.isCurrent))
     : undefined;
   scope.withSession(() => {

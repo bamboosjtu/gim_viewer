@@ -248,7 +248,7 @@ class StationLayer {
     scene: import('../shared/stationScene.js').StationHost['scene'],
     directory: import('../shared/stationScene.js').StationDirectory,
   ) {
-    this.state.ifc.station = {
+    this.state.viewState.station = {
       directory,
       scene,
       close: () => this.close(),
@@ -256,7 +256,8 @@ class StationLayer {
         if (!this.current()) return;
         if (sel && this.state.selection.selectionRequest?.origin === 'viewport' && !fit) return;
         if (!sel) this.describe(undefined, false);
-        if (this.toolbar?.mode === 'walk') this.toolbar.change('orbit');
+        if (this.toolbar?.mode === 'walk' || this.toolbar?.mode === 'patrol')
+          this.toolbar.change('orbit');
         this.serial++;
         this.changeRoot(sel?.devRoots.size === 1 ? [...sel.devRoots][0] : '');
         this.levels.disabled = !this.detailRoot;
@@ -265,7 +266,7 @@ class StationLayer {
       refine: (root, level = 2) => this.refine(root ?? this.detailRoot, level),
     };
     this.action.textContent = '完整工具…';
-    this.action.title = '切换到完整渲染器，使用碰撞巡视、门扇交互和其他高级功能，需重新载入几何';
+    this.action.title = '切换到完整渲染器，使用完整巡视与其他工具，需重新载入几何';
     this.action.disabled = true;
     this.canvas.dataset.lod = '0';
     this.levels.setAttribute('aria-label', '选中设备精度');
@@ -281,7 +282,7 @@ class StationLayer {
     this.action.onclick = () => this.tools();
   }
   private tools() {
-    const open = this.state.ifc.station?.openTools;
+    const open = this.state.viewState.station?.openTools;
     if (!open) return;
     const pose = this.pose;
     this.close();
@@ -335,22 +336,19 @@ class StationLayer {
       return;
     }
     if (this.hit && this.state.engineering.status === 'error') {
-      if (this.state.ifc.station?.openTools) {
-        this.tools();
-        return;
-      }
-      this.close();
+      this.label.textContent = '全站 · 工程属性不可用';
+      this.action.disabled = !this.state.viewState.station?.openTools;
       return;
     }
-    if (this.hit && this.state.ifc.station) {
+    if (this.hit && this.state.viewState.station) {
       if (
         this.state.engineering.treeStatus === 'ready' &&
         !this.state.engineering.buildPending &&
-        this.state.ifc.station.openTools
+        this.state.viewState.station.openTools
       ) {
         this.ready = true;
         this.action.disabled = false;
-        const counts = this.state.ifc.station.directory.counts;
+        const counts = this.state.viewState.station.directory.counts;
         this.label.textContent =
           counts.partialOccurrences || counts.unsupportedOccurrences
             ? '全站 · 部分来源受限'
@@ -418,6 +416,15 @@ class StationLayer {
       (m) => this.worker?.postMessage(m),
       () => this.move({ type: 'move', mode: 'home', x: 0, y: 0 }),
       this.canvas,
+      () => {
+        const roles = new Map<string, Map<number, string>>();
+        for (const row of this.state.substationSpatialIndex?.objects ?? []) {
+          let m = roles.get(row.modelId);
+          if (!m) roles.set(row.modelId, (m = new Map<number, string>()));
+          m.set(row.expressId, row.ifcType);
+        }
+        return roles;
+      },
     );
     this.parent.append(this.toolbar.el);
     this.label.textContent = '全站快开 · 工程数据加载中';
@@ -467,7 +474,7 @@ class StationLayer {
   private escape = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || !this.hit) return;
     if (this.toolbar && this.toolbar.mode !== 'orbit') this.toolbar.change('orbit');
-    else this.state.ifc.station?.focus(null, false);
+    else this.state.viewState.station?.focus(null, false);
   };
   private changeRoot(root: string) {
     if (root === this.detailRoot) return;
@@ -496,7 +503,7 @@ class StationLayer {
       return;
     }
     this.saving = true;
-    this.state.ifc.stationSceneSaving = true;
+    this.state.viewState.stationSceneSaving = true;
     this.spawn();
     this.parent.append(this.badge);
     const progress = (s: string) => {
@@ -505,30 +512,24 @@ class StationLayer {
     this.action.hidden = false;
     this.action.textContent = '取消';
     this.action.onclick = () => this.close();
-    const compiler = await import('../services/project/stationCompile.js');
-    const ifcFiles = await compiler.compileIfc(this.state, this.scope, this.send, progress);
-    const devRoots = await compiler.compileDevices(this.state, this.scope, this.send, progress);
-    if (
-      !this.current() ||
-      this.state.ifc.attachmentDigests.size ||
-      !complete(this.state) ||
-      keyFor(this.scope)?.identity !== this.key.identity
-    )
-      throw Error('工程状态已变更');
-    progress('写入本地');
-    await this.send({
-      type: 'save',
-      directory: compiler.stationDirectory(this.state),
-      key: this.key,
-      devRoots,
-      ifcFiles,
-    });
+    const { publishStation } = await import('../services/project/stationCompile.js');
+    await publishStation(
+      this.state,
+      this.scope,
+      this.send,
+      progress,
+      this.key,
+      () =>
+        this.current() &&
+        complete(this.state) &&
+        keyFor(this.scope)?.identity === this.key.identity,
+    );
     this.stop();
   }
   private stop() {
     this.worker?.terminate();
     this.worker = undefined;
-    if (this.saving && this.scope.isCurrent()) this.state.ifc.stationSceneSaving = false;
+    if (this.saving && this.scope.isCurrent()) this.state.viewState.stationSceneSaving = false;
     this.saving = false;
     this.reject?.(Error('快开已取消'));
     this.reject = undefined;
@@ -537,7 +538,7 @@ class StationLayer {
   private fail(reason: string) {
     if (!this.current()) return;
     if (!this.saving) {
-      if (this.state.ifc.station?.openTools) {
+      if (this.state.viewState.station?.openTools) {
         this.tools();
         return;
       }
@@ -554,7 +555,7 @@ class StationLayer {
     this.done = true;
     this.resolve();
     this.detailReply?.('场景已关闭');
-    if (this.scope.isCurrent() && this.hit) this.state.ifc.station = undefined;
+    if (this.scope.isCurrent() && this.hit) this.state.viewState.station = undefined;
     this.releaseClient();
     clearTimeout(this.timer);
     clearTimeout(this.reader);

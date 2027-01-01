@@ -1,5 +1,9 @@
 import * as T from 'three';
 import type { StationMode, StationTool } from '../shared/stationScene.js';
+import { StationDoor } from './stationDoor.js';
+import { StationPatrol } from './stationPatrol.js';
+import { patrolProfile } from '@gim/patrol-core/navigation';
+import type { DrawBlock } from './stationPick.js';
 import type { StationPick } from './stationPick.js';
 
 export function sectionPlane(box: T.Box3, axis: 0 | 1 | 2, ratio: number, reverse: boolean) {
@@ -39,13 +43,23 @@ export class StationTools {
     }),
   );
   private message = '';
+  private door: StationDoor;
+  private patrol: StationPatrol;
+  invalidate() {
+    this.door.reset();
+    this.patrol.clear();
+  }
   constructor(
     scene: T.Scene,
     private camera: T.PerspectiveCamera,
     private picker: StationPick,
     private renderer: T.WebGLRenderer,
     private box: T.Box3,
+    draws: DrawBlock[] = [],
+    mask: (d: DrawBlock, i: number, undo: (() => void)[]) => void = () => {},
   ) {
+    this.door = new StationDoor(scene, picker, mask);
+    this.patrol = new StationPatrol(draws, picker, this.door);
     this.segment.renderOrder = 9998;
     this.dots.renderOrder = 9999;
     this.segment.visible = this.dots.visible = false;
@@ -57,6 +71,7 @@ export class StationTools {
     return !!this.travel;
   }
   private reset(mode: StationMode) {
+    this.invalidate();
     this.mode = mode;
     this.travel = undefined;
     this.points = [];
@@ -66,6 +81,11 @@ export class StationTools {
     this.message = '';
   }
   handle(m: StationTool) {
+    if (m.action === 'roles') this.patrol.roles = m.rows;
+    if (m.action === 'door' && this.mode === 'patrol' && this.travel) {
+      this.message = this.door.toggle(this.camera, this.patrol.roles);
+      this.patrol.clear();
+    }
     if (m.action === 'mode') this.reset(m.mode);
     if (m.action === 'slice' && this.mode === 'section') {
       const plane = sectionPlane(this.box, m.axis, m.ratio, m.reverse);
@@ -78,18 +98,35 @@ export class StationTools {
       const point = this.picker.cast(this.camera, m.x, m.y)?.point;
       if (!point) this.message = '未命中可见表面，请重新选点';
       else if (this.mode === 'distance') this.measure(point);
-      else if (this.mode === 'walk') this.place(point);
+      else if (this.mode === 'walk' || this.mode === 'patrol') this.place(point);
     }
-    if (m.action === 'step' && this.travel) {
-      this.travel.addScaledVector(this.forward(), m.forward);
-      this.travel.addScaledVector(new T.Vector3(Math.cos(this.yaw), 0, Math.sin(this.yaw)), m.side);
-      this.travel.y += m.rise;
-    }
+    if (m.action === 'step') this.step(m.forward, m.side, m.rise);
     return {
       message: this.message,
       points: this.points.map((p) => p.toArray()),
       walking: this.walking,
     };
+  }
+  private step(forward: number, side: number, rise: number) {
+    if (!this.travel) return;
+    const delta = this.forward()
+      .multiplyScalar(forward)
+      .addScaledVector(new T.Vector3(Math.cos(this.yaw), 0, Math.sin(this.yaw)), side);
+    if (this.mode !== 'patrol') {
+      this.travel.add(delta);
+      this.travel.y += rise;
+      return;
+    }
+    const feet = this.travel.clone();
+    feet.y -= patrolProfile.eyeHeight;
+    const hit = this.patrol.move(feet, delta.clampLength(0, 0.18));
+    if (!hit.feet) {
+      this.message = hit.reason ?? '无法通行';
+      return;
+    }
+    this.travel = hit.feet;
+    this.travel.y += patrolProfile.eyeHeight;
+    this.message = '近似碰撞 · WASD 行走 · E 开关门';
   }
   private measure(point: T.Vector3) {
     if (this.points.length === 2) this.points = [];
@@ -118,6 +155,18 @@ export class StationTools {
     const dir = this.camera.getWorldDirection(new T.Vector3());
     this.yaw = Math.atan2(dir.x, -dir.z);
     this.pitch = 0;
+    if (this.mode === 'patrol') {
+      this.invalidate();
+      const hit = this.patrol.move(p, new T.Vector3());
+      if (!hit.feet) {
+        this.message = hit.reason ?? '请选择有支撑的地面';
+        return;
+      }
+      this.travel = hit.feet;
+      this.travel.y += patrolProfile.eyeHeight;
+      this.message = '近似碰撞 · WASD 行走 · E 开关门';
+      return;
+    }
     this.travel = p.clone();
     this.travel.y += 1.65;
     this.message = 'WASD 移动 · Q/E 升降 · 拖动环视 · Shift 加速';

@@ -157,7 +157,7 @@ async function warmDisplay(
   sizes: Map<string, number>,
 ) {
   const state = context.state,
-    host = state.ifc.station;
+    host = state.viewState.station;
   const ordinary = () => openPreparedSubstation(context, scope, entries, tasks, sizes);
   if (!host) return ordinary();
   const { models, diagnostics, base, counts } = host.directory;
@@ -307,7 +307,7 @@ export async function tryOpenSubstationWarm(
     return true;
   } catch (err) {
     if (!scope.isCurrent()) return true;
-    state.ifc.station?.close();
+    state.viewState.station?.close();
     releaseWarmIfcAttempt(state);
     if (warmCorePublished) {
       // The cache was structurally valid and the semantic tree/UI were

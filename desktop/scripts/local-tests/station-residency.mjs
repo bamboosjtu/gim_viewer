@@ -3,7 +3,7 @@
 export async function compareStationResidency() {
   const state = globalThis.__gimAppState;
   const runtime = state.deviceLodRuntime;
-  if (!runtime || state.ifc.station) throw Error('Open the ordinary warm viewer first');
+  if (!runtime || state.viewState.station) throw Error('Open the ordinary warm viewer first');
   const request = (r) =>
     new Promise((resolve, reject) => {
       r.onsuccess = () => resolve(r.result);

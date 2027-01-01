@@ -81,8 +81,8 @@ export async function clearEngineeringHighlight(
   state: AppState,
   request: SelectionRequest,
 ): Promise<void> {
-  if (state.ifc.station && state.selection.isCurrentSelection(request))
-    state.ifc.station.focus(null, false);
+  if (state.viewState.station && state.selection.isCurrentSelection(request))
+    state.viewState.station.focus(null, false);
   if (!state.initialized || !state.selection.isCurrentSelection(request)) return;
   const [{ getViewerRuntimeWithUI }, { commitSelectionHighlight }] = await Promise.all([
     import('../presentation/viewerUIBinding.js'),
@@ -262,8 +262,8 @@ export async function updateEngineeringHighlight(
       state.selection.engineeringSelection === scope &&
       state.engineering.snapshot === scope?.snapshot,
   };
-  if (scope && guard.isCurrent() && state.ifc.station) {
-    state.ifc.station.focus(scope, fit);
+  if (scope && guard.isCurrent() && state.viewState.station) {
+    state.viewState.station.focus(scope, fit);
     return;
   }
   const representations = getEngineeringRepresentations(state);
@@ -440,7 +440,7 @@ export async function selectEngineeringTarget(
   const scope = makeScope(state, request, ownerIds, sourceIds);
   if (!scope) return false;
   state.selection.engineeringSelection = scope;
-  state.ifc.station?.focus(
+  state.viewState.station?.focus(
     scope,
     options.fit ?? (request.origin !== 'viewport' && state.selection.canAutoLocate(request)),
   );
@@ -551,10 +551,7 @@ export async function selectEngineeringTarget(
           : undefined,
       onReleaseFine: () => {
         if (!guard.isCurrent() || state.selection.engineeringSelection !== scope) return;
-        if (state.ifc.station) void state.ifc.station.refine('', 0).catch(reportBackgroundError);
-        for (const root of scope.devRoots) state.deviceLodRuntime?.releaseFine?.(root);
-        for (const ref of scope.ifc)
-          state.ifc.regionalRuntimes.get(ref.modelId)?.releaseFine(ref.expressId);
+        releaseSelectedDetail(state, scope);
       },
       onDetails: single?.ifcOccurrence
         ? async () => {
@@ -577,7 +574,7 @@ export async function selectEngineeringTarget(
     },
     guard.isCurrent,
   );
-  if (!state.initialized || state.ifc.station) return true;
+  if (!state.initialized || state.viewState.station) return true;
   await updateEngineeringHighlight(state, request, false);
   if (options.load !== false) {
     // A whole/building can own hundreds of DEV occurrences. Loading them
@@ -609,6 +606,13 @@ export async function selectEngineeringTarget(
   return true;
 }
 
+function releaseSelectedDetail(state: AppState, scope: EngineeringSelectionScope) {
+  if (state.viewState.station)
+    void state.viewState.station.refine('', 0).catch(reportBackgroundError);
+  for (const root of scope.devRoots) state.deviceLodRuntime?.releaseFine?.(root);
+  for (const ref of scope.ifc)
+    state.ifc.regionalRuntimes.get(ref.modelId)?.releaseFine(ref.expressId);
+}
 async function refineEngineeringRange(
   state: AppState,
   request: SelectionRequest,
@@ -620,12 +624,12 @@ async function refineEngineeringRange(
     state.selection.engineeringSelection === scope &&
     state.engineering.snapshot === scope.snapshot;
   let count = 0;
-  if (state.ifc.station) {
+  if (state.viewState.station) {
     if (scope.devRoots.size !== 1) {
-      state.ifc.station.openTools?.();
+      state.viewState.station.openTools?.();
       return;
     }
-    return state.ifc.station.refine([...scope.devRoots][0], 2);
+    return state.viewState.station.refine([...scope.devRoots][0], 2);
   }
   const total = scope.devRoots.size + scope.ifc.length;
   const indexed = new Map(
@@ -891,7 +895,7 @@ function noteUnboundGroup(
 async function sourceAttributes(state: AppState, ref: { modelId: string; expressId: number }) {
   const runtime = state.ifc.regionalRuntimes.get(ref.modelId);
   if (runtime) return readInspectorIfcProperties(runtime, ref.expressId);
-  if (state.ifc.station)
+  if (state.viewState.station)
     return (await import('../project/stationDetail.js')).stationProperties(
       state,
       ref.modelId,

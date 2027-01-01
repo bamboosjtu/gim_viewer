@@ -30,6 +30,8 @@ export const architectureModules = [
   'src/geometry-compiler/station/deviceBatch.ts',
   'src/infrastructure/cache/station/pages.ts',
   'src/runtime/geometry/stationQueue.ts',
+  'src/viewer/stationPatrol.ts',
+  'src/viewer/stationDoor.ts',
   'src/ui/stationScene.ts',
   'src/ui/stationTools.ts',
   'src/viewer/stationTools.ts',

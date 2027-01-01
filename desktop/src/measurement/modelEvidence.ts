@@ -8,13 +8,13 @@ const n = (value: unknown) => (typeof value === 'number' && Number.isFinite(valu
 /** Read existing owners/counters only. No parser, source scan, refinement or validation rules. */
 function publicationReady(state: AppState, semantic: boolean) {
   return (
-    !state.ifc.stationSceneSaving &&
+    !state.viewState.stationSceneSaving &&
     (state.currentProjectType !== 'substation' || semantic) &&
     !state.sourceGeometry.cachePending
   );
 }
 export function benchmarkProgress(state: AppState) {
-  const station = state.ifc.station;
+  const station = state.viewState.station;
   const dev = state.deviceLodRuntime?.diagnostics;
   const ifcPublication = perfIfcPublicationSnapshot();
   const line = state.currentProjectType === 'transmission_line';
@@ -568,7 +568,7 @@ export async function benchmarkEvidence(state: AppState, capture?: DevResidencyP
 }
 
 function sceneWorkload(state: AppState) {
-  const station = state.ifc.station,
+  const station = state.viewState.station,
     dev = state.deviceLodRuntime?.diagnostics;
   return {
     cbmNodes: state.cbmNodeIndex.size,
@@ -593,19 +593,19 @@ function sceneWorkload(state: AppState) {
 }
 
 function stationDraw(state: AppState) {
-  return state.ifc.station
+  return state.viewState.station
     ? {
-        bytes: state.ifc.station.scene.bytes,
-        roots: state.ifc.station.scene.devRoots,
-        ifcFiles: state.ifc.station.scene.ifcFiles,
-        triangles: state.ifc.station.scene.triangles,
+        bytes: state.viewState.station.scene.bytes,
+        roots: state.viewState.station.scene.devRoots,
+        ifcFiles: state.viewState.station.scene.ifcFiles,
+        triangles: state.viewState.station.scene.triangles,
       }
     : undefined;
 }
 
 function baseEvidence(state: AppState) {
   return (
-    state.ifc.station?.directory.base ??
+    state.viewState.station?.directory.base ??
     state.deviceLodRuntime?.baseRepresentationEvidence?.() ??
     []
   );
