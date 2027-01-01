@@ -43,7 +43,18 @@ export interface StationHost {
   refine: (root?: string, level?: 0 | 1 | 2) => Promise<void>;
   close: () => void;
 }
+export interface StationReceipt {
+  generation: string;
+  pages: number;
+  blocks: number;
+  roots: number;
+  models: number;
+  objects: number;
+  triangles: number;
+  eligible: boolean;
+}
 export interface StationScene extends SceneKey {
+  receipt?: StationReceipt;
   directory?: StationDirectory;
   version: 1;
   blocks: SceneBlock[];

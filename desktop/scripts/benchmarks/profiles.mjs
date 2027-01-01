@@ -90,6 +90,28 @@ export function coldWarmEquivalent(cold, warm) {
     reasons,
   };
 }
+export function warmStationCoverage(evidence) {
+  const d = evidence?.stationDraw,
+    r = d?.receipt,
+    w = evidence?.progress?.workload;
+  const valid = !!(
+    w &&
+    r?.eligible === true &&
+    r.generation &&
+    r.pages > 0 &&
+    r.blocks >= r.pages &&
+    r.roots === d.roots &&
+    r.roots === w.shown &&
+    r.models === d.ifcFiles &&
+    r.models === w.ifcSources &&
+    r.triangles === d.triangles &&
+    d.bytes > 0 &&
+    w.pending === 0 &&
+    w.failed === 0 &&
+    (!w.devSources || evidence.contentEvidence?.complete === true)
+  );
+  return { valid, sourceFailureMisses: 0 };
+}
 export function warmCatalogCoverage(evidence) {
   const progress = evidence?.progress,
     required = progress?.workload?.devSources ?? 0,
@@ -147,16 +169,25 @@ export function cachePublicationAssessment(evidence, cacheState, projectType) {
       return { published: false, reason: 'engineering-cache-state-invalid' };
     if (cacheState === 'warm' && coverageComplete && engineering !== 'hit')
       return { published: false, reason: 'engineering-derived-cache-miss' };
-    const catalog =
-      cacheState === 'warm'
+    const direct = cacheState === 'warm' && evidence.stationDraw;
+    const catalog = direct
+      ? warmStationCoverage(evidence)
+      : cacheState === 'warm'
         ? warmCatalogCoverage(evidence)
         : { valid: true, sourceFailureMisses: 0 };
-    if (!catalog.valid) return { published: false, reason: 'dev-catalog-warm-miss' };
+    if (!catalog.valid)
+      return {
+        published: false,
+        reason: direct ? 'station-pages-unverified' : 'dev-catalog-warm-miss',
+      };
+
     return {
       published: true,
       coverageComplete,
       derivedCacheStatus: engineering,
-      catalogSourceFailureMisses: catalog.sourceFailureMisses,
+      ...(direct
+        ? { stationPagesVerified: true }
+        : { catalogSourceFailureMisses: catalog.sourceFailureMisses }),
     };
   }
   if (cacheState === 'warm' && !warmCatalogCoverage(evidence).valid)

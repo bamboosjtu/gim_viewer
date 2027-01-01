@@ -595,6 +595,7 @@ function sceneWorkload(state: AppState) {
 function stationDraw(state: AppState) {
   return state.viewState.station
     ? {
+        receipt: state.viewState.station.scene.receipt,
         bytes: state.viewState.station.scene.bytes,
         roots: state.viewState.station.scene.devRoots,
         ifcFiles: state.viewState.station.scene.ifcFiles,

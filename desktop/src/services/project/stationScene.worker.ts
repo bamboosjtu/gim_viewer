@@ -1,6 +1,12 @@
 import { readStationScene, writeStationScene } from '../../infrastructure/cache/stationScene.js';
-import type { StationRequest, StationResponse, StationScene } from '../../shared/stationScene.js';
+import {
+  RANGE,
+  type StationRequest,
+  type StationResponse,
+  type StationScene,
+} from '../../shared/stationScene.js';
 import { schedulePages } from '../../runtime/geometry/stationQueue.js';
+import { stationReceipt } from '../../measurement/stationReceipt.js';
 import { StationPack } from '../../viewer/stationPack.js';
 import { StationRender } from '../../viewer/stationRender.js';
 
@@ -13,6 +19,7 @@ function summary(s: StationScene) {
   const { version, projectId, identity, devRoots, ifcFiles, triangles, lines, min, max, bytes } = s;
   return {
     directory: s.directory,
+    receipt: s.receipt,
     version,
     projectId,
     identity,
@@ -42,6 +49,8 @@ async function openScene(m: Extract<StationRequest, { type: 'open' }>) {
     return;
   }
   if (!renderer) throw Error('场景尚未初始化');
+  if (import.meta.env.VITE_GIM_BENCHMARK === '1')
+    scene.receipt = stationReceipt(scene, scene.generation, scene.pages.length, RANGE);
   renderer.finish(scene);
   reply({ type: 'shown', scene: summary(scene), ...renderer.render(), readMs });
   return;

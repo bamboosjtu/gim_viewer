@@ -32,6 +32,8 @@ export const architectureModules = [
   'src/runtime/geometry/stationQueue.ts',
   'src/viewer/stationPatrol.ts',
   'src/viewer/stationDoor.ts',
+  'src/measurement/stationReceipt.ts',
+  'scripts/benchmarks/profiles.mjs',
   'src/ui/stationScene.ts',
   'src/ui/stationTools.ts',
   'src/viewer/stationTools.ts',

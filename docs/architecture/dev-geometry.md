@@ -236,3 +236,7 @@ GLB 解码是把 Worker/磁盘字节转换为渲染对象的工作，仍须进�
 - [XML primitive](../schema/xml-primitives.md)
 - [几何模型](../schema/geometry-model.md)
 - [IFC 运行时](ifc-runtime.md)
+
+## 全站单场景的设备表示
+
+桌面全站缓存构建按物理目录收集有基础表示的来源。相同 DEV 路径共用一次 L0 模板读取，逐 occurrence 计算完整矩阵。选择和相机移动不会改写构建层级。精化复用 DEV Worker，通常直接传递有界的几何切片和独占字节缓冲，多分片合并仍使用 GLB。浏览层已有 GLB 模板和可选的 DEV 原型分片属于独立路径。场景层的内存和失效规则见[缓存域](caches.md)。
