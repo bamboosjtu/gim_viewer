@@ -1,8 +1,8 @@
-import { reportBackgroundError } from '../src/utils/backgroundErrors.js';
+import { logger } from '../src/utils/logger.js';
 /** Far artifacts remain independent. Near geometry/properties use a bounded derived cache. */
 import {
   IFC_NEAR_CACHE_LIMITS,
-  estimateArtifactBytes,
+  planNearArtifacts,
   isNearArtifactKey,
 } from './ifcNearCachePolicy.js';
 const databaseName = 'gim-ifc-lod-v1';
@@ -20,7 +20,6 @@ interface Metadata {
 }
 let database: Promise<IDBDatabase> | null = null;
 let warnedUnavailable = false;
-export const ifcNearCacheDiagnostics = { bytes: 0, entries: 0, evictions: 0, oversized: 0 };
 function open(): Promise<IDBDatabase> {
   if (!database)
     database = new Promise((resolve, reject) => {
@@ -37,7 +36,8 @@ function open(): Promise<IDBDatabase> {
         cursor.onsuccess = () => {
           const row = cursor.result;
           if (!row) return;
-          if (isNearArtifactKey(String(row.key))) artifacts.delete(row.primaryKey);
+          if (typeof row.key === 'string' && isNearArtifactKey(row.key))
+            artifacts.delete(row.primaryKey);
           row.continue();
         };
       };
@@ -49,7 +49,7 @@ function open(): Promise<IDBDatabase> {
         request.result.onversionchange = () => request.result.close();
         resolve(request.result);
       };
-      request.onerror = () => reject(request.error);
+      request.onerror = () => reject(request.error ?? Error('IFC cache open failed'));
       request.onblocked = () => {
         blocked = true;
         reject(Error('IFC near cache upgrade blocked'));
@@ -60,29 +60,24 @@ function open(): Promise<IDBDatabase> {
 function warn(error: unknown): void {
   if (!warnedUnavailable) {
     warnedUnavailable = true;
-    console.warn('[IFC LOD] cache write unavailable', error);
+    logger.warn('[IFC LOD] cache write unavailable', error);
   }
 }
-async function touch(keys: string[]): Promise<void> {
-  const near = keys.filter(isNearArtifactKey);
-  if (!near.length) return;
-  try {
-    const db = await open();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(metaStore, 'readwrite'),
-        store = tx.objectStore(metaStore);
-      for (const key of near) {
-        const request = store.get(key);
-        request.onsuccess = () => {
-          if (request.result) store.put({ ...request.result, touched: Date.now() });
-        };
-      }
-      tx.oncomplete = () => resolve();
-      tx.onerror = tx.onabort = () => reject(tx.error);
-    });
-  } catch {
-    /* Cache touches cannot block browsing. */
-  }
+async function touch(near: string[]): Promise<void> {
+  const db = await open();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(metaStore, 'readwrite'),
+      store = tx.objectStore(metaStore);
+    for (const key of near) {
+      const request = store.get(key);
+      request.onsuccess = () => {
+        const old = request.result as Metadata | undefined;
+        if (old) store.put({ ...old, touched: Date.now() });
+      };
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = tx.onabort = () => reject(tx.error ?? Error('IFC cache touch aborted'));
+  });
 }
 export async function readIfcLodArtifacts<T>(keys: string[]): Promise<(T | null)[]> {
   if (!keys.length) return [];
@@ -95,15 +90,17 @@ export async function readIfcLodArtifacts<T>(keys: string[]): Promise<(T | null)
       keys.forEach((key, i) => {
         const request = store.get(key);
         request.onsuccess = () => {
-          rows[i] = request.result ?? null;
+          rows[i] = (request.result as T | undefined) ?? null;
         };
       });
       tx.oncomplete = () => resolve(rows);
-      tx.onerror = tx.onabort = () => reject(tx.error);
+      tx.onerror = tx.onabort = () => reject(tx.error ?? Error('IFC cache transaction aborted'));
     });
-    void Promise.resolve(touch(keys.filter((_key, i) => values[i] !== null))).catch(
-      reportBackgroundError,
-    );
+    const hits = keys.filter((key, i) => values[i] !== null && isNearArtifactKey(key));
+    if (hits.length)
+      touch(hits).catch(() => {
+        /* A usage timestamp is optional. */
+      });
     return values;
   } catch {
     return keys.map(() => null);
@@ -121,26 +118,7 @@ export async function writeIfcLodArtifacts(
 ): Promise<IfcLodWriteResult> {
   if (!rows.length) return { ok: true };
   const unique = [...new Map(rows.map((row) => [row.key, row])).values()];
-  const near = unique
-    .filter((row) => isNearArtifactKey(row.key))
-    .map((row) => ({
-      ...row,
-      bytes: estimateArtifactBytes(row.value) + row.key.length * 2,
-      admit: false,
-    }));
-  let remainingBytes: number = IFC_NEAR_CACHE_LIMITS.bytes,
-    remainingCount: number = IFC_NEAR_CACHE_LIMITS.entries;
-  for (let i = near.length - 1; i >= 0; i--) {
-    const row = near[i];
-    row.admit =
-      row.bytes <= IFC_NEAR_CACHE_LIMITS.singleBytes &&
-      row.bytes <= remainingBytes &&
-      remainingCount > 0;
-    if (row.admit) {
-      remainingBytes -= row.bytes;
-      remainingCount--;
-    } else ifcNearCacheDiagnostics.oversized++;
-  }
+  const near = planNearArtifacts(unique);
   try {
     const db = await open();
     await new Promise<void>((resolve, reject) => {
@@ -149,19 +127,14 @@ export async function writeIfcLodArtifacts(
         metadata = tx.objectStore(metaStore);
       for (const row of unique) if (!isNearArtifactKey(row.key)) artifacts.put(row.value, row.key);
       const readUsage = metadata.get(usageKey);
-      let usage: Usage;
-      let evictions = 0;
-      tx.oncomplete = () => {
-        if (usage) {
-          ifcNearCacheDiagnostics.bytes = usage.bytes;
-          ifcNearCacheDiagnostics.entries = usage.count;
-        }
-        ifcNearCacheDiagnostics.evictions += evictions;
-        resolve();
-      };
-      tx.onerror = tx.onabort = () => reject(tx.error);
+      tx.oncomplete = () => resolve();
+      tx.onerror = tx.onabort = () => reject(tx.error ?? Error('IFC cache transaction aborted'));
       readUsage.onsuccess = () => {
-        usage = readUsage.result ?? { key: usageKey, bytes: 0, count: 0 };
+        const usage = (readUsage.result as Usage | undefined) ?? {
+          key: usageKey,
+          bytes: 0,
+          count: 0,
+        };
         let pending = near.length;
         const protect = new Set(near.filter((row) => row.admit).map((row) => row.key));
         const save = () => metadata.put(usage);
@@ -190,7 +163,6 @@ export async function writeIfcLodArtifacts(
               cursor.delete();
               usage.bytes -= old.bytes;
               usage.count--;
-              evictions++;
             }
             cursor.continue();
           };
@@ -237,29 +209,26 @@ export async function deleteIfcLodArtifact(key: string): Promise<void> {
       const tx = db.transaction(['artifacts', metaStore], 'readwrite'),
         metadata = tx.objectStore(metaStore);
       tx.objectStore('artifacts').delete(key);
-      let usage: Usage | undefined;
       const readUsage = metadata.get(usageKey);
       readUsage.onsuccess = () => {
-        usage = readUsage.result ?? { key: usageKey, bytes: 0, count: 0 };
-        const current = usage!;
+        const current = (readUsage.result as Usage | undefined) ?? {
+          key: usageKey,
+          bytes: 0,
+          count: 0,
+        };
         const old = metadata.get(key);
         old.onsuccess = () => {
-          if (old.result) {
-            current.bytes -= old.result.bytes;
+          const previous = old.result as Metadata | undefined;
+          if (previous) {
+            current.bytes -= previous.bytes;
             current.count--;
             metadata.delete(key);
             metadata.put(current);
           }
         };
       };
-      tx.oncomplete = () => {
-        if (usage) {
-          ifcNearCacheDiagnostics.bytes = usage.bytes;
-          ifcNearCacheDiagnostics.entries = usage.count;
-        }
-        resolve();
-      };
-      tx.onerror = tx.onabort = () => reject(tx.error);
+      tx.oncomplete = () => resolve();
+      tx.onerror = tx.onabort = () => reject(tx.error ?? Error('IFC cache transaction aborted'));
     });
   } catch {
     /* Source fallback remains available. */

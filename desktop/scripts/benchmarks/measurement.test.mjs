@@ -5,7 +5,7 @@ import {compareRuns,compareSuites,approveBaseline,baselineApprovalIssue,runReadi
 import {selectSamples} from './samples.mjs';
 import {CdpConnection} from './cdp.mjs';
 import {cacheVerified,coldWarmEquivalent,freezeProfile,verifyProfile,warmCatalogCoverage} from './profiles.mjs';
-import {readyForSettle,cachePublicationMoment,finalEvidenceAligned,finalEvidenceIssue,semanticStallReason} from './completion.mjs';
+import {readyForSettle,cachePublicationMoment,finalEvidenceIssue,semanticStallReason} from './completion.mjs';
 import {prepareFixedRuntimeSecurity} from '../fixed-runtime-security.mjs';
 import {warmPreparation} from './warm-preparation.mjs';
 import {bareContainerKind} from './container-magic.mjs';
@@ -104,14 +104,15 @@ test('matrix never attempts warm for a non-persistable input variant',async()=>{
 test('final evidence rejects a task that changes progress during tail drain',()=>{
   const evidence={evidenceAtMs:10,checks:[{name:'session-stable',passed:true}],progress:{workload:{shown:1}}};
   const snapshot={snapshotAtMs:11,measurement:{activeTasks:[]},progress:{workload:{shown:2}}};
-  assert.equal(finalEvidenceAligned(evidence,snapshot),false);
   assert.equal(finalEvidenceIssue(evidence,snapshot),'progress-drift');
   assert.equal(finalEvidenceIssue(evidence,{...snapshot,measurement:{activeTasks:[{family:'spatial'}]}}),'active-tasks');
   assert.equal(finalEvidenceIssue({...evidence,checks:[{name:'session-stable',passed:false}]},snapshot),'session-mismatch');
-  assert.equal(finalEvidenceAligned({...evidence,progress:snapshot.progress},snapshot),true);
-  assert.equal(finalEvidenceAligned({...evidence,progress:{cache:{b:2,a:1},workload:{shown:2}}},
-    {...snapshot,progress:{workload:{shown:2},cache:{a:1,b:2}}}),true);
-  assert.equal(finalEvidenceAligned({...evidence,evidenceAtMs:12,progress:snapshot.progress},snapshot),false);
+  assert.equal(finalEvidenceIssue({...evidence,progress:snapshot.progress},snapshot),null);
+  assert.equal(finalEvidenceIssue({...evidence,progress:{cache:{b:2,a:1},workload:{shown:2}}},
+    {...snapshot,progress:{workload:{shown:2},cache:{a:1,b:2}}}),null);
+  assert.equal(finalEvidenceIssue({...evidence,evidenceAtMs:12,progress:snapshot.progress},snapshot),'clock-invalid');
+  assert.equal(finalEvidenceIssue({...evidence,progress:undefined},snapshot),'evidence-missing');
+  assert.equal(finalEvidenceIssue(evidence,{...snapshot,measurement:{}}),'task-state-missing');
 });
 test('semantic stall distinguishes an active engineering task from an idle missing result',()=>{
   const active={projectType:'substation',progress:{semantic:false},measurement:{activeTasks:[{family:'engineering'}]}};

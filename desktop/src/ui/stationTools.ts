@@ -12,7 +12,7 @@ const tips = {
   walk: '点击地面进入自由巡视 · 无碰撞检测',
 };
 const steps = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ShiftLeft', 'ShiftRight']);
-export class StationToolbar {
+export class StationToolPanel {
   readonly el = document.createElement('div');
   private panel = document.createElement('div');
   private output = document.createElement('output');
@@ -71,12 +71,10 @@ export class StationToolbar {
     this.revision++;
     this.mode = mode;
     this.pending = this.walking = false;
-    this.el.dataset.active = mode;
     this.onMode?.(mode);
     this.panel.hidden = mode !== 'section';
     this.output.hidden = mode === 'orbit';
     this.output.value = tips[mode];
-    this.output.dataset.points = '[]';
     this.post({ action: 'mode', mode });
     if (mode === 'section') this.slice();
     if (mode === 'patrol' && this.roles) this.post({ action: 'roles', rows: this.roles() });
@@ -108,9 +106,7 @@ export class StationToolbar {
     if (this.revision !== m.revision) return;
     this.walking = m.walking;
     this.pending = false;
-    this.el.dataset.walking = String(m.walking);
     if (m.message && this.output.value !== m.message) this.output.value = m.message;
-    this.output.dataset.points = JSON.stringify(m.points);
   }
   private key = (e: KeyboardEvent) => {
     if (!this.walking || !steps.has(e.code)) return;
@@ -160,6 +156,7 @@ export class StationToolbar {
   close() {
     this.stop();
     cancelAnimationFrame(this.sliceFrame);
+    this.canvas.onkeydown = this.canvas.onkeyup = this.canvas.onblur = null;
     this.el.remove();
   }
 }

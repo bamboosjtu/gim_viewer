@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {normalizeTrace,blockingPath,exportChromeTrace,mapTime,waitIntervals,resourceConstraints,resolveScopes} from './trace-analysis.mjs';
 import {publicView,createPublicProjector,writeObservabilityReport} from './observability.mjs';
-import {parseCsv,summarizeSystemRows,SystemCapture} from './system-diagnostics.mjs';
+import {SystemCapture} from './system-diagnostics.mjs';
 import {diagnosticPlan,CaptureController} from './diagnostics.mjs';
 import {analyzeRun,exportRunTrace} from './observability.mjs';
 import {renderReport} from './reporter.mjs';
@@ -129,18 +129,10 @@ test('public projections omit process instances and root memory while retaining 
   assert.equal(JSON.stringify(raw),before);
   assert.equal(publicView({updatedAt:'private arbitrary timestamp text'}).updatedAt,undefined);
 });
-test('WPA column mapping rejects schema changes and PID reuse, keeps explicit units',()=>{
-  const contract={columns:{pid:'PID',created:'Born',start:'Start',end:'End',value:'Weight'},timeUnit:'ms',unit:'ms',method:'CSwitch'};
-  const rows=parseCsv('PID,Born,Start,End,Weight\r\n5,old,0,2,1\r\n5,new,0,2,2\r\n');
-  const summary=summarizeSystemRows(rows,contract,[{pid:5,created:'new'}]);
-  assert.equal(summary.rows.length,1);assert.equal(summary.rows[0].value,2);assert.equal(summary.rows[0].unit,'ms');
-  assert.equal(summarizeSystemRows([{PID:'5'}],contract,[]).availability,'unavailable');
-  assert.deepEqual(parseCsv('A,B\n"a,b","x""y"\n'),[{A:'a,b',B:'x"y'}]);
-  assert.deepEqual(parseCsv(Buffer.concat([Buffer.from([255,254]),Buffer.from('A,B\r\n1,2\r\n','utf16le')])),[{A:'1',B:'2'}]);
-  assert.equal(summarizeSystemRows([{PID:'5',Born:'new',Start:'',End:'2',Weight:'1'}],contract,[{pid:5,created:'new'}]).availability,'unavailable');
-  const reused=summarizeSystemRows([{PID:'5',Born:'old',Start:'0',End:'2',Weight:'1'}],contract,[{pid:5,created:'new'}]);
-  assert.equal(reused.availability,'unavailable');assert.deepEqual(reused.issues,['owned-process-instance-not-matched']);
-  assert.equal(summarizeSystemRows([],contract,[{pid:5,created:'new'}]).availability,'unavailable');
+test('system capture checks the requested window and buffer before testing availability',async()=>{
+  for (const [durationMs,bufferMiB] of [[0,8],[30001,8],[NaN,8],[1000,7],[1000,257],[1000,8.5]]) {
+    await assert.rejects(new SystemCapture({durationMs,bufferMiB}).start(), /system-window-and-buffer-budget-required/);
+  }
 });
 
 test('public projections preserve controlled diagnostic fields and share export-scoped aliases',()=>{

@@ -50,3 +50,30 @@ export function estimateArtifactBytes(value: unknown): number {
   }
   return bytes;
 }
+
+/** Prefer the tail of a write batch. A rejected replacement still needs
+ * its old value removed from both the artifact store and the usage ledger. */
+export function planNearArtifacts(unique: readonly { key: string; value: unknown }[]) {
+  const near = unique
+    .filter((row) => isNearArtifactKey(row.key))
+    .map((row) => ({
+      ...row,
+      bytes: estimateArtifactBytes(row.value) + row.key.length * 2,
+      admit: false,
+    }));
+  let remainingBytes: number = IFC_NEAR_CACHE_LIMITS.bytes;
+  let remainingCount: number = IFC_NEAR_CACHE_LIMITS.entries;
+  for (let i = near.length - 1; i >= 0; i--) {
+    const row = near[i];
+    if (
+      row.bytes > IFC_NEAR_CACHE_LIMITS.singleBytes ||
+      row.bytes > remainingBytes ||
+      !remainingCount
+    )
+      continue;
+    row.admit = true;
+    remainingBytes -= row.bytes;
+    remainingCount--;
+  }
+  return near;
+}

@@ -148,7 +148,6 @@ export type StationResponse =
       message: string;
       pose: Pose;
       frame: number;
-      points: number[][];
       walking: boolean;
     }
   | { type: 'detail'; serial: number; level: number; triangles: number; error?: string }

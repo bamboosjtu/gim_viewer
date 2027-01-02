@@ -54,7 +54,7 @@
 | L-06 | 局部测试无法推断整站流畅度 | 用相同构建条件、工作量和视口比较逐样本与整批结果。导航、首次可见、基础几何齐备和完全结算分别比较。接受收益与成本的依据见[测量与验收](performance/measurement-and-acceptance.md)。 |
 | L-08 | 在线底图可能不可用 | OSM 不可用时可回退到 CARTO。两者均不可达时，Canvas 仍可显示线路工程图。 |
 | L-13 | 主文档 CSP 允许内联样式 | 运行时位置和尺寸、第三方视图及独立 SLD SVG 依赖样式兼容。收紧 `style-src` 需要覆盖地图、SLD 和 Viewer。 |
-| L-14 | 系统采集和 GPU Query 适用范围有限 | WPR/PMC 录制入口返回 `authenticated-system-helper-required`。离线 WPA 依赖 WPAExporter、冻结的 `.wpaProfile` 和匹配的进程实例。GPU Query 仅供本机诊断。IFC Worker 堆、跨机器兼容和完整开销证据有缺口。 |
+| L-14 | 系统采集和 GPU Query 适用范围有限 | WPR/PMC 录制入口返回 `authenticated-system-helper-required`。工具探测不提供录制授权或离线 ETL 转换。GPU Query 仅供本机诊断。IFC Worker 堆、跨机器兼容和完整开销证据有缺口。 |
 | L-16 | 十轮开闭后的驻留增长无法直接归因 | 缓存驻留也会增加进程内存。轮内保留量与跨构建峰值分开报告，不强制 GC。判断泄漏或稳定驻留需要同条件下的资源释放、冷开响应及收益对照。 |
 
 ## 移动端验证范围

@@ -406,7 +406,7 @@ npm run bench -- batch --build ../tmp/gim-bench/builds/<构建>/acceptance-build
 | `benchmarks/diagnostics/trace-gpu.json` | 详细 Trace 与支持时的 GPU Timer Query，不请求系统提权采集 |
 
 在 `desktop/` 中，先为修改后的源码执行 `npm run bench -- build`，再用 `npm run bench -- run --build <新构建清单> --sample <匿名样本ID> --mode diagnostic --diagnostics ../benchmarks/diagnostics/<配置>.json`。文件截断、目标退出或未触发均读取产物清单中的实际状态；历史未采集的 Profile 无法回补。
-当前系统录制入口直接返回 `authenticated-system-helper-required`，不读取可写计划、不触发提权或 WPR 录制；WPR/PMC 录制待受保护认证 helper 接入后恢复，已采集 ETL 的离线 WPA 摘要仍可用。CPU Profile 自身窗口与热点分析可用；未经真实时钟域验收的跨域映射标不可用，请求/响应括号仅保留为私有候选，不能用它归因精确 Span CPU。slow-span 使用独立有界活动索引；上下文历史超过 32k 不再阻止新活动 Span 触发。
+CPU Profile 可用于查看采集窗口与热点。跨时钟域映射缺少可靠依据时，报告会标明不可用。请求和响应的时间区间只保留在本机，不用于计算单个 Span 的精确 CPU 用时。慢任务触发器使用独立的有界活动索引，历史上下文超过 32k 条时仍可捕获新的活动 Span。
 
 ### 诊断数据与事件文件
 
@@ -426,7 +426,7 @@ npm run bench -- report --input ../tmp/gim-bench/runs/<runId>/report.json
 
 ### 系统采集与基线隔离
 
-system 配置仍校验 durationMs 与 bufferMiB，但当前录制入口关闭，返回 `authenticated-system-helper-required`，不启动提权或 WPR。Benchmark 构建不附带不可执行的采集脚本；独立原生内存采样器仍随构建提供。已有 ETL 可由本地受控脚本调用 `system-diagnostics.mjs` 的 `exportSystemTables` 做离线 WPA 摘要，原生 `run` 不自动导出：需 exporter（可省略并从 PATH 查找）、wpaProfile、profileSha256 以及 tables 列/单位契约。表契约 columns 指定 pid/created/start/end/value，可选 tid，并单独指定时间列的 timeUnit（ns/us/ms/s）和数值列的 unit；创建时间必须与独立采样器的 windows-filetime-100ns 身份一致，没有匹配的 owned process 实例时返回 `owned-process-instance-not-matched` 并标 unavailable，不能用进程名称或 PID 猜配。缺少 WPA Profile 时保留原始 ETL，摘要标 unavailable。
+`system` 配置要求 `durationMs` 为 1 到 30,000 之间的有限数值，`bufferMiB` 为 8 到 256 之间的整数。超出范围时命令拒绝配置。有效配置的系统录制状态为 `unavailable`，原因码为 `authenticated-system-helper-required`。本机装有 WPR 或 WPAExporter 也不会启动提权录制。CLI 不读取已有 ETL 或导出 WPA 摘要。独立的进程内存采样器仍随 Benchmark 构建提供。
 诊断运行不能参与普通性能基线。原始 .cpuprofile、.heapprofile、.heapsnapshot、.etl、analysis.private.json 和 trace.private.json 留 tmp；可分享报告由白名单生成，缺口不补零。P95 是给定重复轮次的经验最近秩，结合 Count/Missing 和覆盖状态判读，不宣称少量重复证明尾部性能。
 项目自有开发契约固定 v1。当前比较器不把缺失的可见几何时点换算为旧的模型提交时点；旧开发报告、策略格式和派生缓存不作兼容迁移。历史原始日志保留供人工核对，当前基线需重新构建并显式批准。
 

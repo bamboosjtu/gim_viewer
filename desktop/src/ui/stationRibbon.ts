@@ -1,12 +1,12 @@
 import type { ViewerCommand, ViewerCommands } from '../shared/viewerCommands.js';
-import type { StationToolbar } from './stationTools.js';
+import type { StationToolPanel } from './stationTools.js';
 
 type Move = (mode: 'zoom' | 'home', delta: number) => void;
 
 function camera(
   command: Extract<ViewerCommand, { kind: 'camera' }>,
   port: ViewerCommands,
-  tools: StationToolbar,
+  tools: StationToolPanel,
   move: Move,
 ) {
   const { action } = command;
@@ -25,7 +25,7 @@ function camera(
 function dispatchLocal(
   command: ViewerCommand,
   port: ViewerCommands,
-  tools: StationToolbar,
+  tools: StationToolPanel,
   move: Move,
 ) {
   switch (command.kind) {
@@ -60,7 +60,7 @@ function dispatchLocal(
 export function bindStationRibbon(
   viewport: HTMLElement,
   port: ViewerCommands,
-  tools: StationToolbar,
+  tools: StationToolPanel,
   move: Move,
   full: (command: ViewerCommand) => void,
   options: HTMLElement[],

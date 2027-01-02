@@ -95,7 +95,7 @@ Desktop、Android 前端与 SDK 的 TypeScript 固定为 5.9.3，Vitest 固定�
 | `npm run test:module -- viewer infrastructure/native` | 按模块发现 IFC 转换、会话竞态、缓存、开洞策略和原生提取的测试及消费者 |
 | `npm run test:ifc-connections-local` | 仅本地：真实 web-ifc/WASM 分块/完整扫描对照和实际堆增长；默认 Node，追加 `-- --build <隔离构建清单>` 在固定 WebView2 执行同一案例；证据写入 `tmp/local-tests/`，不加入 CI |
 | `npm run test:acceptance-tools` | 验收构建、清单与探针协议 |
-| `npm run test:measurement-tools` | 测量 CLI、Trace/CPU/WPA 协议与正确性规则（无工程样本） |
+| `npm run test:measurement-tools` | 测量 CLI、Trace、CPU 采集、系统诊断边界与正确性规则（无工程样本） |
 | `npm run test:local-contract` | 本地注册表协议 |
 
 Windows CI 有前端与 Rust 集成作业，以及独立的 SDK tarball 消费作业。集成作业检查版本、分层、类型、lint、测量协议、覆盖率、原生单测和前端构建。`workflow_dispatch` 还构建并上传便携 Benchmark 发布包。Android PR 和 main 的 push 构建 ARM64 调试 APK 并执行 Android 插件单测，手动签包在签名前也执行插件单测。其他分支的直接 push 执行前端与脚本检查。性能样本及其接受决定由开发者在本地完成。
@@ -110,7 +110,7 @@ CI Action 版本由 `.github/action-versions.json` 统一登记。GitHub 维护�
 HTML、CSS、可执行的 WASM 和规则 JSON 是相应产品的构建输入。同时修改代码与文档时，按代码所属范围运行。
 单元测试随模块放入 `__tests__/`，共享包持有自己的测试，跨模块编排测试归编排模块；组织规则见[测试组织](validation.md#测试组织)。`test:module` 在 desktop 和 app 下均可使用，会加载各自的 Vitest 配置及排除规则；它不替代独立的原生/样本门禁。
 完整命令清单与逐项门禁条件见[验证](validation.md)。远程 CI 只运行无工程样本的单元测试、静态检查和构建；真实与合成工程样本、性能矩阵只在开发者本地运行。
-批量冷暖、比较与报告使用 `npm run bench -- ...`，命令、注册表与报告约定见 [Benchmark CLI](performance/benchmark.md)；单机验收步骤见[性能测试指南](performance/guide.md)。详细 Trace、CPU/Allocation/Heap Profile 和 GPU Query 需要显式 `--diagnostics` 配置；WPR/PMC 系统录制入口当前关闭（`authenticated-system-helper-required`），离线 WPA 摘要另需本地 WPAExporter 与冻结 `.wpaProfile`，Perfetto 只用于查看导出的私有 Trace。
+批量冷暖、比较与报告使用 `npm run bench -- ...`，命令、注册表与报告约定见 [Benchmark CLI](performance/benchmark.md)；单机验收步骤见[性能测试指南](performance/guide.md)。详细 Trace、CPU/Allocation/Heap Profile 和 GPU Query 需要显式 `--diagnostics` 配置。WPR/PMC 系统录制不可用，Perfetto 用于查看导出的私有 Trace。
 原生侧：
 
 ```powershell
@@ -170,7 +170,8 @@ Python 工具位于 `tools/`，各自维护 `.venv` 与打包配置；构建、�
 ## 工作区与临时目录
 
 - 测试与验证的临时输入、缓存、子进程 `TEMP/TMP/TMPDIR` 必须位于工作区 `tmp/`；权威 Benchmark 结果和 Trace/Profile 也保存在 `tmp/gim-bench/`，`output/` 默认写入匿名派生视图（显式非匿名 survey 例外）。
-- 不读取、写入或清理系统目录作为测试数据；Node 测试入口通过 `../scripts/with-workspace-temp.mjs` 设置临时目录。
+- 本地验证使用独立的任务目录，记录生成的构建路径、批次、运行 ID 和输入副本。Node 测试通过 [工作区临时目录入口](../scripts/with-workspace-temp.mjs)设置子进程环境。系统目录不得用作测试数据。
+- 清理前确认任务已结束，逐项核对路径、目录联接和文件归属。可清理本任务的编译缓存、测试副本和用完的运行环境。开发者输入、原始测量报告、历史证据和其他任务的数据必须保留。不要按时间、前缀或大小批量删除共享目录。
 - `demo/` 是开发者自备模型目录，不进入 Git；基础功能样本使用 [`desktop/local-tests/mini-samples.example.json`](../desktop/local-tests/mini-samples.example.json)，缺样本明确跳过。
 - 性能样本按形成目的登记在 [`benchmarks/l0/`、`l1/`、`l2/`](../benchmarks/README.md)，GIM 文件不随仓库分发。
 - 样本缺失导致的 skip 不是通过；本地 Benchmark 报告只代表所记录的构建、样本和运行环境。

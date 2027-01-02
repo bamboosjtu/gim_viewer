@@ -64,3 +64,26 @@ it('walk moves from the hit at eye height and releases clip and cursor on exit',
   expect(tools.walking).toBe(false);
   expect(renderer.clippingPlanes).toHaveLength(0);
 });
+
+it('renders a two-point measurement, starts a new segment and resets on exit', () => {
+  const camera = new T.PerspectiveCamera(),
+    scene = new T.Scene(),
+    picker = new StationPick([]);
+  const hits = [new T.Vector3(0, 15, 0), new T.Vector3(3, 3, 4), new T.Vector3(1, 1, 1)];
+  picker.cast = () => ({
+    source: { kind: 'ifc', modelId: 's', expressId: 1 },
+    point: hits.shift()!,
+  });
+  const renderer = { clippingPlanes: [] } as unknown as T.WebGLRenderer;
+  const tools = new StationTools(scene, camera, picker, renderer, new T.Box3());
+  const point = () => tools.handle({ action: 'point', x: 0, y: 0 }).message;
+  tools.handle({ action: 'mode', mode: 'distance' });
+  expect(point()).toContain('已选起点');
+  expect(point()).toBe('距离 13.000 m　水平 5.000 m　高差 -12.000 m');
+  const line = scene.children.find((node) => node instanceof T.Line);
+  expect(line?.visible).toBe(true);
+  expect(point()).toContain('已选起点');
+  expect(line?.visible).toBe(false);
+  tools.handle({ action: 'mode', mode: 'orbit' });
+  expect(scene.children.some((node) => node.visible)).toBe(false);
+});

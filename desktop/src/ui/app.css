@@ -38,7 +38,6 @@
         border-radius: 5px; background: #ffffff; border: 1px solid #8794a4;
       }
       #project-title { font-size: 13px; font-weight: 600; color: var(--text-1); }
-      .project-select .caret { color: #718295; font-size: 10px; }
       .badge {
         display: inline-flex; align-items: center; height: 21px; padding: 0 8px; border-radius: 11px;
         color: #1d4ed8; background: rgba(58,141,255,.14); border: 1px solid rgba(58,141,255,.35); font-size: 11px;
@@ -129,7 +128,6 @@
       .btn:disabled { background: var(--surface-3); color: var(--text-2); border-color: var(--border); cursor: not-allowed; box-shadow: none; }
       .btn-secondary { background: var(--surface-3); color: var(--text-1); margin-top: 6px; }
       .btn-secondary:hover { background: #eef3f8; }
-      .btn-small { padding: 5px 9px; font-size: 12px; width: auto; }
       .hidden-input { position: fixed; top: -9999px; left: -9999px; }
 
       /* 导航器内容面板（复用现有 tab-panel 机制） */
@@ -141,7 +139,6 @@
       .model-item { display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; margin-bottom: 5px; background: var(--surface-2); border-radius: 5px; font-size: 12px; }
       .model-item .model-checkbox { margin-right: 8px; accent-color: var(--primary); cursor: pointer; }
       .model-item .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: 8px; color: var(--text-1); }
-      .model-item .count-badge { font-size: 11px; background: var(--surface-3); color: var(--text-3); padding: 2px 6px; border-radius: 10px; margin-right: 8px; }
       .model-item .actions { display: flex; gap: 6px; }
       .icon-btn { width: 24px; height: 24px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface-3); color: var(--text-2); cursor: pointer; font-size: 12px; line-height: 1; }
       .icon-btn:hover { background: #eef3f8; color: var(--text-1); }
@@ -168,14 +165,7 @@
       .substation-nav-mode-btn.active { color: #fff; border-color: var(--primary); background: var(--primary); }
       .substation-nav-mode-btn:disabled { opacity: .55; cursor: not-allowed; }
       .substation-nav-quality { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: 10px; margin-left: 4px; }
-      .spatial-tree-row { min-width: 0; }
-      .spatial-tree-row .tree-label { flex: 1; min-width: 0; }
-      .spatial-badge { flex: 0 0 auto; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: 6px; color: var(--text-3); font-size: 10px; }
-      .functional-tree-row { min-width: 0; }
-      .functional-tree-row .tree-label { flex: 1; min-width: 0; }
       .functional-badge { flex: 0 0 auto; max-width: 86px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: 6px; color: var(--text-3); font-size: 10px; }
-      .functional-tree-row .tree-toggle { border: 0; padding: 0; background: transparent; cursor: pointer; }
-      .functional-tree-row .tree-toggle:focus-visible { outline: 1px solid var(--primary); outline-offset: 1px; border-radius: 2px; }
       /* 线路业务导航树：只显示业务标签；详细元数据保留在 tooltip/属性面板。 */
       .line-navigation-row { min-width: 0; gap: 2px; }
       .line-navigation-row .tree-toggle { border: 0; padding: 0; background: transparent; cursor: pointer; }
@@ -185,9 +175,6 @@
       .line-navigation-section > .line-navigation-row,
       .line-navigation-strain-section > .line-navigation-row:not(.selected) { color: var(--text-2); }
       .line-navigation-unassociated-crossings > .line-navigation-row:not(.selected) { color: var(--warning); }
-      .spatial-leaf-row { height: 27px; font-size: 12px; }
-      .spatial-load-more-row { color: var(--primary); border: 1px dashed rgba(58,141,255,.35); margin: 2px 8px 2px 22px; justify-content: center; }
-      .spatial-load-more-row:hover { background: rgba(58,141,255,.12); color: #1d4ed8; }
 
       /* ── 中央视口 ── */
       #center { min-height: 0; min-width: 0; display: flex; flex-direction: column; position: relative; background: var(--canvas); }
@@ -219,7 +206,6 @@
         align-items: flex-start; justify-content: center; background: #fff;
       }
       .sld-overlay-content .sld-svg-wrap img { max-width: 100%; height: auto; }
-      .sld-overlay-empty { display: grid; place-items: center; height: 100%; color: #64748b; font-size: 13px; }
       #loading {
         position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
         min-width: 340px; max-width: min(72%, 640px);
@@ -744,8 +730,7 @@
 #validation-report-panel header {display:flex;align-items:center;gap:12px;padding:20px 24px;border-bottom:1px solid var(--border)}
 #validation-report-panel header>div:first-child {margin-right:auto;min-width:0}
 #validation-report-panel h2 {margin:0;font-size:21px;letter-spacing:.02em}
-.validation-project,.validation-info {color:var(--text-2);overflow-wrap:anywhere}
-.validation-project {margin:4px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.validation-project {color:var(--text-2);margin:4px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #validation-report-panel button,#validation-report-panel select {font:inherit;color:inherit;border:1px solid var(--border);border-radius:5px;background:var(--surface-1);padding:5px 10px;cursor:pointer}
 #validation-report-panel button:not(:disabled):hover {border-color:var(--primary);color:var(--primary)}
 #validation-report-panel :is(button,select):focus-visible {outline:2px solid var(--primary);outline-offset:2px}

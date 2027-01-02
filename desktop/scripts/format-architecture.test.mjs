@@ -226,17 +226,24 @@ test('Git and Prettier agree on CRLF, with explicit build-tool exceptions', asyn
   }
 });
 
-test('adopted modules enforce type-checked rules and route logs through the shared sink', async () => {
+test('adopted modules enforce type-checked rules and route logs through the shared logger', async () => {
   const { ESLint } = await import('eslint');
   const { architectureModules } = await import('./format-architecture.mjs');
-  const eslint = new ESLint({ cwd: resolve('..') });
+  // lintText probes an in-memory edit to a real module. The single-run
+  // parser can reuse the on-disk AST on its first call under CI=true.
+  const eslint = new ESLint({
+    cwd: resolve('..'),
+    overrideConfig: {
+      languageOptions: { parserOptions: { disallowAutomaticSingleRunInference: true } },
+    },
+  });
   const [result] = await eslint.lintText(
     'export function publish(input) { const { timer, ...record } = input; const unused = 1; return record; }',
     { filePath: resolve('scripts/benchmarks/artifacts.mjs') },
   );
   const unused = result.messages.filter((m) => m.ruleId === 'no-unused-vars');
   assert.equal(unused.length, 1);
-  assert.match(unused[0].message, /unused/);
+  assert.match(unused[0].message, /'unused'/);
   for (const pattern of architectureModules) {
     const path = pattern.startsWith('../') ? pattern.slice(3) : 'desktop/' + pattern;
     const config = await eslint.calculateConfigForFile(path);

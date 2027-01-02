@@ -103,7 +103,6 @@ export class StationTools {
     if (m.action === 'step') this.step(m.forward, m.side, m.rise);
     return {
       message: this.message,
-      points: this.points.map((p) => p.toArray()),
       walking: this.walking,
     };
   }

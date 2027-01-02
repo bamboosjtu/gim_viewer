@@ -54,7 +54,6 @@ const legacyRevisions = new Map([
   ['app/src/ui/icons.ts', 'fe912fa107c46d5531480fc8a7934cb3ae05b222'],
   ['app/src/ui/virtual-tree.ts', '9b1e4a464b344b40f57a9aadfac37bf84b153cdb'],
   ['desktop/bridge/byteFile.ts', 'cade2a6e3a14f6c6ea2980aa0430a78afba47c97'],
-  ['desktop/bridge/ifcLodCache.ts', 'baa9c01da6714397e7379a6d9007aa8eb306598b'],
   ['desktop/src/gim/connectionEndpoints.ts', '30ca09f91bcb5f07a554172479909a03bf4e307e'],
   ['desktop/src/gim/gimExtractor.ts', 'ae7794b8dc1dcfa019e0b00de1154fffa85be791'],
   ['desktop/src/measurement/capabilityWorker.ts', '1fbcb1597670909063d81c4ff43f14f23bdcf3b0'],

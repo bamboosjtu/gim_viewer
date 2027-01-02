@@ -196,10 +196,6 @@ fn unavailable_with_root(root_pid: u32, reason: String) -> Snapshot {
     }
 }
 
-pub(super) fn snapshot(root_pid: u32) -> Snapshot {
-    snapshot_with(root_pid, |_, _| {})
-}
-
 /// The benchmark can retain the counters already read for each owned process.
 /// Callers must discard all per-process data when the snapshot is incomplete.
 pub(super) fn snapshot_with(root_pid: u32, mut observe: impl FnMut(u32, u64)) -> Snapshot {

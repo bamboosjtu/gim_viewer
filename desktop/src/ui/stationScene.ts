@@ -18,7 +18,7 @@ import type {
 import { perfMarkProductMoment } from '../utils/perfTimings.js';
 import { bindStationRibbon } from './stationRibbon.js';
 import { StationFrameChanged } from '../shared/stationScene.js';
-import { StationToolbar } from './stationTools.js';
+import { StationToolPanel } from './stationTools.js';
 type Move = Extract<StationRequest, { type: 'move' }>;
 function dimensions(el: HTMLElement) {
   const scale = Math.min(devicePixelRatio || 1, 2);
@@ -114,7 +114,7 @@ class StationLayer {
   private detailReply?: (error?: string) => void;
   private detailRoot = '';
   private levels = document.createElement('select');
-  private toolbar?: StationToolbar;
+  private toolPanel?: StationToolPanel;
   private releaseRibbon?: () => void;
   private worker?: Worker;
   private timer?: number;
@@ -197,22 +197,19 @@ class StationLayer {
     );
   }
   private detailReady(msg: Extract<StationResponse, { type: 'detail' }>) {
-    if (msg.type === 'detail') {
-      if (msg.serial !== this.detailId) return;
-      if (!msg.error) {
-        this.canvas.dataset.lod = String(msg.level);
-        this.canvas.dataset.detailTriangles = String(msg.triangles);
-        this.levels.value = String(msg.level);
-      }
-      this.detailReply?.(msg.error);
-      this.detailReply = undefined;
-      return;
+    if (msg.serial !== this.detailId) return;
+    if (!msg.error) {
+      this.canvas.dataset.lod = String(msg.level);
+      this.canvas.dataset.detailTriangles = String(msg.triangles);
+      this.levels.value = String(msg.level);
     }
+    this.detailReply?.(msg.error);
+    this.detailReply = undefined;
   }
   private receive(msg: StationResponse) {
     if (msg.type === 'preview') return this.preview(msg.draws);
     if (msg.type === 'tool') {
-      this.toolbar?.receive(msg);
+      this.toolPanel?.receive(msg);
       this.pose = msg.pose;
       this.canvas.dataset.frame = String(msg.frame);
       return;
@@ -289,8 +286,8 @@ class StationLayer {
         if (!this.current()) return;
         if (sel && this.state.selection.selectionRequest?.origin === 'viewport' && !fit) return;
         if (!sel) this.describe(undefined, false);
-        if (this.toolbar?.mode === 'walk' || this.toolbar?.mode === 'patrol')
-          this.toolbar.change('orbit');
+        if (this.toolPanel?.mode === 'walk' || this.toolPanel?.mode === 'patrol')
+          this.toolPanel.change('orbit');
         this.serial++;
         this.changeRoot(sel?.devRoots.size === 1 ? [...sel.devRoots][0] : '');
         this.levels.disabled = !this.detailRoot;
@@ -310,12 +307,12 @@ class StationLayer {
     };
   }
   private activateTools() {
-    if (!this.toolbar || this.releaseRibbon || !this.current()) return;
+    if (!this.toolPanel || this.releaseRibbon || !this.current()) return;
     this.badge.remove();
     this.releaseRibbon = bindStationRibbon(
       this.parent,
       this.state.viewerCommands,
-      this.toolbar,
+      this.toolPanel,
       (mode, y) => this.move({ type: 'move', mode, x: 0, y }),
       (command) => this.tools(command),
       [this.levels, this.note],
@@ -479,7 +476,7 @@ class StationLayer {
       readMs: String(msg.readMs),
       frame: '1',
     });
-    this.toolbar = new StationToolbar(
+    this.toolPanel = new StationToolPanel(
       (m) => this.worker?.postMessage(m),
       this.canvas,
       () => {
@@ -504,7 +501,7 @@ class StationLayer {
         this.move(m);
       },
       (x, y, part) => {
-        if (this.toolbar?.point(x, y)) return;
+        if (this.toolPanel?.point(x, y)) return;
         this.picked = undefined;
         this.worker?.postMessage({
           type: 'pick',
@@ -541,7 +538,7 @@ class StationLayer {
   }
   private escape = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || !this.hit) return;
-    if (this.toolbar && this.toolbar.mode !== 'orbit') this.toolbar.change('orbit');
+    if (this.toolPanel && this.toolPanel.mode !== 'orbit') this.toolPanel.change('orbit');
     else this.state.viewState.station?.focus(null, false);
   };
   private changeRoot(root: string) {
@@ -660,7 +657,7 @@ class StationLayer {
 
     document.removeEventListener('keydown', this.escape, true);
     this.releaseRibbon?.();
-    this.toolbar?.close();
+    this.toolPanel?.close();
     const attached = this.canvas.parentElement === this.parent;
     this.canvas.remove();
     this.badge.remove();

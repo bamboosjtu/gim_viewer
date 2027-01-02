@@ -79,11 +79,3 @@ export function beginDevGeometryWork(limit = 2): (() => void) | null {
     notifyAvailable();
   };
 }
-
-/** Test-only isolation for the process-global gate. */
-export function resetGeometryWorkGateForTests(): void {
-  active = 0;
-  dev = 0;
-  ifcCompleted = false;
-  ifcQueue = Promise.resolve();
-}

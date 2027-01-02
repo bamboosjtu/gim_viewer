@@ -75,8 +75,6 @@ export function finalEvidenceIssue(evidence, observation) {
     return 'progress-drift';
   return null;
 }
-export const finalEvidenceAligned = (evidence, observation) =>
-  finalEvidenceIssue(evidence, observation) === null;
 
 const sessionKey = (snapshot) =>
   JSON.stringify([snapshot?.measurement?.identity?.runId ?? null, snapshot?.session ?? null]);

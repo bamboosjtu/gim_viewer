@@ -36,7 +36,7 @@ const bridgeHostPorts = new Map([
   ],
   ['validationReport.ts', new Set(['infrastructure/native/invokeTimed.ts'])],
   ['fileDialog.ts', new Set(['infrastructure/native/invokeTimed.ts'])],
-  ['ifcLodCache.ts', new Set(['utils/backgroundErrors.ts'])],
+  ['ifcLodCache.ts', new Set(['utils/logger.ts'])],
   ['substationParseCopy.ts', new Set(['infrastructure/native/invokeTimed.ts'])],
 ]);
 const hostSharedValues = new Map([

@@ -56,7 +56,7 @@
 | `desktop/src/utils/` | 日志、异步、调度与产品计时工具 | 宿主纯工具；产品计时的测量订阅适配 | 通过通用工具引入其他测量运行时 |
 | `desktop/src/config/` | 功能与调试开关 | 无 | 业务状态 |
 | `desktop/src/measurement/` | 宿主与 Worker 探针、产品证据、Trace/Profile/GPU 采样适配 | measurement-core、只读运行时快照 | 把测量状态变成产品业务状态 |
-| `desktop/bridge/` | 生成契约出口、SQLite 索引/设置、文件选择与专用缓存封装 | `@tauri-apps/api`、逐文件登记的传输端口 | UI、Viewer 及未登记的宿主入口 |
+| `desktop/bridge/` | 生成契约出口、SQLite 索引/设置、文件选择与专用缓存封装 | `@tauri-apps/api`、逐文件登记的传输与日志端口 | UI、Viewer 及未登记的宿主入口 |
 | `desktop/src-tauri/src/` | SQLite、SHA、解压、文件校验 | Rust crates | 前端状态 |
 
 完整目录如下（各目录的允许依赖见上表）：

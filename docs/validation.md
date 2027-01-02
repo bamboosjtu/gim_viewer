@@ -114,7 +114,7 @@ Viewer 对规范不符合采用 Best-Effort。未知 MOD 标签及原始字段�
 | `npm run local-tests:check` | 检查跟踪的 `mini-samples.example.json`；缺样本明确跳过 |
 | `npm run test:local -- --build <原生构建清单>` | 运行可用样本。全缺时写入 `no-samples.json` 并以 2 退出，部分缺失时保留未完成状态 |
 | `npm run test:engineering:worker` | 本地工程 Worker 的 Blob、缓存传输与取消。Windows CI 使用 `patrol` 参数，覆盖 Worker 缓冲区移交、IndexedDB 与巡视控件 |
-| `npm run test:measurement-tools` | 测量 CLI、Trace 分析/导出、诊断配置、WPA/系统诊断协议与正确性规则；只验证无样本协议 |
+| `npm run test:measurement-tools` | 测量 CLI、Trace 分析与导出、诊断配置、系统采集边界、最终证据与会话一致性。仅验证无样本协议。 |
 | `npm run build` | TypeScript 检查与生产分包 |
 | `cargo check --manifest-path src-tauri/Cargo.toml` | Rust 编译检查 |
 

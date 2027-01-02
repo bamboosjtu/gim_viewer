@@ -26,7 +26,7 @@
 |---|---|---|---|
 | 手工 Release + CDP | 本页 | 单机验收、逐轮人工确认、定位单样本问题 | 状态栏与人工记录、`Ctrl+Shift+B` JSON、诊断导出 |
 | 批量注册表 | `npm run bench -- batch` / `matrix`，见 [Benchmark CLI](benchmark.md) | 注册表批次、冷暖配对、比较与汇总报告 | 私有 `privateResults`、CSV/HTML 报告、Profile |
-| 详细 Trace / Profile | `npm run bench -- run --mode diagnostic --diagnostics <配置>`，再 `analyze` / `export-trace`，见 [Benchmark CLI](benchmark.md#详细-trace-与-profile) | 单样本深挖、等待/阻塞链、CPU/Allocation/Heap、GPU；WPR/PMC 入口关闭，已采集 ETL 的 WPA 摘要可用 | 私有 Trace/Profile、`analysis.private.json`、Perfetto 时间线 |
+| 详细 Trace / Profile | `npm run bench -- run --mode diagnostic --diagnostics <配置>`，再 `analyze` / `export-trace`，见 [Benchmark CLI](benchmark.md#详细-trace-与-profile) | 单样本深挖、等待/阻塞链、CPU/Allocation/Heap、GPU。系统录制不可用 | 私有 Trace/Profile、`analysis.private.json`、Perfetto 时间线 |
 
 - 手工路线在本页展开，适合需要观察界面、状态栏、DevTools 或对单个样本做诊断的场景；它不替代批量报告。
 - 批量路线由 [Benchmark CLI](benchmark.md) 定义命令、注册表、报告字段、状态和退出码；本页不复制这些参数。权威结果在 `tmp/`，`output/` 为默认匿名派生视图。
@@ -526,7 +526,7 @@ Invoke-RestMethod 'http://127.0.0.1:9222/json' | Select-Object title, url, webSo
 
 - 本地 `tmp/gim-bench/`：权威私有报告与 Trace/Profile；`output/`：默认匿名派生视图（显式非匿名 survey 例外），均不随仓库分发；
 - [benchmark.md](benchmark.md)：批量 `npm run bench -- batch/matrix` 路线、注册表、报告字段、状态与退出码；
-- [详细 Trace 与 Profile](benchmark.md#详细-trace-与-profile)：单样本深挖、CPU/Allocation/Heap、GPU 与离线 WPA 摘要；WPR/PMC 录制入口当前关闭；
+- [详细 Trace 与 Profile](benchmark.md#详细-trace-与-profile)：单样本分析、CPU/Allocation/Heap、GPU 与系统诊断的适用范围。
 - [architecture/measurement.md](../architecture/measurement.md)：测量协议、采集面、完整性口径与原生门禁；
 - [validation.md](../validation.md)：验证证据边界和验收规则；
 - [open-issues.md](../open-issues.md)：未关闭缺陷与已知限制；

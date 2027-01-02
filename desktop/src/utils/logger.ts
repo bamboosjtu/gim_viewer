@@ -32,20 +32,9 @@ export function debugWarn(enabled: boolean, ...args: unknown[]): void {
   if (enabled) logger.warn(...args);
 }
 
-type LogLevel = 'log' | 'info' | 'warn' | 'error';
-type LogSink = (level: LogLevel, args: readonly unknown[]) => void;
-let sink: LogSink | undefined;
-/** A host can capture structured errors and context without classifying message text. */
-export function setLogSink(next?: LogSink): void {
-  sink = next;
-}
-function emit(level: LogLevel, args: unknown[]): void {
-  if (sink) sink(level, args);
-  else console[level](...args);
-}
 export const logger = {
-  log: (...args: unknown[]) => emit('log', args),
-  info: (...args: unknown[]) => emit('info', args),
-  warn: (...args: unknown[]) => emit('warn', args),
-  error: (...args: unknown[]) => emit('error', args),
+  log: (...args: unknown[]) => console.log(...args),
+  info: (...args: unknown[]) => console.info(...args),
+  warn: (...args: unknown[]) => console.warn(...args),
+  error: (...args: unknown[]) => console.error(...args),
 };

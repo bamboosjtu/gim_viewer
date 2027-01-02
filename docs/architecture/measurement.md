@@ -67,7 +67,7 @@ GC 录制显式排除 Chromium 默认类别，仅保留 `v8` 与 `blink.user_tim
 | Trace | Operation/Span/scope/dependency/wait/resource/message/milestone/health/render；Collector 有界保留，见后文 |
 | CPU/Allocation/Heap Profile | 仅 `diagnostic`；主线程或指定 Worker 的有界 CDP 采样，产物留私有目录 |
 | GPU/渲染 | Three 异步 Timer Query（每 Pass，最多 8 个在途、5 秒超时）；线路记录 MapLibre render 帧间隔 |
-| Windows 系统诊断 | WPR/PMC 录制入口关闭（`authenticated-system-helper-required`）；离线 WPA 摘要与能力探测仍可用 |
+| Windows 系统诊断 | 探测本机工具与计数器。系统录制返回 `unavailable`，原因是 `authenticated-system-helper-required`。 |
 
 `MemoryLedger` 提供共享所有权、复制、转移、释放及唯一容量核算；它是可追踪资源账本，不等于 JS 堆或 OS 内存。多个 TypedArray 的同一 backing buffer 只计一次。字符串/IR 权重、预算、WASM 容量、进程 Private Bytes 不相加作为“总 Worker 内存”。图形资源计数也不代表精确 GPU 显存。
 阶段统计使用有界对数直方图，p50/p95/p99 返回近似区间；调用数、总时间、最大值分别保留。aggregate 阶段是一次任务内既有阶段累计值，不能把它的分位数误读为每个 primitive 调用的分位数。嵌套/并行阶段不相加为端到端时间。
@@ -147,8 +147,8 @@ Three 通过公开 renderer 事件采集提交区间、帧/Pass 计数，不修�
 
 ## Windows 系统诊断适配
 
-WPR/PMC 系统录制入口当前关闭：显式诊断配置在窗口/缓冲校验后返回 `unavailable` / `authenticated-system-helper-required`，不启动提权、不读取计划控制的路径，也不生成 WPRP/ETL。旧的可写计划 helper 不能作为认证通道；恢复需要受保护 helper、可信根和经认证的控制器通道，见[问题与限制](../open-issues.md) L-14。`systemCapabilities` 仍探测本机 WPR、WPAExporter 与 PMC，但 `elevatedCaptureAvailable=false`。
-离线 WPA 摘要通过 `system-diagnostics.mjs` 的 `exportSystemTables` 供本地受控脚本调用，不从已关闭的原生录制分支自动触发。输入须为已有 ETL、本地 WPAExporter、显式 `.wpaProfile` 与内容 SHA，以及列/单位契约；PID 必须同时匹配进程创建时间。没有匹配的 owned process 实例、PID/创建时间不符或列变化时摘要标 unavailable（如 `owned-process-instance-not-matched`），不输出伪零值。ETL 原件与状态日志保留在 tmp。固定 WebView2、WPRP 与本机 WPA Profile 的实际兼容和开销仍需人工验收。
+`systemCapabilities` 探测本机 WPR、WPAExporter 和 PMC。探测结果只说明工具与计数器是否可用。`elevatedCaptureAvailable` 和 `actualCaptureVerified` 均为 `false`。
+[系统诊断模块](../../desktop/scripts/benchmarks/system-diagnostics.mjs)检查采集窗口和缓冲预算。配置有效时，系统录制返回 `unavailable` 和原因码 `authenticated-system-helper-required`。应用不会请求提权、生成 WPRP 或 ETL，也不提供 ETL 转换或 WPA 表格导出。CPU、堆、分配与 GPU 诊断独立运行。参见[诊断配置](../performance/benchmark.md#详细-trace-与-profile)与[已知限制](../open-issues.md)。
 
 ### 自动表示与持久化计时
 

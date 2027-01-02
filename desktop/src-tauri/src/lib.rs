@@ -314,7 +314,7 @@ struct ProcessTreeSnapshot {
 
 #[cfg(windows)]
 fn process_tree_snapshot(pid: u32) -> ProcessTreeSnapshot {
-    let snapshot = windows_process_tree::snapshot(pid);
+    let snapshot = windows_process_tree::snapshot_with(pid, |_, _| {});
     ProcessTreeSnapshot {
         rss_bytes: snapshot.rss_bytes,
         private_bytes: snapshot.private_bytes,

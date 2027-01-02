@@ -1,48 +1,47 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { StationToolbar } from '../stationTools.js';
+import { StationToolPanel } from '../stationTools.js';
 
 const roles = new Map([['model', new Map([[7, 'IfcDoor']])]]);
 const send = vi.fn();
 let canvas: HTMLCanvasElement;
-let toolbar: StationToolbar;
+let panel: StationToolPanel;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
   canvas = document.createElement('canvas');
-  toolbar = new StationToolbar(send, canvas, () => roles);
-  document.body.append(canvas, toolbar.el);
+  panel = new StationToolPanel(send, canvas, () => roles);
+  document.body.append(canvas, panel.el);
 });
 
 afterEach(() => {
-  toolbar.close();
+  panel.close();
   canvas.remove();
   vi.useRealTimers();
   vi.clearAllMocks();
 });
 
 function click(label: string) {
-  const button = [...toolbar.el.querySelectorAll('button')].find((b) => b.textContent === label);
-  if (!button) throw Error('Missing toolbar button ' + label);
+  const button = [...panel.el.querySelectorAll('button')].find((b) => b.textContent === label);
+  if (!button) throw Error('Missing panel button ' + label);
   button.click();
 }
 
 function reply(revision: number, walking: boolean) {
-  toolbar.receive({
+  panel.receive({
     type: 'tool',
     revision,
     walking,
     message: walking ? '行走中' : '距离 3 m',
-    points: walking ? [] : [[1, 2, 3]],
     frame: 1,
     pose: { eye: [0, 0, 1], target: [0, 0, 0] },
   });
 }
 
 it('routes measurement points to the active tool and ignores late results after reset', () => {
-  const output = toolbar.el.querySelector('output')!;
-  expect(toolbar.point(0, 0)).toBe(false);
-  toolbar.change('distance');
-  expect(toolbar.point(0.5, -0.25)).toBe(true);
+  const output = panel.el.querySelector('output')!;
+  expect(panel.point(0, 0)).toBe(false);
+  panel.change('distance');
+  expect(panel.point(0.5, -0.25)).toBe(true);
   expect(send).toHaveBeenLastCalledWith({
     type: 'tool',
     revision: 1,
@@ -50,20 +49,20 @@ it('routes measurement points to the active tool and ignores late results after 
   });
   reply(1, false);
   expect(output.value).toBe('距离 3 m');
-  expect(output.dataset.points).toBe('[[1,2,3]]');
+  expect(output.hidden).toBe(false);
 
-  toolbar.change('orbit');
-  expect(toolbar.mode).toBe('orbit');
+  panel.change('orbit');
+  expect(panel.mode).toBe('orbit');
   reply(1, false);
   expect(output.hidden).toBe(true);
   expect(output.value).toBe('');
-  expect(output.dataset.points).toBe('[]');
+  expect(panel.point(0, 0)).toBe(false);
 });
 
 it('coalesces section slider updates per frame and drops queued cuts after leaving section mode', () => {
-  toolbar.change('section');
-  const axis = toolbar.el.querySelector('select')!;
-  const slider = toolbar.el.querySelector('input')!;
+  panel.change('section');
+  const axis = panel.el.querySelector('select')!;
+  const slider = panel.el.querySelector('input')!;
   axis.value = '2';
   axis.dispatchEvent(new Event('change'));
   click('反向');
@@ -82,14 +81,14 @@ it('coalesces section slider updates per frame and drops queued cuts after leavi
   });
 
   slider.dispatchEvent(new Event('input'));
-  toolbar.change('orbit');
+  panel.change('orbit');
   send.mockClear();
   vi.advanceTimersByTime(16);
   expect(send).not.toHaveBeenCalled();
 });
 
 it('sends patrol roles, opens a door once per press and waits for step acknowledgements', () => {
-  toolbar.change('patrol');
+  panel.change('patrol');
   expect(document.activeElement).toBe(canvas);
   expect(send).toHaveBeenLastCalledWith({
     type: 'tool',
@@ -121,4 +120,17 @@ it('sends patrol roles, opens a door once per press and waits for step acknowled
   reply(1, true);
   vi.advanceTimersByTime(16);
   expect(send).toHaveBeenCalledTimes(2);
+});
+
+it('releases keyboard handlers and cancels a pending slice when the panel closes', () => {
+  panel.change('section');
+  panel.el.querySelector('input')!.dispatchEvent(new Event('input'));
+  send.mockClear();
+  panel.close();
+  vi.advanceTimersByTime(32);
+  expect(send).not.toHaveBeenCalled();
+  expect(canvas.onkeydown).toBeNull();
+  expect(canvas.onkeyup).toBeNull();
+  expect(canvas.onblur).toBeNull();
+  expect(panel.el.isConnected).toBe(false);
 });
