@@ -274,12 +274,13 @@ export async function inventoryEvidence(reader, project, options) {
   const owners = applyInventory(b, inventory, project.context.discipline);
   if (station) {
     reportInventoryGaps(b, inventory);
-    await inspectGeometrySources(
-      reader,
-      b,
-      inventory.hierarchy?.graph.records ?? [],
-      options.signal,
-    );
+    if (options.inspectGeometry !== false)
+      await inspectGeometrySources(
+        reader,
+        b,
+        inventory.hierarchy?.graph.records ?? [],
+        options.signal,
+      );
   }
   await readFamilies(reader, b, inventory, owners, station, options.signal);
   if (inventory.ifcPaths.length) {

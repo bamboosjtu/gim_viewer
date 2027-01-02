@@ -61,33 +61,42 @@ const {
   parseSourceDocument,
 } = await import(pathToFileURL(bundle).href);
 const identity = { sha256: "a".repeat(64), path: "example.gim" };
-async function stationReport(files,stage="construction") {
+async function stationSnapshot(files,stage="construction") {
   const input={...identity,magic:"GIMPKGS"};
   const project=await inventoryEvidence({...reader(files),input},snapshot(input,{discipline:"substation",defaults:{stage}}),{});
-  const report=makeReport(project,{});
+  return project;
+}
+async function stationReport(files,stage="construction") {
+  const report=makeReport(await stationSnapshot(files,stage),{});
   verifyIssueReport(report);
+  for(const key of ["diagnostics","pendingCount","applicability","valueReview","lineRecognition"])
+    assert.ok(!(key in report));
+
   return report;
 }
 
 test("locates dangling child and physical file references without inventing attribute rules",async()=>{
-  const report=await stationReport({
+  const project=await stationSnapshot({
     "project.cbm":"ENTITYNAME=Device\nOBJECTMODELPOINTER=unit.dev\nSUBDEVICE0=missing/child.cbm",
     "unit.dev":"SOLIDMODELS.NUM=1\nSOLIDMODEL0=parts.phm",
     "parts.phm":"SOLIDS.NUM=2\nSOLIDS0=body.mod\nSOLIDS1=absent.stl",
     "body.mod":'<Device><Entities><Entity ID="1"><Cylinder/></Entity><Entity ID="2"><Cylinder/><TransformMatrix Value="1,0,0,0,0,1,0,0,0,0,1,0,900000000,0,0,1"/></Entity></Entities></Device>',
   });
   for(const [code,value] of [["missing-reference","SUBDEVICE0=missing/child.cbm"],["geometry-missing-dependency","SOLIDS1=absent.stl"],["mod-coordinate-precision","900000000"]]){
-    const issue=report.diagnostics.find(d=>d.code===code);
+    const issue=project.diagnostics.find(d=>d.code===code);
     assert.ok(issue?.message.includes(value),code);
     assert.ok(issue.locationIds.length);
   }
+  const report=makeReport(project,{});
+  assert.equal(report.verdict,"PASS");
   assert.equal(report.summary.failedRuleCount,0);
+  assert.ok(!JSON.stringify(report).includes("absent.stl"));
 });
 test("spatial IFC is informational, while broken shape references retain their address",async()=>{
   const pure=step("x").replace(/#1=IFCBUILDINGELEMENTPROXY[^;]+;/,"#1=IFCPROJECT('p',$,$,$,$,$,$,$,$);#2=IFCSITE('s',$,$,$,$,$,$);");
-  const report=await stationReport({"project.cbm":"IFC0=s.ifc","s.ifc":pure});
+  const report=await stationSnapshot({"project.cbm":"IFC0=s.ifc","s.ifc":pure});
   assert.ok(report.diagnostics.some(d=>d.code==="ifc-spatial-only"&&d.severity==="info"));
-  const broken=await stationReport({"project.cbm":"IFC0=s.ifc","s.ifc":pure.replace("#2=IFCSITE('s',$,$,$,$,$,$)","#2=IFCSITE('s',$,$,$,$,$,#31)")});
+  const broken=await stationSnapshot({"project.cbm":"IFC0=s.ifc","s.ifc":pure.replace("#2=IFCSITE('s',$,$,$,$,$,$)","#2=IFCSITE('s',$,$,$,$,$,#31)")});
   assert.ok(broken.diagnostics.some(d=>d.code==="ifc-missing-representation"&&d.message.includes("#31")));
 });
 
@@ -102,7 +111,7 @@ test("an unconfigured mechanism contributes no issues or internal annotations to
   const report=await stationReport(files);
   assert.ok(!("componentReview" in report));
   assert.ok(!("componentCoverage" in report.summary));
-  assert.ok(!report.failedEntities.flatMap(e=>e.issues).some(i=>i.subject));
+  assert.ok(!report.failedEntities.some(e=>e.identity.level==="component"));
   assert.ok(!report.locations.some(l=>l.path==="drive.fam"));
 });
 
@@ -118,19 +127,19 @@ test("a bushing is checked at its own level in physical and attribute-only subtr
     const data={...files,"main.dev":files["main.dev"]+children};
     const empty=await stationReport(data);
     const filled=await stationReport({...data,"b.fam":"[设计参数]\n型式=TYPEFORM=abc\n额定电流=CURRENT=200"});
-    const partIssues=r=>r.failedEntities.flatMap(e=>e.issues.filter(i=>i.subject?.level==="component"));
+    const partIssues=r=>r.failedEntities.filter(e=>e.identity.level==="component").flatMap(e=>e.issues);
     assert.equal(partIssues(empty).length,2);
     assert.equal(partIssues(filled).length,0);
     assert.equal(empty.summary.checkedRuleCount,filled.summary.checkedRuleCount);
     assert.equal(partIssues(await stationReport(data,"preliminary")).length,1);
   }
   const ambiguous=await stationReport({...files,"main.dev":files["main.dev"]+"\nSUBDEVICE0=b.dev\nSUBDEVICE1=b.dev"});
-  assert.equal(ambiguous.runStatus,"PARTIAL");
-  assert.ok(!ambiguous.failedEntities.flatMap(e=>e.issues).some(i=>i.subject));
-  assert.ok(ambiguous.diagnostics.some(x=>x.code==="ambiguous-component"));
+  assert.equal(ambiguous.runStatus,"COMPLETE");
+  assert.ok(!ambiguous.failedEntities.some(e=>e.identity.level==="component"));
+  assert.equal(ambiguous.verdict,"PASS");
 });
 
-test("missing declared slots, broken references and incomplete IFC enumeration survive zero issues",async()=>{
+test("unproven violations remain technical evidence outside the formal report",async()=>{
   for(const [files,reason] of [
     [{"project.cbm":"SUBSYSTEMS.NUM=1"},"missing-slot"],
     [{"project.cbm":"SUBSYSTEM0=lost.cbm"},"missing-reference"],
@@ -138,10 +147,13 @@ test("missing declared slots, broken references and incomplete IFC enumeration s
     [{"project.cbm":"IFC0=a.ifc","a.ifc":step("X").split("END-ISO")[0]},"ifc-enumeration-incomplete"],
     [{"project.cbm":"OBJECTMODELPOINTER=a.dev","a.dev":"TYPE=OilImmersedTransformer\nBASEFAMILY=missing.fam"},"missing-reference"],
   ]){
-    const report=await stationReport(files);
-    assert.equal(report.runStatus,"PARTIAL",reason);
-    assert.ok(report.diagnostics.some(x=>x.code===reason),reason);
-    assert.equal(exitStatus(report),3);
+    const project=await stationSnapshot(files);
+    assert.ok(project.diagnostics.some(x=>x.code===reason),reason);
+    const report=makeReport(project,{});
+    assert.equal(report.verdict,"PASS",reason);
+    assert.equal(exitStatus(report),0);
+    assert.deepEqual(report.failedEntities,[]);
+    assert.ok(!JSON.stringify(report).includes(reason));
   }
 });
 function reader(files) {
@@ -284,8 +296,9 @@ test("IFC property roles preserve set names and distinguish empty and deferred s
       id:"target", name:"主变", level:"instance", discipline:"substation",
       entityTypeId:"equipment:oilimmersedtransformer", sourceIds:["source"],
     });
-    const row = evaluatePresence(project).failedEntities[0];
-    assert.equal(row.issues.find(i=>i.item==="设备型号").failureKind, "RULE_VIOLATION");
+    const result=evaluatePresence(project);
+    if(project===empty)assert.equal(result.failedEntities[0].issues.find(i=>i.item==="设备型号").failureKind, "RULE_VIOLATION");
+    else assert.equal(result.verdict,"PASS");
   }
 });
 
@@ -317,7 +330,7 @@ test("line handoff uses the loaded CBM graph, reads owned evidence and matches s
     assert.equal(report.reportProfile, "local-issues");
     assert.equal(report.assessment, "attribute-presence");
     assert.deepEqual(report.context.filters.dimensions, ["attribute"]);
-    assert.equal(report.pendingCount, handoff.pending.length);
+    assert.ok(!("pendingCount" in report));
     assert.equal(report.context.deliveryProfile?.id, scope);
     assert.ok(report.summary.checkedRuleCount > 0);
     assert.ok(report.failedEntities.length > 0);
@@ -334,7 +347,7 @@ test("line handoff uses the loaded CBM graph, reads owned evidence and matches s
   await assert.rejects(inventoryEvidence(source,snapshot(input,context),{inventory:{...inventory,recognitionVersion:"line-map-v1"}}),/重新生成/);
 });
 
-test("a partial line inventory reports its unresolved source while retaining independently identified towers", async () => {
+test("a missing sibling cannot hide confirmed violations on either line tower", async () => {
   const files = {
     "project.cbm": "SUBSYSTEM=a.cbm\nSUBSYSTEM=b.cbm\nSUBSYSTEM=missing.cbm",
     "a.cbm": "ENTITYNAME=F4System\nGROUPTYPE=TOWER\nTOWER0=shared.cbm",
@@ -345,17 +358,18 @@ test("a partial line inventory reports its unresolved source while retaining ind
   const input={...identity,magic:"GIMPKGT"};
   const project=await inventoryEvidence({...reader(files),input},snapshot(input,{discipline:"line",defaults:{stage:"preliminary"}}),{});
   const report=makeReport(project,{});
-  assert.equal(exitStatus(report),3);
-  assert.equal(report.runStatus,"PARTIAL");
-  assert.equal(report.pendingCount,1);
+  assert.equal(exitStatus(report),1);
+  assert.equal(report.verdict,"FAIL");
+  assert.ok(!("pendingCount" in report));
   assert.equal(report.summary.candidateEntityCount,2);
   assert.deepEqual(report.failedEntities.map(e=>e.identity.id).sort(),["tower:a.cbm","tower:b.cbm"]);
   assert.ok(report.failedEntities.every(e=>!e.missingAttributes.includes("呼高")));
-  const diagnostic=report.diagnostics.find(d=>d.code==="line-inventory-incomplete");
-  assert.ok(report.locations.some(l=>diagnostic.locationIds.includes(l.locationId) && l.path==="project.cbm" && l.address.field==="SUBSYSTEM"));
+  const diagnostic=project.diagnostics.find(d=>d.code==="line-inventory-incomplete");
+  assert.ok(!JSON.stringify(report).includes("line-inventory-incomplete"));
+  assert.ok(project.locations.some(l=>diagnostic.locationIds.includes(l.locationId) && l.path==="project.cbm" && l.address.field==="SUBSYSTEM"));
 });
 
-test("required fields fail when absent, unreadable or truncated", async () => {
+test("only a fully read source proves a missing attribute", async () => {
   async function verify(readText, status = 1) {
     const p = snapshot({...identity, magic:"GIMPKGS"}, {discipline:"substation", defaults:{stage:"construction"}});
     const inventory = {sha256:p.input.sha256, magic:p.input.magic, recognitionVersion:"sample", complete:true,
@@ -365,7 +379,7 @@ test("required fields fail when absent, unreadable or truncated", async () => {
     const report = makeReport(p, {});
     verifyIssueReport(report);
     assert.equal(exitStatus(report), status);
-    assert.deepEqual(report.failedEntities[0].failureKinds, ["RULE_VIOLATION"]);
+    if (status === 1) assert.deepEqual(report.failedEntities[0].failureKinds, ["RULE_VIOLATION"]);
     return report;
   }
   for (const text of ["", "[工程属性]\n工程中名称=PROJECTNAME=一号主变"]) {
@@ -373,11 +387,11 @@ test("required fields fail when absent, unreadable or truncated", async () => {
     assert.ok(r.failedEntities[0].missingAttributes.includes("设备型号"));
   }
   for (const read of [async () => {throw Error("unreadable");}, async () => "[工程属性]\n[truncated"]) {
-    const r = await verify(read,3);
-    assert.equal(r.summary.failedEntityCount,1);
-    assert.ok(r.failedEntities[0].missingAttributes.includes("设备型号"));
-    assert.ok(r.diagnostics.some(d => d.code === "fam-incomplete"));
-    assert.ok(r.scopeCoverage.some(s => s.readStatus === "failed" || s.parseStatus === "partial"));
+    const r=await verify(read,0);
+    assert.deepEqual(r.failedEntities,[]);
+    assert.deepEqual(r.scopeCoverage,[]);
+    assert.equal(r.verdict,"PASS");
+    assert.ok(!("diagnostics" in r));
   }
 });
 

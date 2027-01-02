@@ -4,4 +4,4 @@ export {
   presenceTargetTypes,
   isKnownEntityType,
 } from "./presence.js";
-export const evaluatorVersion = "1.0.2";
+export const evaluatorVersion = "1.0.3";

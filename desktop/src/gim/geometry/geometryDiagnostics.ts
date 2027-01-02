@@ -137,7 +137,9 @@ function serializationDetail(
       failure &&
         (failure.reason === 'missing-dependency'
           ? '部分几何引用缺失。'
-          : '部分几何来源读取或解析失败。'),
+          : failure.reason === 'capacity-exceeded'
+            ? '部分来源超出坐标精度范围，已保留其他可用几何。'
+            : '部分几何来源读取或解析失败。'),
       input.sourceDiagnostics?.length && '来源字段有歧义或矩阵无效，已降级浏览，位置待确认。',
     ]
       .filter(Boolean)
@@ -203,7 +205,7 @@ export function diagnosticForFailure(
 
 /** User-facing explanation; the full source evidence stays in diagnostic.detail. */
 export function geometryDiagnosticSummary(diagnostic: GeometryDiagnostic): string {
-  if (diagnostic.reason === 'source-invalid')
+  if (diagnostic.status === 'failed' && diagnostic.reason === 'source-invalid')
     return '源模型几何异常，已跳过渲染。属性和来源信息仍可查看。';
   return `${geometryStatusLabel(diagnostic.status)}${diagnostic.reason ? `：${geometryReasonLabel(diagnostic.reason)}` : ''}${diagnostic.detail ? `；${diagnostic.detail}` : ''}`;
 }
@@ -271,7 +273,7 @@ export function geometryReasonLabel(reason: GeometryDiagnosticReason): string {
     case 'capacity-exceeded':
       return '几何编译容量或预算超限';
     case 'source-invalid':
-      return '源几何异常，禁止渲染';
+      return '来源字段或几何异常';
     case 'parse-failed':
       return '几何解析失败';
     case 'unknown':

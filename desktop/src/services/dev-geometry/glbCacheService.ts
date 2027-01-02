@@ -37,6 +37,7 @@ import { debugLog, logger } from '../../utils/logger.js';
 import { getFileByPath } from '../../gim/fileLookup.js';
 import {
   hasRenderableGeometry,
+  invalidGeometryBounds,
   invalidGeometryExtent,
   GEOMETRY_MAX_EXTENT_M,
 } from '../../geometry-compiler/geometryBounds.js';
@@ -472,6 +473,65 @@ function applyIssues(diagnostics: DevGlbSerializationDiagnostics) {
   if (failure || diagnostics.sourceDiagnostics?.length) diagnostics.status = 'partial';
 }
 
+function rejectedEdges(discovered: DiscoveredGeometries, rejected: ReadonlyMap<string, unknown>) {
+  const failed = new Map<string, { path: string; kind: 'mod' | 'stl' }>();
+  for (const edge of [...discovered.mods, ...discovered.stls]) {
+    const ref = edge.referencePath;
+    if (!ref || !rejected.has(ref)) continue;
+    if (failed.has(ref)) return;
+    failed.set(
+      ref,
+      'modPath' in edge ? { path: edge.modPath, kind: 'mod' } : { path: edge.stlPath, kind: 'stl' },
+    );
+  }
+  return failed.size === rejected.size ? failed : undefined;
+}
+
+/** Only retry a rejected multi-source envelope. The first bounds pass already
+ * populated the local boxes. Never choose between two valid but distant parts. */
+function isolatePrecisionFailures(
+  root: THREE.Group,
+  discovered: DiscoveredGeometries,
+  diagnostics: DevGlbSerializationDiagnostics,
+) {
+  if (root.children.length < 2) return false;
+  const usable = new THREE.Box3();
+  const rejected = new Map<string, { child: THREE.Object3D; message: string }>();
+  for (const child of root.children) {
+    const box = new THREE.Box3().setFromObject(child);
+    const message = invalidGeometryBounds(box);
+    if (!message) {
+      usable.union(box);
+      continue;
+    }
+    const ref: unknown = child.userData.referencePath;
+    if (
+      !message.startsWith('insufficient-float32-coordinate-precision') ||
+      typeof ref !== 'string' ||
+      !ref ||
+      rejected.has(ref)
+    )
+      return false;
+    rejected.set(ref, { child, message });
+  }
+  if (!rejected.size || invalidGeometryBounds(usable)) return false;
+  const failed = rejectedEdges(discovered, rejected);
+  if (!failed) return false;
+  const failures = (diagnostics.dependencyFailures ??= []);
+  for (const [ref, { path, kind }] of failed) {
+    const { child, message } = rejected.get(ref)!;
+    // The caller still owns this group until export completes, including any
+    // shared STL buffers. It will release it in the normal finally block.
+    root.remove(child);
+    if (kind === 'mod') diagnostics.renderableModCount--;
+    else diagnostics.renderableStlCount--;
+    if (failures.length < 64)
+      failures.push({ path, reason: 'capacity-exceeded', message, evidence: ref });
+  }
+  applyIssues(diagnostics);
+  return true;
+}
+
 /** Reattach traversal evidence once, after any visible-root or outline reconciliation. */
 export function finalizeSplitDiagnostics(
   result: DevGlbSerializationResult,
@@ -856,7 +916,7 @@ export async function serializeDevToGlbDetailed(
     // and publishing a normal GLB, using the existing scene extent budget.
     // Do not clamp source values or remove entities and label the DEV complete.
     const invalidExtent = invalidGeometryExtent(devGroup);
-    if (invalidExtent) {
+    if (invalidExtent && !isolatePrecisionFailures(devGroup, discovered, diagnostics)) {
       for (const group of ownedSourceGroups) disposeSourceGroup(group);
       // Verify source placements independently of primitive mesh construction.
       // An arbitrary renderer/serializer failure is never a source tombstone.

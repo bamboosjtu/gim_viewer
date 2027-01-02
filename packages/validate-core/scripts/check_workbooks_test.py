@@ -36,7 +36,7 @@ class WorkbookContract(unittest.TestCase):
         rule = dict(id="r",check="present",sheet="杆塔",row=30,item="呼高",key="nominalHeight",
                     section="工程属性",level="instance",stages=["construction"])
         entry = dict(entityTypeId="line:TOWER",name="杆塔",requirements=[rule])
-        enabled = {("杆塔",30):("line:TOWER","呼高","nominalHeight",["construction"])}
+        enabled = {("杆塔",30):("line:TOWER","呼高","nominalHeight",["construction"],None)}
         sheets = {"杆塔":"line:TOWER"}
         with TemporaryDirectory(dir=c.PACKAGE.parents[1] / "tmp") as tmp:
             root=Path(tmp)

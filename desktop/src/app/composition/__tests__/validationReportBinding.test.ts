@@ -66,7 +66,7 @@ it('starts the CLI on request, loads the generated report and reruns with explic
   expect(document.querySelector<HTMLButtonElement>('.validation-primary')!.disabled).toBe(true);
   await startStage('construction');
   await vi.waitFor(() =>
-    expect(document.querySelector('.validation-match')?.textContent, document.querySelector('.validation-notice')?.textContent ?? 'notice').toBe('施工图设计 · 已匹配'),
+    expect(document.querySelector('.validation-match')?.textContent, document.querySelector('.validation-notice')?.textContent ?? 'notice').toBe('施工图设计 · 不通过 · 已匹配'),
   );
   expect(host.startValidation).toHaveBeenCalledTimes(1);
   expect(host.startValidation).toHaveBeenCalledWith(

@@ -34,6 +34,8 @@ try {
       {
         signal: controller.signal,
         inventory,
+        // The shipped profile verifies attributes only. Source inspection is available via readProjectSnapshot.
+        inspectGeometry: false,
         filters: args.filters,
         scope: profile,
         // The native host derives this from its authorized project identity, not the dialog.
@@ -63,17 +65,6 @@ try {
         ...(/\.json$/i.test(args.scope ?? "") ? [args.scope] : []),
       ],
     });
-    if (!managed)
-      for (const diagnostic of report.diagnostics)
-        console.error(JSON.stringify(diagnostic));
-    console.error(
-      JSON.stringify({
-        runId: report.runId,
-        runStatus: report.runStatus,
-        ...report.summary,
-        diagnostics: report.diagnostics.length,
-      }),
-    );
     process.exitCode = exitStatus(report);
   }
 } catch (error) {

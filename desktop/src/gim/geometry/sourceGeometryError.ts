@@ -33,7 +33,7 @@ export type GeometryFailureKind =
 
 export interface DevDependencyFailure {
   path: string;
-  reason: 'missing-dependency' | 'parse-failed';
+  reason: 'missing-dependency' | 'parse-failed' | 'capacity-exceeded';
   message: string;
   evidence?: string;
 }

@@ -55,6 +55,16 @@ def read_workbook(path):
             yield name, type_id, rows
 
 
+def presence_condition(row):
+    """Only explicit workbook conditions can narrow the stage mark."""
+    note = row.get("基本要求与适用条件", "")
+    if "甲供时填，乙供时无需填报" in note:
+        return "owner-supplied"
+    if "按工程需要填写" in note or "按工程实际填写" in note:
+        return "project-specific"
+    return None
+
+
 def reviewed_rows():
     enabled, sheets = {}, {}
     for path in sorted(BOOKS.glob("*.xlsx")):
@@ -75,7 +85,7 @@ def reviewed_rows():
                 if geometry or "待核" in marks or "√" not in marks:
                     raise ValueError(f"{at} 尚不可执行")
                 stages = [v for v,m in zip(("preliminary","construction"),marks) if m=="√"]
-                enabled[name,n] = (type_id, row["检查项"],row["字段键"],stages)
+                enabled[name,n] = (type_id, row["检查项"],row["字段键"],stages,presence_condition(row))
         if sheets and sheets != directory:
             raise ValueError("两本工作簿的实体页或类型 ID 不一致")
         sheets = directory
@@ -94,7 +104,7 @@ def compile_rules(enabled, sheets, root):
             at = f"{file.name} · {loc[0]}!{loc[1]}"
             if loc not in enabled:
                 raise ValueError(f"{at}: 条目未启用或行不存在")
-            primary, label, key, stages = enabled[loc]
+            primary, label, key, stages, condition = enabled[loc]
             if (rule["id"] in ids or rule["check"] != "present" or rule["item"] != label
                     or rule["stages"] != stages or not rule["key"]
                     or (key and key != rule["key"])
@@ -102,6 +112,8 @@ def compile_rules(enabled, sheets, root):
                     or (rule.get("parentTypeId") or typ) != primary):
                 raise ValueError(f"{at}: 标识、来源、阶段或受检对象冲突")
             ids.add(rule["id"])
+            if condition:
+                rule["condition"] = condition
             covered.add(loc)
         index[typ] = entry
     if covered != set(enabled) or set(sheets.values()) - index.keys():

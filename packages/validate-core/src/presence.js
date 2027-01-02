@@ -1,6 +1,5 @@
 import { componentSelection, inFilter } from "./componentSelection.js";
-import { reviewValue, valueFingerprint } from "./valueReview.js";
-import { reviewCondition, reviewFingerprint } from "./applicability.js";
+import { ruleApplies } from "./applicability.js";
 import catalog from "../catalog/v1/entity-coverage.json" with { type: "json" };
 import { evidenceIndex, missingAttributeEvidence } from "./evidence.js";
 import { fingerprint } from "./identity.js";
@@ -20,11 +19,7 @@ export function presenceTargetTypes(stage) {
 function checkField(index, entity, rule) {
   const missing = missingAttributeEvidence(index, entity, rule);
   if (!missing) return;
-  let label = rule.item;
-  if (entity.level === "component" && entity.name) {
-    const attribute = rule.item.split("／").at(-1);
-    label = entity.name + "／" + attribute;
-  }
+  const label = rule.item;
   return {
     issueId: fingerprint([entity.id, entity.level, rule.id]),
     failureKind: "RULE_VIOLATION",
@@ -36,91 +31,37 @@ function checkField(index, entity, rule) {
     expected: "有值",
     actual: null,
     ...missing,
-    diagnosticIds: [],
-    ...(entity.level === "component"
-      ? {
-          subject: {
-            id: entity.id,
-            name: entity.name,
-            level: entity.level,
-            entityTypeId: entity.entityTypeId,
-            sourceIds: entity.sourceIds,
-          },
-        }
-      : {}),
   };
 }
 
-function checkInventory(project, profile, types) {
-  const byId = new Map(project.entities.map((e) => [e.id, e]));
-  let index;
+function selectedSubjects(project, profile, types, byId, index) {
   const stage = project.context.defaults?.stage ?? "preliminary";
   const item = project.context.discipline + ".equipment";
   const active =
     !profile ||
     (profile.includedItems.includes(item) &&
       !profile.excludedItems.includes(item));
-  // The navigation inventory counts whole entities. Parts contribute findings to their published owner.
-  const groups = new Map(),
-    reviews = [],
-    valueReview = {
-      checked: 0,
-      rows: [],
-      fingerprint: valueFingerprint,
-      advisory: true,
-    };
-  let checked = 0,
-    missing = 0;
-  const components =
-    project.context.discipline === "substation"
-      ? componentSelection(
-          project,
-          byId,
-          catalog,
-          stage,
-          types,
-          active,
-          () => (index ??= evidenceIndex(project)),
-        )
-      : null;
-  for (const e of project.entities) {
-    const owner = e.level === "instance" ? e : byId.get(e.ownerId);
-    const selected =
-      components && e.level === "component" ? components(e, owner).rules : null;
-    if (owner?.level !== "instance" || !inFilter(types, owner, e)) continue;
-    if (!groups.has(owner)) groups.set(owner, { issues: [], checked: 0 });
-    const group = groups.get(owner);
-    if (!active) continue;
-    const rules =
-      selected ??
-      (catalog[e.entityTypeId]?.requirements ?? []).filter(
-        (r) =>
-          r.level === e.level &&
-          r.stages.includes(stage) &&
-          (!r.parentTypeId || r.parentTypeId === owner.entityTypeId),
-      );
-    for (const r of rules) {
-      checked++;
-      group.checked++;
-      index ??= evidenceIndex(project);
-      const issue = checkField(index, e, r);
-      const review = reviewCondition(index, e, owner, r, issue);
-      if (review) reviews.push(review);
-      if (!issue) reviewValue(index, e, owner, r, review, valueReview);
-      if (issue) {
-        group.issues.push(issue);
-        missing++;
-      }
-    }
-  }
-  return {
-    groups,
-    checked,
-    missing,
+  const select = componentSelection(
+    project,
     byId,
+    catalog,
+    stage,
+    types,
     active,
-    reviews,
-    valueReview,
+    index,
+  );
+  return function rulesFor(entity) {
+    const part = entity.level === "component";
+    if (!part && entity.level !== "instance") return;
+    const owner = part ? byId.get(entity.ownerId) : entity;
+    if (!inFilter(types, owner, entity)) return;
+    if (!active || !entity.entityTypeId || entity.identityCandidates?.length)
+      return [];
+    if (part) return select(entity, owner).rules;
+    return (catalog[entity.entityTypeId]?.requirements ?? []).filter(
+      (r) =>
+        r.level === "instance" && r.stages.includes(stage) && !r.parentTypeId,
+    );
   };
 }
 
@@ -129,29 +70,30 @@ export function evaluatePresence(
   { scope: profile, filters = {} } = {},
 ) {
   const types = new Set(filters.entityTypes ?? []);
-  const { groups, checked, missing, byId, active, reviews, valueReview } =
-    checkInventory(project, profile, types);
-  let descriptions;
+  const byId = new Map(project.entities.map((e) => [e.id, e]));
+  let evidence, descriptions;
+  const index = () => (evidence ??= evidenceIndex(project));
+  const rulesFor = selectedSubjects(project, profile, types, byId, index);
   const failedEntities = [];
-  let unidentified = 0,
-    checkedEntityCount = 0,
-    noType = 0,
-    unconfigured = 0,
-    genericEntityCount = 0;
-  for (const [owner, group] of groups) {
-    const { issues } = group;
-    if (group.checked) checkedEntityCount++;
-    else if (active) {
-      if (!owner.entityTypeId) noType++;
-      else unconfigured++;
+  let candidateEntityCount = 0,
+    checkedRuleCount = 0,
+    issueCount = 0;
+  for (const entity of project.entities) {
+    const rules = rulesFor(entity);
+    if (!rules) continue;
+    candidateEntityCount++;
+    const issues = [];
+    for (const rule of rules) {
+      if (!ruleApplies(index(), entity, rule)) continue;
+      checkedRuleCount++;
+      const issue = checkField(index(), entity, rule);
+      if (issue) issues.push(issue);
     }
-    genericEntityCount += Number(owner.recognitionStatus === "generic");
-    if (!owner.entityTypeId) unidentified++;
     if (!issues.length) continue;
+    issueCount += issues.length;
     descriptions ??= new EntityDescriptions(project, byId);
-    const row = descriptions.describe(owner, issues, catalog);
     failedEntities.push({
-      ...row,
+      ...descriptions.describe(entity, issues, catalog),
       missingAttributes: [...new Set(issues.map((i) => i.item))],
       failureKinds: ["RULE_VIOLATION"],
     });
@@ -162,45 +104,16 @@ export function evaluatePresence(
     ruleFingerprint,
     catalogFingerprint,
     filters: { entityTypes: [...types], dimensions: ["attribute"] },
+    runStatus: "COMPLETE",
+    verdict: failedEntities.length ? "FAIL" : "PASS",
     failedEntities,
-    ...advisories(valueReview, reviews),
-    diagnostics: project.diagnostics,
-    runStatus: project.inventoryComplete ? "COMPLETE" : "PARTIAL",
     summary: {
-      candidateEntityCount: groups.size,
-      checkedEntityCount,
-      checkedPassedEntityCount: checkedEntityCount - failedEntities.length,
-      uncheckedEntityCount: groups.size - checkedEntityCount,
-      uncheckedUnidentifiedCount: noType,
-      uncheckedNoRuleCount: unconfigured,
-      scopeExcludedCount: active ? 0 : groups.size,
-      genericEntityCount,
-      unidentifiedTemplateCount: project.entities.filter(
-        (e) => e.level === "template" && !e.entityTypeId,
-      ).length,
-      ruleCoverageRate: groups.size ? checkedEntityCount / groups.size : null,
-      identifiedEntityCount: groups.size - unidentified,
-      unidentifiedEntityCount: unidentified,
-      passedEntityCount: groups.size - failedEntities.length,
+      candidateEntityCount,
+      passedEntityCount: candidateEntityCount - failedEntities.length,
       failedEntityCount: failedEntities.length,
-      issueCount: missing,
-      checkedRuleCount: checked,
-      failedRuleCount: missing,
+      issueCount,
+      checkedRuleCount,
+      failedRuleCount: issueCount,
     },
-  };
-}
-
-function advisories(valueReview, reviews) {
-  return {
-    ...(valueReview.checked ? { valueReview } : {}),
-    ...(reviews.length
-      ? {
-          applicability: {
-            advisory: true,
-            fingerprint: reviewFingerprint,
-            rows: reviews,
-          },
-        }
-      : {}),
   };
 }

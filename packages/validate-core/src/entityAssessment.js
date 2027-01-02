@@ -40,7 +40,7 @@ export class EntityDescriptions {
       typeDirectory[e.entityTypeId]?.name ||
       e.displayTypeName ||
       (e.entityTypeId ? "工程实体" : "未识别类型");
-    const parent = this.targets.get(this.parents.get(e.id));
+    const parent = this.targets.get(this.parents.get(e.id) ?? e.ownerId);
     const locations = e.sourceIds.flatMap((id) => this.bySource.get(id) ?? []);
     return {
       entityKey: entityKey(e),
@@ -65,7 +65,6 @@ export class EntityDescriptions {
               ),
             ]
           : undefined,
-        candidates: e.identityCandidates ?? [],
       },
       relationships: {
         parentEntityKey: parent ? entityKey(parent) : null,

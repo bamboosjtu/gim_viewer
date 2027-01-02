@@ -9,104 +9,52 @@ function csvCell(v) {
   return /[",\r\n]/.test(s) ? '"' + s.replaceAll('"', '""') + '"' : s;
 }
 export const columns = [
-  "displayName",
-  "item",
   "entityId",
-  "entityKey",
+  "displayName",
   "displayTypeName",
-  "discipline",
   "level",
   "parentEntityKey",
   "parentName",
-  "subject",
-  "directEntityId",
-  "ownerEntityId",
-  "directSourceIds",
-  "attributeSources",
-  "evidenceState",
-  "applicability",
-  "conditionReason",
   "verdict",
-  "issueId",
-  "failureKind",
-  "dimension",
-  "ruleId",
-  "message",
-  "expected",
-  "actual",
-  "sourceRef",
-  "evidence",
+  "missingAttributes",
+  "issues",
   "sourceIds",
   "locations",
-  "references",
+  "attributeSources",
 ];
-export function* csvLines(r) {
+export function* csvLines(report) {
   yield columns.join(",") + "\r\n";
-  const conditions = new Map(
-    (r.applicability?.rows ?? [])
-      .filter((x) => x.issueId)
-      .map((x) => [x.issueId, x]),
-  );
-  const scopes = new Map((r.scopeCoverage ?? []).map((x) => [x.scopeId, x]));
-  const locations = new Map(r.locations.map((l) => [l.locationId, l])),
-    refs = new Map(r.references.map((x) => [x.referenceId, x]));
-  for (const e of r.failedEntities)
-    for (const issue of e.issues) {
-      const row = {
-        ...e,
-        ...e.identity,
-        parentEntityKey: e.relationships.parentEntityKey,
-        parentName: e.relationships.parentName,
-        ...issue,
-        entityId: e.identity.id,
-        ownerEntityId: e.identity.id,
-        directEntityId: issue.subject?.id ?? e.identity.id,
-        applicability: conditions.get(issue.issueId)?.state,
-        conditionReason: conditions.get(issue.issueId)?.reason,
-        directSourceIds: issue.subject?.sourceIds ?? e.identity.sourceIds,
-        attributeSources: issue.scopeIds
-          .map((id) => scopes.get(id))
-          .filter(Boolean)
-          .map((s) => ({
-            path: s.sourcePath,
-            section: s.selector.section,
-            read: s.readStatus,
-            parse: s.parseStatus,
-          })),
-        evidenceState: issue.evidence.length
-          ? "empty"
-          : issue.referenceIds.length
-            ? "unresolved"
-            : "not-found",
-        locations: [
-          ...new Set([
-            ...e.identity.locationIds,
-            ...issue.evidence.map((x) => x.locationId),
-          ]),
-        ].map((id) => locations.get(id)),
-        references: issue.referenceIds.map((id) => {
-          const ref = refs.get(id);
-          return {
-            ...ref,
-            fromLocation: locations.get(ref.fromLocationId),
-            toLocations: ref.toLocationIds.map((address) =>
-              locations.get(address),
-            ),
-          };
-        }),
-      };
-      yield (
-        columns
-          .map((k) =>
-            csvCell(
-              typeof row[k] === "object"
-                ? JSON.stringify(row[k])
-                : (row[k] ?? ""),
-            ),
-          )
-          .join(",") + "\r\n"
-      );
+  const scopes = new Map(report.scopeCoverage.map((s) => [s.scopeId, s]));
+  const locations = new Map(report.locations.map((l) => [l.locationId, l]));
+  for (const entity of report.failedEntities) {
+    const locationIds = new Set(entity.identity.locationIds);
+    const scopeIds = new Set();
+    for (const issue of entity.issues) {
+      for (const e of issue.evidence) locationIds.add(e.locationId);
+      for (const id of issue.scopeIds) scopeIds.add(id);
     }
+    const row = {
+      ...entity.identity,
+      ...entity.relationships,
+      entityId: entity.identity.id,
+      verdict: entity.verdict,
+      missingAttributes: entity.missingAttributes.join("、"),
+      issues: entity.issues,
+      locations: [...locationIds].map((id) => locations.get(id)),
+      attributeSources: [...scopeIds].map((id) => scopes.get(id)),
+    };
+    yield (
+      columns
+        .map((k) =>
+          csvCell(
+            typeof row[k] === "object" && row[k] !== null
+              ? JSON.stringify(row[k])
+              : row[k],
+          ),
+        )
+        .join(",") + "\r\n"
+    );
+  }
 }
 export function* jsonChunks(r) {
   yield "{";

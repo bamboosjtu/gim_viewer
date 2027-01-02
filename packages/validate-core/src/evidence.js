@@ -26,7 +26,25 @@ export function evidenceIndex(snapshot) {
   const refs = new Map(
     (snapshot.references ?? []).map((r) => [r.referenceId, r]),
   );
-  return { attributes, lineLabels, byOwner, scopes, refs };
+  const blocked = new Set(snapshot.blockedSources);
+  // A whole also lists the source IDs of its parts. A blocked part does not
+  // invalidate attributes on a separately evidenced parent or sibling.
+  const partIds = new Set(
+    snapshot.entities
+      .filter((e) => e.level === "component")
+      .flatMap((e) => e.sourceIds ?? []),
+  );
+  const blockedOwners = new Set(
+    snapshot.entities
+      .filter((e) =>
+        e.sourceIds?.some(
+          (id) =>
+            blocked.has(id) && (e.level === "component" || !partIds.has(id)),
+        ),
+      )
+      .map((e) => e.id),
+  );
+  return { attributes, lineLabels, byOwner, scopes, refs, blockedOwners };
 }
 
 function physicalSection(scope, rule, discipline) {
@@ -79,6 +97,7 @@ function hasValue(attribute) {
 }
 
 export function missingAttributeEvidence(index, entity, rule) {
+  if (index.blockedOwners.has(entity.id)) return;
   const input = index.attributes.get(bucket(entity.id, rule.key)) ?? [];
   // Line FAM preserves both display label and machine key. Only accept case variants
   // when the original standard label independently identifies the same field.
@@ -108,41 +127,43 @@ export function missingAttributeEvidence(index, entity, rule) {
     });
   }
 
-  return { ...sourceLinks(index, entity, rule), evidence };
+  const scopeIds = completeScopes(index, entity, rule);
+  if (!scopeIds?.length) return;
+  return { scopeIds, evidence };
 }
 
-// Attach source context only for missing values. Neither unresolved references
-// nor unclassified IFC sets can satisfy the rule or change its verdict.
-function sourceLinks(index, entity, rule) {
+// Prove absence on the actual subject. A failure elsewhere in the package
+// cannot suppress a violation on a different, fully readable component.
+function completeScopes(index, entity, rule) {
   const scopeIds = [];
-  const unknown = [];
-  const referenceIds = new Set();
   for (const scope of index.byOwner.get(entity.id) ?? []) {
-    if (allowed(scope, rule, entity.discipline)) scopeIds.push(scope.scopeId);
-    else if (scope.selector.section === "references") {
+    if (scope.selector.section === "references") {
       for (const id of scope.referenceIds) {
         const ref = index.refs.get(id);
-        if (!ref || ref.status === "resolved") continue;
         if (
-          /\.fam\$?$/i.test(ref.rawValue) ||
-          (entity.discipline !== "line" && /\.ifc\$?$/i.test(ref.rawValue))
-        ) {
-          referenceIds.add(id);
-          if (scopeIds.at(-1) !== scope.scopeId) scopeIds.push(scope.scopeId);
-        }
+          !ref ||
+          (ref.status !== "resolved" && /\.(?:fam|ifc)\$?$/i.test(ref.rawValue))
+        )
+          return;
       }
-    } else if (
-      entity.discipline !== "line" &&
+      continue;
+    }
+    if (
       matchesIfcLevel(scope, rule) &&
       scope.selector.propertyRole === "unknown" &&
       !scope.selector.propertySetsEmpty
     )
-      unknown.push(scope.scopeId);
+      return;
+    if (!allowed(scope, rule, entity.discipline)) continue;
+    if (
+      scope.readStatus !== "complete" ||
+      scope.parseStatus !== "ok" ||
+      scope.referencesComplete === false
+    )
+      return;
+    scopeIds.push(scope.scopeId);
   }
-  return {
-    scopeIds: scopeIds.concat(unknown),
-    referenceIds: [...referenceIds].sort(),
-  };
+  return scopeIds;
 }
 
 /** Only read evidence owned by the exact subject, at a permitted level.

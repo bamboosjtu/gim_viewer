@@ -209,7 +209,7 @@ fn stderr_tail(mut stream: impl Read) -> String {
 }
 
 fn publish_result(code: Option<i32>, fresh: &Path, report: &Path) -> RunStatus {
-    if !matches!(code, Some(0 | 1 | 3)) {
+    if !matches!(code, Some(0 | 1)) {
         return RunStatus::Failed {
             message: code.map_or_else(
                 || "校验进程异常终止".into(),
@@ -421,7 +421,7 @@ mod tests {
             RunStatus::Failed { .. }
         ));
         assert_eq!(fs::read(&report).unwrap(), b"last good");
-        for code in [0, 1, 3] {
+        for code in [0, 1] {
             fs::write(&fresh, code.to_string()).unwrap();
             assert!(matches!(
                 publish_result(Some(code), &fresh, &report),
@@ -434,17 +434,23 @@ mod tests {
             .set_len(crate::validation_report::MAX_BYTES + 1)
             .unwrap();
         assert!(matches!(
-            publish_result(Some(3), &fresh, &report),
+            publish_result(Some(1), &fresh, &report),
             RunStatus::Failed { .. }
         ));
         assert!(report.with_extension("full.json").is_file());
-        assert_eq!(fs::read_to_string(&report).unwrap(), "3");
+        assert_eq!(fs::read_to_string(&report).unwrap(), "1");
+        fs::write(&fresh, "invalid completion code").unwrap();
+        assert!(matches!(
+            publish_result(Some(3), &fresh, &report),
+            RunStatus::Failed { .. }
+        ));
+        assert_eq!(fs::read_to_string(&report).unwrap(), "1");
         fs::write(&fresh, "partial write").unwrap();
         assert!(matches!(
             publish_result(Some(2), &fresh, &report),
             RunStatus::Failed { .. }
         ));
-        assert_eq!(fs::read_to_string(&report).unwrap(), "3");
+        assert_eq!(fs::read_to_string(&report).unwrap(), "1");
     }
 
     #[test]

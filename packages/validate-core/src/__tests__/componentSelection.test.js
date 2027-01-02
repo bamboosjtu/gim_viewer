@@ -68,15 +68,16 @@ test("one plan is used for both counted and executed rules, preserving whole-onl
     component("d", "component:density_relay", "cb"),
     component("x", mechanism, "cb", "B相断路器操作机构箱"),
   ]);
+  for (const id of ["cb", "d", "x"]) value(p, id, "test", "present");
   const actual = evaluatePresence(p);
-  const findings = actual.failedEntities.flatMap((e) =>
-    e.issues.filter((i) => i.subject),
+  const findings = actual.failedEntities.filter(
+    (e) => e.identity.level === "component",
   );
   assert.deepEqual(
-    new Set(findings.map((i) => i.subject.id)),
+    new Set(findings.map((e) => e.identity.id)),
     new Set(["cb", "d"]),
   );
-  assert.equal(findings.filter((i) => i.subject.id === "d").length, 1);
+  assert.equal(findings.find((e) => e.identity.id === "d").issues.length, 1);
   const baseline = evaluatePresence(
     snapshot(hgis, [component("cb", tank, "root")]),
   );

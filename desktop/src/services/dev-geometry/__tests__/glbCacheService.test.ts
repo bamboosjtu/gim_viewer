@@ -116,7 +116,7 @@ it('preserves a sibling STL when one source contains only zero-area facets', asy
 });
 
 it('carries invalid DEV placement evidence through cold compilation and warm diagnostic metadata',async()=>{
-  const {diagnosticFromSerialization}=await import('../../../gim/geometry/geometryDiagnostics.js');
+  const {diagnosticFromSerialization,geometryDiagnosticSummary}=await import('../../../gim/geometry/geometryDiagnostics.js');
   const {unpackDevArtifact}=await import('@desktop/devLodCache.js');
   const files=new Map([
     ['device.dev',file('SOLIDMODELS.NUM=1\nSOLIDMODEL0=body.phm\nTRANSFORMMATRIX0=bad','device.dev')],
@@ -130,6 +130,7 @@ it('carries invalid DEV placement evidence through cold compilation and warm dia
   expect(cached).not.toBeNull();
   const restored=diagnosticFromSerialization('device.dev',cached!.result.diagnostics,'warm');
   expect(restored.status).toBe('partial');expect(restored.detail).toContain('位置待确认');
+  expect(geometryDiagnosticSummary(restored)).not.toMatch(/跳过渲染|禁止渲染/);
   expect(restored.sourceDiagnostics).toEqual(result.diagnostics.sourceDiagnostics);
   files.set('device.dev',file('SOLIDMODELS.NUM=1\nSOLIDMODEL0=body.phm\nSOLIDMODEL0=other.phm','device.dev'));
   await expect(serializeDevToGlbDetailed('device.dev',files)).rejects.toBeInstanceOf(InvalidDevGeometryError);
@@ -299,6 +300,33 @@ describe('serializeDevToGlb dependency isolation', () => {
         ([path, s]) => [path, file(s, path)],
       ),
     );
+
+  it('isolates a source that independently exceeds precision without rereading the valid sibling',async()=>{
+    const {diagnosticFromSerialization}=await import('../../../gim/geometry/geometryDiagnostics.js');
+    const files=assembly(solid('body.phm'),'SOLIDS.NUM=2\nSOLIDS0=unsafe.stl\nSOLIDS1=good.mod');
+    const unsafe=new File([triangleStl([[0,0,0],[1e15,0,0],[0,1e15,0]])],'unsafe.stl');
+    files.set('unsafe.stl',unsafe);
+    const readBad=vi.spyOn(unsafe,'arrayBuffer');
+    const readGood=vi.spyOn(files.get('good.mod')!,'text');
+    const result=await serializeDevToGlbDetailed('root.dev',files);
+    expect(result.status).toBe('partial');
+    expect(result.diagnostics).toMatchObject({renderableStlCount:0,renderableModCount:1,
+      discoveredStlCount:1,dependencyFailures:[{path:'unsafe.stl',reason:'capacity-exceeded'}]});
+    expect(readBad).toHaveBeenCalledOnce();
+    expect(readGood).toHaveBeenCalledOnce();
+    const asset=await parseDevGlbAsset('root.dev',result.bytes!);
+    expect(invalidGeometryExtent(asset!.scene)).toBeNull();
+    expect(new THREE.Box3().setFromObject(asset!.scene).getSize(new THREE.Vector3()).x).toBeCloseTo(.3);
+    expect(diagnosticFromSerialization('root.dev',result.diagnostics,'warm')).toMatchObject({
+      status:'partial',reason:'capacity-exceeded',renderableModCount:1,
+    });
+    new DevGlbTemplate('root.dev',asset!.scene).dispose();
+  });
+  it('never guesses which individually valid placement caused an unsafe combined span',async()=>{
+    const files=assembly(solid('body.phm'),
+      'SOLIDS.NUM=2\nSOLIDS0=good.mod\nSOLIDS1=good.mod\nTRANSFORMMATRIX1=1,0,0,0,0,1,0,0,0,0,1,0,100000000,0,0,1');
+    await expect(serializeDevToGlbDetailed('root.dev',files)).rejects.toBeInstanceOf(InvalidDevGeometryError);
+  });
 
   it.each(['missing.mod', 'bad.mod'])(
     'retains both orders of a valid sibling next to %s',

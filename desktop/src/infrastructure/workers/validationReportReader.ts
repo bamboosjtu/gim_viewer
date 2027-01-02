@@ -65,15 +65,6 @@ export function decodeValidationReport(bytes: Uint8Array, limits = reportLimits)
     value.schemaVersion !== 1
   )
     throw Error('报告版本不兼容，支持 Schema v1');
-  // Discard internal annotations before the report reaches the UI or a JSON export.
-  if ('componentReview' in value) delete value.componentReview;
-  if (
-    'summary' in value &&
-    value.summary &&
-    typeof value.summary === 'object' &&
-    'componentCoverage' in value.summary
-  )
-    delete value.summary.componentCoverage;
   const validation = validator.validate(value);
   if (!validation.valid)
     throw Error(

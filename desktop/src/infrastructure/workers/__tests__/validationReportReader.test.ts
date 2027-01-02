@@ -16,12 +16,18 @@ it('rejects unsupported schema, broken links and corrupted summary', () => {
   const bad = structuredClone(fixture);
   bad.schemaVersion = 2;
   expect(() => decodeValidationReport(bytes(bad))).toThrow(/版本/);
-  expect(() => decodeValidationReport(bytes({...fixture, reportProfile:'local-full'}))).toThrow(/结构/);
-  expect(() => decodeValidationReport(bytes({...fixture, summary:{...fixture.summary, uncheckedEntityCount:0}}))).toThrow(/结构/);
+  expect(() => decodeValidationReport(bytes({ ...fixture, reportProfile: 'local-full' }))).toThrow(
+    /结构/,
+  );
+  expect(() =>
+    decodeValidationReport(
+      bytes({ ...fixture, summary: { ...fixture.summary, uncheckedEntityCount: 0 } }),
+    ),
+  ).toThrow(/结构/);
   bad.schemaVersion = 1;
-  bad.references[0].toLocationIds.push('missing');
+  bad.failedEntities[0].issues[0].scopeIds.push('missing');
   expect(() => decodeValidationReport(bytes(bad))).toThrow(/关联/);
-  bad.references[0].toLocationIds.pop();
+  bad.failedEntities[0].issues[0].scopeIds.pop();
   bad.summary.issueCount++;
   expect(() => decodeValidationReport(bytes(bad))).toThrow(/汇总/);
 });
@@ -37,5 +43,5 @@ it('enforces byte, depth, array count and element budgets before publishing', ()
     expect(() => decodeValidationReport(text, { ...reportLimits, ...cap })).toThrow();
   }
   const extension = { ...fixture, extension: 'escaped " and [,]' };
-  expect(decodeValidationReport(bytes(extension)).runId).toBe(fixture.runId);
+  expect(() => decodeValidationReport(bytes(extension))).toThrow(/结构/);
 });

@@ -39,7 +39,7 @@ test("no triggered rule means pass, including an unknown type or an excluded pro
   });
   assert.equal(scans, 0);
   assert.equal(result.summary.checkedRuleCount, 0);
-  assert.equal(result.summary.unidentifiedEntityCount, 1);
+  assert.equal(result.verdict,"PASS");
   assert.equal(result.summary.passedEntityCount, 2);
   assert.deepEqual(result.failedEntities, []);
   const excluded = evaluatePresence(project(undefined), {
@@ -49,23 +49,20 @@ test("no triggered rule means pass, including an unknown type or an excluded pro
   assert.equal(excluded.summary.passedEntityCount, 1);
 });
 
-test("the same missing field is a violation with full, partial or absent source data", () => {
-  const p = project(undefined);
-  const full = evaluatePresence(p);
-  const [row] = full.failedEntities;
-  assert.deepEqual(row.missingAttributes, ["设备型号"]);
-  assert.deepEqual(row.failureKinds, ["RULE_VIOLATION"]);
-  const scope = p.scopeCoverage.find(s=>s.scopeId==="技术属性");
-  scope.parseStatus = "partial";
-  scope.readStatus = "failed";
-  assert.deepEqual(evaluatePresence(p), full);
-  p.scopeCoverage = [];
-  const empty = evaluatePresence(p);
-  assert.equal(empty.summary.failedEntityCount, 1);
-  assert.equal(empty.summary.failedRuleCount, empty.summary.checkedRuleCount);
-  assert.deepEqual(empty.failedEntities[0].failureKinds, ["RULE_VIOLATION"]);
+test("missing requires readable subject evidence; incomplete inputs elsewhere do not hide violations",()=>{
+  const p=project(undefined);
+  p.inventoryComplete=false;
+  assert.deepEqual(evaluatePresence(p).failedEntities[0].missingAttributes,["设备型号"]);
+  const scope=p.scopeCoverage.find(s=>s.scopeId==="技术属性");
+  for(const update of [{parseStatus:"partial"},{readStatus:"failed"},{referencesComplete:false}]) {
+    const saved={...scope};
+    Object.assign(scope,update);
+    assert.equal(evaluatePresence(p).verdict,"PASS");
+    Object.assign(scope,saved);
+  }
+  p.scopeCoverage=[];
+  assert.deepEqual(evaluatePresence(p).failedEntities,[]);
 });
-
 test("a valid value still satisfies a rule if another source or the inventory is incomplete", () => {
   const p = project(false);
   const first = p.attributes.find(a => a.keys.includes("设备型号"));
@@ -76,10 +73,10 @@ test("a valid value still satisfies a rule if another source or the inventory is
   p.diagnostics.push({code:"fam-incomplete"});
   const r = evaluatePresence(p);
   assert.equal(reads, 0);
-  assert.equal(r.runStatus, "PARTIAL");
+  assert.equal(r.runStatus, "COMPLETE");
   assert.equal(r.summary.passedEntityCount, 1);
   assert.equal(r.summary.issueCount, 0);
-  assert.deepEqual(r.diagnostics, p.diagnostics);
+  assert.ok(!("diagnostics" in r));
 });
 test("a missing component field remains on that occurrence and keeps its engineering owner",()=>{
   const p=project("x"), owner=p.entities[0];
@@ -90,14 +87,28 @@ test("a missing component field remains on that occurrence and keeps its enginee
   p.entities.push(part);
   p.relations=[{kind:"component-of",from:part.id,to:owner.id}];
   p.scopeCoverage.push({...p.scopeCoverage[0],entityIds:[part.id],scopeId:"part",selector:{section:rule.section}});
-  const result=evaluatePresence(p), row=result.failedEntities[0];
-  assert.equal(result.summary.candidateEntityCount,1);
-  assert.equal(result.summary.passedEntityCount,0);
-  assert.equal(row.identity.id,owner.id);
-  assert.ok(row.issues.some(i=>i.subject?.id===part.id && i.item.includes(rule.item.split("／").at(-1))));
-  assert.deepEqual(row.missingAttributes,[...new Set(row.issues.map(i=>i.item))]);
+  const twin={...part,id:"occ:3",sourceIds:["occ:3"]};
+  p.entities.push(twin);
+  p.relations.push({kind:"component-of",from:twin.id,to:owner.id});
+  p.scopeCoverage.push({...p.scopeCoverage.at(-1),entityIds:[twin.id],scopeId:"twin"});
+  const rows=evaluatePresence(p).failedEntities.filter(e=>e.identity.level==="component");
+  assert.deepEqual(rows.map(e=>e.identity.id),["occ:2","occ:3"]);
+  assert.equal(rows[0].relationships.parentEntityKey,rows[1].relationships.parentEntityKey);
+  assert.notEqual(rows[0].entityKey,rows[1].entityKey);
+  assert.notEqual(rows[0].issues[0].issueId,rows[1].issues[0].issueId);
   p.entities.reverse();
-  assert.equal(evaluatePresence(p).failedEntities[0].identity.id,owner.id);
+  assert.deepEqual(evaluatePresence(p).failedEntities.find(e=>e.identity.id===part.id),rows[0]);
+});
+
+test("a blocked part cannot suppress a proven violation on its owner",()=>{
+  const p=project(undefined), owner=p.entities[0];
+  owner.sourceIds.push("part");
+  p.entities.push({id:"part",level:"component",ownerId:owner.id,sourceIds:["part"],entityTypeId:null});
+  p.blockedSources=["part"];
+  const rows=evaluatePresence(p).failedEntities;
+  assert.deepEqual(rows.map(r=>r.identity.id),[owner.id]);
+  p.blockedSources.push(owner.id);
+  assert.equal(evaluatePresence(p).verdict,"PASS");
 });
 
 test("presence keeps source locations, stage filters and the issue identity independent of ordering", () => {
@@ -128,17 +139,13 @@ test("presence distinguishes explicit IFC null from zero and accepts a second no
   p.attributes.push({...field,normalizedValue:0});
   assert.equal(evaluatePresence(p).summary.failedEntityCount,0);
   scope.selector.propertyRole="unknown";
-  const row = evaluatePresence(p).failedEntities[0];
-  assert.deepEqual(row.failureKinds, ["RULE_VIOLATION"]);
-  const issue = row.issues.find(i=>i.item==="设备型号");
-  assert.deepEqual(issue.evidence, []);
-  assert.ok(issue.scopeIds.includes(scope.scopeId));
-  scope.selector.propertyRole = "technical";
-  scope.selector.applicability = "type";
-  assert.ok(evaluatePresence(p).failedEntities[0].missingAttributes.includes("设备型号"));
+  assert.equal(evaluatePresence(p).verdict,"PASS");
+  scope.selector.propertyRole="technical";
+  scope.selector.applicability="type";
+  assert.equal(evaluatePresence(p).verdict,"PASS");
 });
 
-test("unresolved source links explain a missing field without affecting its verdict", () => {
+test("unresolved property sources never prove a field missing",()=>{
   const p = project(undefined);
   p.references = [
     {referenceId: "missing", status: "missing", rawValue: "missing.fam$"},
@@ -147,21 +154,16 @@ test("unresolved source links explain a missing field without affecting its verd
   ];
   p.scopeCoverage.push({...p.scopeCoverage[0], scopeId:"refs",
     selector:{section:"references"}, referenceIds:p.references.map(r=>r.referenceId)});
-  const issue = evaluatePresence(p).failedEntities[0].issues[0];
-  assert.equal(issue.failureKind, "RULE_VIOLATION");
-  assert.deepEqual(issue.referenceIds, ["missing"]);
-  assert.ok(issue.scopeIds.includes("refs"));
+  assert.equal(evaluatePresence(p).verdict,"PASS");
+  p.scopeCoverage.pop();
+  assert.equal(evaluatePresence(p).verdict,"FAIL");
 });
-
-test("actual coverage separates excluded, unknown, unchecked and evaluated owners",()=>{
- const p=project("ok");
- p.entities.push({id:"other",level:"instance",entityTypeId:null},{id:"generic",level:"instance",entityTypeId:"unused",recognitionStatus:"generic"},{id:"template",level:"template",entityTypeId:null});
- const s=evaluatePresence(p).summary;
- assert.equal(s.checkedEntityCount,1);assert.equal(s.checkedPassedEntityCount,1);
- assert.equal(s.passedEntityCount,3);assert.equal(s.uncheckedEntityCount,2);
- assert.equal(s.uncheckedUnidentifiedCount,1);assert.equal(s.uncheckedNoRuleCount,1);
- assert.equal(s.genericEntityCount,1);assert.equal(s.unidentifiedTemplateCount,1);
- assert.equal(s.ruleCoverageRate,1/3);
- assert.equal(evaluatePresence(p,{filters:{entityTypes:["absent"]}}).summary.ruleCoverageRate,null);
- assert.equal(evaluatePresence(p,{scope:{includedItems:[],excludedItems:[]}}).summary.scopeExcludedCount,3);
+test("only instances and components are counted; reports contain violations alone",()=>{
+  const p=project("ok");
+  p.entities.push({id:"other",level:"instance",entityTypeId:null},{id:"template",level:"template",entityTypeId:null});
+  const r=evaluatePresence(p);
+  assert.equal(r.summary.candidateEntityCount,2);
+  assert.equal(r.summary.passedEntityCount,2);
+  assert.equal(r.failedEntities.length,0);
+  assert.equal(evaluatePresence(p,{filters:{entityTypes:["absent"]}}).summary.candidateEntityCount,0);
 });

@@ -92,13 +92,9 @@
               }
             },
             "dimensions": {
-              "type": "array",
-              "items": {
-                "enum": [
-                  "attribute",
-                  "geometry"
-                ]
-              }
+              "const": [
+                "attribute"
+              ]
             }
           },
           "required": [
@@ -141,22 +137,10 @@
         "$ref": "#/definitions/location"
       }
     },
-    "references": {
-      "type": "array",
-      "items": {
-        "$ref": "#/definitions/reference"
-      }
-    },
     "scopeCoverage": {
       "type": "array",
       "items": {
         "$ref": "#/definitions/scope"
-      }
-    },
-    "diagnostics": {
-      "type": "array",
-      "items": {
-        "$ref": "#/definitions/diagnostic"
       }
     },
     "catalogFingerprint": {
@@ -182,11 +166,7 @@
       "const": "local-issues"
     },
     "runStatus": {
-      "enum": [
-        "COMPLETE",
-        "PARTIAL",
-        "FAILED"
-      ]
+      "const": "COMPLETE"
     },
     "summary": {
       "type": "object",
@@ -195,59 +175,11 @@
           "type": "integer",
           "minimum": 0
         },
-        "identifiedEntityCount": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "checkedEntityCount": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "checkedPassedEntityCount": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "uncheckedEntityCount": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "uncheckedUnidentifiedCount": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "uncheckedNoRuleCount": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "scopeExcludedCount": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "genericEntityCount": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "unidentifiedTemplateCount": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "ruleCoverageRate": {
-          "type": [
-            "number",
-            "null"
-          ],
-          "minimum": 0,
-          "maximum": 1
-        },
         "passedEntityCount": {
           "type": "integer",
           "minimum": 0
         },
         "failedEntityCount": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "unidentifiedEntityCount": {
           "type": "integer",
           "minimum": 0
         },
@@ -266,24 +198,12 @@
       },
       "required": [
         "candidateEntityCount",
-        "identifiedEntityCount",
         "passedEntityCount",
         "failedEntityCount",
-        "unidentifiedEntityCount",
         "issueCount",
         "checkedRuleCount",
         "failedRuleCount"
       ],
-      "dependencies": {
-        "uncheckedEntityCount": [
-          "checkedEntityCount",
-          "checkedPassedEntityCount",
-          "ruleCoverageRate",
-          "uncheckedNoRuleCount",
-          "uncheckedUnidentifiedCount",
-          "scopeExcludedCount"
-        ]
-      },
       "additionalProperties": false
     },
     "failedEntities": {
@@ -328,250 +248,10 @@
       "type": "string",
       "minLength": 1
     },
-    "applicability": {
-      "type": "object",
-      "properties": {
-        "advisory": {
-          "const": true
-        },
-        "fingerprint": {
-          "type": "string"
-        },
-        "rows": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "entityId": {
-                "type": "string"
-              },
-              "ownerId": {
-                "type": "string"
-              },
-              "ruleId": {
-                "type": "string"
-              },
-              "field": {
-                "type": "string"
-              },
-              "reason": {
-                "type": "string"
-              },
-              "issueId": {
-                "type": "string"
-              },
-              "state": {
-                "enum": [
-                  "pending",
-                  "applicable",
-                  "not-applicable"
-                ]
-              },
-              "evidence": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "locationId": {
-                      "type": "string"
-                    },
-                    "key": {
-                      "type": "string"
-                    },
-                    "complete": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "locationId",
-                    "complete"
-                  ]
-                }
-              }
-            },
-            "required": [
-              "entityId",
-              "ownerId",
-              "ruleId",
-              "field",
-              "reason",
-              "state",
-              "evidence"
-            ]
-          }
-        }
-      },
-      "required": [
-        "advisory",
-        "fingerprint",
-        "rows"
-      ]
-    },
-    "lineRecognition": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "level": {
-            "enum": [
-              "instance",
-              "component",
-              "template"
-            ]
-          },
-          "source": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "slot": {
-            "type": "string"
-          },
-          "types": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "models": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "expected": {
-            "type": "string"
-          },
-          "family": {
-            "type": "string"
-          },
-          "familySources": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "installation": {
-            "enum": [
-              "unknown",
-              "underground"
-            ]
-          },
-          "feature": {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string"
-              },
-              "source": {
-                "type": "string"
-              },
-              "label": {
-                "type": "string"
-              },
-              "conflict": {
-                "type": "boolean"
-              }
-            },
-            "required": [
-              "code",
-              "source",
-              "conflict"
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "level",
-          "source",
-          "status"
-        ]
-      }
-    },
-    "valueReview": {
-      "type": "object",
-      "properties": {
-        "advisory": {
-          "const": true
-        },
-        "fingerprint": {
-          "type": "string"
-        },
-        "checked": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "rows": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "entityId": {
-                "type": "string"
-              },
-              "ownerId": {
-                "type": "string"
-              },
-              "ruleId": {
-                "type": "string"
-              },
-              "field": {
-                "type": "string"
-              },
-              "reason": {
-                "type": "string"
-              },
-              "locationId": {
-                "type": "string"
-              },
-              "state": {
-                "const": "review"
-              },
-              "row": {
-                "type": "integer"
-              },
-              "sheet": {
-                "type": "string"
-              },
-              "expected": {
-                "type": "string"
-              },
-              "unit": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "parsed": {
-                "type": "number"
-              },
-              "components": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              }
-            },
-            "required": [
-              "entityId",
-              "ownerId",
-              "ruleId",
-              "field",
-              "reason",
-              "locationId"
-            ]
-          }
-        }
-      },
-      "required": [
-        "advisory",
-        "fingerprint",
-        "rows",
-        "checked"
+    "verdict": {
+      "enum": [
+        "PASS",
+        "FAIL"
       ]
     }
   },
@@ -582,9 +262,7 @@
     "context",
     "ruleSet",
     "locations",
-    "references",
     "scopeCoverage",
-    "diagnostics",
     "catalogFingerprint",
     "evaluatorVersion",
     "readerVersion",
@@ -593,7 +271,10 @@
     "reportProfile",
     "runStatus",
     "summary",
-    "failedEntities"
+    "failedEntities",
+    "verdict",
+    "assessment",
+    "recognitionVersion"
   ],
   "definitions": {
     "location": {
@@ -636,102 +317,6 @@
         "address"
       ]
     },
-    "reference": {
-      "type": "object",
-      "properties": {
-        "referenceId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "fromLocationId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "field": {
-          "type": "string",
-          "minLength": 1
-        },
-        "rawValue": {
-          "type": "string"
-        },
-        "status": {
-          "enum": [
-            "resolved",
-            "missing",
-            "ambiguous"
-          ]
-        },
-        "toLocationIds": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
-        }
-      },
-      "required": [
-        "referenceId",
-        "fromLocationId",
-        "field",
-        "rawValue",
-        "status",
-        "toLocationIds"
-      ]
-    },
-    "diagnostic": {
-      "type": "object",
-      "properties": {
-        "diagnosticId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "code": {
-          "type": "string",
-          "minLength": 1
-        },
-        "message": {
-          "type": "string",
-          "minLength": 1
-        },
-        "severity": {
-          "enum": [
-            "info",
-            "warning",
-            "error"
-          ]
-        },
-        "scopeIds": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "locationIds": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "referenceIds": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
-        }
-      },
-      "required": [
-        "diagnosticId",
-        "code",
-        "message",
-        "severity",
-        "scopeIds",
-        "locationIds",
-        "referenceIds"
-      ]
-    },
     "scope": {
       "type": "object",
       "properties": {
@@ -753,40 +338,6 @@
         },
         "selector": {
           "type": "object"
-        },
-        "readStatus": {
-          "enum": [
-            "complete",
-            "partial",
-            "failed",
-            "not-read"
-          ]
-        },
-        "parseStatus": {
-          "enum": [
-            "ok",
-            "partial",
-            "failed",
-            "unsupported",
-            "not-run"
-          ]
-        },
-        "referencesComplete": {
-          "type": "boolean"
-        },
-        "referenceIds": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "diagnosticIds": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
         }
       },
       "required": [
@@ -794,13 +345,9 @@
         "sourceId",
         "sourcePath",
         "carrier",
-        "selector",
-        "readStatus",
-        "parseStatus",
-        "referencesComplete",
-        "referenceIds",
-        "diagnosticIds"
-      ]
+        "selector"
+      ],
+      "additionalProperties": false
     },
     "sourceRef": {
       "type": "object",
@@ -832,45 +379,25 @@
           "minLength": 1
         },
         "failureKind": {
-          "enum": [
-            "IDENTITY_UNRESOLVED",
-            "RULE_VIOLATION",
-            "EVIDENCE_UNAVAILABLE",
-            "SOURCE_AMBIGUOUS",
-            "APPLICABILITY_UNRESOLVED",
-            "RULE_COVERAGE_GAP"
-          ]
+          "const": "RULE_VIOLATION"
         },
         "message": {
           "type": "string",
           "minLength": 1
         },
         "dimension": {
-          "enum": [
-            "attribute",
-            "geometry",
-            "identity"
-          ]
+          "const": "attribute"
         },
         "item": {
           "type": "string",
           "minLength": 1
         },
         "ruleId": {
-          "type": [
-            "string",
-            "null"
-          ]
+          "type": "string",
+          "minLength": 1
         },
         "sourceRef": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/sourceRef"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "$ref": "#/definitions/sourceRef"
         },
         "expected": {},
         "actual": {},
@@ -894,21 +421,8 @@
           "items": {
             "type": "string",
             "minLength": 1
-          }
-        },
-        "referenceIds": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "diagnosticIds": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
+          },
+          "minItems": 1
         }
       },
       "required": [
@@ -922,10 +436,9 @@
         "expected",
         "actual",
         "evidence",
-        "scopeIds",
-        "referenceIds",
-        "diagnosticIds"
-      ]
+        "scopeIds"
+      ],
+      "additionalProperties": false
     },
     "failedEntity": {
       "type": "object",
@@ -953,10 +466,8 @@
               "minLength": 1
             },
             "entityTypeId": {
-              "type": [
-                "string",
-                "null"
-              ]
+              "type": "string",
+              "minLength": 1
             },
             "discipline": {
               "enum": [
@@ -966,7 +477,6 @@
             },
             "level": {
               "enum": [
-                "template",
                 "instance",
                 "component"
               ]
@@ -992,6 +502,12 @@
                 "minLength": 1
               },
               "uniqueItems": true
+            },
+            "sourceName": {
+              "type": [
+                "string",
+                "null"
+              ]
             }
           },
           "required": [
@@ -1003,7 +519,8 @@
             "level",
             "sourceIds",
             "locationIds"
-          ]
+          ],
+          "additionalProperties": false
         },
         "relationships": {
           "type": "object",
@@ -1043,18 +560,9 @@
           ]
         },
         "failureKinds": {
-          "type": "array",
-          "items": {
-            "enum": [
-              "IDENTITY_UNRESOLVED",
-              "RULE_VIOLATION",
-              "EVIDENCE_UNAVAILABLE",
-              "SOURCE_AMBIGUOUS",
-              "APPLICABILITY_UNRESOLVED",
-              "RULE_COVERAGE_GAP"
-            ]
-          },
-          "minItems": 1
+          "const": [
+            "RULE_VIOLATION"
+          ]
         },
         "issues": {
           "type": "array",
@@ -1079,28 +587,33 @@
         "identity",
         "relationships",
         "failureKinds",
-        "issues"
-      ]
+        "issues",
+        "missingAttributes"
+      ],
+      "additionalProperties": false
     }
   },
+  "additionalProperties": false,
   "allOf": [
     {
       "if": {
-        "required": [
-          "assessment"
-        ]
+        "properties": {
+          "verdict": {
+            "const": "PASS"
+          }
+        }
       },
       "then": {
-        "required": [
-          "recognitionVersion"
-        ],
         "properties": {
           "failedEntities": {
-            "items": {
-              "required": [
-                "missingAttributes"
-              ]
-            }
+            "maxItems": 0
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "failedEntities": {
+            "minItems": 1
           }
         }
       }

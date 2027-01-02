@@ -19,23 +19,6 @@ export interface ReportLocation {
     [key: string]: unknown;
   };
 }
-export interface ReportReference {
-  referenceId: string;
-  fromLocationId: string;
-  field: string;
-  rawValue: string;
-  status: string;
-  toLocationIds: string[];
-}
-export interface ReportDiagnostic {
-  diagnosticId: string;
-  code: string;
-  message: string;
-  severity: string;
-  scopeIds: string[];
-  locationIds: string[];
-  referenceIds: string[];
-}
 export interface ValidationTarget {
   id: string;
   level: string;
@@ -43,46 +26,29 @@ export interface ValidationTarget {
   sourceIds: string[];
   devices: Array<{ id: string; name?: string; entityTypeId: string; sourcePath?: string }>;
 }
-export type FailureKind =
-  | 'IDENTITY_UNRESOLVED'
-  | 'RULE_VIOLATION'
-  | 'EVIDENCE_UNAVAILABLE'
-  | 'SOURCE_AMBIGUOUS'
-  | 'APPLICABILITY_UNRESOLVED'
-  | 'RULE_COVERAGE_GAP';
+export type FailureKind = 'RULE_VIOLATION';
 export interface ValidationHierarchyNode {
   id: string;
   label: string;
   parentIds: string[];
 }
 export interface EntityIssue {
-  subject?: {
-    id: string;
-    name: string | null;
-    level: string;
-    entityTypeId?: string | null;
-    sourceIds: string[];
-  };
   issueId: string;
   failureKind: FailureKind;
   item: string;
   dimension: string;
   message: string;
-  ruleId: string | null;
-  sourceRef: { workbook: string; sheet: string; row: number } | null;
+  ruleId: string;
+  sourceRef: { workbook: string; sheet: string; row: number };
   actual: unknown;
   expected: unknown;
   evidence: Array<{ locationId: string; key?: string; raw?: string; unit?: string }>;
   scopeIds: string[];
-  referenceIds: string[];
-  diagnosticIds: string[];
-  relatedInstances?: ValidationTarget['devices'];
-  requirements?: { row: number; item: string }[];
 }
 export interface FailedEntity {
   entityKey: string;
   verdict: 'FAIL';
-  missingAttributes?: string[];
+  missingAttributes: string[];
   identity: {
     id: string;
     displayName: string;
@@ -93,7 +59,6 @@ export interface FailedEntity {
     sourceIds: string[];
     locationIds: string[];
     modelGroupIds?: string[];
-    candidates?: unknown[];
   };
   relationships: {
     parentEntityKey: string | null;
@@ -110,87 +75,26 @@ export interface ValidationReport {
   addressContract: { version: string; sdkVersion: string };
   ruleSet: { edition: string; version: string; fingerprint: string };
   locations: ReportLocation[];
-  diagnostics: ReportDiagnostic[];
-  references: ReportReference[];
   scopeCoverage: Array<{
     scopeId: string;
     sourceId: string;
     sourcePath: string;
     selector: { section?: string };
-    readStatus: string;
-    parseStatus: string;
   }>;
   context: {
     defaults?: { stage?: string; modelType?: string };
     deliveryProfile: { id: string } | null;
   };
   reportProfile: 'local-issues';
-  runStatus: 'COMPLETE' | 'PARTIAL' | 'FAILED';
+  runStatus: 'COMPLETE';
+  verdict: 'PASS' | 'FAIL';
   modelHierarchy?: ValidationHierarchyNode[];
   failedEntities: FailedEntity[];
-  assessment?: 'attribute-presence';
-  lineRecognition?: Array<{
-    id: string;
-    level: string;
-    source: string;
-    status: string;
-    slot?: string;
-    types?: string[];
-    expected?: string;
-    models?: string[];
-    family?: string;
-    familySources?: string[];
-    installation?: 'unknown' | 'underground';
-    feature?: { code: string; source: string; label?: string; conflict: boolean };
-  }>;
-  valueReview?: {
-    advisory: true;
-    fingerprint: string;
-    checked: number;
-    rows: Array<{
-      entityId: string;
-      ownerId: string;
-      ruleId: string;
-      field: string;
-      reason: string;
-      locationId: string;
-      raw: unknown;
-      state?: 'review';
-      expected?: string;
-      parsed?: number;
-      unit?: string | null;
-      components?: string[];
-    }>;
-  };
-  applicability?: {
-    advisory: true;
-    fingerprint: string;
-    rows: Array<{
-      entityId: string;
-      ownerId: string;
-      ruleId: string;
-      field: string;
-      issueId?: string;
-      state: 'pending' | 'not-applicable' | 'applicable';
-      reason: string;
-      evidence: Array<{ locationId: string; key?: string; raw: unknown; complete: boolean }>;
-    }>;
-  };
+  assessment: 'attribute-presence';
   summary: {
     candidateEntityCount: number;
-    checkedEntityCount?: number;
-    checkedPassedEntityCount?: number;
-    uncheckedEntityCount?: number;
-    uncheckedUnidentifiedCount?: number;
-    uncheckedNoRuleCount?: number;
-    scopeExcludedCount?: number;
-    genericEntityCount?: number;
-    unidentifiedTemplateCount?: number;
-    ruleCoverageRate?: number | null;
-    identifiedEntityCount: number;
     passedEntityCount: number;
     failedEntityCount: number;
-    unidentifiedEntityCount: number;
     issueCount: number;
     checkedRuleCount: number;
     failedRuleCount: number;
@@ -205,7 +109,7 @@ export interface ReportSource {
 }
 export function matchReport(report: ValidationReport, source: ReportSource | null) {
   if (!source) return '未打开工程';
-  if (!source.sha256 || !source.magic) return '身份待确认';
+  if (!source.sha256 || !source.magic) return '缺少当前工程标识';
   return report.input.sha256 === source.sha256 && report.input.magic === source.magic
     ? '已匹配'
     : '与当前工程不匹配';
