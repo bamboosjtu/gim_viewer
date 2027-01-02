@@ -8,7 +8,7 @@ export type SceneSource =
       referencePath?: string;
       label?: string;
     }
-  | { kind: 'ifc'; modelId: string; expressId: number; label?: string };
+  | { kind: 'ifc'; modelId: string; expressId: number; label?: string; connection?: true };
 export const STATION_IFC_SEGMENTS = 32;
 export const RANGE = 10;
 export interface SceneBlock {
@@ -27,6 +27,7 @@ export interface SceneBlock {
 }
 export type SceneKey = { fine?: boolean; projectId: number; identity: string };
 export interface StationDirectory {
+  nonMeshIfc?: Map<string, 'spatial-only' | 'plan-annotations'>;
   viewLevels?: Map<string, 1 | 2>;
   models: [string, string][];
   anchor: number[];
@@ -51,11 +52,15 @@ export interface StationReceipt {
   blocks: number;
   roots: number;
   models: number;
+  spatialOnly: number;
+  planAnnotations: number;
   objects: number;
+  connectionObjects: number;
   triangles: number;
   eligible: boolean;
 }
 export interface StationScene extends SceneKey {
+  focus?: { min: number[]; max: number[] };
   receipt?: StationReceipt;
   directory?: StationDirectory;
   version: 1;
@@ -69,6 +74,7 @@ export interface StationScene extends SceneKey {
   bytes: number;
 }
 export interface ScenePart {
+  sharedPlacement?: boolean;
   template?: string;
   source: SceneSource;
   positions: Float32Array;
@@ -102,6 +108,8 @@ export type StationRequest =
       unitScale: number;
       referenceSpan: number;
       labels: Map<number, string>;
+      connections: Set<number>;
+      indexedObjects: number;
       bytes: Uint8Array;
       matrix: number[];
       wasm: { path: string; absolute: boolean };
@@ -117,6 +125,7 @@ export type StationRequest =
       ifcFiles: number;
     };
 export type StationResponse =
+  | { type: 'preview'; draws: number }
   | {
       type: 'tool';
       revision: number;

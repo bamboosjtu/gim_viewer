@@ -2,10 +2,96 @@ import { expect, it, vi } from 'vitest';
 import * as T from 'three';
 import type { AppState } from '../../../app/state.js';
 import type { SessionScope } from '../../../shared/sessionScope.js';
-import { compileDevices, placedParts } from '../stationCompile.js';
+import { compileDevices, placedParts, publishStation } from '../stationCompile.js';
 import { deviceSlices, ownedDeviceBatch } from '../../../geometry-compiler/station/deviceBatch.js';
 import { serializeDevToGlbDetailed, parseDevGlbAsset } from '../../dev-geometry/glbCacheService.js';
 import type { ScenePart } from '../../../shared/stationScene.js';
+
+vi.mock('../../../viewer/viewerRuntime.js', () => ({
+  peekViewerRuntime: async () => ({ ctx: { ifcLoader: { settings: { wasm: {} } } } }),
+}));
+vi.mock('../ifcGeometrySource.js', () => ({
+  getIfcBufferForEntry: async () => new Uint8Array([1]),
+}));
+
+it('uses full bounds once, forwards zero-index sources and rejects a changed frame', async () => {
+  const entries = ['a', 'b'].map((modelId) => ({ modelId, path: modelId + '.ifc' }));
+  const anchor = new T.Matrix4();
+  const sources = entries.map(({ modelId, path }, i) => ({
+    modelId,
+    sourcePath: path,
+    stationSceneMatrix: () => anchor.toArray(),
+    index: {
+      openingRelations: i ? [{ host: 1, id: 9, opening: 8 }] : [],
+      objects: [
+        { expressId: 1, ifcType: 'IFCPIPESEGMENT', name: '', bounds: [0, 0, 0, 10 + i, 0, 0] },
+      ],
+    },
+  }));
+  const state = {
+    currentIfcEntries: entries,
+    substationConnectionPreview: { diagnostics: { objects: 2 } },
+    ifc: {
+      regionalRuntimes: new Map(sources.map((s) => [s.modelId, s])),
+      attachmentDigests: new Map(),
+    },
+  } as unknown as AppState;
+  const scope = { read: (f) => f(), isCurrent: () => true } as SessionScope;
+  const send = vi.fn(async (m: import('../../../shared/stationScene.js').StationRequest) => {
+    if (m.type === 'ifc' && m.modelId === 'b') anchor.makeTranslation(1, 0, 0);
+  });
+  const publish = () =>
+    publishStation(state, scope, send, vi.fn(), { projectId: 1, identity: 'id' }, () => true);
+  await expect(publish()).rejects.toThrow(/坐标/);
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(send).toHaveBeenCalledWith(
+    expect.objectContaining({ modelId: 'a', connections: new Set([1]) }),
+  );
+  expect(send).toHaveBeenLastCalledWith(
+    expect.objectContaining({ modelId: 'b', referenceSpan: 11 }),
+  );
+  sources[1].index.objects.length = 0;
+  await expect(publish()).rejects.toThrow(/连接构件/);
+  expect(send).toHaveBeenLastCalledWith(
+    expect.objectContaining({ modelId: 'b', indexedObjects: 0 }),
+  );
+});
+
+it('shares large buffers within each acknowledged slice batch without duplicating roots', async () => {
+  const group = new T.Group();
+  for (let i = 0; i < 2; i++) {
+    const geometry = new T.BufferGeometry();
+    geometry.setAttribute('position', new T.BufferAttribute(new Float32Array(600003), 3));
+    group.add(new T.Mesh(geometry, new T.MeshStandardMaterial()));
+  }
+  const rows = ['a', 'b', 'c'].map((id) => ({ id, devPath: 'shared.dev' }));
+  const state = {
+    deviceLodRuntime: {
+      diagnostics: { baseRepresentationsSettled: true, shown: rows.length },
+      baseRepresentationEvidence: () => rows,
+      useStationTemplate: vi.fn(async (_p, _l, visit) => visit(group, 'complete')),
+    },
+    sourceGeometry: { catalog: { occurrences: rows } },
+    projectSourceToViewerMatrix: new T.Matrix4(),
+  } as unknown as AppState;
+  const batches: number[] = [];
+  await compileDevices(
+    state,
+    { read: (f) => f() } as SessionScope,
+    async (m) => {
+      if (m.type !== 'dev') throw Error('unexpected message');
+      batches.push(m.roots);
+      expect(new Set(m.parts.map((p) => p.positions.buffer)).size).toBe(1);
+      expect(m.parts.map((p) => p.source.kind === 'dev' && p.source.placement.root)).toEqual([
+        'a',
+        'b',
+        'c',
+      ]);
+    },
+    vi.fn(),
+  );
+  expect(batches).toEqual([3, 0]);
+});
 
 function scene() {
   const root = new T.Group();

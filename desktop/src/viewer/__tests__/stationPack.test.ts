@@ -85,6 +85,28 @@ it('does not publish invalid geometry', () => {
   expect(() => new StationPack().add({ ...part(), matrix: [NaN] })).toThrow();
 });
 
+it('packs every known repeated placement into one prototype, keeping mirrored winding separate', () => {
+  const pack = new StationPack();
+  const p = {
+    ...part(),
+    positions: new Float32Array(96 * 3),
+    normals: undefined,
+    template: 'repeat',
+    sharedPlacement: true,
+  };
+  for (const tx of [0, 1, 2])
+    pack.add({
+      ...p,
+      source: part(String(tx)).source,
+      matrix: new T.Matrix4().makeTranslation(tx, 0, 0).toArray(),
+    });
+  pack.add({ ...p, matrix: new T.Matrix4().makeScale(-1, 1, 1).toArray() });
+  const model = pack.finish(key);
+  expect(model.blocks).toHaveLength(2);
+  expect(model.blocks.find((b) => b.matrices)?.sources).toHaveLength(3);
+  expect(model.triangles).toBe(128);
+  expect(validScene(model, key)).toBe(true);
+});
 it('shares repeated prototype buffers without merging selection or placement identity', () => {
   const pack = new StationPack();
   const data = part();

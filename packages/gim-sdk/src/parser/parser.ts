@@ -14,6 +14,7 @@ export * from "./phm.js";
 export * from "./substationMod.js";
 export * from "./powerlineMod.js";
 export * from "./ifcStep.js";
+export { indexIfcStep } from "./indexIfcStep.js";
 export * from "./cbm.js";
 export * from "./fileDevRelation.js";
 export * from "./sch.js";
@@ -21,4 +22,4 @@ export * from "./xml.js";
 export * from "./std.js";
 export * from "./sld.js";
 
-export { decodeIfcString } from "./ifcString.js";
+export { decodeIfcString, decodeIfcText } from "./ifcString.js";

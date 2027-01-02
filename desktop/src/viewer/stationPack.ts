@@ -195,7 +195,9 @@ export class StationPack {
     )
       return false;
     const id = part.template + '|' + part.color.join('/');
-    if (!this.seen.has(id)) {
+    // DEV batches already know which templates have multiple placements. Store
+    // their first copy in the same prototype instead of baking a second mesh.
+    if (!part.sharedPlacement && !this.seen.has(id)) {
       this.seen.add(id);
       return false;
     }
@@ -232,6 +234,7 @@ export class StationPack {
   unknownOpenings = 0;
   devRoots = 0;
   ifcFiles = 0;
+  readonly nonMeshIfc = new Map<string, 'spatial-only' | 'plan-annotations'>();
   private flush(key: string, tile: Tile) {
     this.tiles.delete(key);
     this.pending -= tile.vertices * 28 + tile.indices * 4;

@@ -46,6 +46,7 @@ export * from "./sourceDocument.js";
 
 export * from "./ifcModelIdentity.js";
 export * from "./ifcProductTypes.js";
+export { ifcRepresentationEvidence } from "./ifc/representationEvidence.js";
 
 export { parseIfcModel, parseIfcModelSegments } from "./ifc/ifcModelScan.js";
 export { normalizeModelId as normalizeIfcSpatialModelId } from "./ifc/ifcSpatialKeys.js";

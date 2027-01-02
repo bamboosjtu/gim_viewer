@@ -175,6 +175,7 @@
           "isGimEmptyValue",
           "isIfcFeatureSourceType",
           "isIfcInternalDefinitionType",
+          "ifcRepresentationEvidence",
           "isIfcNavigationObjectType",
           "normalizeEntryPath",
           "normalizeFilePath",
@@ -502,6 +503,7 @@
           "XmlPrimitiveMapper",
           "classifyLineMod",
           "decodeIfcString",
+          "decodeIfcText",
           "isGimEmptyValue",
           "isUsableAffineMatrix",
           "materializeIfcEntity",
@@ -519,6 +521,7 @@
           "parseSch",
           "parseSectionKvRecord",
           "parseXmlModEntityId",
+          "indexIfcStep",
           "scanIfcEntityBoundaries",
           "splitIfcArgs"
         ],

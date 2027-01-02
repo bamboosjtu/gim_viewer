@@ -1,3 +1,19 @@
+/** Decode the byte carrier before interpreting STEP escape sequences. Never
+ * substitute replacement characters as evidence of a successful decode. */
+export function decodeIfcText(bytes: Uint8Array | ArrayBuffer) {
+  try {
+    return {
+      text: new TextDecoder("utf-8", { fatal: true }).decode(bytes),
+      encoding: "utf-8" as const,
+    };
+  } catch {
+    return {
+      text: new TextDecoder("gb18030", { fatal: true }).decode(bytes),
+      encoding: "gb18030" as const,
+    };
+  }
+}
+
 export function decodeIfcString(value: string): string {
   const decodedUnicode = value
     .replace(/\\X2\\([0-9a-fA-F]+)\\X0\\/g, (_match, hex: string) => {

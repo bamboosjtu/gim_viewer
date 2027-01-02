@@ -50,7 +50,10 @@ vi.mock("../../../../infrastructure/native/archiveFilePersistence.js", () => ({
 vi.mock("../../../../infrastructure/native/gimExtract.js", () => ({
   createDiskBackedFile: m.diskFile,
 }));
-vi.mock('../../runtime/gimIndexRestoreService.js', () => ({ restoreGimIndexToState: m.restore }));
+vi.mock('../../runtime/gimIndexRestoreService.js', () => ({
+  restoreGimIndexToState: m.restore,
+  prepareWarmCore: vi.fn(async () => ({})),
+}));
 vi.mock('../../../../services/engineering/engineeringService.js', () => ({ beginEngineeringBuild: m.build }));
 vi.mock('../../runtime/substationIfcRuntime.js', () => ({ loadAllIfcFiles: m.load }));
 vi.mock('../../../../services/dev-geometry/geometryOnlyRuntime.js', () => ({
@@ -178,6 +181,51 @@ it('warm open restores the index without extraction and shares deferred source w
   expect(state.currentCbmTree?.path).toBe('cached.cbm');
   expect(m.render).toHaveBeenCalledOnce();
   expect(m.load.mock.calls[0][1][0].path).toBe('cached.ifc');
+});
+it('prepares warm navigation while waiting for the scene, without starting a second renderer', async () => {
+  const {state,context}=fixture();
+  m.native=true;
+  context.projectId=1;
+  const wait=deferred<void>();
+  const {bindProjectOpenPresentation,projectOpenPresentation}=await import('../../../../services/presentation/projectOpenPresentationPort.js');
+  const release=bindProjectOpenPresentation({...projectOpenPresentation(),startStationScene:()=>wait.promise});
+  try {
+    const opened=openSubstationProject(context);
+    await vi.waitFor(()=>expect(m.build).toHaveBeenCalledOnce());
+    expect(m.render).toHaveBeenCalledOnce();
+    expect(m.load).not.toHaveBeenCalled();
+    state.activateProject(null,'replaced');
+    wait.resolve();
+    await opened;
+    expect(m.load).not.toHaveBeenCalled();
+    expect(context.getExtracted).not.toHaveBeenCalled();
+  } finally {
+    wait.resolve();
+    release();
+  }
+});
+it('wakes a pending projection when the direct scene arrives after semantic publication', async () => {
+  const {state,context}=fixture();
+  m.native=true;
+  context.projectId=1;
+  const wait=deferred<void>();
+  const {bindProjectOpenPresentation,projectOpenPresentation}=await import('../../../../services/presentation/projectOpenPresentationPort.js');
+  const release=bindProjectOpenPresentation({...projectOpenPresentation(),startStationScene:()=>wait.promise});
+  const changed=vi.fn(()=>expect(state.engineering.ifcGeometryFinished).toBe(true));
+  try {
+    const opened=openSubstationProject(context);
+    await vi.waitFor(()=>expect(m.build).toHaveBeenCalledOnce());
+    state.engineeringGeometryEvidenceChanged=changed;
+    state.viewState.station={directory:{models:[['cached','cached.ifc']],diagnostics:new Map(),base:[],counts:{shown:0}},scene:{devRoots:0,ifcFiles:1}} as never;
+    wait.resolve();
+    await opened;
+    expect(changed).toHaveBeenCalledOnce();
+    expect(m.load).not.toHaveBeenCalled();
+    expect(context.getExtracted).not.toHaveBeenCalled();
+  } finally {
+    wait.resolve();
+    release();
+  }
 });
 it('releases warm viewer owners and does not reparse after core publication', async () => {
   const { state, context } = fixture();

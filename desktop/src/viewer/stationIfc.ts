@@ -46,10 +46,12 @@ function capture(
   shape: ReturnType<typeof sourceShapes>,
 ) {
   const placed = stationIfcMesh(reader, id, flat, true);
+  let captured = false;
   try {
     for (let i = 0; i < placed.geometries.size(); i++) {
       const part = placed.geometries.get(i);
       const { positions, indices } = shape(part.geometryExpressID);
+      if (!positions.length || !indices.length) continue;
       const matrix = new Matrix4()
         .fromArray(part.flatTransformation)
         .premultiply(transform)
@@ -61,6 +63,7 @@ function capture(
           kind: 'ifc',
           modelId: input.modelId,
           expressId: flat.expressID,
+          ...(input.connections.has(flat.expressID) ? { connection: true } : {}),
           label: input.labels.get(flat.expressID),
         },
         positions,
@@ -69,7 +72,9 @@ function capture(
         matrix,
         color: normalizeIfcColor([x, y, z, w]),
       });
+      captured = true;
     }
+    return captured;
   } finally {
     releaseIfcFlatMesh(flat);
   }
@@ -131,8 +136,17 @@ export async function addFile(input: Request, pack: StationPack) {
   try {
     const transform = new Matrix4().fromArray(input.matrix);
     const shape = sourceShapes(reader, id);
-    reader.StreamAllMeshes(id, (flat) => capture(reader, id, flat, transform, pack, input, shape));
-    pack.ifcFiles++;
+    const remaining = new Set(input.connections);
+    let drawable = false;
+    reader.StreamAllMeshes(id, (flat) => {
+      const expressId = flat.expressID;
+      if (capture(reader, id, flat, transform, pack, input, shape)) {
+        drawable = true;
+        remaining.delete(expressId);
+      }
+    });
+    if (remaining.size) throw Error('IFC 连接构件覆盖不完整');
+    return drawable;
   } finally {
     forgetIfcPalette(reader);
     reader.CloseModel(id);

@@ -1,5 +1,6 @@
 import { presenceTargetTypes } from "@gim/validate-core";
 import { createIfcModelId } from "@gim/gim-sdk/source";
+import { decodeIfcText } from "@gim/gim-sdk/parser";
 import { emitIfcProperties } from "./properties.js";
 import { readIfcMetadata } from "./step.js";
 
@@ -59,14 +60,12 @@ export async function collectIfcModels(reader, paths, b, options) {
     let bytes;
     try {
       bytes = await reader.readBytes(path);
-      const model = readIfcMetadata(
-        new TextDecoder("utf-8", { fatal: true }).decode(bytes),
-        path,
-      );
+      const model = readModel(b, id, path, bytes);
       models.push(model);
       for (const o of model.objects) objects.push(o);
       for (const n of model.nodes ?? []) nodes.push(n);
       recordModelCoverage(b, model, id, path);
+      recordRepresentations(b, model.representationEvidence, id, path);
     } catch (e) {
       const scope = b.scope(
         id,
@@ -88,6 +87,38 @@ export async function collectIfcModels(reader, paths, b, options) {
     }
   }
   return { models, objects, nodes };
+}
+
+function recordRepresentations(b, evidence, id, path) {
+  if (!evidence) return;
+  if (evidence.nonMesh) {
+    const plan = evidence.nonMesh === "plan-annotations";
+    b.diagnostic(
+      plan ? "ifc-plan-annotations" : "ifc-spatial-only",
+      plan
+        ? "仅发现二维平面标注（" +
+            evidence.annotations +
+            " 项），未声明三维形体"
+        : "具有空间层级，未声明三维形体",
+      undefined,
+      [b.locate(id, path, { kind: "file" })],
+      [],
+      "info",
+    );
+  }
+  for (const { owner, target } of evidence.missing)
+    b.diagnostic(
+      "ifc-missing-representation",
+      "#" + owner + " 的 Representation 指向不存在的 #" + target,
+      undefined,
+      [
+        b.locate(id, path, {
+          kind: "record",
+          recordId: owner,
+          field: "Representation",
+        }),
+      ],
+    );
 }
 
 function requestedTargets(project, entityTypes) {
@@ -144,4 +175,18 @@ function recordModelCoverage(b, model, id, path) {
     b.diagnostic(issue.code, issue.code + " #" + issue.expressId, scope, [
       b.locate(id, path, { kind: "record", recordId: issue.expressId }),
     ]);
+}
+
+function readModel(b, id, path, bytes) {
+  const { text, encoding } = decodeIfcText(bytes);
+  if (encoding === "gb18030")
+    b.diagnostic(
+      "ifc-encoding-fallback",
+      "UTF-8 解码失败，已使用 GB18030 读取 IFC",
+      undefined,
+      [b.locate(id, path, { kind: "file" })],
+      [],
+      "info",
+    );
+  return readIfcMetadata(text, path);
 }

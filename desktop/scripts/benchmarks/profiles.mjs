@@ -94,6 +94,9 @@ export function warmStationCoverage(evidence) {
   const d = evidence?.stationDraw,
     r = d?.receipt,
     w = evidence?.progress?.workload;
+  const spatial = r?.spatialOnly ?? 0,
+    plans = r?.planAnnotations ?? 0;
+  const sources = r?.models + spatial + plans;
   const valid = !!(
     w &&
     r?.eligible === true &&
@@ -102,8 +105,11 @@ export function warmStationCoverage(evidence) {
     r.blocks >= r.pages &&
     r.roots === d.roots &&
     r.roots === w.shown &&
-    r.models === d.ifcFiles &&
-    r.models === w.ifcSources &&
+    [r.models, spatial, plans].every((n) => Number.isSafeInteger(n) && n >= 0) &&
+    sources === d.ifcFiles &&
+    sources === w.ifcSources &&
+    spatial === (d.spatialOnly ?? 0) &&
+    plans === (d.planAnnotations ?? 0) &&
     r.triangles === d.triangles &&
     d.bytes > 0 &&
     w.pending === 0 &&

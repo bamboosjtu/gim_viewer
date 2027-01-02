@@ -71,6 +71,7 @@ function validHeader(h: Header, k: SceneKey) {
     h.pages.length > 8192
   )
     return false;
+  if (!validFocus(h)) return false;
   let total = 0,
     count = 0;
   for (const [i, p] of h.pages.entries()) {
@@ -159,4 +160,19 @@ export async function removeStationScene(id: number) {
     await request(store.delete(range(id)));
     await request(store.delete(id));
   });
+}
+
+function validFocus(h: Header) {
+  if (h.focus) {
+    const { min, max } = h.focus;
+    if (
+      !Array.isArray(min) ||
+      !Array.isArray(max) ||
+      min.length !== 3 ||
+      max.length !== 3 ||
+      !validExtent([min[0], min[1], min[2], max[0], max[1], max[2]])
+    )
+      return false;
+  }
+  return true;
 }

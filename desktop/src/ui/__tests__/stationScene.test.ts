@@ -3,6 +3,7 @@ import { SessionScope } from '../../shared/sessionScope.js';
 import type { AppState } from '../../app/state.js';
 import type { ProjectLoadSession } from '../../shared/projectSession.js';
 import { startStationScene } from '../stationScene.js';
+import { perfReset, perfProductMomentSnapshot } from '../../utils/perfTimings.js';
 const mocks = vi.hoisted(() => ({
   spawnSceneWorker: vi.fn(),
   keyFor: () => ({ projectId: 1, identity: 'p' }),
@@ -84,6 +85,31 @@ it('requires the physical directory before publication', () => {
   worker.onmessage({ data: { type: 'miss' } });
   expect(mocks.spawnSceneWorker).toHaveBeenCalledOnce();
   expect(parent.childElementCount).toBe(0);
+});
+it('presents a real page without falsely completing the scene and releases it on a late failure', () => {
+  perfReset();
+  const { worker, parent, state } = fixture();
+  document.body.append(parent);
+  const width = vi.spyOn(HTMLCanvasElement.prototype, 'clientWidth', 'get').mockReturnValue(400);
+  const height = vi.spyOn(HTMLCanvasElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
+  try {
+    worker.onmessage({ data: { type: 'preview', draws: 0 } });
+    expect(parent.childElementCount).toBe(0);
+    worker.onmessage({ data: { type: 'preview', draws: 1 } });
+    expect(parent.querySelector('canvas')?.isConnected).toBe(true);
+    expect(perfProductMomentSnapshot().firstGeometryReady).not.toBeNull();
+    expect(perfProductMomentSnapshot().interactive).toBeNull();
+    expect(state.viewState.station).toBeUndefined();
+    worker.onmessage({ data: { type: 'failed', reason: 'bad page' } });
+    expect(parent.childElementCount).toBe(0);
+    expect(parent.classList.contains('station-quick-active')).toBe(false);
+    expect(worker.terminate).toHaveBeenCalledOnce();
+  } finally {
+    width.mockRestore();
+    height.mockRestore();
+    parent.remove();
+    perfReset();
+  }
 });
 it('keeps an adopted scene on sidebar clicks and disposes it before opening other tools', () => {
   const { worker, parent, state } = fixture(1);

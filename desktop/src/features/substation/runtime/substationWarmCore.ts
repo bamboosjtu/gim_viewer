@@ -1,4 +1,5 @@
 import { yieldWarmWork } from './warmWork.js';
+import { preloadSubstationViewer } from './substationViewerModules.js';
 import { collectCbmNodeCount } from '../../../services/project/projectResourceTelemetry.js';
 import { logger } from '../../../utils/logger.js';
 import type { GimRuntimeOpenContext } from '../../../services/project/gimOpenCore.js';
@@ -76,17 +77,14 @@ export async function publishSubstationWarmCore(
   const projectId = context.projectId;
   if (projectId == null) throw new Error('warm project ID missing');
 
-  if (validation.ifc_entry_count > 0 && !state.viewState.station) {
-    // This is a confirmed IFC-backed open. Start module loading while
-    // the native index is being read; no Viewer or session state is created.
-    void Promise.all([
-      import('../../../services/presentation/viewerUIBinding.js').then(
-        ({ prepareViewerBindingModules }) => prepareViewerBindingModules(),
-      ),
-      import('../../../viewer/modelPresentation.js'),
-    ]).catch((error) => {
-      if (scope.isCurrent()) reportBackgroundError(error);
-    });
+  if (validation.ifc_entry_count > 0) {
+    void Promise.resolve(state.viewState.stationRead)
+      .then(() => {
+        if (scope.isCurrent() && !state.viewState.station) return preloadSubstationViewer();
+      })
+      .catch((error) => {
+        if (scope.isCurrent()) reportBackgroundError(error);
+      });
   }
   const { getGimIndex, getGimFamProperties } = await scope.read(
     async () => import('@desktop/database.js'),
@@ -210,9 +208,10 @@ async function restoreCore(
   scope: import('../../../shared/sessionScope.js').SessionScope,
 ) {
   const indexService = await scope.read(() => import('./gimIndexRestoreService.js'));
-  const prepared = state.viewState.station
-    ? await scope.read(() => indexService.prepareWarmCore(index, scope.isCurrent))
-    : undefined;
+  const prepared =
+    state.viewState.stationRead || state.viewState.station
+      ? await scope.read(() => indexService.prepareWarmCore(index, scope.isCurrent))
+      : undefined;
   scope.withSession(() => {
     indexService.restoreGimIndexToState(state, index, false, prepared);
   });

@@ -69,6 +69,28 @@ async function stationReport(files,stage="construction") {
   return report;
 }
 
+test("locates dangling child and physical file references without inventing attribute rules",async()=>{
+  const report=await stationReport({
+    "project.cbm":"ENTITYNAME=Device\nOBJECTMODELPOINTER=unit.dev\nSUBDEVICE0=missing/child.cbm",
+    "unit.dev":"SOLIDMODELS.NUM=1\nSOLIDMODEL0=parts.phm",
+    "parts.phm":"SOLIDS.NUM=2\nSOLIDS0=body.mod\nSOLIDS1=absent.stl",
+    "body.mod":'<Device><Entities><Entity ID="1"><Cylinder/></Entity><Entity ID="2"><Cylinder/><TransformMatrix Value="1,0,0,0,0,1,0,0,0,0,1,0,900000000,0,0,1"/></Entity></Entities></Device>',
+  });
+  for(const [code,value] of [["missing-reference","SUBDEVICE0=missing/child.cbm"],["geometry-missing-dependency","SOLIDS1=absent.stl"],["mod-coordinate-precision","900000000"]]){
+    const issue=report.diagnostics.find(d=>d.code===code);
+    assert.ok(issue?.message.includes(value),code);
+    assert.ok(issue.locationIds.length);
+  }
+  assert.equal(report.summary.failedRuleCount,0);
+});
+test("spatial IFC is informational, while broken shape references retain their address",async()=>{
+  const pure=step("x").replace(/#1=IFCBUILDINGELEMENTPROXY[^;]+;/,"#1=IFCPROJECT('p',$,$,$,$,$,$,$,$);#2=IFCSITE('s',$,$,$,$,$,$);");
+  const report=await stationReport({"project.cbm":"IFC0=s.ifc","s.ifc":pure});
+  assert.ok(report.diagnostics.some(d=>d.code==="ifc-spatial-only"&&d.severity==="info"));
+  const broken=await stationReport({"project.cbm":"IFC0=s.ifc","s.ifc":pure.replace("#2=IFCSITE('s',$,$,$,$,$,$)","#2=IFCSITE('s',$,$,$,$,$,#31)")});
+  assert.ok(broken.diagnostics.some(d=>d.code==="ifc-missing-representation"&&d.message.includes("#31")));
+});
+
 test("an unconfigured mechanism contributes no issues or internal annotations to the report",async()=>{
   const files={
     "project.cbm":"ENTITYNAME=F4SYSTEM\nOBJECTMODELPOINTER=sw.dev",

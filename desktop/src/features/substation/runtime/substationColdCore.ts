@@ -9,6 +9,7 @@ import { buildCbmTree, buildCbmNodeIndex } from '../../../gim/cbmParser.js';
 import { parseFileDevRelation } from '../../../gim/fileDevParser.js';
 import { perfBegin, perfCurrentSession } from '../../../utils/perfTimings.js';
 import { sampleSubstationMemory } from './substationRuntimeTelemetry.js';
+import { preloadSubstationViewer } from './substationViewerModules.js';
 import {
   markSubstationCoreSemanticReady,
   renderSubstationCoreUi,
@@ -60,6 +61,10 @@ export async function publishSubstationColdCore(
     scope.withSession(() => {
       state.currentIfcEntries = ifcEntries;
     });
+    if (ifcEntries.length)
+      void preloadSubstationViewer().catch((error) => {
+        if (scope.isCurrent()) reportBackgroundError(error);
+      });
 
     const endCbmCore = perfBegin('变电 CBM/FAM/DEV/FileDevRelation', undefined, perfSession);
     const cbmTree = await scope.read(async () =>
@@ -72,14 +77,8 @@ export async function publishSubstationColdCore(
       state.cbmNodeIndex = buildCbmNodeIndex(cbmTree);
     });
 
-    let fileDevRelations: Awaited<ReturnType<typeof parseFileDevRelation>> = [];
-    try {
-      fileDevRelations = await scope.read(async () => parseFileDevRelation(files));
-    } catch (error) {
-      if (!scope.isCurrent()) return null;
-      logger.warn('[GIM] FileDevRelation 解析失败，保留空间/功能系统视图:', error);
-    }
-
+    const fileDevRelations = await readFileRelations(files, scope);
+    if (!scope.isCurrent()) return null;
     scope.withSession(() => {
       state.fileDevRelations = fileDevRelations;
       state.deviceToIfcFile.clear();
@@ -121,5 +120,18 @@ export async function publishSubstationColdCore(
   } catch (error) {
     if (!scope.isCurrent()) return null;
     throw error;
+  }
+}
+
+async function readFileRelations(
+  files: Map<string, File>,
+  scope: import('../../../shared/sessionScope.js').SessionScope,
+) {
+  try {
+    return await scope.read(() => parseFileDevRelation(files));
+  } catch (error) {
+    if (scope.isCurrent())
+      logger.warn('[GIM] FileDevRelation 解析失败，保留空间/功能系统视图:', error);
+    return [];
   }
 }

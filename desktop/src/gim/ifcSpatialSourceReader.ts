@@ -1,3 +1,14 @@
+import { decodeIfcText } from '@gim/gim-sdk/parser';
+
+export function spatialText(bytes: ArrayBuffer) {
+  try {
+    return decodeIfcText(bytes).text;
+  } catch {
+    // A damaged string does not prevent recovery of the remaining STEP records.
+    return new TextDecoder().decode(bytes);
+  }
+}
+
 export interface IfcSpatialSourceRead {
   text: string | null;
   sourceBytes: number;
@@ -39,7 +50,7 @@ export async function readIfcSpatialSource(file: File | undefined): Promise<IfcS
   }
   const readMs = performance.now() - readStarted;
   const decodeStarted = performance.now();
-  const text = fallbackText ?? (bytes == null ? null : new TextDecoder().decode(bytes));
+  const text = fallbackText ?? (bytes == null ? null : spatialText(bytes));
   const decodeMs = performance.now() - decodeStarted;
   const sourceBytes =
     bytes?.byteLength ??

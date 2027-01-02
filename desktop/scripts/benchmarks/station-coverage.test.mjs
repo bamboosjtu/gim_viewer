@@ -36,4 +36,12 @@ test('only actual full page coverage with matched source evidence can prove a di
   }
   evidence.contentEvidence.complete = false;
   assert.equal(warmStationCoverage(evidence).valid, false);
+  evidence.contentEvidence.complete = true;
+  evidence.stationDraw.ifcFiles = evidence.progress.workload.ifcSources = 3;
+  Object.assign(evidence.stationDraw.receipt, { spatialOnly: 1, planAnnotations: 1 });
+  assert.equal(warmStationCoverage(evidence).valid, false);
+  Object.assign(evidence.stationDraw, { spatialOnly: 1, planAnnotations: 1 });
+  assert.equal(warmStationCoverage(evidence).valid, true);
+  evidence.stationDraw.receipt.models = 0;
+  assert.equal(warmStationCoverage(evidence).valid, false);
 });

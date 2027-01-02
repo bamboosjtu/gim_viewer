@@ -1,8 +1,10 @@
-import { scanStep, decodeText } from "./stepRecords.js";
+import { indexIfcStep as scanStep } from "@gim/gim-sdk/parser";
+import { decodeText } from "./stepRecords.js";
 import {
   createIfcModelId,
   isIfcNavigationObjectType,
   isIfcInternalDefinitionType,
+  ifcRepresentationEvidence,
 } from "@gim/gim-sdk/source";
 
 export const textValue = (s) =>
@@ -150,11 +152,7 @@ function groupsFor(index, assignments) {
   return { groups, complete };
 }
 export function readIfcMetadata(text, path) {
-  const schema = /\bFILE_SCHEMA\s*\(\s*\(\s*'([^']+)'/i
-    .exec(text)?.[1]
-    ?.toUpperCase();
-  if (!["IFC4", "IFC2X3"].includes(schema))
-    throw Error("未验证 IFC schema " + (schema ?? "unknown"));
+  const schema = schemaOf(text);
   const modelId = createIfcModelId(path),
     index = scanStep(text),
     rel = relations(index),
@@ -257,6 +255,9 @@ export function readIfcMetadata(text, path) {
   return {
     modelId,
     schema,
+    representationEvidence: terminated
+      ? ifcRepresentationEvidence(index)
+      : undefined,
     entryPath: path,
     objects,
     nodes,
@@ -266,4 +267,13 @@ export function readIfcMetadata(text, path) {
       !index.diagnostics.some((d) => d.code === "incomplete-product"),
     diagnostics: index.diagnostics,
   };
+}
+
+function schemaOf(text) {
+  const schema = /\bFILE_SCHEMA\s*\(\s*\(\s*'([^']+)'/i
+    .exec(text)?.[1]
+    ?.toUpperCase();
+  if (!["IFC4", "IFC2X3"].includes(schema))
+    throw Error("未验证 IFC schema " + (schema ?? "unknown"));
+  return schema;
 }

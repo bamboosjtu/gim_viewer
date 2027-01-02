@@ -173,6 +173,9 @@ async function warmDisplay(
   state.geometryDiagnosticsByDevPath = diagnostics;
   state.engineering.ifcGeometryFinished = true;
   state.ifcLoading.pending = false;
+  // The semantic worker can now finish before the last page. Wake any
+  // projection that was waiting for the geometry completion notification.
+  state.engineeringGeometryEvidenceChanged?.();
   setSubstationViewerInteractive(state, scope, true);
   hideLoading();
   host.openTools = (pose) => {
@@ -226,6 +229,8 @@ export async function tryOpenSubstationWarm(
       ).catch(reportBackgroundError);
     });
 
+    await state.viewState.stationRead;
+    if (!scope.isCurrent()) return true;
     await warmDisplay(
       context,
       scope,
@@ -245,66 +250,11 @@ export async function tryOpenSubstationWarm(
       ifcSourceSizes,
     );
     debugLog(DEBUG_GIM_CACHE, '[Tauri] 变电工程缓存命中：自动加载全部 IFC + MOD + STL');
-    if (validation?.substation_properties_complete === false && context.projectId != null) {
-      // 两阶段发布的第二阶段可能在上次会话被中断：树/IFC 已可暖用，
-      // 这里用已解压源在后台补写属性与几何引用，完成后置为已发布。
-      const projectId = context.projectId;
-      void Promise.resolve(
-        (async () => {
-          const { publishSubstationRest } = await scope.read(
-            async () => import('../runtime/substationIndexPublication.js'),
-          );
-          const { saveSubstationSemanticRest } = await scope.read(
-            async () => import('@desktop/database.js'),
-          );
-          const { createCachePublishStatus } = await scope.read(
-            async () => import('../../../services/project/cachePublishStatus.js'),
-          );
-          const publication = createCachePublishStatus(() => scope.isCurrent());
-          scope.own(publication.resetCachePublishStatus);
-          const { beginCachePublish, setCachePublishPhase, failCachePublish } = publication;
-          beginCachePublish('rest', '上次会话未完成属性补写');
-          try {
-            const published = await scope.read(async () =>
-              publishSubstationRest(
-                {
-                  projectId,
-                  sourceSha256: session.sourceSha256 ?? '',
-                  files: engineeringFiles,
-                  cachePaths: new Map(),
-                  tree: state.currentCbmTree,
-                  ifcs: state.currentIfcEntries,
-                  relations: state.fileDevRelations,
-                },
-                {
-                  isCurrent: () => scope.isCurrent(),
-                  saveRest: saveSubstationSemanticRest,
-                  onPublished: (payload) => {
-                    scope.withSession(() => {
-                      publishFamSourceRows(state, payload.fam_properties);
-                    });
-                  },
-                  onPhase: (phase, counts) =>
-                    perfMark(
-                      `变电 semantic repair · ${phase}`,
-                      { projectId, ...counts },
-                      perfSession,
-                    ),
-                },
-              ),
-            );
-            if (published && scope.isCurrent()) setCachePublishPhase('ready');
-            else if (scope.isCurrent()) failCachePublish('属性补写未完成');
-          } catch (error) {
-            if (scope.isCurrent()) {
-              failCachePublish(error instanceof Error ? error.message : String(error));
-            }
-          }
-        })(),
-      ).catch(reportBackgroundError);
-    }
+    if (validation?.substation_properties_complete === false)
+      repairWarmProperties(context, scope, engineeringFiles, perfSession);
     return true;
   } catch (err) {
+    await state.viewState.stationRead;
     if (!scope.isCurrent()) return true;
     state.viewState.station?.close();
     releaseWarmIfcAttempt(state);
@@ -341,4 +291,71 @@ function warmSpatialInput(
     showMessage,
   };
   return spatialInput;
+}
+
+function repairWarmProperties(
+  context: GimRuntimeOpenContext,
+  scope: SessionScope,
+  engineeringFiles: Map<string, File>,
+  perfSession: PerfSession,
+) {
+  const { state, session } = context;
+  if (context.projectId != null) {
+    // 两阶段发布的第二阶段可能在上次会话被中断：树/IFC 已可暖用，
+    // 这里用已解压源在后台补写属性与几何引用，完成后置为已发布。
+    const projectId = context.projectId;
+    void Promise.resolve(
+      (async () => {
+        const { publishSubstationRest } = await scope.read(
+          async () => import('../runtime/substationIndexPublication.js'),
+        );
+        const { saveSubstationSemanticRest } = await scope.read(
+          async () => import('@desktop/database.js'),
+        );
+        const { createCachePublishStatus } = await scope.read(
+          async () => import('../../../services/project/cachePublishStatus.js'),
+        );
+        const publication = createCachePublishStatus(() => scope.isCurrent());
+        scope.own(publication.resetCachePublishStatus);
+        const { beginCachePublish, setCachePublishPhase, failCachePublish } = publication;
+        beginCachePublish('rest', '上次会话未完成属性补写');
+        try {
+          const published = await scope.read(async () =>
+            publishSubstationRest(
+              {
+                projectId,
+                sourceSha256: session.sourceSha256 ?? '',
+                files: engineeringFiles,
+                cachePaths: new Map(),
+                tree: state.currentCbmTree,
+                ifcs: state.currentIfcEntries,
+                relations: state.fileDevRelations,
+              },
+              {
+                isCurrent: () => scope.isCurrent(),
+                saveRest: saveSubstationSemanticRest,
+                onPublished: (payload) => {
+                  scope.withSession(() => {
+                    publishFamSourceRows(state, payload.fam_properties);
+                  });
+                },
+                onPhase: (phase, counts) =>
+                  perfMark(
+                    `变电 semantic repair · ${phase}`,
+                    { projectId, ...counts },
+                    perfSession,
+                  ),
+              },
+            ),
+          );
+          if (published && scope.isCurrent()) setCachePublishPhase('ready');
+          else if (scope.isCurrent()) failCachePublish('属性补写未完成');
+        } catch (error) {
+          if (scope.isCurrent()) {
+            failCachePublish(error instanceof Error ? error.message : String(error));
+          }
+        }
+      })(),
+    ).catch(reportBackgroundError);
+  }
 }

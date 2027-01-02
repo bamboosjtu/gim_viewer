@@ -10,6 +10,7 @@ import { schedulePages } from '../../runtime/geometry/stationQueue.js';
 import { stationReceipt } from '../../measurement/stationReceipt.js';
 import { StationPack } from '../../viewer/stationPack.js';
 import { StationRender } from '../../viewer/stationRender.js';
+import { stationFocus } from '../../viewer/stationPick.js';
 
 let renderer: StationRender | undefined;
 const pack = new StationPack();
@@ -34,14 +35,22 @@ function summary(s: StationScene) {
   };
 }
 async function openScene(m: Extract<StationRequest, { type: 'open' }>) {
+  let previewAt = 0;
   const at = performance.now(),
     scene = await readStationScene(m.key, {
       start(h) {
-        renderer = new StationRender(m.canvas, { ...h, blocks: [] }, m.width, m.height);
+        renderer = new StationRender(m.canvas, { ...h, ...h.focus, blocks: [] }, m.width, m.height);
+        // Show both priority lanes in the final camera while the remaining
+        // pages stream in. Nothing is marked complete by this first draw.
+        if (h.focus && h.pages.length > 2) previewAt = 2;
         return schedulePages(h.pages, renderer.viewPriority());
       },
       add(blocks) {
         renderer!.stage(blocks);
+        if (previewAt && --previewAt === 0) {
+          const { draws } = renderer!.render(true);
+          if (draws > 0) reply({ type: 'preview', draws });
+        }
       },
     }),
     readMs = performance.now() - at;
@@ -52,8 +61,10 @@ async function openScene(m: Extract<StationRequest, { type: 'open' }>) {
   if (!renderer) throw Error('场景尚未初始化');
   if (import.meta.env.VITE_GIM_BENCHMARK === '1')
     scene.receipt = stationReceipt(scene, scene.generation, scene.pages.length, RANGE);
-  renderer.finish(scene);
-  reply({ type: 'shown', scene: summary(scene), ...renderer.render(), readMs });
+  if (!scene.focus) renderer.finish(scene);
+  const full = renderer.render();
+  if (!full.draws) throw Error('全站场景没有可见图元');
+  reply({ type: 'shown', scene: summary(scene), ...full, readMs });
   return;
 }
 function detail(m: Extract<StationRequest, { type: 'detail' }>) {
@@ -94,7 +105,7 @@ async function respond(m: StationRequest) {
       pack.devRoots += m.roots;
       break;
     case 'ifc':
-      await (await import('../../viewer/stationIfc.js')).addFile(m, pack);
+      await captureIfc(m);
       break;
     case 'save':
       return saveScene(m);
@@ -110,7 +121,10 @@ self.onmessage = (e: MessageEvent<StationRequest>) => {
 async function saveScene(m: Extract<StationRequest, { type: 'save' }>) {
   if (m.devRoots !== pack.devRoots || m.ifcFiles !== pack.ifcFiles) throw Error('工程来源变化');
   const scene = pack.finish(m.key);
+  const focus = stationFocus(scene);
+  scene.focus = { min: focus.min.toArray(), max: focus.max.toArray() };
   scene.directory = m.directory;
+  scene.directory.nonMeshIfc = pack.nonMeshIfc;
   Object.assign(scene.directory.counts, {
     ifcCircleSegments: STATION_IFC_SEGMENTS,
     openingRelations: pack.openRelations,
@@ -142,4 +156,15 @@ function pick(m: Extract<StationRequest, { type: 'pick' }>) {
   renderer.render();
   reply({ type: 'picked', serial: m.serial, source, part: m.part });
   return;
+}
+
+async function captureIfc(m: Extract<StationRequest, { type: 'ifc' }>) {
+  const drawable = await (await import('../../viewer/stationIfc.js')).addFile(m, pack);
+  if (!drawable) {
+    const { nonMeshSource } = await import('../../gim/ifcNonMeshSource.js');
+    const kind = nonMeshSource(m);
+    if (!kind) throw Error('IFC 网格覆盖无法确认');
+    pack.nonMeshIfc.set(m.modelId, kind);
+  }
+  pack.ifcFiles++;
 }

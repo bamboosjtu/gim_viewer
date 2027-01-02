@@ -53,6 +53,9 @@ export async function openSubstationProject(
       }
     }
 
+    // Only renderer selection depends on the station read. Native validation gates the index.
+    if (validation?.valid && (await tryOpenSubstationWarm(context, scope, perfSession, validation)))
+      return;
     await context.state.viewState.stationRead;
     if (!scope.isCurrent()) return;
     if (!validation?.valid) context.state.viewState.station?.close();
@@ -60,9 +63,6 @@ export async function openSubstationProject(
       scope.withSession(() => {
         showLoading('正在解压并校验 GIM 文件...');
       });
-
-    if (validation?.valid && (await tryOpenSubstationWarm(context, scope, perfSession, validation)))
-      return;
 
     return await openSubstationCold(context, scope, perfSession);
   } catch (error) {

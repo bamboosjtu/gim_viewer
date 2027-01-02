@@ -191,6 +191,7 @@ class StationLayer {
     }
   }
   private receive(msg: StationResponse) {
+    if (msg.type === 'preview') return this.preview(msg.draws);
     if (msg.type === 'tool') {
       this.toolbar?.receive(msg);
       this.pose = msg.pose;
@@ -218,19 +219,7 @@ class StationLayer {
       }
       return;
     }
-    if (msg.type === 'ack' || msg.type === 'saved') {
-      if (msg.type === 'saved') {
-        this.badge.dataset.saved = String(msg.scene.bytes);
-        this.label.textContent =
-          '快开场景已保存 · ' + (msg.scene.bytes / 1048576).toFixed(1) + ' MiB';
-        this.action.hidden = true;
-        this.timer = window.setTimeout(() => this.close(), 5000);
-      }
-      this.ack?.();
-      this.ack = undefined;
-      this.reject = undefined;
-      return;
-    }
+    if (msg.type === 'ack' || msg.type === 'saved') return this.acknowledge(msg);
     clearTimeout(this.reader);
     if (msg.type === 'shown' && msg.scene.directory) {
       this.pose = msg.pose;
@@ -238,11 +227,38 @@ class StationLayer {
       this.present(msg);
       this.install(msg.scene, msg.scene.directory);
     } else {
+      if (this.canvas.parentElement) return this.close();
       this.worker?.terminate();
       this.worker = undefined;
     }
     this.resolve();
     this.poll();
+  }
+  private acknowledge(msg: StationResponse) {
+    if (msg.type === 'saved') {
+      this.badge.dataset.saved = String(msg.scene.bytes);
+      this.label.textContent =
+        '快开场景已保存 · ' + (msg.scene.bytes / 1048576).toFixed(1) + ' MiB';
+      this.action.hidden = true;
+      this.timer = window.setTimeout(() => this.close(), 5000);
+    }
+    this.ack?.();
+    this.ack = undefined;
+    this.reject = undefined;
+  }
+  private preview(draws: number) {
+    if (!draws || this.hit || keyFor(this.scope)?.identity !== this.key.identity) return;
+    this.parent.append(this.canvas, this.badge);
+    this.parent.classList.add('station-quick-active');
+    this.action.hidden = true;
+    this.label.textContent = '正在加载其余场景…';
+    if (!this.canvas.isConnected || !this.canvas.clientWidth || !this.canvas.clientHeight) return;
+    for (const name of [
+      'firstUsableGeometryReady',
+      'firstVisibleGeometryReady',
+      'firstGeometryReady',
+    ] as const)
+      perfMarkProductMoment(name, { source: 'station-scene', draws });
   }
   private install(
     scene: import('../shared/stationScene.js').StationHost['scene'],
@@ -408,7 +424,8 @@ class StationLayer {
     this.worker?.postMessage(m);
   }
   private present(msg: Extract<StationResponse, { type: 'shown' | 'saved' }>) {
-    this.parent.append(this.canvas, this.badge);
+    if (!this.canvas.parentElement) this.parent.append(this.canvas, this.badge);
+    this.action.hidden = false;
     this.parent.classList.add('station-quick-active');
     Object.assign(this.canvas.dataset, {
       triangles: String(msg.scene.triangles),
@@ -572,9 +589,11 @@ class StationLayer {
 
     document.removeEventListener('keydown', this.escape, true);
     this.toolbar?.close();
+    const attached = this.canvas.parentElement === this.parent;
     this.canvas.remove();
     this.badge.remove();
-    if (this.hit) this.parent.classList.remove('station-quick-active');
+    if (attached && !this.parent.querySelector('.station-quick-view'))
+      this.parent.classList.remove('station-quick-active');
     this.stop();
   }
 }

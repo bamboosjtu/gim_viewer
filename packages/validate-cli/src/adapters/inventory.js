@@ -21,6 +21,7 @@ import { substationHierarchy, lineHierarchy } from "./modelHierarchy.js";
 import { collectIfcModels, bindIfcEvidence } from "./ifc/adapter.js";
 import { EvidenceBuilder } from "./snapshot.js";
 import { readFamily, recordFamily } from "./familyEvidence.js";
+import { inspectGeometrySources } from "./geometrySources.js";
 
 async function structureText(reader, path, signal) {
   try {
@@ -271,7 +272,15 @@ export async function inventoryEvidence(reader, project, options) {
   }
   linkHierarchy(project, b, station, inventory);
   const owners = applyInventory(b, inventory, project.context.discipline);
-  if (station) reportInventoryGaps(b, inventory);
+  if (station) {
+    reportInventoryGaps(b, inventory);
+    await inspectGeometrySources(
+      reader,
+      b,
+      inventory.hierarchy?.graph.records ?? [],
+      options.signal,
+    );
+  }
   await readFamilies(reader, b, inventory, owners, station, options.signal);
   if (inventory.ifcPaths.length) {
     ifc ??= await collectIfcModels(reader, inventory.ifcPaths, b, options);
@@ -296,12 +305,26 @@ function reportInventoryGaps(b, inventory) {
     "ambiguous-reference": "引用不唯一",
     "ambiguous-component": "部件对应多个装配位置",
   };
-  for (const { path, field, reason, count } of inventory.gaps ?? []) {
+  for (const {
+    path,
+    field,
+    reason,
+    count,
+    value,
+    candidates,
+  } of inventory.gaps ?? []) {
     b.project.inventoryComplete = false;
     const label = labels[reason] ?? "来源不完整";
-    b.diagnostic(reason, count ? label + " × " + count : label, undefined, [
-      b.locate(path, path, { kind: "record", field }),
-    ]);
+    const detail = value ? "，" + field + "=" + value : "";
+    b.diagnostic(
+      reason,
+      (count ? label + " × " + count : label) + detail,
+      undefined,
+      [
+        b.locate(path, path, { kind: "record", field }),
+        ...(candidates ?? []).map((p) => b.locate(p, p, { kind: "file" })),
+      ],
+    );
   }
 }
 

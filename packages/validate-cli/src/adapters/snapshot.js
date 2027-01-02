@@ -69,7 +69,14 @@ export class EvidenceBuilder {
       scope.entityIds.push(entityId);
     return scope;
   }
-  diagnostic(code, message, scope, locationIds = [], referenceIds = []) {
+  diagnostic(
+    code,
+    message,
+    scope,
+    locationIds = [],
+    referenceIds = [],
+    severity = "warning",
+  ) {
     const diagnosticId = link(
       code,
       scope?.scopeId ?? "",
@@ -83,7 +90,7 @@ export class EvidenceBuilder {
       diagnosticId,
       code,
       message,
-      severity: "warning",
+      severity,
       scopeIds: scope ? [scope.scopeId] : [],
       locationIds,
       referenceIds,

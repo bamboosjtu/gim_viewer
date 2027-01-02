@@ -577,7 +577,10 @@ function sceneWorkload(state: AppState) {
     entities: state.engineering.snapshot?.entities.length ?? 0,
     ifcSources: state.currentIfcEntries.length,
     loadedIfcSources: station?.scene.ifcFiles ?? state.ifc.loadedModels.size,
-    connectionObjects: n(state.substationConnectionPreview?.diagnostics?.objects),
+    connectionObjects: n(
+      station?.scene.receipt?.connectionObjects ??
+        state.substationConnectionPreview?.diagnostics?.objects,
+    ),
     occurrences: n(station?.directory.counts.occurrences ?? dev?.occurrences),
     devSources: n(station?.directory.counts.uniqueDevSources ?? dev?.uniqueDevSources),
     shown: n(station?.directory.counts.shown ?? dev?.shown),
@@ -593,8 +596,11 @@ function sceneWorkload(state: AppState) {
 }
 
 function stationDraw(state: AppState) {
+  const nonMesh = [...(state.viewState.station?.directory.nonMeshIfc?.values() ?? [])];
   return state.viewState.station
     ? {
+        spatialOnly: nonMesh.filter((kind) => kind === 'spatial-only').length,
+        planAnnotations: nonMesh.filter((kind) => kind === 'plan-annotations').length,
         receipt: state.viewState.station.scene.receipt,
         bytes: state.viewState.station.scene.bytes,
         roots: state.viewState.station.scene.devRoots,

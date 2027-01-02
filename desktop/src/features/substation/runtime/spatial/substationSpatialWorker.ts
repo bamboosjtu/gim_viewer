@@ -1,3 +1,4 @@
+import { spatialText } from '../../../../gim/ifcSpatialSourceReader.js';
 import {
   SubstationSpatialIndexBuilder,
   type SubstationSpatialIndex,
@@ -77,7 +78,7 @@ async function readModel(request: Extract<SpatialWorkerRequest, { type: 'model' 
     readMs += performance.now() - started;
   }
   const started = performance.now();
-  const text = request.text ?? (bytes === null ? null : new TextDecoder().decode(bytes));
+  const text = request.text ?? (bytes === null ? null : spatialText(bytes));
   const profile = {
     ...request.read,
     bytes: bytes?.byteLength ?? request.read.bytes,

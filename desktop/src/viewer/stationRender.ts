@@ -260,7 +260,7 @@ export class StationRender {
     if (mode === 'zoom')
       this.orbit.radius = T.MathUtils.clamp(this.orbit.radius * Math.exp(y), 0.15, 10000);
   }
-  render() {
+  render(preview = false) {
     this.camera.position.setFromSpherical(this.orbit).add(this.target);
     this.camera.lookAt(this.target);
     const target = this.tools.orient() ?? this.target;
@@ -268,7 +268,7 @@ export class StationRender {
     this.renderer.render(this.scene, this.camera);
     this.residency.end();
     const { calls, frame } = this.renderer.info.render;
-    if ((!calls && frame === 1) || this.renderer.getContext().isContextLost())
+    if ((!calls && !preview && frame === 1) || this.renderer.getContext().isContextLost())
       throw Error('快开场景无法绘制');
     return {
       pose: { eye: this.camera.position.toArray(), target: target.toArray() },

@@ -1,7 +1,14 @@
 import type { EngineeringSourceGraph } from "../source/sourceGraph.js";
 import type { SourceDocument } from "../source/sourceDocuments.js";
 
-type Gap = { path: string; field: string; reason: string; count?: number };
+type Gap = {
+  path: string;
+  field: string;
+  reason: string;
+  count?: number;
+  value?: string;
+  candidates?: string[];
+};
 
 // Only the explicit inventory handoff pays for checking declared slots. Never
 // iterate up to an untrusted count or synthesize missing child occurrences.
@@ -64,6 +71,8 @@ export function inventoryGaps(graph: EngineeringSourceGraph) {
         path: ref.owner,
         field: ref.field,
         reason: ref.status + "-reference",
+        value: ref.value,
+        candidates: ref.candidates,
       });
   }
   const paths = new Map(
