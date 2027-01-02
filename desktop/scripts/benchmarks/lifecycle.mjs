@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { retainedMemory } from './statistics.mjs';
 import { assessCorrectness } from './correctness.mjs';
 import { digest, sha } from './evidence.mjs';
@@ -76,7 +76,7 @@ export function lifecycleExercise({
         mode: 'benchmark',
       };
       await cdp.evaluate(
-        `globalThis.__gimBenchmark.open(...${JSON.stringify([target.sampleId, manifest.nonce, config])}).catch(()=>{});undefined`,
+        `globalThis.__gimBenchmark.open(...${JSON.stringify([target.sampleId, manifest.nonce, config, basename(target.paths[0])])}).catch(()=>{});undefined`,
       );
     };
     for (let i = 0; i < cycles; i++) {

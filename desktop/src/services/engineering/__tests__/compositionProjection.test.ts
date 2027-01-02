@@ -104,6 +104,23 @@ it('does not rebuild a cached navigation projection on warm geometry evidence',a
   } finally { f.dispose(); }
 });
 
+it('does not spend the first dispatch on an incomplete IFC directory',async()=>{
+  const f=await fixture();
+  try{
+    const sources=f.state.ifc.regionalRuntimes;
+    const model=sources.get('m')!;
+    sources.delete('m');
+    f.state.engineering.ifcGeometryFinished=false;
+    f.state.engineeringGeometryEvidenceChanged?.();
+    vi.advanceTimersByTime(0);
+    expect(ProjectionWorker.instances).toHaveLength(0);
+    sources.set('m',model);
+    f.state.engineeringGeometryEvidenceChanged?.();
+    vi.advanceTimersByTime(0);
+    expect(ProjectionWorker.instances).toHaveLength(1);
+  }finally{f.dispose();}
+});
+
 it('starts the first composition projection without the 500ms debounce and debounces later updates',async()=>{
   const f=await fixture();
   try{

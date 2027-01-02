@@ -90,6 +90,7 @@ async function openInspectedSource(input: OpenSourceInput): Promise<void> {
   // Project name is a shared identity field; domain-specific type/UI state is
   // committed by the selected Runtime after dispatch.
   state.projectName = input.projectName;
+  state.viewState.stationNameHint = source.projectName?.trim() || source.projectId?.trim();
 
   let routingType: GimRuntimeType | 'unknown' = source.runtimeType;
   let extractedPromise: Promise<ExtractionResult> | null = null;
@@ -136,7 +137,7 @@ async function openTauriGim(
   showMessage: (text: string) => void,
   routing: ProjectOpenRouting,
   requestedPath?: string,
-  options: { rethrowError?: boolean; recentProjectId?: number } = {},
+  options: { rethrowError?: boolean; recentProjectId?: number; displayFileName?: string } = {},
 ): Promise<void> {
   const { ownsIntent } = routing;
   if (!ownsIntent()) return;
@@ -180,7 +181,7 @@ async function openTauriGim(
     if (state.projectGeneration !== requestGeneration) return;
     endHead(undefined, { bytes: head.byteLength });
 
-    const source = inspectGimSourceHead(info.name, head, {
+    const source = inspectGimSourceHead(options.displayFileName || info.name, head, {
       path: info.path,
       size: info.size,
       modifiedMs: info.modified_ms,
@@ -220,7 +221,7 @@ async function openTauriGim(
     const projectName = resolveProjectName(
       sourceWithIdentity.projectName,
       sourceWithIdentity.projectId,
-      info.name,
+      sourceWithIdentity.fileName,
     );
     const opened = openInspectedSource({
       state,
@@ -333,7 +334,8 @@ export async function openGimForBenchmark(
   state: AppState,
   path: string,
   routing: ProjectOpenRouting,
+  displayFileName?: string,
 ): Promise<void> {
   if (import.meta.env.VITE_GIM_BENCHMARK !== '1') throw Error('benchmark-build-required');
-  await openTauriGim(state, () => {}, routing, path, { rethrowError: true });
+  await openTauriGim(state, () => {}, routing, path, { rethrowError: true, displayFileName });
 }

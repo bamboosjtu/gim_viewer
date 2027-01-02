@@ -7,7 +7,7 @@ import {
   stationIfcMesh,
   forgetIfcPalette,
 } from '@gim/gim-primitives/geometry/ifcStationPalette.js';
-import { STATION_IFC_SEGMENTS, type StationRequest } from '../shared/stationScene.js';
+import { tinyVoids, STATION_IFC_SEGMENTS, type StationRequest } from '../shared/stationScene.js';
 import type { StationPack } from './stationPack.js';
 import { normalizeIfcColor } from './ifcObjectFineData.js';
 import { releaseIfcFlatMesh } from './ifcWasmHandles.js';
@@ -78,17 +78,6 @@ function capture(
   } finally {
     releaseIfcFlatMesh(flat);
   }
-}
-// For a 60 degree reference view the nearest possible surface is half a
-// station diagonal away. Only defer a <=50 mm cut below one projected pixel.
-export function tinyVoids(span: number, unit: number) {
-  return (
-    Number.isFinite(span) &&
-    span > 0 &&
-    Number.isFinite(unit) &&
-    unit > 0 &&
-    (0.05 * 1080) / (span * Math.tan(Math.PI / 6)) < 1
-  );
 }
 function openStationModel(reader: IfcAPI, input: Request, pack: StationPack) {
   const open = () => {

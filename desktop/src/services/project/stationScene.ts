@@ -1,3 +1,4 @@
+export { mayRestoreStation } from '../../infrastructure/cache/stationScene.js';
 export { targetsFor } from './stationDetail.js';
 import { GEOMETRY_CACHE_VERSION } from '@gim/contracts-native';
 import { stationPaletteCacheSuffix } from '@gim/gim-primitives/geometry/stationPalette.js';
@@ -9,13 +10,7 @@ import type { Pose, SceneSource } from '../../shared/stationScene.js';
 import { reportBackgroundError } from '../../utils/backgroundErrors.js';
 export function keyFor(scope: SessionScope) {
   const { projectId, sourceSha256, matrixMode } = scope.session;
-  if (
-    projectId == null ||
-    !sourceSha256 ||
-    localStorage.getItem('GIM_COORD_OFFSET') ||
-    localStorage.getItem('gim-station-quick') === '0'
-  )
-    return;
+  if (projectId == null || !sourceSha256 || localStorage.getItem('GIM_COORD_OFFSET')) return;
   const fine = localStorage.getItem('gim-station-fine') === '1';
   return {
     projectId,
@@ -49,7 +44,7 @@ export function applyScenePick(state: AppState, scope: SessionScope, source: Sce
 export function applyScenePose(scope: SessionScope, pose: Pose) {
   const viewer = peekViewerRuntime();
   if (!viewer) return;
-  void viewer
+  return viewer
     .then(({ ctx }) => {
       if (!scope.isCurrent()) return;
       const [x, y, z] = pose.eye,

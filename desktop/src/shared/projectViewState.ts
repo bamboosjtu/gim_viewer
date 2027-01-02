@@ -4,6 +4,9 @@ export class ProjectViewState {
   station?: import('./stationScene.js').StationHost;
   stationRead?: Promise<void>;
   stationSceneSaving = false;
+  stationCanStage = false;
+  stationNameHint?: string;
+  stageStationInput?: (modelId: string, path: string, bytes: Uint8Array) => void;
 
   viewHistory:
     | (Pick<
@@ -34,6 +37,9 @@ export class ProjectViewState {
     this.station = undefined;
     this.stationRead = undefined;
     this.stationSceneSaving = false;
+    this.stationCanStage = false;
+    this.stationNameHint = undefined;
+    this.stageStationInput = undefined;
 
     this.hasFittedCamera = false;
     this.viewerUserInteracted = false;

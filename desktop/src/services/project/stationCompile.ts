@@ -1,6 +1,7 @@
 import type { AppState } from '../../app/state.js';
 import type { SessionScope } from '../../shared/sessionScope.js';
 import type { ScenePart, StationRequest } from '../../shared/stationScene.js';
+import { StationFrameChanged, tinyVoids, type SceneKey } from '../../shared/stationScene.js';
 import { stationColorMode } from '@gim/gim-primitives/geometry/stationPalette.js';
 import { stationDemand, keepsSources, type ViewDemand } from './stationQuality.js';
 import { Box3, Matrix4, Vector3 } from 'three';
@@ -192,22 +193,99 @@ type Regional = import('../../viewer/ifcRegionalRuntime.js').IfcRegionalRuntime;
 type Entry = AppState['currentIfcEntries'][number];
 type PreparedIfc = Map<string, { source: Regional; matrix: number[]; connections: number }>;
 
-function stationSpan(entries: Entry[], sources: ReadonlyMap<string, Regional>) {
-  const reference = new Box3();
-  for (const entry of entries) {
-    const runtime = sources.get(entry.modelId);
-    if (!runtime || runtime.sourcePath !== entry.path)
-      throw Error('缺少可核对的 IFC 网格，保留完整视图');
-    if (!runtime.index.objects.length) continue;
+// The IFC queue commits models in order. Consume only new entries. An open
+// iterator must not be advanced past its last entry until the queue is sealed.
+class IfcBatch {
+  private readonly reference = new Box3();
+  // Retain at most one immutable source until the ordered queue publishes
+  // its frame. The conversion worker transfers and edits its own buffer.
+  private spare?: { modelId: string; path: string; bytes: Uint8Array };
+  offer = (modelId: string, path: string, bytes: Uint8Array) => {
+    const pressure = this.state.substationMemoryPressure;
+    if (pressure === 'critical' || bytes.byteLength > 512 * 1024 * 1024) {
+      this.spare = undefined;
+      return;
+    }
+    if (!bytes.byteLength || !this.byId.has(modelId)) return;
+    try {
+      this.spare = { modelId, path, bytes: bytes.slice() };
+    } catch {
+      this.spare = undefined;
+    }
+  };
+  read(entry: Entry, scope: SessionScope) {
+    if (this.spare && this.spare.modelId === entry.modelId && this.spare.path === entry.path) {
+      const bytes = this.spare.bytes;
+      this.spare = undefined;
+      return Promise.resolve(bytes);
+    }
+    return getIfcBufferForEntry(entry, this.state, scope.session);
+  }
+  private readonly byId: Map<string, Entry>;
+  private readonly commits: IterableIterator<string>;
+  private consumed = 0;
+  private deferred: Entry[] = [];
+  readonly prepared: PreparedIfc = new Map();
+  constructor(private readonly state: AppState) {
+    this.byId = new Map(state.currentIfcEntries.map((e) => [e.modelId, e]));
+    // loadedModels fires from Fragments before the source index and its
+    // coordinate frame exist. The regional registry is the commit point.
+    this.commits = state.ifc.regionalRuntimes.keys();
+  }
+
+  private include(entry: Entry) {
+    const source = this.state.ifc.regionalRuntimes.get(entry.modelId);
+    if (!source || source.sourcePath !== entry.path) throw Error('缺少可核对的 IFC 来源');
     const local = new Box3(),
       point = new Vector3();
-    for (const o of runtime.index.objects) {
+    for (const o of source.index.objects) {
       local.expandByPoint(point.fromArray(o.bounds));
       local.expandByPoint(point.fromArray(o.bounds, 3));
     }
-    reference.union(local.applyMatrix4(new Matrix4().fromArray(runtime.stationSceneMatrix())));
+    const matrix = source.stationSceneMatrix();
+    if (!local.isEmpty()) this.reference.union(local.applyMatrix4(new Matrix4().fromArray(matrix)));
+    return { source, matrix };
   }
-  return reference.getSize(new Vector3()).length();
+
+  private readonly frames = new Map<string, { source: Regional; matrix: number[] }>();
+  private incoming(final: boolean) {
+    const fresh: Entry[] = [];
+    if (final) {
+      for (const e of this.byId.values()) if (!this.frames.has(e.modelId)) fresh.push(e);
+    } else {
+      while (this.consumed < this.state.ifc.regionalRuntimes.size) {
+        const id = this.commits.next();
+        if (id.done) throw Error('IFC 清单已变更');
+        this.consumed++;
+        const entry = this.byId.get(id.value);
+        if (!entry) throw Error('IFC 来源已变更');
+        fresh.push(entry);
+      }
+    }
+    return fresh;
+  }
+
+  take(final: boolean) {
+    const entries: Entry[] = [];
+    for (const e of this.incoming(final)) {
+      const frame = this.include(e);
+      this.frames.set(e.modelId, frame);
+      if (frame.source.index.openingRelations.length) this.deferred.push(e);
+      else entries.push(e);
+    }
+    // A growing world box can only increase the span. Once the pixel
+    // threshold is crossed, later sources cannot reverse this decision.
+    const referenceSpan = this.reference.getSize(new Vector3()).length();
+    if (!Number.isFinite(referenceSpan)) throw Error('IFC 场景范围无效');
+    if (final || tinyVoids(referenceSpan, 1)) entries.push(...this.deferred.splice(0));
+    if (final) {
+      for (const { source, matrix } of this.frames.values()) {
+        if (!source.stationSceneMatrix().every((v, i) => v === matrix[i]))
+          throw new StationFrameChanged('IFC 来源或坐标已变更');
+      }
+    }
+    return { entries, referenceSpan };
+  }
 }
 
 function verifyPreparedIfc(state: AppState, prepared: PreparedIfc) {
@@ -220,7 +298,7 @@ function verifyPreparedIfc(state: AppState, prepared: PreparedIfc) {
       item.source.sourcePath !== entry.path ||
       !item.source.stationSceneMatrix().every((v, i) => v === item.matrix[i])
     )
-      throw Error('IFC 来源或坐标已变更');
+      throw new StationFrameChanged('IFC 来源或坐标已变更');
     connections += item.connections;
   }
   if (
@@ -235,18 +313,18 @@ async function compileIfc(
   scope: SessionScope,
   send: Send,
   progress: (text: string) => void,
-  prepared: PreparedIfc,
+  batch: IfcBatch,
+  final: boolean,
 ) {
-  if (!state.currentIfcEntries.length) return;
+  const { entries, referenceSpan } = batch.take(final);
+  if (!entries.length) return;
+  const { prepared } = batch;
   const viewer = await peekViewerRuntime();
   if (!viewer || !scope.isCurrent()) throw Error('绘图区未就绪');
   const { ctx } = viewer,
     wasm = { ...ctx.ifcLoader.settings.wasm };
-  const entries = state.currentIfcEntries
-    .slice()
-    .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  entries.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   const sources = state.ifc.regionalRuntimes;
-  const referenceSpan = stationSpan(entries, sources);
   for (const entry of entries) {
     if (prepared.has(entry.modelId)) continue;
     const source = sources.get(entry.modelId);
@@ -257,8 +335,8 @@ async function compileIfc(
       state.ifc.attachmentDigests.size
     )
       throw Error('缺少可核对的 IFC 来源或含追加模型');
-    progress('IFC ' + (prepared.size + 1) + ' / ' + entries.length);
-    const bytes = await scope.read(() => getIfcBufferForEntry(entry, state, scope.session));
+    progress('IFC ' + (prepared.size + 1) + ' / ' + state.currentIfcEntries.length);
+    const bytes = await scope.read(() => batch.read(entry, scope));
     if (!bytes) throw Error('IFC 数据缺失');
     const matrix = source.stationSceneMatrix();
     const labels = new Map<number, string>();
@@ -287,21 +365,87 @@ async function compileIfc(
   }
 }
 
-export async function publishStation(
+// The final IFC releases the first engineering tree projection. Avoid
+// competing with that worker's startup for a large native file transfer.
+// Yield only while an actual tree is loading and never depend on its success.
+function projectionPriority(state: AppState) {
+  let deadline: number | undefined;
+  return () => {
+    if (
+      state.engineering?.treeStatus !== 'loading' ||
+      !state.engineering.snapshot ||
+      !state.currentIfcEntries.length ||
+      state.ifc.regionalRuntimes.size !== state.currentIfcEntries.length
+    )
+      return false;
+    const now = performance.now();
+    deadline ??= now + 2000;
+    return now < deadline;
+  };
+}
+
+export function createStationCompiler(
   state: AppState,
   scope: SessionScope,
   send: Send,
   progress: (s: string) => void,
-  key: import('../../shared/stationScene.js').SceneKey,
-  ready: () => boolean,
+  key: SceneKey,
 ) {
-  const prepared: PreparedIfc = new Map();
-  await compileIfc(state, scope, send, progress, prepared);
+  const ifc = new IfcBatch(state);
+  const yieldToTree = projectionPriority(state);
   const quality: Quality = { fine: key.fine === true, levels: new Map(), failed: 0, requested: 0 };
-  const devRoots = await compileDevices(state, scope, send, progress, quality);
-  if (!ready() || !scope.isCurrent() || state.ifc.attachmentDigests.size)
-    throw Error('工程状态已变更');
-  verifyPreparedIfc(state, prepared);
+  let dev:
+    | {
+        roots: number;
+        runtime: AppState['deviceLodRuntime'];
+        anchor?: number[];
+        catalog: AppState['sourceGeometry']['catalog'];
+      }
+    | undefined;
+  const advance = async (ready: () => boolean) => {
+    if (!scope.isCurrent()) throw Error('工程已切换');
+    const final = ready();
+    if (yieldToTree()) return false;
+    await compileIfc(state, scope, send, progress, ifc, final);
+    if (!scope.isCurrent()) throw Error('工程已切换');
+    const runtime = state.deviceLodRuntime,
+      d = runtime?.diagnostics;
+    if (
+      !dev &&
+      (final || (d?.baseRepresentationsSettled && !d.pending && !d.viewPendingOccurrences))
+    ) {
+      const anchor = state.projectSourceToViewerMatrix?.toArray(),
+        catalog = state.sourceGeometry.catalog;
+      const roots = await compileDevices(state, scope, send, progress, quality);
+      dev = { roots, runtime, anchor, catalog };
+    }
+    if (!final || !dev) return false;
+    if (
+      !ready() ||
+      !scope.isCurrent() ||
+      state.ifc.attachmentDigests.size ||
+      dev.runtime !== state.deviceLodRuntime ||
+      dev.catalog !== state.sourceGeometry.catalog ||
+      dev.anchor?.some((v, i) => v !== state.projectSourceToViewerMatrix?.elements[i]) ||
+      dev.roots !== (runtime?.diagnostics.shown ?? 0)
+    )
+      throw new StationFrameChanged('工程状态已变更');
+    verifyPreparedIfc(state, ifc.prepared);
+    await saveStation(state, key, quality, dev.roots, ifc.prepared.size, send, progress);
+    return true;
+  };
+  return Object.assign(advance, { offer: ifc.offer });
+}
+
+async function saveStation(
+  state: AppState,
+  key: SceneKey,
+  quality: Quality,
+  devRoots: number,
+  ifcFiles: number,
+  send: Send,
+  progress: (s: string) => void,
+) {
   progress('写入本地');
   const directory = stationDirectory(state);
   Object.assign(directory.counts, {
@@ -316,6 +460,6 @@ export async function publishStation(
     directory: { ...directory, viewLevels: quality.levels },
     key,
     devRoots,
-    ifcFiles: prepared.size,
+    ifcFiles,
   });
 }

@@ -243,7 +243,7 @@ export class StationPack {
   private commit({ block, b }: { block: SceneBlock; b: ReturnType<typeof bounds> }) {
     this.bytes +=
       block.data.byteLength + block.ranges.byteLength + (block.matrices?.byteLength ?? 0);
-    if (this.bytes > SCENE_LIMIT || this.blocks.length >= 8192) throw Error('超出快开缓存容量');
+    if (this.bytes > SCENE_LIMIT || this.blocks.length >= 8192) throw Error('超出场景缓存容量');
     block.extent = [b.lo[0], b.lo[1], b.lo[2], b.hi[0], b.hi[1], b.hi[2]];
     this.blocks.push(block);
     include(this.box, b.lo[0], b.lo[1], b.lo[2]);

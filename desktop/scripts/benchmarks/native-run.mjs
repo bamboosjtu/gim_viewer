@@ -20,7 +20,7 @@ import {
   fstatSync,
   closeSync,
 } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileSha256, directoryFingerprint } from './acceptance-build.mjs';
 import {
   CdpConnection,
@@ -610,6 +610,8 @@ export async function runNative({
         sample.sampleId,
         manifest.nonce,
         { runId, sourceSha256: sample.sourceSha256, buildId: build.sourceFingerprint, mode },
+        // Display only. The authorized snapshot, measurement config and public IDs stay anonymous.
+        basename(sample.paths[0]),
       ];
       const opening = await processSampler.checkpoint('open-start');
       processRoles = readProcessRoles(gcCdp, opening);

@@ -1,6 +1,7 @@
 import { it, expect, vi } from 'vitest';
 import type { IfcAPI } from 'web-ifc';
-import { tinyVoids, sourceShapes } from '../stationIfc.js';
+import { tinyVoids } from '../../shared/stationScene.js';
+import { sourceShapes } from '../stationIfc.js';
 it('shares mesh buffers within the source while releasing each wasm handle', () => {
   const dispose = vi.fn();
   const api = {

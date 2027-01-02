@@ -80,6 +80,11 @@ function navigation(
     let activation: Promise<void> | undefined;
     port.execute = (action) => {
       if (action !== 'prepare' || activation) return;
+      const station = context.state.viewState.station;
+      if (station) {
+        station.openTools?.(undefined, 'patrol');
+        return;
+      }
       activation = import('../presentation/patrolBinding.js')
         .then(async ({ bindPatrol }) => {
           if (scope.isCurrent()) await bindPatrol(context.state, scope, context.showMessage);

@@ -4,13 +4,6 @@ import type {
   StationResponse,
   StationTool,
 } from '../shared/stationScene.js';
-const labels = {
-  orbit: '浏览',
-  distance: '测距',
-  section: '剖切',
-  walk: '自由巡视',
-  patrol: '贴地行走',
-};
 const tips = {
   orbit: '',
   distance: '单击表面选择两点 · 按当前模型量测',
@@ -27,7 +20,7 @@ export class StationToolbar {
   private axis = document.createElement('select');
   private reverse = false;
   private flip = document.createElement('button');
-  private reset = document.createElement('button');
+  onMode?: (mode: StationMode) => void;
   private revision = 0;
   private keys = new Set<string>();
   private frame = 0;
@@ -37,28 +30,10 @@ export class StationToolbar {
   mode: StationMode = 'orbit';
   constructor(
     private send: (m: StationRequest) => void,
-    private home: () => void,
     private canvas: HTMLCanvasElement,
     private readonly roles?: () => Map<string, Map<number, string>>,
   ) {
-    this.el.className = 'station-tools';
-    this.el.setAttribute('aria-label', '全站工具');
-    for (const mode of Object.keys(labels) as StationMode[]) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.dataset.mode = mode;
-      b.textContent = labels[mode];
-      b.setAttribute('aria-pressed', String(mode === this.mode));
-      b.onclick = () => this.change(mode);
-      this.el.append(b);
-    }
-    this.reset.type = 'button';
-    this.reset.textContent = '复位';
-    this.reset.onclick = () => {
-      this.change('orbit');
-      this.home();
-    };
-    this.el.append(this.reset);
+    this.el.className = 'station-tool-options';
     this.axis.setAttribute('aria-label', '剖切方向');
     for (const [i, label] of ['X 竖切', 'Y 水平', 'Z 竖切'].entries())
       this.axis.add(new Option(label, String(i)));
@@ -84,6 +59,10 @@ export class StationToolbar {
     this.canvas.onkeyup = this.key;
     this.canvas.onblur = () => this.stop();
   }
+  cut(axis: 'horizontal' | 'vertical') {
+    this.axis.value = axis === 'horizontal' ? '1' : '0';
+    this.change('section');
+  }
   private post(command: StationTool) {
     this.send({ type: 'tool', command, revision: this.revision });
   }
@@ -93,8 +72,7 @@ export class StationToolbar {
     this.mode = mode;
     this.pending = this.walking = false;
     this.el.dataset.active = mode;
-    for (const btn of this.el.querySelectorAll<HTMLButtonElement>('button[data-mode]'))
-      btn.setAttribute('aria-pressed', String(btn.dataset.mode === mode));
+    this.onMode?.(mode);
     this.panel.hidden = mode !== 'section';
     this.output.hidden = mode === 'orbit';
     this.output.value = tips[mode];

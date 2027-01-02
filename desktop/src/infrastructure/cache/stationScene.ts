@@ -94,6 +94,14 @@ export interface StationStream {
   add(blocks: SceneBlock[], page: PageInfo): void;
 }
 type SceneBlock = StationScene['blocks'][number];
+// Probe the actual committed key without cloning the directory or a page.
+// A key only admits the reader. Identity, coverage and page checks still apply.
+export function mayRestoreStation(key: SceneKey) {
+  return transaction(
+    'readonly',
+    async (store) => (await request(store.getKey(key.projectId))) === key.projectId,
+  );
+}
 export async function readStationScene(k: SceneKey, stream?: StationStream) {
   return transaction('readonly', async (store) => {
     const h = await request(store.get(k.projectId) as IDBRequest<Header>);
@@ -140,9 +148,18 @@ export async function writeStationScene(scene: StationScene) {
     pages = planPages(blocks);
   await transaction('readwrite', async (store) => {
     await request(store.delete(range(scene.projectId)));
-    for (const page of pages) {
-      await request(
-        store.put(encodePage(generation, page.info, page.blocks), [scene.projectId, page.info.id]),
+    // Queue a bounded window before yielding to IndexedDB. The directory
+    // and header still commit in the same transaction as every geometry page.
+    for (const window of readWindows(pages.map((page) => page.info))) {
+      await Promise.all(
+        window.map((info) =>
+          request(
+            store.put(encodePage(generation, info, pages[info.id].blocks), [
+              scene.projectId,
+              info.id,
+            ]),
+          ),
+        ),
       );
     }
     await request(store.put(directory, [scene.projectId, 8192]));

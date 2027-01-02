@@ -311,20 +311,15 @@ export async function loadAllIfcFiles(
       scheduleStationOverviewRefit();
     }
     interactiveInitialized = true;
-    perfMark(
-      '首个 IFC 就绪',
-      {
-        name: entry.name,
-        source: loadSource,
-        cacheHit: loadSource === 'lod-cache',
-      },
-      perfSession,
-    );
-    const firstMeta = {
-      kind: 'ifc',
+    const sourceMeta = {
       name: entry.name,
       source: loadSource,
       cacheHit: loadSource === 'lod-cache',
+    };
+    perfMark('首个 IFC 就绪', sourceMeta, perfSession);
+    const firstMeta = {
+      kind: 'ifc',
+      ...sourceMeta,
       coordinateAnchor: state.projectSourceToViewerMatrix != null,
       loadedModels: state.ifc.loadedModels.size,
     };
@@ -344,6 +339,7 @@ export async function loadAllIfcFiles(
       const start = () => {
         if (!isCurrent()) return;
         background.markInteractive();
+        state.viewState.stationCanStage = true;
         startDeferredTasks('interactive');
       };
       afterPaintOpportunity(start);

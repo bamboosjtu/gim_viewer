@@ -97,3 +97,21 @@ it('reuses DEV and PHM reference parsing across root discoveries',async()=>{
   await Promise.all(['a.dev','b.dev'].map(path=>hydrateSubstationGeometryGraph([path],load,texts.keys(),references)));
   expect(reads.get('shared.phm')!.text).toHaveBeenCalledOnce();
 });
+
+it('batches confirmed bounds dependencies under pressure, without prefetching unrelated roots',async()=>{
+  const root='SOLIDMODELS.NUM=1\nSOLIDMODEL0=shared.phm';
+  const {work,read,files}=source(new Map([
+    ['a.dev',root],['b.dev',root],['shared.phm','SOLIDS.NUM=1\nSOLIDS0=part.mod'],
+    ['part.mod','<Device/>'],['other.dev','SYMBOLNAME=other'],
+  ]));
+  const pressure=vi.spyOn((work as any).options,'memoryPressure').mockReturnValue('critical');
+  try{
+    await Promise.all([work.prepareMissingTemplateSources('a.dev','bounds'),
+      work.prepareMissingTemplateSources('b.dev','bounds'),work.prepareMissingTemplateSources('other.dev')]);
+    expect(read.mock.calls.map(([,paths])=>paths)).toEqual([['a.dev','b.dev'],['shared.phm'],['part.mod']]);
+    expect(files.get('part.mod')).toBeInstanceOf(File);
+    expect(files.get('other.dev')).not.toBeInstanceOf(File);
+    await work.readForWorker('part.mod');
+    expect(read).toHaveBeenCalledTimes(3);
+  }finally{pressure.mockRestore();}
+});

@@ -86,6 +86,13 @@ function evidenceProbe(state: AppState) {
   };
 }
 
+type OpenMeasurement = {
+  runId: string;
+  sourceSha256: string;
+  buildId: string;
+  mode: 'off' | 'summary' | 'benchmark' | 'diagnostic';
+};
+
 export function installBenchmarkHost(state: AppState): void {
   const probe = evidenceProbe(state);
   let opening = false,
@@ -115,16 +122,7 @@ export function installBenchmarkHost(state: AppState): void {
     },
     capabilityProbe: () => capability.start(),
     endCapabilityProbe: () => capability.stop(),
-    async open(
-      sampleId: string,
-      nonce: string,
-      config: {
-        runId: string;
-        sourceSha256: string;
-        buildId: string;
-        mode: 'off' | 'summary' | 'benchmark' | 'diagnostic';
-      },
-    ) {
+    async open(sampleId: string, nonce: string, config: OpenMeasurement, displayFileName?: string) {
       probe.reset();
       const sequence = ++openSequence;
       opening = true;
@@ -144,7 +142,7 @@ export function installBenchmarkHost(state: AppState): void {
         const { openGimForBenchmark } = await import('../app/composition/projectActions.js');
         if (sequence !== openSequence) return;
         openStarted = performance.now();
-        await openGimForBenchmark(state, path);
+        await openGimForBenchmark(state, path, displayFileName);
       } catch (error) {
         if (sequence === openSequence) {
           openError = true;

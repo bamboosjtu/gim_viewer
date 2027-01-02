@@ -314,6 +314,7 @@ SQLite 核心缓存发布单独验证；冷开缓存已发布、产品正确性�
 
 ## 匿名化与私有产物
 
+本机压测窗口显示原始文件的主文件名。控制器单独传入文件名用于显示，原生授权、输入快照和测量身份仍使用样本 ID 与来源 SHA。分享报告时请按下列匿名规则处理。
 - `output/` 中的报告默认使用本次导出别名，不导出源 SHA、路径或稳定私有摘要。显式 `--anonymize false` 的 survey 可在派生视图中保留通用设计标准方案号或已匿名 `substation01–04`、`line01–06` 的 `.gim` 文件名，仍不导出源 SHA、源路径、原始 Profile 或批准记录。
 - `results.json`、`profile.json` 在 `output/` 下标注 `artifactRole=public-derived`；`gate`、`compare`、`accept-measurement` 和基线批准只接受 `tmp/` 私有权威文件，公开派生视图不能作为权威输入。
 - `--anonymize false` 同时影响 tmp 报告和 output 派生视图；tmp 始终保留权威私有内容，output 仍只生成白名单视图。直接调用 CLI 默认匿名。

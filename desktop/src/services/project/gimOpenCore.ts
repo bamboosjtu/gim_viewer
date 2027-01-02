@@ -53,7 +53,7 @@ export function currentPerfSession(): PerfSession {
   return perfCurrentSession();
 }
 
-/** Keep source/header naming fallback in Shared Core. */
+/** The title follows the opened file. Header metadata remains on the source descriptor. */
 export function resolveProjectName(
   headerName: string | undefined,
   headerId: string | undefined,
@@ -61,7 +61,7 @@ export function resolveProjectName(
 ): string {
   const fileStem = (fileName.split(/[\\/]/).pop() || fileName).replace(/\.gim$/i, '').trim();
   return (
-    [headerName, headerId, fileStem].map((value) => String(value ?? '').trim()).find(Boolean) || ''
+    [fileStem, headerName, headerId].map((value) => String(value ?? '').trim()).find(Boolean) || ''
   );
 }
 

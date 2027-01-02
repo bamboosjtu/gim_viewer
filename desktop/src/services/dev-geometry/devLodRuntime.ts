@@ -265,7 +265,7 @@ export class DevLodRuntime {
       update: () => this.update(),
       notifyCoordinateAnchor: () => this.notifyCoordinateAnchor(),
       select: (root) => this.select(root),
-      prepareMissingTemplateSources: (dev) => this.prepareMissingTemplateSources(dev),
+      prepareMissingTemplateSources: (dev) => this.prepareMissingTemplateSources(dev, 'bounds'),
       persistArtifact: (...args) => this.persistArtifact(...args),
     };
   }

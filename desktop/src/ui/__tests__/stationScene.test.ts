@@ -1,11 +1,13 @@
+import { AppState } from '../../app/state.js';
+import { setupSelectionToolbar } from '../selectionToolbar.js';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SessionScope } from '../../shared/sessionScope.js';
-import type { AppState } from '../../app/state.js';
 import type { ProjectLoadSession } from '../../shared/projectSession.js';
 import { startStationScene } from '../stationScene.js';
 import { perfReset, perfProductMomentSnapshot } from '../../utils/perfTimings.js';
 const mocks = vi.hoisted(() => ({
   spawnSceneWorker: vi.fn(),
+  mayRestoreStation: vi.fn(() => Promise.resolve(true)),
   keyFor: () => ({ projectId: 1, identity: 'p' }),
 
   applyScenePick: vi.fn(),
@@ -35,7 +37,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   HTMLCanvasElement.prototype.transferControlToOffscreen = transfer;
 });
-function fixture(partial = 0) {
+async function fixture(partial = 0) {
   const worker = {
     postMessage: vi.fn(),
     terminate: vi.fn(),
@@ -65,6 +67,7 @@ function fixture(partial = 0) {
     opening.catch((e) => {
       throw e;
     });
+  await Promise.resolve();
   return { parent, worker, state };
 }
 const shown = {
@@ -73,25 +76,48 @@ const shown = {
   draws: 1,
   pose: { eye: [1, 2, 3], target: [0, 0, 0] },
 };
-it('refuses a late cache hit after project replacement', () => {
-  const { worker, parent } = fixture();
+it('refuses a late cache hit after project replacement', async () => {
+  const { worker, parent } = await fixture();
   scope.dispose();
   worker.onmessage({ data: shown });
   expect(worker.terminate).toHaveBeenCalledOnce();
   expect(parent.childElementCount).toBe(0);
 });
-it('requires the physical directory before publication', () => {
-  const { worker, parent } = fixture(1);
+it('avoids a reader, canvas transfer and visible cache controls on a cold open', async () => {
+  mocks.mayRestoreStation.mockResolvedValueOnce(false);
+  const { parent } = await fixture();
+  expect(mocks.spawnSceneWorker).not.toHaveBeenCalled();
+  expect(HTMLCanvasElement.prototype.transferControlToOffscreen).not.toHaveBeenCalled();
+  expect(parent.childElementCount).toBe(0);
+});
+it('ignores a directory response after switching projects', async () => {
+  let finish!: (ok: boolean) => void;
+  mocks.mayRestoreStation.mockReturnValueOnce(
+    new Promise<boolean>((resolve) => {
+      finish = resolve;
+    }),
+  );
+  const { parent } = await fixture();
+  scope.dispose();
+  finish(true);
+  await Promise.resolve();
+  expect(mocks.spawnSceneWorker).not.toHaveBeenCalled();
+  expect(parent.childElementCount).toBe(0);
+});
+it('requires the physical directory before publication', async () => {
+  const { worker, parent } = await fixture(1);
   worker.onmessage({ data: { type: 'miss' } });
   expect(mocks.spawnSceneWorker).toHaveBeenCalledOnce();
   expect(parent.childElementCount).toBe(0);
 });
-it('presents a real page without falsely completing the scene and releases it on a late failure', () => {
+it('presents a real page without falsely completing the scene and releases it on a late failure', async () => {
   perfReset();
-  const { worker, parent, state } = fixture();
+  HTMLCanvasElement.prototype.transferControlToOffscreen = function () {
+    Object.defineProperties(this, { clientWidth: { value: 400 }, clientHeight: { value: 300 } });
+    return {} as OffscreenCanvas;
+  };
+  const { worker, parent, state } = await fixture();
   document.body.append(parent);
-  const width = vi.spyOn(HTMLCanvasElement.prototype, 'clientWidth', 'get').mockReturnValue(400);
-  const height = vi.spyOn(HTMLCanvasElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
   try {
     worker.onmessage({ data: { type: 'preview', draws: 0 } });
     expect(parent.childElementCount).toBe(0);
@@ -105,14 +131,12 @@ it('presents a real page without falsely completing the scene and releases it on
     expect(parent.classList.contains('station-quick-active')).toBe(false);
     expect(worker.terminate).toHaveBeenCalledOnce();
   } finally {
-    width.mockRestore();
-    height.mockRestore();
     parent.remove();
     perfReset();
   }
 });
-it('keeps an adopted scene on sidebar clicks and disposes it before opening other tools', () => {
-  const { worker, parent, state } = fixture(1);
+it('keeps the cached scene on sidebar clicks and falls back automatically on a renderer failure', async () => {
+  const { worker, parent, state } = await fixture(1);
   state.engineering.treeStatus = 'ready';
   worker.onmessage({
     data: { ...shown, scene: { ...shown.scene, directory: { counts: { partialOccurrences: 1 } } } },
@@ -120,14 +144,64 @@ it('keeps an adopted scene on sidebar clicks and disposes it before opening othe
   expect(state.viewState.station?.directory.counts.partialOccurrences).toBe(1);
   document.dispatchEvent(new Event('pointerdown'));
   expect(parent.querySelector('.station-quick-view')).toBeTruthy();
-  const open = vi.fn((pose: unknown) => {
-    expect(pose).toEqual(shown.pose);
-    expect(worker.terminate).toHaveBeenCalledOnce();
-    expect(state.viewState.station).toBeUndefined();
-  });
+  const open = vi.fn();
   state.viewState.station!.openTools = open;
-  const button = parent.querySelector('button')!;
-  button.disabled = false;
-  button.click();
+  expect(parent.querySelector('button')).toBeNull();
+  worker.onmessage({ data: { type: 'failed', reason: 'context lost' } });
+  expect(state.viewState.station).toBeUndefined();
+  expect(worker.terminate).toHaveBeenCalledOnce();
+  expect(open).toHaveBeenCalledWith(shown.pose, undefined);
   expect(open).toHaveBeenCalledOnce();
+});
+
+it('keeps the original ribbon and routes its commands to the active renderer', async () => {
+  const state = new AppState();
+  state.currentProjectType = 'substation';
+  const parent = document.createElement('div');
+  parent.id = 'viewport';
+  document.body.append(parent);
+  const dispose = setupSelectionToolbar(state);
+  try {
+    const bar = parent.querySelector('#selection-toolbar');
+    const worker = {
+      postMessage: vi.fn(),
+      terminate: vi.fn(),
+      onmessage: (_e: { data: unknown }) => {},
+    };
+    mocks.spawnSceneWorker.mockReturnValue(worker);
+    const opening = startStationScene(state, scope, parent);
+    await Promise.resolve();
+    worker.onmessage({ data: { ...shown, scene: { ...shown.scene, directory: { counts: {} } } } });
+    await opening;
+    const host = state.viewState.station!;
+    const full = vi.fn();
+    host.openTools = full;
+    host.activateTools!();
+    const button = (icon: string) =>
+      parent.querySelector<HTMLButtonElement>('#selection-toolbar [data-icon="' + icon + '"]')!;
+    expect(parent.querySelector('#selection-toolbar')).toBe(bar);
+    expect(parent.classList.contains('has-3d-tools')).toBe(true);
+    expect(parent.querySelector('.station-tools')).toBeNull();
+    expect(parent.querySelectorAll('.viewer-ribbon-group')).toHaveLength(5);
+    button('distance').click();
+    expect(worker.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ command: { action: 'mode', mode: 'distance' } }),
+    );
+    button('vertical').click();
+    expect(worker.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ command: expect.objectContaining({ action: 'slice', axis: 0 }) }),
+    );
+    button('home').click();
+    expect(worker.postMessage).toHaveBeenCalledWith(expect.objectContaining({ mode: 'home' }));
+    button('view').click();
+    expect(bar?.querySelector('select[aria-label="选中设备精度"]')).toBeTruthy();
+    button('box').click();
+    expect(full).toHaveBeenCalledWith(shown.pose, { kind: 'startSection', shape: 'box' });
+    expect(state.viewerCommands.available).toBe(false);
+    expect(parent.querySelector('#selection-toolbar')).toBe(bar);
+  } finally {
+    scope.dispose();
+    dispose();
+    parent.remove();
+  }
 });

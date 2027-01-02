@@ -9,6 +9,18 @@ export type SceneSource =
       label?: string;
     }
   | { kind: 'ifc'; modelId: string; expressId: number; label?: string; connection?: true };
+// For a 60 degree reference view the nearest possible surface is half a
+// station diagonal away. Only defer a <=50 mm cut below one projected pixel.
+export function tinyVoids(span: number, unit: number) {
+  return (
+    Number.isFinite(span) &&
+    span > 0 &&
+    Number.isFinite(unit) &&
+    unit > 0 &&
+    (0.05 * 1080) / (span * Math.tan(Math.PI / 6)) < 1
+  );
+}
+export class StationFrameChanged extends Error {}
 export const STATION_IFC_SEGMENTS = 32;
 export const RANGE = 10;
 export interface SceneBlock {
@@ -38,7 +50,11 @@ export interface StationDirectory {
 export interface StationHost {
   directory: StationDirectory;
   scene: Omit<StationScene, 'blocks'>;
-  openTools?: (pose?: Pose) => void;
+  activateTools?: () => void;
+  openTools?: (
+    pose?: Pose,
+    command?: import('./viewerCommands.js').ViewerCommand | 'patrol',
+  ) => void;
   focus: (
     scope: import('./selectionContracts.js').EngineeringSelectionScope | null,
     fit: boolean,
@@ -136,11 +152,12 @@ export type StationResponse =
       walking: boolean;
     }
   | { type: 'detail'; serial: number; level: number; triangles: number; error?: string }
+  | { type: 'saved' }
   | { type: 'miss' | 'ack' | 'failed'; reason?: string }
   | { type: 'picked'; serial: number; source?: SceneSource; part: boolean }
   | { type: 'pose'; pose: Pose; frame: number }
   | {
-      type: 'shown' | 'saved';
+      type: 'shown';
       scene: Omit<StationScene, 'blocks'>;
       draws: number;
       pose?: Pose;

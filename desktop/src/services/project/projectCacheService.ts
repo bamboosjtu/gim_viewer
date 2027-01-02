@@ -119,7 +119,7 @@ export async function removeProjectCache(projectId: number): Promise<CacheResult
       ),
     ]);
     if (scene.status === 'rejected' && index.status === 'fulfilled')
-      return '工程索引已删除，快开缓存清理失败';
+      return '工程索引已删除，三维场景缓存清理失败';
     if (index.status === 'rejected') throw index.reason;
     if (patrol.status === 'rejected')
       return '工程索引已删除，巡视缓存清理失败：' + String(patrol.reason);

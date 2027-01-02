@@ -269,7 +269,7 @@ export class StationRender {
     this.residency.end();
     const { calls, frame } = this.renderer.info.render;
     if ((!calls && !preview && frame === 1) || this.renderer.getContext().isContextLost())
-      throw Error('快开场景无法绘制');
+      throw Error('缓存场景无法绘制');
     return {
       pose: { eye: this.camera.position.toArray(), target: target.toArray() },
       draws: calls,

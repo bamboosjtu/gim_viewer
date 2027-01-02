@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import * as T from 'three';
 import type { AppState } from '../../../app/state.js';
 import type { SessionScope } from '../../../shared/sessionScope.js';
-import { compileDevices, placedParts, publishStation } from '../stationCompile.js';
+import { compileDevices, placedParts, createStationCompiler } from '../stationCompile.js';
 import { deviceSlices, ownedDeviceBatch } from '../../../geometry-compiler/station/deviceBatch.js';
 import { serializeDevToGlbDetailed, parseDevGlbAsset } from '../../dev-geometry/glbCacheService.js';
 import type { ScenePart } from '../../../shared/stationScene.js';
@@ -30,8 +30,10 @@ it('uses full bounds once, forwards zero-index sources and rejects a changed fra
   }));
   const state = {
     currentIfcEntries: entries,
+    sourceGeometry: { catalog: null },
     substationConnectionPreview: { diagnostics: { objects: 2 } },
     ifc: {
+      loadedModels: new Map(),
       regionalRuntimes: new Map(sources.map((s) => [s.modelId, s])),
       attachmentDigests: new Map(),
     },
@@ -41,7 +43,9 @@ it('uses full bounds once, forwards zero-index sources and rejects a changed fra
     if (m.type === 'ifc' && m.modelId === 'b') anchor.makeTranslation(1, 0, 0);
   });
   const publish = () =>
-    publishStation(state, scope, send, vi.fn(), { projectId: 1, identity: 'id' }, () => true);
+    createStationCompiler(state, scope, send, vi.fn(), { projectId: 1, identity: 'id' })(
+      () => true,
+    );
   await expect(publish()).rejects.toThrow(/坐标/);
   expect(send).toHaveBeenCalledTimes(2);
   expect(send).toHaveBeenCalledWith(
@@ -232,4 +236,141 @@ it('keeps the entire base placement when its detail request fails', async () => 
   expect(sent.mock.calls[0][0].parts[0].source.placement.root).toBe('root');
   expect(quality).toMatchObject({ failed: 1, requested: 1 });
   expect(quality.levels.size).toBe(0);
+});
+
+function stagedStation() {
+  const matrix = new T.Matrix4();
+  const entries = ['small', 'far'].map((modelId) => ({ modelId, path: modelId + '.ifc' }));
+  const loadedModels = new Map();
+  const sources = new Map(
+    entries.map(({ modelId, path }, i) => [
+      modelId,
+      {
+        modelId,
+        sourcePath: path,
+        stationSceneMatrix: () => matrix.toArray(),
+        index: {
+          unitScale: 1,
+          openingRelations: i ? [] : [{ host: 1, id: 2, opening: 3 }],
+          objects: [
+            { expressId: 1, ifcType: 'IFCWALL', name: '', bounds: [0, 0, 0, i ? 250 : 10, 0, 0] },
+          ],
+        },
+      },
+    ]),
+  );
+  const committed = new Map();
+  const diagnostics = {
+    baseRepresentationsSettled: false,
+    shown: 1,
+    pending: 0,
+    viewPendingOccurrences: 0,
+  };
+  const state = {
+    currentIfcEntries: entries,
+    sourceGeometry: { catalog: { occurrences: [{ id: 'one', devPath: 'x' }] } },
+    projectSourceToViewerMatrix: new T.Matrix4(),
+    deviceLodRuntime: {
+      diagnostics,
+      baseRepresentationEvidence: () => [{ id: 'one' }],
+      useStationTemplate: async (_: string, __: number, visit: (g: T.Group) => void) =>
+        visit(scene()),
+    },
+    ifc: { loadedModels, regionalRuntimes: committed, attachmentDigests: new Map() },
+    engineering: { treeStatus: 'ready', snapshot: {} },
+  } as unknown as AppState;
+  const sent: import('../../../shared/stationScene.js').StationRequest[] = [];
+  let current = true;
+  const scope = { read: (f) => f(), isCurrent: () => current } as SessionScope;
+  const step = createStationCompiler(
+    state,
+    scope,
+    async (m) => {
+      sent.push(m);
+    },
+    () => {},
+    { projectId: 1, identity: 'id' },
+  );
+  return {
+    step,
+    matrix,
+    sent,
+    diagnostics,
+    loadedModels,
+    committed,
+    state,
+    sources,
+    cancel: () => {
+      current = false;
+    },
+  };
+}
+it.each([true, false])(
+  'prepares ready sources only once and commits after both tracks, DEV first = %s',
+  async (devFirst) => {
+    const { step, sent, diagnostics, loadedModels, committed, sources } = stagedStation();
+    diagnostics.baseRepresentationsSettled = devFirst;
+    loadedModels.set('small', {});
+    committed.set('small', sources.get('small'));
+    await step(() => false);
+    expect(sent.map((x) => x.type)).toEqual(devFirst ? ['dev'] : []);
+    loadedModels.set('far', {});
+    await step(() => false);
+    expect(sent.filter((x) => x.type === 'ifc')).toHaveLength(0);
+    committed.set('far', sources.get('far'));
+    await step(() => false);
+    await step(() => false);
+    expect(sent.filter((x) => x.type === 'ifc')).toHaveLength(2);
+    expect(sent).toContainEqual(expect.objectContaining({ modelId: 'small', referenceSpan: 250 }));
+    expect(sent.some((x) => x.type === 'save')).toBe(false);
+    diagnostics.baseRepresentationsSettled = true;
+    await step(() => true);
+    expect(sent.filter((x) => x.type === 'dev')).toHaveLength(1);
+    expect(sent[sent.length - 1]).toMatchObject({ type: 'save', devRoots: 1, ifcFiles: 2 });
+  },
+);
+it('discards a staged station after cancellation, a changed placement or a missing source', async () => {
+  for (const cause of ['cancel', 'shift', 'missing']) {
+    const { step, sent, loadedModels, committed, sources, matrix, cancel } = stagedStation();
+    loadedModels.set('far', {});
+    committed.set('far', sources.get('far'));
+    await step(() => false);
+    committed.set('small', sources.get('small'));
+    if (cause === 'cancel') cancel();
+    if (cause === 'shift') matrix.makeTranslation(1, 2, 3);
+    if (cause === 'missing') committed.delete('small');
+    await expect(step(() => true)).rejects.toThrow(
+      cause === 'cancel' ? /切换/ : cause === 'shift' ? /坐标/ : /来源/,
+    );
+    expect(sent.some((x) => x.type === 'save')).toBe(false);
+  }
+});
+
+it('uses an immutable source copy once, only for the matching IFC entry before transfer', async () => {
+  const { step, committed, sources, sent, diagnostics } = stagedStation();
+  const input = new Uint8Array([7, 8, 9]);
+  step.offer('far', 'far.ifc', input);
+  input.fill(0);
+  committed.set('far', sources.get('far'));
+  await step(() => false);
+  expect(sent[0]).toMatchObject({ type: 'ifc', modelId: 'far', bytes: new Uint8Array([7, 8, 9]) });
+  committed.set('small', sources.get('small'));
+  diagnostics.baseRepresentationsSettled = true;
+  await step(() => true);
+  expect(sent.filter((m) => m.type === 'ifc')).toHaveLength(2);
+  expect(sent).toContainEqual(
+    expect.objectContaining({ modelId: 'small', bytes: new Uint8Array([1]) }),
+  );
+});
+
+it('prioritizes the first tree over the last cache read without waiting on a failed tree', async () => {
+  const { step, committed, sources, state, diagnostics, sent } = stagedStation();
+  diagnostics.baseRepresentationsSettled = true;
+  state.engineering.treeStatus = 'loading';
+  for (const [id, source] of sources) committed.set(id, source);
+  expect(await step(() => true)).toBe(false);
+  expect(sent).toHaveLength(0);
+  state.engineering.treeStatus = 'error';
+  expect(await step(() => true)).toBe(true);
+  expect(sent[sent.length - 1].type).toBe('save');
 });

@@ -1,11 +1,17 @@
 import type { AppState } from '../../../app/state.js';
 
 /** Display hints only; never populate engineering voltage facts from a name. */
-export function stationViewPolicy(state: Pick<AppState, 'projectName' | 'currentStdDoc'>): {
+export function stationViewPolicy(
+  state: Pick<AppState, 'projectName' | 'currentStdDoc'> & {
+    viewState?: { stationNameHint?: string };
+  },
+): {
   farPlane?: number;
   fillFraction: number;
 } {
-  const fromName = state.projectName?.match(/\b(66|110|220|330|500|750|1000)\s*(?:kV|千伏)/i)?.[1];
+  const fromName = (state.viewState?.stationNameHint || state.projectName)?.match(
+    /\b(66|110|220|330|500|750|1000)\s*(?:kV|千伏)/i,
+  )?.[1];
   const levels = state.currentStdDoc?.substation?.voltageLevels ?? [];
   const voltages = levels.flatMap((level) => {
     if (level.voltage === null || !Number.isFinite(level.voltage) || level.voltage <= 0) return [];

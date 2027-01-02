@@ -178,8 +178,9 @@ async function warmDisplay(
   state.engineeringGeometryEvidenceChanged?.();
   setSubstationViewerInteractive(state, scope, true);
   hideLoading();
-  host.openTools = (pose) => {
+  host.openTools = (pose, command) => {
     if (!scope.isCurrent()) return;
+    if (state.viewState.station === host) host.close();
     state.engineering.ifcGeometryFinished = false;
     setSubstationViewerInteractive(state, scope, false);
     state.geometryDiagnosticsByDevPath = new Map();
@@ -187,10 +188,16 @@ async function warmDisplay(
       .then(async () => {
         if (!scope.isCurrent()) return;
         if (pose)
-          (await import('../../../services/project/stationScene.js')).applyScenePose(scope, pose);
+          await (
+            await import('../../../services/project/stationScene.js')
+          ).applyScenePose(scope, pose);
+        if (!scope.isCurrent() || !command) return;
+        if (command === 'patrol') state.navigation.execute?.('prepare');
+        else state.viewerCommands.dispatch(command);
       })
       .catch(reportBackgroundError);
   };
+  host.activateTools?.();
   const info = { source: 'station-scene', devRoots: host.scene.devRoots, ifcFiles: entries.length };
   for (const m of [
     'allIfcReady',

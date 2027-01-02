@@ -58,9 +58,14 @@ export async function openGimProjectFromId(
     await prepared.open.openGimProjectFromId(state, showMessage, projectId, prepared.routing);
 }
 
-export async function openGimForBenchmark(state: AppState, path: string): Promise<void> {
+export async function openGimForBenchmark(
+  state: AppState,
+  path: string,
+  displayFileName?: string,
+): Promise<void> {
   const prepared = await prepareOpen(state);
-  if (prepared) await prepared.open.openGimForBenchmark(state, path, prepared.routing);
+  if (prepared)
+    await prepared.open.openGimForBenchmark(state, path, prepared.routing, displayFileName);
 }
 
 export async function closeProject(state: AppState): Promise<boolean> {

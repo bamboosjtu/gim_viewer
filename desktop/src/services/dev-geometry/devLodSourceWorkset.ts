@@ -34,7 +34,8 @@ export class DevLodSourceWorkset {
   sourceFiles?: Map<string, File>;
   missedSourcePreparations = new Map<string, Promise<void>>();
   missedSourceBytes = 0;
-  private roots: Array<{ dev: string; queuedAt: number; resolve: () => void }> = [];
+  private roots: Array<{ dev: string; demand: boolean; queuedAt: number; resolve: () => void }> =
+    [];
   private rootsRunning = 0;
   private reads = new WorkQueue<FileRead>();
   private readsRunning = 0;
@@ -45,7 +46,10 @@ export class DevLodSourceWorkset {
   private current = () => !this.closed && this.options.current();
   private pressured = () => ['high', 'critical'].includes(this.options.memoryPressure());
 
-  prepareMissingTemplateSources(dev: string): Promise<void> {
+  prepareMissingTemplateSources(
+    dev: string,
+    purpose: 'bounds' | 'prefetch' = 'prefetch',
+  ): Promise<void> {
     if (!this.sourceFiles || this.options.session.projectId == null || !this.current())
       return Promise.resolve();
     try {
@@ -57,7 +61,7 @@ export class DevLodSourceWorkset {
       old = this.missedSourcePreparations.get(key);
     if (old) return old;
     const task = new Promise<void>((resolve) =>
-      this.roots.push({ dev, queuedAt: performance.now(), resolve }),
+      this.roots.push({ dev, demand: purpose === 'bounds', queuedAt: performance.now(), resolve }),
     );
     this.missedSourcePreparations.set(key, task);
     this.drainRoots();
@@ -71,7 +75,7 @@ export class DevLodSourceWorkset {
     while (this.current() && this.rootsRunning < 64 && this.roots.length) {
       const row = this.roots.shift()!;
       this.rootsRunning++;
-      void this.prepare(row.dev, performance.now() - row.queuedAt)
+      void this.prepare(row.dev, performance.now() - row.queuedAt, row.demand)
         .catch((error) => {
           this.missedSourcePreparations.delete(row.dev.toLowerCase());
           if (!this.current()) return;
@@ -94,13 +98,15 @@ export class DevLodSourceWorkset {
     errors.push(`来源预取失败 ${path}：${String(error)}`);
     if (errors.length > 32) errors.shift();
   }
-  private async prepare(dev: string, queueWaitMs: number): Promise<void> {
-    if (!this.current() || this.pressured() || !this.sourceFiles) return;
+  private async prepare(dev: string, queueWaitMs: number, demand: boolean): Promise<void> {
+    // A confirmed catalog miss already needs the reachable files for bounds.
+    // Keep that demand batched under pressure. Speculative work remains paused.
+    if (!this.current() || (!demand && this.pressured()) || !this.sourceFiles) return;
     const started = performance.now();
     const prepared = await hydrateSubstationGeometryGraph(
       [dev],
       async (paths) => {
-        const rows = await Promise.all(paths.map((path) => this.read(path)));
+        const rows = await Promise.all(paths.map((path) => this.read(path, demand)));
         return new Map(rows.flatMap((file, i) => (file ? [[paths[i], file] as const] : [])));
       },
       getFileEntryResolver(this.sourceFiles),

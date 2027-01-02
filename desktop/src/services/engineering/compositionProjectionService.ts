@@ -73,6 +73,14 @@ function projectionMessage(
   };
 }
 
+function hasAllModels(state: AppState, models: readonly { modelId: string }[]) {
+  const registered = state.ifc.regionalRuntimes;
+  // A size mismatch rules out complete coverage during incremental loading.
+  // Confirm all IDs for the final (possibly partial) publication.
+  if (!state.engineering.ifcGeometryFinished && registered.size < models.length) return false;
+  return models.every((model) => registered.has(model.modelId));
+}
+
 /** Bounds refine only the composition projection. The semantic cache and all
  * entity/source/representation identities remain independent of runtime geometry. */
 export function installCompositionProjection(
@@ -113,9 +121,9 @@ export function installCompositionProjection(
     revision++;
     cancelProjection();
     clearTimeout(timer);
-    const leading = firstProjection;
-    firstProjection = false;
-    timer = setTimeout(run, leading ? 0 : 500);
+    // Notifications can precede the source graph and the last IFC. An
+    // incomplete attempt must not consume the first actual projection.
+    timer = setTimeout(run, firstProjection ? 0 : 500);
   };
   function run() {
     if (
@@ -149,9 +157,9 @@ export function installCompositionProjection(
       onReady?.(false);
       return;
     }
-    const missing = models.filter((model) => !state.ifc.regionalRuntimes.has(model.modelId));
-    if (missing.length && !state.engineering.ifcGeometryFinished) return;
-    const complete = missing.length === 0;
+    const complete = hasAllModels(state, models);
+    if (!complete && !state.engineering.ifcGeometryFinished) return;
+    firstProjection = false;
     // Start from semantic paths/search strings, rather than accumulating earlier
     // spatial estimates. A new semantic publication resets this base.
     if (view !== publishedView) baseView = view;

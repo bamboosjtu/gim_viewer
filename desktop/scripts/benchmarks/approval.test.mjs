@@ -80,8 +80,8 @@ function sourcePartialEvidence(combined=false){
       referenceStatuses:{resolved:1,missing:1},graphDiagnostics:0,sourceCount:2,entityCount:1,pendingEntityCount:1}:{complete:true}};
 }
 async function exerciseLifecycle(root,evidence,mutate=()=>{},secondEvidence=null){
-  const sample={sampleId:'test-sample',sourceSha256:evidence.sourceSha256};
-  const secondSample=secondEvidence?{sampleId:'second-sample',sourceSha256:secondEvidence.sourceSha256}:undefined;
+  const sample={sampleId:'test-sample',sourceSha256:evidence.sourceSha256,paths:['private/unit.gim']};
+  const secondSample=secondEvidence?{sampleId:'second-sample',sourceSha256:secondEvidence.sourceSha256,paths:['private/other.gim']}:undefined;
   let generation=1,current=sample,settled=true,reads=0;
   const cdp={async evaluate(expression){
     if(expression==='globalThis.__gimBenchmark.evidence()'){
@@ -93,7 +93,9 @@ async function exerciseLifecycle(root,evidence,mutate=()=>{},secondEvidence=null
     if(expression==='globalThis.__gimBenchmark.close()')return;
     const prefix='globalThis.__gimBenchmark.open(...';
     assert.ok(expression.startsWith(prefix),expression);
-    const [sampleId,,config]=JSON.parse(expression.slice(prefix.length,expression.indexOf(').catch')));
+    const [sampleId,,config,displayFileName]=JSON.parse(expression.slice(prefix.length,expression.indexOf(').catch')));
+    assert.equal(displayFileName,sampleId===sample.sampleId?'unit.gim':'other.gim');
+    assert.ok(!JSON.stringify(config).includes('.gim'));
     current=sampleId===sample.sampleId?sample:secondSample;generation++;
     settled=!config.runId.endsWith('-cancel')&&!config.runId.endsWith('-replace-a');
   }};

@@ -3,14 +3,13 @@ import { StationToolbar } from '../stationTools.js';
 
 const roles = new Map([['model', new Map([[7, 'IfcDoor']])]]);
 const send = vi.fn();
-const home = vi.fn();
 let canvas: HTMLCanvasElement;
 let toolbar: StationToolbar;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
   canvas = document.createElement('canvas');
-  toolbar = new StationToolbar(send, home, canvas, () => roles);
+  toolbar = new StationToolbar(send, canvas, () => roles);
   document.body.append(canvas, toolbar.el);
 });
 
@@ -42,7 +41,7 @@ function reply(revision: number, walking: boolean) {
 it('routes measurement points to the active tool and ignores late results after reset', () => {
   const output = toolbar.el.querySelector('output')!;
   expect(toolbar.point(0, 0)).toBe(false);
-  click('测距');
+  toolbar.change('distance');
   expect(toolbar.point(0.5, -0.25)).toBe(true);
   expect(send).toHaveBeenLastCalledWith({
     type: 'tool',
@@ -53,8 +52,7 @@ it('routes measurement points to the active tool and ignores late results after 
   expect(output.value).toBe('距离 3 m');
   expect(output.dataset.points).toBe('[[1,2,3]]');
 
-  click('复位');
-  expect(home).toHaveBeenCalledOnce();
+  toolbar.change('orbit');
   expect(toolbar.mode).toBe('orbit');
   reply(1, false);
   expect(output.hidden).toBe(true);
@@ -63,7 +61,7 @@ it('routes measurement points to the active tool and ignores late results after 
 });
 
 it('coalesces section slider updates per frame and drops queued cuts after leaving section mode', () => {
-  click('剖切');
+  toolbar.change('section');
   const axis = toolbar.el.querySelector('select')!;
   const slider = toolbar.el.querySelector('input')!;
   axis.value = '2';
@@ -84,14 +82,14 @@ it('coalesces section slider updates per frame and drops queued cuts after leavi
   });
 
   slider.dispatchEvent(new Event('input'));
-  click('浏览');
+  toolbar.change('orbit');
   send.mockClear();
   vi.advanceTimersByTime(16);
   expect(send).not.toHaveBeenCalled();
 });
 
 it('sends patrol roles, opens a door once per press and waits for step acknowledgements', () => {
-  click('贴地行走');
+  toolbar.change('patrol');
   expect(document.activeElement).toBe(canvas);
   expect(send).toHaveBeenLastCalledWith({
     type: 'tool',

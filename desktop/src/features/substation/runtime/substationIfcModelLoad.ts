@@ -43,6 +43,13 @@ export interface SubstationIfcUsableModel {
   object: Object3D;
 }
 
+function registeredObject(state: AppState, ctx: ViewerContext, id: string) {
+  const runtimeId = state.ifc.loadedModels.get(id)?.runtimeModelId;
+  return runtimeId && state.ifc.isCurrentRuntimeModel(runtimeId)
+    ? ctx.fragments.list.get(runtimeId)?.object
+    : undefined;
+}
+
 /** Hand back the registered authoritative object to the queue for presentation. */
 export async function loadSubstationIfcModel(
   request: SubstationIfcModelRequest,
@@ -76,6 +83,7 @@ export async function loadSubstationIfcModel(
       if (!isCurrent()) return null;
       // Regional runtime may reuse this reader after the base load has settled.
       if (!loading) return bytes;
+      if (bytes) state.viewState?.stageStationInput?.(entry.modelId, entry.path, bytes);
       readByteLength = bytes?.byteLength ?? 0;
       if (!readProfiled) {
         endRead(undefined, {
@@ -154,11 +162,7 @@ export async function loadSubstationIfcModel(
       });
       loadEnded = true;
       status.loaded(loadSource.value);
-      const runtimeModelId = state.ifc.loadedModels.get(entry.modelId)?.runtimeModelId;
-      const object =
-        runtimeModelId && state.ifc.isCurrentRuntimeModel(runtimeModelId)
-          ? ctx.fragments.list.get(runtimeModelId)?.object
-          : undefined;
+      const object = registeredObject(state, ctx, entry.modelId);
       if (object) {
         request.onModelReady();
         return { source: loadSource.value, object };

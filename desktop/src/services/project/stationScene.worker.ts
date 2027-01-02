@@ -132,7 +132,7 @@ async function saveScene(m: Extract<StationRequest, { type: 'save' }>) {
     unknownOpenings: pack.unknownOpenings,
   });
   await writeStationScene(scene);
-  reply({ type: 'saved', scene: summary(scene), draws: scene.blocks.length });
+  reply({ type: 'saved' });
   return;
 }
 
