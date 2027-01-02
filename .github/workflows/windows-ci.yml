@@ -218,6 +218,9 @@ jobs:
           }
           "GIM_FORMAT_BASE=$base" >> $env:GITHUB_ENV
 
+      - name: Check production source formatting
+        run: npm run check:format
+
       - name: Build and consume the standalone SDK
         run: |
           npm run test:sdk
@@ -267,9 +270,6 @@ jobs:
 
       - name: Run frontend lint
         run: npm run lint
-
-      - name: Check adopted module formatting
-        run: npm run check:format
 
       - name: Install stable Rust toolchain
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable

@@ -39,7 +39,12 @@ export default tseslint.config({
   files: adoptedScripts,
   languageOptions: { parser: tseslint.parser, parserOptions: { project: './tsconfig.lint.json', tsconfigRootDir } },
   plugins: { '@typescript-eslint': tseslint.plugin },
-  rules: { ...asyncRules, 'no-unreachable': 'error', 'no-unused-vars': 'error' },
+  rules: {
+    ...asyncRules,
+    'no-unreachable': 'error',
+    // Object rest deliberately leaves private handles and metadata out of exported data.
+    'no-unused-vars': ['error', { ignoreRestSiblings: true }],
+  },
 }, {
   files: [`../${scriptTestFiles}`],
   languageOptions: { parser: tseslint.parser, parserOptions: { project: './tsconfig.lint.json', tsconfigRootDir } },

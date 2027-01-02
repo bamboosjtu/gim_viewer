@@ -14,8 +14,7 @@ export function writeArtifactInventory(out, report) {
         : {}),
     };
   };
-  const detailed = report.conditions?.mode === 'diagnostic',
-    plan = report.diagnostics?.configuration;
+  const detailed = report.conditions?.mode === 'diagnostic';
   const captures = (report.diagnostics?.captures ?? []).map((capture) => {
     const row = file(basename(capture.privateArtifact ?? `${capture.requested?.id}.missing`), true);
     return {

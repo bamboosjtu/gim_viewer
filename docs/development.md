@@ -52,9 +52,9 @@ npm run tauri:dev     # Tauri 开发窗口
 | `npm run tauri:dev` | Tauri 开发窗口 |
 | `npm run build` | TypeScript 检查 + Vite 生产分包 |
 | `npm run tauri:build` | Release EXE、NSIS 与 portable ZIP |
-| `npm run lint` | 生产 TypeScript 接入项执行类型感知规则。各应用、共享模块和 Node 测试执行异步 lint |
-| `npm run format:architecture` | 用 Prettier 格式化 `scripts/format-architecture.mjs` 中的接入文件 |
-| `npm run check:format` | 核对新增和修改的生产文件已接入，并检查所有接入文件的 Prettier 格式 |
+| `npm run lint` | 生产源码按 Git 清单自动接入类型感知规则。各应用、共享模块和 Node 测试执行异步 lint |
+| `npm run format:architecture` | 用 Prettier 格式化生产源码，包含未跟踪的新文件 |
+| `npm run check:format` | 检查所有纳入范围的生产源码是否符合 Prettier 格式 |
 | `npm run test:format-config` | 本地格式基础设施检查：用真实 Git 签出验证源码、PowerShell 和 Prettier 的 CRLF 约定，并核对构建工具需要的 LF 文件；Windows CI 只跑确定性的 `check:format` |
 | `npm run check:rust` | Rustfmt 检查新增和修改的 Rust 文件，Clippy 检查原生核心、桌面、Android 宿主与导入插件的 Windows 目标 |
 | `npm run check:version` | npm/Cargo 版本一致性；构建前自动执行 |
@@ -203,7 +203,7 @@ CI 检查 Markdown 的仓库链接、锚点与表格结构。能力描述与运�
 
 仅核对来源按需输入的真实 Worker 协议时，可在 desktop/ 执行 `node ../scripts/with-workspace-temp.mjs scripts/engineering/check-worker-browser.mjs "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" 14358 source-input`。使用自有无头浏览器及内存 DTO，检查批量输入、物理/语义复用及测量控制消息，不读取工程样本或执行性能验收；结果在 output/log/source-input-browser.json。
 
-格式与 recommended type-checked ESLint 的接入列表共用 `scripts/format-architecture.mjs`，推荐规则按模块逐步接入。Git 签出和编辑器默认使用 CRLF，Prettier 使用相同约定。Tauri 会将桌面 `Cargo.toml` 重写为 LF，Android 的 `gradlew` 在 Linux 执行，这两个文件固定使用 LF。Blender 快照对归一化的源码内容计算摘要。
+`scripts/format-architecture.mjs` 在源码目录中使用 Git 自动发现已跟踪文件和未被忽略的新文件。新增、改名和删除文件无需手工维护清单。测试、夹具、构建产物和生成的原生契约沿用各自的检查。Prettier 检查范围内的全部生产源码。历史文件仅在路径和 Git 对象 ID 均与登记版本一致且没有修改时保留原有 lint 规则。修改后自动执行严格的类型感知规则，不更新旧版本的豁免记录。Git 签出和编辑器默认使用 CRLF，Prettier 使用相同约定。Tauri 会将桌面 `Cargo.toml` 重写为 LF，Android 的 `gradlew` 在 Linux 执行，这两个文件固定使用 LF。Blender 快照对归一化的源码内容计算摘要。
 
 Desktop、Android 前端与 SDK 的 TypeScript 固定为 5.9.3，Vitest 固定为 2.0.0。各可独立安装的软件包保留自己的锁文件。
 
