@@ -1,9 +1,9 @@
 /** Own headless Edge/profile and loopback Vite only; never attaches to user tabs. */
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
-import { resolve, join } from 'node:path';
-import { waitForDevToolsPort } from './devtools-port.mjs';
+import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
+import { dirname, resolve, join } from 'node:path';
+import { closeOwnedBrowser, waitForDevToolsPort } from './devtools-port.mjs';
 
 const edge = process.argv[2] ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const port = Number(process.argv[3] ?? 14357),
@@ -13,11 +13,13 @@ const sourceOnly = process.argv[4] === 'source-input',
 const patrol = process.argv[4] === 'patrol',
   page = patrol ? 'patrol-contract' : 'worker-check',
   check = patrol ? 'runPatrolContract' : checkName;
-const out = resolve(sourceOnly ? '../output/log' : '../output/engineering-worker'),
-  stamp = new Date().toISOString().replaceAll(/[:.]/g, '-'),
-  profile = resolve('../tmp/engineering-worker', `profile-${stamp}`);
-mkdirSync(profile, { recursive: true });
+const out = resolve(sourceOnly ? '../output/log' : '../output/engineering-worker');
+const workspace = await realpath(resolve(import.meta.dirname, '../../..'));
+const profiles = join(workspace, 'tmp', 'engineering-worker');
 mkdirSync(out, { recursive: true });
+mkdirSync(profiles, { recursive: true });
+if ((await realpath(profiles)) !== profiles) throw Error('Unexpected browser profile directory');
+const profile = await mkdtemp(join(profiles, 'profile-'));
 const vite = spawn(
   process.execPath,
   ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
@@ -121,6 +123,7 @@ try {
   console.log(JSON.stringify(result.result.value, null, 2));
 } finally {
   for (const request of pending.values()) clearTimeout(request.timer);
+  await closeOwnedBrowser(socket);
   socket?.close();
   for (const child of [browser, vite])
     if (child?.pid && child.exitCode === null) {
@@ -129,6 +132,11 @@ try {
           windowsHide: true,
           stdio: 'ignore',
         });
-      } catch {}
+      } catch {
+        if (child.exitCode === null && child.signalCode === null) child.kill();
+      }
     }
+  if (dirname(profile) !== profiles || (await realpath(profile)) !== profile)
+    throw Error('Unexpected browser profile path');
+  await rm(profile, { recursive: true, maxRetries: 10, retryDelay: 100 });
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { waitForDevToolsPort } from './devtools-port.mjs';
+import { closeOwnedBrowser, waitForDevToolsPort } from './devtools-port.mjs';
 
 const fsError = (code) => Object.assign(new Error(code), { code });
 
@@ -51,4 +51,32 @@ test('reports a persistent lock after the retry budget and propagates unrelated 
     (error) => error === failure,
   );
   assert.equal(reads, 3);
+});
+
+test('requests browser shutdown over its session even when the launcher has already exited', async () => {
+  const socket = new EventTarget();
+  const sent = [];
+  socket.readyState = WebSocket.OPEN;
+  socket.send = (data) => sent.push(JSON.parse(data));
+  let finished = false;
+  const stopping = closeOwnedBrowser(socket).then(() => {
+    finished = true;
+  });
+  await Promise.resolve();
+  assert.deepEqual(sent, [{ id: 0, method: 'Browser.close' }]);
+  assert.equal(finished, false);
+  socket.dispatchEvent(new Event('close'));
+  await stopping;
+  assert.equal(finished, true);
+});
+test('allows cleanup to continue on early startup failure, a broken channel or a missing close event', async () => {
+  await closeOwnedBrowser(undefined);
+  const socket = new EventTarget();
+  socket.readyState = WebSocket.OPEN;
+  socket.send = () => {
+    throw Error('disconnected');
+  };
+  await closeOwnedBrowser(socket);
+  socket.send = () => {};
+  await closeOwnedBrowser(socket, 5);
 });

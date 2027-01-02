@@ -18,3 +18,24 @@ export async function waitForDevToolsPort(readPortFile, attempts = 100, interval
   }
   throw Error('Owned Edge did not publish a valid DevToolsActivePort', { cause: lastError });
 }
+
+/** Edge may relaunch itself after the original process exits. Shut down
+ * through the connection made from our private DevToolsActivePort file. */
+export async function closeOwnedBrowser(socket, timeoutMs = 3000) {
+  if (socket?.readyState !== WebSocket.OPEN) return;
+  await new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      socket.removeEventListener('close', done);
+      resolve();
+    };
+    const timer = setTimeout(done, timeoutMs);
+    socket.addEventListener('close', done);
+    try {
+      // Normal commands use positive ids. Only connection closure confirms exit.
+      socket.send(JSON.stringify({ id: 0, method: 'Browser.close' }));
+    } catch {
+      done();
+    }
+  });
+}

@@ -171,6 +171,7 @@ Python 工具位于 `tools/`，各自维护 `.venv` 与打包配置；构建、�
 
 - 测试与验证的临时输入、缓存、子进程 `TEMP/TMP/TMPDIR` 必须位于工作区 `tmp/`；权威 Benchmark 结果和 Trace/Profile 也保存在 `tmp/gim-bench/`，`output/` 默认写入匿名派生视图（显式非匿名 survey 例外）。
 - 本地验证使用独立的任务目录，记录生成的构建路径、批次、运行 ID 和输入副本。Node 测试通过 [工作区临时目录入口](../scripts/with-workspace-temp.mjs)设置子进程环境。系统目录不得用作测试数据。
+- Edge 工程检查为每次运行创建独立的浏览器配置目录。检查结束时通过该实例的调试连接请求退出，释放本次启动的进程并删除专属配置目录。检查报告保留在 `output/`。
 - 清理前确认任务已结束，逐项核对路径、目录联接和文件归属。可清理本任务的编译缓存、测试副本和用完的运行环境。开发者输入、原始测量报告、历史证据和其他任务的数据必须保留。不要按时间、前缀或大小批量删除共享目录。
 - `demo/` 是开发者自备模型目录，不进入 Git；基础功能样本使用 [`desktop/local-tests/mini-samples.example.json`](../desktop/local-tests/mini-samples.example.json)，缺样本明确跳过。
 - 性能样本按形成目的登记在 [`benchmarks/l0/`、`l1/`、`l2/`](../benchmarks/README.md)，GIM 文件不随仓库分发。
