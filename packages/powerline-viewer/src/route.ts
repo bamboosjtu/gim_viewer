@@ -57,11 +57,10 @@ export function overview(input: LineInput) {
     bounds.expandByPoint(q);
     byId.set(sites[i].id, new T.Box3(q.clone(), q.clone()));
   });
-  const pins = new T.Points(
-    new T.BufferGeometry().setFromPoints(locations),
-    new T.PointsMaterial({ color: 0x1453ca, size: 7, sizeAttenuation: false }),
+  const pins = towerPins(
+    locations,
+    sites.map((s) => s.id),
   );
-  pins.userData.ids = sites.map((s) => s.id);
   root.add(pins);
   const record = (id: string, points: T.Vector3[]) => {
     const box = byId.get(id) ?? new T.Box3();
@@ -84,7 +83,9 @@ export function overview(input: LineInput) {
     : undefined;
   if (!large)
     for (let i = 0; i < wires.length; i += 256)
-      root.add(packLines(wires.slice(i, i + 256), build, false, record));
+      root.add(
+        packLines(wires.slice(i, i + 256), build, false, record, input.mobile),
+      );
   for (const w of wires) if (!byId.has(w.id)) gaps++;
   addCrossings(root, input.crosses, position, byId);
   const corridor = new Corridor(wires, large);
@@ -109,6 +110,15 @@ export function overview(input: LineInput) {
     gaps,
     corridor,
   };
+}
+
+function towerPins(locations: T.Vector3[], ids: string[]) {
+  const pins = new T.Points(
+    new T.BufferGeometry().setFromPoints(locations),
+    new T.PointsMaterial({ color: 0x1453ca, size: 7, sizeAttenuation: false }),
+  );
+  pins.userData.ids = ids;
+  return pins;
 }
 
 function addCrossings(

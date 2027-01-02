@@ -1,3 +1,4 @@
+import { floatingProfile } from "./floatingProfile.js";
 import type { Wire } from "./switch.js";
 import { type overview } from "./route.js";
 type Route = ReturnType<typeof overview>;
@@ -130,36 +131,38 @@ export class ProfilePanel {
     parent: HTMLElement,
     private route: Route,
     private select: (id: string) => void,
+    private trigger?: HTMLButtonElement,
   ) {
     this.lines = profiles(route);
     this.el = element(
       parent,
       "section",
       "",
-      "position:absolute;left:8px;right:8px;bottom:100px;pointer-events:auto;background:#fff;color:#17334b;box-shadow:0 4px 18px #1233;border:1px solid #c5d5df;border-radius:10px;padding:10px;max-height:55%;overflow:auto;font:12px system-ui;z-index:3",
+      "position:absolute;box-sizing:border-box;width:calc(100% - 16px);max-width:840px;pointer-events:auto;background:#fffffff7;color:#17334b;box-shadow:0 5px 22px #10284a24;border:1px solid #c5d5df;border-radius:12px;padding:7px 10px;overflow:auto;font:12px system-ui;z-index:3",
     );
     this.el.className = "line-profile";
     this.el.setAttribute("aria-label", "线路纵断面");
+    trigger?.setAttribute("aria-expanded", "true");
     const row = element(
       this.el,
       "div",
       "",
-      "display:flex;align-items:center;gap:8px;flex-wrap:wrap",
+      "display:flex;align-items:center;gap:4px;flex-wrap:wrap;position:sticky;top:0;background:white",
     );
-    element(row, "strong", "线路纵断面", "font-size:15px");
+    const title = element(row, "strong", "线路纵断面");
     this.picker = this.toolbar(row);
     this.chart = element(
       this.el,
       "canvas",
       "",
-      "width:100%;height:clamp(125px,23vh,254px);display:block;cursor:crosshair",
+      "width:100%;height:clamp(90px,14vh,150px);display:block;cursor:crosshair",
     );
     this.chart.ariaLabel = "水平累计距离与高程，点击塔位定位";
     this.slider = element(
       this.el,
       "input",
       "",
-      "width:100%;accent-color:#1468ac",
+      "width:100%;accent-color:#1468ac;height:14px;margin:3px 0 0",
     );
     this.slider.type = "range";
     this.slider.min = "0";
@@ -172,17 +175,11 @@ export class ProfilePanel {
       this.el,
       "div",
       "",
-      "padding:4px;color:#425c70;line-height:18px",
+      "padding:2px 0;color:#425c70;line-height:16px;font-size:11px",
     );
     this.chart.onpointermove = (e) => this.point(e, false);
     this.chart.onclick = (e) => this.point(e, true);
-    this.resize = new ResizeObserver(() => {
-      const menu = parent.querySelector<HTMLElement>("[data-line-menu]");
-      if (menu) this.el.style.bottom = menu.offsetHeight + 18 + "px";
-      this.draw();
-    });
-    const menu = parent.querySelector<HTMLElement>("[data-line-menu]");
-    if (menu) this.resize.observe(menu);
+    this.resize = floatingProfile(this.el, title, parent, () => this.draw());
     this.resize.observe(this.chart);
   }
   private toolbar(row: HTMLElement) {
@@ -190,7 +187,7 @@ export class ProfilePanel {
       row,
       "select",
       "",
-      "min-width:80px;max-width:46%;color:inherit;background:#f1f6fa;padding:5px;border:0;border-radius:5px",
+      "min-width:64px;flex:1;color:inherit;background:#f1f6fa;padding:4px;border:0;border-radius:5px",
     );
     picker.ariaLabel = "连续区段";
     this.lines.forEach(({ list, distance }, i) => {
@@ -216,19 +213,19 @@ export class ProfilePanel {
         row,
         "button",
         name,
-        "padding:5px 9px;border:1px solid #cbd9e3;background:white;color:#17334b;cursor:pointer;border-radius:5px",
+        "padding:4px 8px;border:1px solid #cbd9e3;background:white;color:#17334b;cursor:pointer;border-radius:5px",
       );
       el.type = "button";
       el.onclick = fn;
     };
     action("−", () => this.zoom(4));
     action("+", () => this.zoom(-4));
-    action("关闭", () => (this.el.hidden = true));
+    action("关闭", () => this.toggle(this.active));
     const legend = element(
       this.el,
       "div",
       "",
-      "margin:6px 0;display:flex;gap:12px;flex-wrap:wrap",
+      "margin:3px 0;display:flex;gap:10px;flex-wrap:wrap;font-size:11px",
     );
     element(legend, "span", "●  塔位原点", "color:#bd6315");
     element(legend, "span", "━  工程地面 / 融合面", "color:#197450");
@@ -240,6 +237,7 @@ export class ProfilePanel {
   }
   toggle(i: number) {
     this.el.hidden = !this.el.hidden;
+    this.trigger?.setAttribute("aria-expanded", String(this.visible));
     if (this.visible) this.focus(i);
   }
   dispose() {
@@ -298,7 +296,7 @@ export class ProfilePanel {
     this.picker.value = String(this.segment);
     this.slider.max = String(max);
     this.slider.value = String(this.offset);
-    this.slider.disabled = !max;
+    this.slider.hidden = !max;
     const list = line.list.slice(this.offset, this.offset + this.size);
     const { chart } = this,
       w = chart.clientWidth,

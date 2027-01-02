@@ -1,5 +1,6 @@
+import { lineAction as button, lineMenu } from "./lineMenu.js";
 import { towerCamera } from "./towerCamera.js";
-import { segmentOwner } from "./lod.js";
+import { pickedLineIndex } from "./lod.js";
 import { ProfilePanel } from "./profile.js";
 import { Relief } from "./terrain.js";
 import { surroundings } from "./context.js";
@@ -24,16 +25,6 @@ export interface Host {
   invalidate(): void;
 }
 const V = T.Vector3;
-function button(parent: HTMLElement, text: string, click: () => void) {
-  const el = document.createElement("button");
-  el.type = "button";
-  el.textContent = text;
-  el.style.cssText =
-    "color:#19344b;background:white;border:1px solid #bacbdb;padding:6px 9px;min-height:35px;border-radius:6px;cursor:pointer;font-size:13px";
-  el.onclick = click;
-  parent.append(el);
-  return el;
-}
 function picking(host: Host, root: T.Group, select: (s: string) => void) {
   let down: T.Vector2 | undefined;
   const start = (e: PointerEvent) => {
@@ -52,18 +43,14 @@ function picking(host: Host, root: T.Group, select: (s: string) => void) {
       host.camera(),
     );
     ray.params.Line.threshold = 0.6;
+    ray.params.Line2 = { threshold: 5 };
     ray.params.Points.threshold = 2;
     const hits = ray.intersectObject(root, true);
     for (const h of hits) {
       let obj: T.Object3D | null = h.object,
         visible = true,
         id: string | undefined = (obj.userData.ids as string[] | undefined)?.[
-          obj instanceof T.LineSegments
-            ? segmentOwner(
-                obj.userData.ends as Uint32Array | undefined,
-                (h.index ?? 0) / 2,
-              )
-            : (h.index ?? 0)
+          pickedLineIndex(h)
         ];
       while (obj) {
         visible = visible && obj.visible;
@@ -100,7 +87,7 @@ class LineView implements Display {
   private readonly neighbors: ReturnType<typeof surroundings>;
   private readonly remove: () => void;
   private readonly sites: Map<string, number>;
-  private readonly menu: HTMLElement;
+  private readonly disposeMenu: () => void;
   private readonly tower: HTMLButtonElement;
   private readonly base: HTMLButtonElement;
   private readonly connection: HTMLButtonElement;
@@ -161,47 +148,43 @@ class LineView implements Display {
     host.scene.add(this.root);
     this.remove = picking(host, this.root, (id) => input.select(id));
     this.sites = new Map(this.route.sites.map((s, i) => [s.id, i]));
-    const menu = (this.menu = document.createElement("div"));
-    menu.style.cssText =
-      "position:absolute;bottom:10px;left:8px;right:8px;display:flex;flex-wrap:wrap;gap:4px;pointer-events:auto;align-items:center";
-    menu.dataset.lineMenu = "";
-    panel.append(menu);
-    const status = (this.status = document.createElement("span"));
-    status.style.cssText =
-      "background:#20384ee6;color:white;padding:5px 9px;border-radius:6px;font-size:12px;max-width:100%";
-    status.setAttribute("role", "status");
-    button(menu, "全段", () => this.full());
-    this.tower = button(menu, "整塔", () => this.locate(false));
-    this.base = button(menu, "塔基", () => this.locate(true));
-    this.connection = button(menu, "挂点", () => this.nextContact());
+    const { dispose, header, status, feedback, locate, display } =
+      lineMenu(panel);
+    this.disposeMenu = dispose;
+    this.status = status;
+    this.feedback = feedback;
+    button(locate, "全段", () => this.full());
+    this.tower = button(locate, "整塔", () => this.locate(false));
+    this.base = button(locate, "塔基", () => this.locate(true));
+    this.connection = button(locate, "挂点", () => this.nextContact());
     this.connection.title = "依次查看各串挂点和线端";
     this.connection.disabled = true;
-    this.scope = button(menu, "只看本塔", () => this.toggleSolo());
-    this.ground = button(menu, "地面 · 实体", () => {
+    this.scope = button(display, "只看本塔", () => this.toggleSolo());
+    this.ground = button(display, "地面 · 实体", () => {
       this.groundMode = (this.groundMode + 1) % 3;
       this.updateGround();
     });
-    this.span = button(menu, "邻档", () => this.spanView());
-    this.legend = button(menu, "虚线 · 挂点关系 ×", () => this.hideGuide());
+    this.span = button(locate, "邻档", () => this.spanView());
+    this.legend = button(locate, "虚线 · 挂点关系 ×", () => this.hideGuide());
     this.legend.style.color = "#a43504";
     this.legend.hidden = true;
-    button(menu, "纵断面", () => {
+    const profile = button(header, "纵断面", () => {
       if (this.profile) this.profile.toggle(this.active);
       else {
-        this.profile = new ProfilePanel(panel, this.route, (id) =>
-          input.select(id),
+        this.profile = new ProfilePanel(
+          panel,
+          this.route,
+          (id) => input.select(id),
+          profile,
         );
         this.profile.focus(this.active);
       }
     });
-    this.terrainButton = button(menu, "天地图地形", () => this.toggleTerrain());
+    profile.setAttribute("aria-expanded", "false");
+    this.terrainButton = button(display, "天地图地形", () =>
+      this.toggleTerrain(),
+    );
     this.terrainButton.title = "只请求选塔及邻档的高程瓦片，不上传工程文件";
-    this.feedback = document.createElement("span");
-    this.feedback.style.cssText =
-      "font:12px system-ui;color:#1a4864;padding:5px 8px;background:#f4f9fc;border-radius:5px";
-    this.feedback.hidden = true;
-    menu.append(this.status, this.feedback);
-
     this.enabled(false);
     this.full();
     this.status.textContent =
@@ -642,7 +625,7 @@ class LineView implements Display {
     this.neighbors.dispose();
     this.reader.dispose();
     this.remove();
-    this.menu.remove();
+    this.disposeMenu();
     if (this.haze && this.host.scene instanceof T.Scene)
       this.host.scene.fog = this.previousFog ?? null;
     disposeGroup(this.root);
