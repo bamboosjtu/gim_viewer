@@ -144,7 +144,7 @@ Viewer 对规范不符合采用 Best-Effort。未知 MOD 标签及原始字段�
 | 原生批读/GIMR 协议 | `bridge/__tests__/devLodCache.test.ts`、`bridge/__tests__/devLodNativeBatch.test.ts`、`src/infrastructure/native/__tests__/projectFileEnvelope.test.ts`、`projectFiles.test.ts` |
 | DEV 几何/缓存/选择 | `devGeometryWorkerClient`、`devLodRuntime`、`devGlbTemplateRuntime`、`xmlModGeometry` 对应测试 |
 | 按需绘制/相机取景 | `src/viewer/__tests__/demandRendering.test.ts`、`src/viewer/__tests__/cameraFraming.test.ts` |
-| 真实几何门禁 | `GIM_VERIFY_SUBSTATION01=1` 后运行 `devGeometryGate.test.ts --maxWorkers=1 --minWorkers=1` |
+| 真实几何与原生读写 | `npm run validation:prepare` 后从仓库根目录运行 `python -B scripts/verify-local-samples.py`，详见[本地样本回归](#本地样本回归) |
 | 本地真实工程 | `npm run test:local` 或 `npm run bench -- batch`；缺样本与跳过须单列，不计通过 |
 | 测量协议/Trace/诊断 | `npm run test:measurement-tools`；不运行工程样本，不证明真实 Trace 覆盖或系统级诊断可用 |
 | 基线批准/几何等价 | `npm run bench -- accept-measurement`、`approve-baseline`、`approve-geometry-change`。PASS 和有来源证据的 PARTIAL 走同一批准入口，几何内容变化另行提供等价证据 |
@@ -152,6 +152,25 @@ Viewer 对规范不符合采用 Best-Effort。未知 MOD 标签及原始字段�
 样本只读检查使用[样本验证技能](../.agents/skills/gim-sample-verification/SKILL.md)。从根目录运行 `python -B .agents/skills/gim-sample-verification/scripts/verify.py probe demo/substations/substation01.gim` 可核对原包身份和压缩签名。读取 7z 内容前参见[依赖、命令和退出码](../.agents/skills/gim-sample-verification/scripts/README.md)。`compare` 用于同源快照，`check` 只核对指定的独立断言。局部缺口、输入错误和来源不可比分别报告。不要把自比或静态相等视为渲染验收。
 Windows CI 仅运行 Skill 的 `tests/unit/` 纯值与协议测试。本地 `tests/local/` 覆盖容器、最小目录、装配、线路、对象关联和对照命令。真实样本可按[本地台账复核](../.agents/skills/gim-sample-verification/scripts/README.md#资源与复核)选择范围。没有原包或依赖时不记通过。
 真实工程验收使用开发者私有注册表与原生运行报告。工程归属签认按样本 SHA 关联来源 occurrence、类别、直接父级、所属整体和成员状态，记录签认人、日期、结论及差异原因。
+
+## 本地样本回归
+
+常规测试可在没有工程包的环境中运行。3 项前端测试和 4 项 Rust 测试需要开发者本地的真实输入，默认分别显示为跳过和忽略。SQLite 登记的写锁用例只需要临时数据库，常规 Rust 测试直接覆盖记录复用和源摘要变化。
+在 Windows 上按[开发指南](development.md)准备桌面和 Rust 依赖。用 Python 3.12 环境安装[独立解码依赖](../.agents/skills/gim-sample-verification/scripts/requirements.txt)。将 `line01` 至 `line06`、`substation01` 和 `substation02` 原包放在 [L1 注册表](../benchmarks/l1)指定位置。下列命令从仓库根目录运行。
+
+```powershell
+npm --prefix desktop run validation:prepare
+python -B scripts/verify-local-samples.py
+```
+
+[本地入口](../scripts/verify-local-samples.py)核对源摘要，在独立的 `tmp/` 子目录中解出测试所需的文件与字节区间，结束时删除副本。输入缺失、摘要不符、指定测试没有执行或断言失败都会使命令失败。远程 CI 不运行此入口。
+
+| 归属 | 验证内容 |
+| --- | --- |
+| 前端 | 逐个比对 Worker 和 DOM 解析的 MOD，核对拉伸方向与长度、解析边界和实际几何边界，检查冷暖装配的放置指纹 |
+| 原生读取 | 从 `demo/lines/line02.gim` 读取完整目录和工程入口 |
+| 桌面端 | 写锁下只读复用登记，调用随包 CLI 发布报告，核对超时、摘要不符及取消后已有报告不变 |
+| 移动端 | 六个线路包的导入、去重和删除，重建来源索引前后的分页和字节区间与独立解码结果一致 |
 
 ## 真实桌面复核
 

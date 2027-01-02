@@ -34,7 +34,9 @@ it('rejects non-affine/collapsed CBM placements without rejecting reflections or
 });
 
 it.skipIf(process.env.GIM_VERIFY_SUBSTATION02_LOCAL !== '1')('substation02 body and radiator use direction times length with matching analytic bounds', async () => {
-  const root = resolve(process.env.GIM_SUBSTATION02_ROOT ?? '../demo/substation02', 'MOD');
+  const source = process.env.GIM_SUBSTATION02_ROOT;
+  if (!source) throw new Error('Set GIM_SUBSTATION02_ROOT via scripts/verify-local-samples.py');
+  const root = resolve(source, 'MOD');
   const cases = [
     { mod: 'ef0aebb2-b935-4d38-a1f6-911ec066abe2', count: 38, axis: 'x' as const, end: 3860.0013 },
     { mod: '82728fe2-4b55-42bf-a58b-e2c65882e727', count: 153, axis: 'z' as const, end: 3550.73794529118 },
@@ -75,7 +77,9 @@ it('browser LOD uses pixel hysteresis, demotes L2 and retains long objects cross
 });
 
 it.skipIf(process.env.GIM_VERIFY_SUBSTATION01 !== '1')('substation01 core geometry and cold/warm occurrence fingerprint', async () => {
-  const root = resolve(process.env.GIM_SUBSTATION01_ROOT ?? '../demo/demo-substation'), files = new Map<string, File>();
+  const source = process.env.GIM_SUBSTATION01_ROOT;
+  if (!source) throw new Error('Set GIM_SUBSTATION01_ROOT via scripts/verify-local-samples.py');
+  const root = resolve(source), files = new Map<string, File>();
   const walk = (dir: string, prefix = '') => {
     for (const name of readdirSync(dir)) {
       const full = join(dir, name), path = prefix ? `${prefix}/${name}` : name, stat = statSync(full);

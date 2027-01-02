@@ -2,7 +2,7 @@ use super::*;
 use std::io::Write;
 use std::sync::atomic::AtomicU64;
 
-fn test_root() -> PathBuf {
+pub(super) fn test_root() -> PathBuf {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let parent = crate::workspace_test_temp();
     loop {

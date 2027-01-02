@@ -1,82 +1,42 @@
 use super::*;
-use sha2::Digest;
-use std::time::Instant;
-
-/// Manual native registration probe. Each invocation is a fresh Rust process;
-/// it uses a dedicated on-disk DB, never the application's existing cache.
+// Only the canonical path and its metadata participate in registration. No
+// archive, application cache, wall-clock threshold or second invocation needed.
 #[test]
-#[ignore = "requires GIM_PROJECT_CHECK_SOURCE and GIM_PROJECT_CHECK_DIR"]
-fn project_registration_native_profile() {
-    use std::io::Read;
-    let source = PathBuf::from(
-        std::env::var_os("GIM_PROJECT_CHECK_SOURCE").expect("explicit source GIM required"),
-    );
-    let directory = PathBuf::from(
-        std::env::var_os("GIM_PROJECT_CHECK_DIR").expect("isolated output directory required"),
-    );
-    assert!(source.is_absolute() && directory.is_absolute());
-    stdfs::create_dir_all(&directory).unwrap();
-    let identity_started = Instant::now();
-    let metadata = stdfs::metadata(&source).unwrap();
-    let mut hash = sha2::Sha256::new();
-    let mut file = stdfs::File::open(&source).unwrap();
-    let mut buffer = vec![0_u8; 1024 * 1024];
-    loop {
-        let count = file.read(&mut buffer).unwrap();
-        if count == 0 {
-            break;
-        }
-        hash.update(&buffer[..count]);
-    }
-    let sha = format!("{:x}", hash.finalize());
-    let identity_ms = identity_started.elapsed().as_secs_f64() * 1000.0;
+fn unchanged_registration_remains_read_only_with_reserved_wal_writer() {
+    let temp = tempfile::tempdir_in(crate::workspace_test_temp()).unwrap();
+    let source = temp.path().join("metadata.gim");
+    stdfs::write(&source, b"").unwrap();
     let input = FileInfoInput {
-        path: source.to_string_lossy().to_string(),
-        name: source.file_name().unwrap().to_string_lossy().to_string(),
-        size: metadata.len(),
-        modified_ms: metadata
-            .modified()
-            .unwrap()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_millis() as u64,
-        sha256: sha.clone(),
+        path: source.to_string_lossy().into_owned(),
+        name: "metadata.gim".into(),
+        size: 0,
+        modified_ms: 1,
+        sha256: "a".repeat(64),
     };
-    let conn = Connection::open(directory.join("registration.db")).unwrap();
-    conn.busy_timeout(std::time::Duration::from_millis(100))
-        .unwrap();
+    let db = temp.path().join("registration.db");
+    let conn = Connection::open(&db).unwrap();
     conn.pragma_update(None, "journal_mode", "WAL").unwrap();
     initialize_schema(&conn).unwrap();
-    let count: i64 = conn
-        .query_row("SELECT COUNT(*) FROM gim_project", [], |row| row.get(0))
-        .unwrap();
-    let phase = if count == 0 {
-        "first-registration"
-    } else {
-        "new-process-registration-hit"
-    };
-    // An unchanged warm registration must stay read-only even with an unrelated
-    // writer holding the WAL write reservation.
-    let writer = Connection::open(directory.join("registration.db")).unwrap();
-    if count > 0 {
-        writer.execute_batch("BEGIN IMMEDIATE").unwrap();
-    }
     let state = DbState(Mutex::new(conn));
-    let started = Instant::now();
-    let record = upsert_gim_project_inner(&state, input).unwrap();
-    let elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
-    if count > 0 {
-        writer.execute_batch("ROLLBACK").unwrap();
-    }
-    let result = serde_json::json!({"scope":"Native registration core only; no Tauri WebView, semantic restore or geometry", "pid":std::process::id(),
-        "phase":phase,"source_sha256":sha,"source_bytes":metadata.len(),"identity_ms":identity_ms,"registration_ms":elapsed_ms,"project_id":record.id,
-        "other_writer_reserved":count>0});
-    stdfs::write(
-        directory.join(format!("registration-{}.json", std::process::id())),
-        serde_json::to_vec_pretty(&result).unwrap(),
-    )
-    .unwrap();
-    println!("NATIVE_PROJECT_PROFILE {}", result);
+    let first = upsert_gim_project_inner(&state, input.clone()).unwrap();
+    drop(state);
+
+    let reader = Connection::open(&db).unwrap();
+    reader.busy_timeout(std::time::Duration::ZERO).unwrap();
+    let state = DbState(Mutex::new(reader));
+    let writer = Connection::open(&db).unwrap();
+    writer.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let hit = upsert_gim_project_inner(&state, input.clone()).unwrap();
+    assert_eq!(hit, first);
+    writer.execute_batch("ROLLBACK").unwrap();
+
+    let changed = FileInfoInput {
+        sha256: "b".repeat(64),
+        ..input
+    };
+    let updated = upsert_gim_project_inner(&state, changed.clone()).unwrap();
+    assert_eq!(updated.id, first.id);
+    assert_eq!(updated.sha256, changed.sha256);
 }
 
 fn project(conn: &Connection, id: i64, sha: &str) {

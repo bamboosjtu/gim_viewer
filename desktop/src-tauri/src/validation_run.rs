@@ -496,7 +496,9 @@ mod tests {
         assert_eq!(json["input"]["sha256"], sha);
         assert_eq!(json["reportProfile"], "local-issues");
         assert_eq!(json["schemaVersion"], 1);
-        assert!(json["results"].is_null());
+        assert_eq!(json["runStatus"], "COMPLETE");
+        assert_eq!(json["verdict"], "PASS");
+        assert_eq!(json["failedEntities"], serde_json::json!([]));
         let timeout = monitor(
             launch(&dir, &source, &report, &sha, "substation-basic", &opts).unwrap(),
             &run,

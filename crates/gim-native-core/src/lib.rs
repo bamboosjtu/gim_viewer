@@ -1251,27 +1251,16 @@ mod tests {
             .any(|(name, bytes)| name == "MOD/example.mod" && bytes == b"MOD=1\n"));
     }
 
-    /// 真实样本验证：对 demo/line02.gim 执行完整解压，校验条目规模与关键文件。
-    /// 样本缺失时静默跳过（CI 无 demo 数据）。
     #[test]
-    #[ignore = "private engineering samples are developer supplied; never run in CI"]
+    #[ignore = "requires the registered line02 engineering sample"]
     fn extracts_real_line02_sample() {
-        let candidates = [
-            "../../demo/line02.gim",
-            "../demo/line02.gim",
-            "demo/line02.gim",
-        ];
-        let path = candidates.iter().find(|p| std::path::Path::new(p).exists());
-        let Some(path) = path else {
-            eprintln!("[skip] demo/line02.gim 不存在，跳过真实样本验证");
-            return;
-        };
-        let file_size = std::fs::metadata(path).expect("读取样本元信息失败").len();
-        let t1 = std::time::Instant::now();
+        let path =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../demo/lines/line02.gim");
+        assert!(path.is_file(), "missing registered demo/lines/line02.gim");
         let mut entry_count = 0usize;
         let mut has_project_cbm = false;
         let result = extract_from_path_with_quota(
-            std::path::Path::new(path),
+            &path,
             &ExtractionQuota::default(),
             |entry_path, _bytes| {
                 entry_count += 1;
@@ -1282,14 +1271,8 @@ mod tests {
             },
         )
         .expect("真实样本磁盘优先解压失败");
-        let extract_ms = t1.elapsed().as_millis();
-
-        println!(
-            "[perf] line02.gim: {} bytes, 磁盘优先原生解压 {}ms, 条目数 {}",
-            file_size, extract_ms, entry_count
-        );
         assert_eq!(result.magic, "GIMPKGT");
-        assert!(entry_count > 1000, "条目数异常: {}", entry_count);
+        assert_eq!(entry_count, 22_640);
         assert!(has_project_cbm);
     }
 }

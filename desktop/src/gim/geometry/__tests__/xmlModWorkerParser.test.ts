@@ -5,7 +5,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 it.skipIf(process.env.GIM_VERIFY_SUBSTATION01 !== '1')('substation01 worker XML interpretation matches the existing DOM parser for every MOD', () => {
-  const root = resolve(process.env.GIM_SUBSTATION01_ROOT ?? '../demo/demo-substation', 'MOD');
+  const source = process.env.GIM_SUBSTATION01_ROOT;
+  if (!source) throw new Error('Set GIM_SUBSTATION01_ROOT via scripts/verify-local-samples.py');
+  const root = resolve(source, 'MOD');
   const files = readdirSync(root).filter(p => /\.mod$/i.test(p));
   expect(files.length).toBe(4179);
   const counts: Record<string, number> = {};
@@ -15,7 +17,7 @@ it.skipIf(process.env.GIM_VERIFY_SUBSTATION01 !== '1')('substation01 worker XML 
     expect(value).toEqual(parseXmlMod(text, file));
     for (const entity of value.entities) counts[entity.primitive.type] = (counts[entity.primitive.type] ?? 0) + 1;
   }
-  console.log('substation01 primitive counts', counts);
+  expect(counts).toEqual({ Standard: 46_172, Unsupported: 78 });
 }, 120000);
 
 it('rejects malformed XML and external declarations', () => {

@@ -1279,18 +1279,12 @@ mod tests {
     #[ignore = "Requires the six local line GIM samples; run explicitly for the mobile release gate"]
     fn six_native_imports_deduplicate_and_remove_all_artifacts() {
         let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let root = repo.join("output/mobile-native-verification");
-        fs::create_dir_all(&root).unwrap();
+        let root = super::source_tests::test_root();
         clean_imports(&root).unwrap();
         for i in 1..=6 {
             let name = format!("line{i:02}.gim");
-            let registered = repo.join("demo/lines").join(&name);
-            let source = if registered.is_file() {
-                registered
-            } else {
-                repo.join("demo").join(&name)
-            };
-            assert!(source.is_file());
+            let source = repo.join("demo/lines").join(&name);
+            assert!(source.is_file(), "missing registered demo/lines/{name}");
             let mut f = fs::File::open(&source).unwrap();
             let mut hasher = Sha256::new();
             let mut buffer = [0u8; 262144];
@@ -1346,6 +1340,7 @@ mod tests {
             delete(&root, &sha).unwrap();
             assert!(!dir(&root, &sha).unwrap().exists());
         }
+        fs::remove_dir_all(root).unwrap();
     }
 }
 
