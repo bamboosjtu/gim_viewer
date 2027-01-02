@@ -1,3 +1,4 @@
+import { towerCamera } from "./towerCamera.js";
 import { segmentOwner } from "./lod.js";
 import { ProfilePanel } from "./profile.js";
 import { Relief } from "./terrain.js";
@@ -464,14 +465,33 @@ class LineView implements Display {
     this.updateGround();
     this.close = foot;
     const p = this.route.locations[this.active];
-    if (foot) {
-      const direction = new V(0.46, -1, 0.65)
-        .applyAxisAngle(new V(0, 0, 1), this.detail?.rotation.z ?? 0)
-        .applyQuaternion(this.root.quaternion);
-      const baseBox = new T.Box3(p.clone(), p.clone()).expandByScalar(12);
-      if (this.detail) {
-        const bounds = new T.Box3();
-        for (const child of this.detail?.children ?? []) {
+    const site = this.route.sites[this.active];
+    const box = this.towerBounds(foot, p);
+    const camera = this.host.camera();
+    const tangent =
+      camera instanceof T.PerspectiveCamera
+        ? Math.tan((camera.getEffectiveFOV() * Math.PI) / 360)
+        : 0.5;
+    const { eye, target, distance } = towerCamera(
+      box,
+      this.route.corridor.height(site.id) ?? p.z,
+      ((site.angle ?? 0) * Math.PI) / 180,
+      this.root.quaternion,
+      this.aspect(),
+      tangent,
+      foot,
+    );
+    this.fade(distance);
+    this.schedule();
+    this.host.look(eye, target, distance);
+    this.host.invalidate();
+  }
+  private towerBounds(foot: boolean, p: T.Vector3) {
+    const bounds = new T.Box3();
+    if (this.detail) {
+      if (!foot) bounds.setFromObject(this.detail);
+      else
+        for (const child of this.detail.children) {
           if (
             child instanceof T.InstancedMesh &&
             /^BASE/i.test(
@@ -480,25 +500,18 @@ class LineView implements Display {
           )
             bounds.expandByObject(child);
         }
-        if (!bounds.isEmpty()) {
-          bounds.applyMatrix4(this.root.matrixWorld.clone().invert());
-          bounds.max.z += 5;
-          return this.fit(bounds, direction);
-        }
-      }
-      return this.fit(baseBox, direction);
     }
-    if (!this.detail)
-      return this.fit(
-        new T.Box3(
+    if (!bounds.isEmpty()) {
+      bounds.applyMatrix4(this.root.matrixWorld.clone().invert());
+      if (foot) bounds.max.z += 5;
+      return bounds;
+    }
+    return foot
+      ? new T.Box3(p.clone(), p.clone()).expandByScalar(12)
+      : new T.Box3(
           p.clone().add(new V(-13, -13, -4)),
           p.clone().add(new V(13, 13, 75)),
-        ),
-      );
-    const box = new T.Box3()
-      .setFromObject(this.detail)
-      .applyMatrix4(this.root.matrixWorld.clone().invert());
-    if (!box.isEmpty()) this.fit(box);
+        );
   }
   private clear() {
     this.hideGuide();
