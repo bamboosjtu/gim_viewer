@@ -40,7 +40,6 @@
 ## 脚本与输出
 
 [样本验证技能](../../.agents/skills/gim-sample-verification/SKILL.md)提供独立 Python 入口。[操作与证据契约](../../.agents/skills/gim-sample-verification/scripts/README.md)说明原包探测、单样本扫描、登记批次、同源快照比较和独立期望值核对。打开结果和性能测量见[Benchmark CLI](../performance/benchmark.md)。
-
 源包 SHA 标识原始字节，解包目录按排序清单和逐文件 SHA 标识。比较目录与原包时核对清单摘要。清单、原始引用、放置实例和已证实对象关联分别计数。
 匿名摘要位于 `output/sample-verification/`，含原始行和路径的明细与快照保留在 `tmp/gim-sample-verification/`。相同的局部缺口仍须报告。静态对照不能证明最终几何和视图行为正确。
 样本身份与核心统计只在[样本台账](sample-corpus.md)中维护。

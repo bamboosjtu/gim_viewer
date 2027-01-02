@@ -5,7 +5,6 @@
 ## 使用
 
 右侧按目录类别和名称模板列实体，二次屏柜下各类柜子模板平级排列。选择分类或模板可查看实例列表，点击具体实例后左侧显示名称、分类和部件。名称模板只汇总展示，每个实例保留自己的身份。双击实例可查看或复制来源文件路径。
-
 待归集合在状态栏提示，详细结果保留在 JSON 和 HTML 导出中。JSON 提供完整的识别快照、组成和来源引用，HTML 可展开整体查看部件及原始父级，CSV 用于汇总清册。
 
 ```powershell
@@ -15,7 +14,6 @@ python element_core.py "<工程.gim 或解包目录>" --json 台账.json --html 
 ## 实现与验证
 
 `standard_sources.py` 按真实引用读取 CBM、DEV、FAM 及 IFC 外露对象，`standard_recognition.py` 解释目录与整体归属，`element_core.py` 编排输入和报告。归档输入仅物化识别所需的语义文本。具体分类、别名和归属条件见[目录识别规则](../../docs/engineering/catalogs/reference-gaps.md)。
-
 `tests/contracts/recognition_cases.json` 由盘点器和 SDK 分别执行。单元测试覆盖识别规则，本地测试另检查来源装配、归档和 GUI。
 
 ```powershell

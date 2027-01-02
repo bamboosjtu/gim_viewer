@@ -5,15 +5,13 @@
 ## 原生命令线程边界
 
 原生命令错误采用 `contracts/native-v1.json` 生成的 `NativeError`，结构为 code、message 和可选 context。桌面、Android 应用及 SAF/定位/窗口插件共用生成模型；桌面 `infrastructure/native/invokeTimed` 将其规范化为 `GimError`，只按 code 选择恢复或重试。FAM/DEV、图、几何引用/manifest、提取和平台元数据 DTO、原生命令名及共享版本常量同样由该文件生成。来源、字段 null/缺省和生成规则见 [v1 契约](../../contracts/README.md)。错误结构与生成器固定 v1，不提供旧字符串或旧开发格式迁移。
-
 桌面与 Android 注册的 Tauri 工作命令使用 async 入口。文件 I/O、路径 canonicalize/stat、SHA、解压、同步数据库锁/查询/事务和大 JSON 导出解析均在 `spawn_blocking` 内执行；桌面的 `native_command::blocking` 统一转发任务及 JoinError，已有直接 `spawn_blocking` 入口保留。工作闭包持有 AppHandle、路径、payload 等所有权，数据库锁和事务在闭包内取得并释放，不跨 await。
-
 同步例外只有桌面 `cancel_substation_extraction` 和 Android `cancel_import`。它们只撤销内存权限或写原子标志，不进入阻塞池排队；桌面取消不获取文件读/提交持有的 job mutex。早期解压在首次 await 前预留启动票据和关闭租约，验证成功后以注册表短锁认领单调票据并撤销旧任务；延迟的旧预检不能取消或覆盖新任务。关闭继续等待预检和解压实际结束，Android 导入的 busy 租约在成功、失败或 panic 后释放，取消标志不由迟到任务重置。
 
+### 缓存写入和文件授权
+
 缓存写入在进入阻塞池前取得请求体所有权。自定义 IPC 直接传输 GIMB 原始字节。Tauri 回退到 postMessage 时使用 Base64 表示同一封包。工作闭包负责解码、校验来源 SHA 和目标路径，并原子写入缓存。批读从命令入口计时，线程池等待计入 total 和外层 invoke wall。线路 begin 在首个 await 前取得内存票据，worker 在数据库锁内完成来源校验后认领，拒绝晚到的旧 begin 清表；chunk/finish 继续在事务内核对持久 session_id。缓存协议、配额与 staging 发布契约不变。
-
 注册表静态门禁位于 [command_registry_tests.rs](../../desktop/src-tauri/src/command_registry_tests.rs)，使用 Rust AST 对照 `generate_handler!` 与命令声明，检查异步入口、阻塞边界和内存控制例外；未知调用、数据库锁、宏或未执行的 async closure 不能绕过检查。新注册命令必须进入检查面。该门禁随桌面 Rust 单测执行，Windows CI 也运行 Android 主机侧原生单测；两者都不启动 WebView 或工程样本。
-
 桌面文件入口在发 IPC 和交付结果前验证工程会话或打开请求。旧回执和迟到错误归属原请求，已进入原生端的写入按源 SHA 和原子提交契约结算。前端在 IPC 结束后释放独占的写入封包，WASM 逐条回退只收录成功文件并在会话失效时停止派发。
 
 ## 安全边界
@@ -55,7 +53,6 @@
 | 调试开关 | `gim-debug-substation-parse-copy`、`gim-debug-substation-extraction-trace` 只用于诊断，不改变正式默认策略 |
 
 完整配置代码在[features.ts](../../desktop/src/config/features.ts)；设置面板/底图选择另有持久化规则。
-
 桌面 Three 场景使用 `SimpleRenderer` 的公开 MANUAL 模式：静止场景不重复提交，树节点增删和 IFC 分块更新使画面失效；原地修改材质、显隐或矩阵通过 `viewer/demandRendering.ts` 请求刷新。Fragments 完成事件只检查该模型公开 tile 的几何、属性版本、组、材质（含颜色、透明度、面/深度状态）和矩阵变化，忽略没有视觉变化的周期性完成通知，不扫描场景或顶点数组。连续加载时合并场景刷新，冷却间隔为上次提交耗时的三倍，最小 80 ms、最大 1500 ms；相机更新、选择和窗口变化立即请求下一帧。相机与 Fragments 的更新循环继续运行，线路 MapLibre 保持自身刷新机制。
 
 ## 诊断

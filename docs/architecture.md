@@ -5,7 +5,6 @@
 ![GIM SDK 的解析、来源、语义、几何、工程、投影、适配与共享契约模块](<sdk架构图.png>)
 
 Browser 与 Validate 共享实体识别和相应的来源定位地址。Browser 独立解析用于展示的数据。Validate CLI 按清册归属读取 FAM 与 IFC 属性，Validate Core 检查当前设计阶段已启用的必填属性是否有值，桌面工具栏可按需启动独立 CLI，并导入本地 JSON 报告。[离线取证](../packages/validate-cli/README.md#识别与取证) · [项目粒度要求](validateCLI/README.md)
-
 当前桌面版本为 `0.3.2`。变电工程使用“设备材料清册 / 工程组成 / 来源”三个独立投影；工程实体识别与 GIM 文件组织、DEV/IFC 几何表达解耦——工程实体、几何编译和模型树是三个不同的问题，不必采用相同的对象粒度。桌面变电、线路、独立设备共享容器、打开和缓存基础能力；Android 提供线路地图及按需三维视图、变电清册与独立设备装配浏览，并在支持的 WebView 上按来源加载 DEV 与 IFC。具体限额与验收见[移动端规格](app/spec.md)。
 
 ## 目录
@@ -41,7 +40,6 @@ Browser 与 Validate 共享实体识别和相应的来源定位地址。Browser 
 | `tmp/`、`output/`、`demo/` | 忽略的本地暂存、报告与自备工程样本；不进入发布包 |
 
 新增 SDK 前先遵循现有包边界；需要跨端复用时再迁入 `packages/`，不为减少目录数量合并运行面。测量产出的 HTML 属于 `output/` 或 `tmp/`，不是应用入口。
-
 单元测试随源码模块放在 `__tests__/`，共享线路核心的测试属于 `packages/powerline-core/src/__tests__/`；独立工具按 `tests/unit/` 与 `tests/local/` 区分自动契约和本地检查。模块重构时的归属及关联执行规则见[测试组织](validation.md#测试组织)。
 
 ## 运行时主干

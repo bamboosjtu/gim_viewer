@@ -10,13 +10,11 @@
 | [gim_blender](gim_blender/README.md) | 变电站漫游转换工具 | 变电站 `.gim` | 导入缓存并自动生成 Blender/HTML、删除缓存、启动本地浏览器漫游 | `gim_blender/dist/gim_blender/gim_blender.exe` |
 
 所有工具都持有自己的实现与资源，运行和打包不导入、不调用、不读取 GIM Viewer 主程序。`gim_element` 自带标准索引、分类词典和 Python 识别算法，通过数据版本、共同的纯数据用例及开发者本地结果对照验证一致性。它的输出可辅助审查主程序，不能替代工程实例的人工真值。`gim_info` 默认浏览文件与指针，不建立三维模型。
-
 `gim_blender` 的窗口仅有“导入 GIM、删除所选、启动 HTML Demo”。启动只调用独立 Node 命令行服务，窗口顶部显示实际端口和地址，关闭 GUI 后服务继续运行；也可通过 `start_demo.cmd`、`stop_demo.cmd` 单独管理。数据与日志位于 exe 旁 `data/`，Node、服务、漫游前端和 IFC 资源随包分发；可额外打包 Blender 便携运行时。其构建与本地验证入口见 [工具说明](gim_blender/README.md)，不适用下面三个 Qt 工具的 smoke 参数。
 
 ## 运行与构建
 
 统一使用 Windows x64、Python 3.12。`gim_device` 需要完整 PySide6（包含 QtWebEngine）；另外两个工具使用 PySide6-Essentials。直接依赖版本记录在各自的 `requirements-build.txt` 中，传递依赖尚未按哈希完全锁定。
-
 以下 PowerShell 命令从仓库根目录执行：
 
 ```powershell
@@ -61,11 +59,8 @@
 ## 定位与 CI
 
 四个工具独立交付，保留各自的实现。它们的分类和解析结果限于各自规则，不作为 Viewer、未来 SDK 或 Validator 的权威真值；跨实现一致性仍需开发者本地真实来源复核。工具不依赖主程序或未来的 SDK 抽取，Benchmark 继续由独立的测量契约执行。
-
 测试按工具及被测模块组织：`tests/unit/test_<模块>.py` 保存普通值/纯 DTO 契约，`tests/local/test_<模块>.py` 保存来源目录、归档与 GUI 检查。四个 Windows 工具工作流各自只在本工具目录有变更的 push 或 PR 中触发，签出范围也限于该目录。每个工作流运行本工具的单元测试、构建路径检查、目录包构建和启动自检。纯函数检查不构造 GIM 包、不生成工程目录、不读取真实或合成工程样本。矩阵、IFC 文本和编码等普通值测试使用工作区临时目录作为所有子进程 TEMP/TMP/TMPDIR；错误退出即失败。
-
 `tests/local/` 和冻结版工程 smoke 属于开发者本地任务，不加入远程 CI。它们可用下面命令显式运行。构建成功的完整目录 ZIP 上传；CI 不声称工程正确性或性能验收通过。
-
 设备工具的浏览器截图与 HTML 检查放在 `tests/manual/`，需要开发者显式传入参数和启动 Playwright，不混入 unittest 自动发现。
 
 ## 验证
@@ -101,7 +96,6 @@ python -m unittest discover -s tools/gim_info/tests/unit -p 'test_*.py' -v
 ```
 
 设备查看器提供 `viewer_app.py --smoke <设备.gim> <输出.png>`，实体工具提供 `element_app.py --smoke <gim或目录> <输出.png>`；对应 EXE 接受相同参数。文件浏览器的 `--guitest <目录>` 会自检跳转、返回、索引和内容视图，并在当前目录生成截图。
-
 设备查看器的 `tests/manual/html_safety.py` 使用 Playwright + Edge 检查模型文本不能注入 HTML；`tests/manual/render.py` 用于浏览器渲染回归。它们是开发辅助脚本，需要额外安装 Playwright。
 
 ## Windows 启动排查
@@ -118,7 +112,6 @@ icacls .\tools\gim_element\dist\GIM实体盘点器.exe
 ```
 
 `Zone.Identifier` 是下载来源标记，确认脚本来源后可用 `Unblock-File` 解除。Windows 的 **Low Mandatory Level（低完整性）标签是另一项文件属性**，`Unblock-File` 不会清除它。低完整性 EXE 会以低完整性运行，无法写入普通用户的 `%TEMP%`，可能出现 `Could not create temporary directory!`；带低完整性标签的脚本也可能被 Windows PowerShell 5.1 判为 Internet 区域。
-
 只有确认整个工具目录中的代码和二进制可信、且确实存在误加的低完整性标签时，才对该工具目录恢复普通用户的 Medium 标签，例如：
 
 ```powershell
@@ -134,5 +127,4 @@ icacls .\tools\gim_element /setintegritylevel '(OI)(CI)M' /T /Q
 ## 输入安全边界
 
 设备查看器对模型名称、属性和类型等写入 HTML 的文本进行转义；QtWebEngine 禁止本地内容访问远程 URL。文件浏览器将 XML 作为结构化文本展示，不把 SVG/XML 当作网页运行。
-
 `gim_device` 和 `gim_element` 目前直接使用 Python ZIP/7z 解包，尚未接入主应用的有界解压配额。它们适合查看受信来源的样本，不能据此声称具备主应用对压缩炸弹和资源耗尽的完整防护。打开大型包及 IFC/MOD 仍可能占用较多内存和磁盘。

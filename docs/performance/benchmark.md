@@ -1,7 +1,6 @@
 # 本地批量 Benchmark
 
 本页说明本地批量 Benchmark 的命令、输入注册、报告文件、状态判定和基线流程。覆盖 `npm run bench -- ...` 的批量与单样本命令、L0/L1/L2 输入登记、报告与匿名化规则；测量指标定义见[测量与 Benchmark](../architecture/measurement.md)，手工步骤见[性能测试指南](guide.md)。权威结果以 CLI 打印的 `privateResults` 和 `tmp/gim-bench/` 私有报告为准；`output/` 是派生视图，可按配置展示样本别名或文件名。
-
 Benchmark 使用固定 WebView2 的原生 Release 应用，每次运行启动独立进程，顺序执行注册的工程；不以 Node 微基准代替产品加载。目录或 JSON 注册表可以直接作为输入，不需要逐个手动调用。
 
 ## 目录
@@ -53,18 +52,20 @@ npm run bench -- doctor --build ../tmp/gim-bench/builds/<构建>/acceptance-buil
 
 L0/L1 的逐文件 SHA 注册表与 L2 目录清单见[性能样本登记](../../benchmarks/README.md)。
 
-Windows 也可在 `desktop/` 手动执行 `powershell -ExecutionPolicy Bypass -File .\run-bench-survey.ps1`：构建一次后依次运行变电、线路和通用设计批次，分别保存输出。已完成批次中的 FAIL、PARTIAL、INPUT_ERROR 或 INCONCLUSIVE 保留在报告中，不中断后续批次；构建失败、未正常完成或缺少完成凭据才报执行异常。全部执行后输出总体状态数量，以及按工程类型、变电电压等级和冷暖状态分组的时间最短/最长值。包装脚本退出 0 表示执行及汇总完成，不表示全部样本通过；直接调用 `bench batch` 的退出码契约保持下表定义。此脚本不进入远程 CI。脚本使用带 BOM 的 UTF-8，兼容 Windows PowerShell 5.1 的中文目录解析，修改时须保留该编码。
+### Windows 批量测量
 
+Windows 也可在 `desktop/` 手动执行 `powershell -ExecutionPolicy Bypass -File .\run-bench-survey.ps1`：构建一次后依次运行变电、线路和通用设计批次，分别保存输出。已完成批次中的 FAIL、PARTIAL、INPUT_ERROR 或 INCONCLUSIVE 保留在报告中，不中断后续批次；构建失败、未正常完成或缺少完成凭据才报执行异常。全部执行后输出总体状态数量，以及按工程类型、变电电压等级和冷暖状态分组的时间最短/最长值。包装脚本退出 0 表示执行及汇总完成，不表示全部样本通过；直接调用 `bench batch` 的退出码契约保持下表定义。此脚本不进入远程 CI。脚本使用带 BOM 的 UTF-8，兼容 Windows PowerShell 5.1 的中文目录解析，修改时须保留该编码。
 该脚本三组批次显式使用 `--anonymize false`，公开通用设计标准方案号/文件名及已匿名的 `substation01–04`、`line01–06` 验证样本名，便于跨轮识别基准；工程 `.gim` 文件不随仓库发布。非匿名派生报告只保留文件名，源 SHA、源路径、原始 Profile 与批准记录仍留在私有目录。直接调用 CLI 的默认报告继续匿名。一次批次导出的 Profile、JSON 和 CSV 共用一组临时别名，阶段标签、Worker 堆采样状态和数值统计按受控契约保留，未知原因用省略代码表示，不能把公开派生结果用于 gate 或批准。
 
-内存列分别记录打开至产品结算的进程树峰值（`processPrivatePeakBytes`）和整次运行的峰值（`wholeRunPrivatePeakBytes`），单位为字节。缺少完整采样时两列留空。报告记录随构建冻结的应用版本和 CDP 实际返回的 WebView 版本。公开报告中的 DEV 内容摘要只用于同一导出内分组。
+### 内存与基线资格
 
+内存列分别记录打开至产品结算的进程树峰值（`processPrivatePeakBytes`）和整次运行的峰值（`wholeRunPrivatePeakBytes`），单位为字节。缺少完整采样时两列留空。报告记录随构建冻结的应用版本和 CDP 实际返回的 WebView 版本。公开报告中的 DEV 内容摘要只用于同一导出内分组。
 `baselineEligible` 表示按冻结配置取得了规定轮数的可比较证据。`repetitionEvidence` 对单次冷暖对标记 `single-pair`，多轮标记 `replicated`。单轮批准记录保留轮数、策略 `single-round-reference` 及无法估计轮间波动的限制；复核范围和最终批准由开发者确定。`--approver` 是本地批准记录的署名。需要核验批准人身份时，应在有身份认证的发布评审中核对同一候选摘要和提交 SHA。
 
+### 批次标识与耗时区间
+
 每批次的 `exportId` 只用于把公开输出映射回本地私有结果，不是样本身份或授权凭据。复用同一输出路径时优先查当前 controller；完成后的重复恢复按 exportId 查询该批次，历史结果不覆盖当前结果。PARTIAL 的原因类别和计数单独导出，缺陷集合签名继续用别名保留分组差异；不能仅凭相同计数合并覆盖不同的样本。
-
-末尾先列首次响应 `firstResponseMs`、首次几何 `firstGeometryMs`、基础几何齐备 `allGeometryReadyMs` 和完全结算 `settledMs`。有分轨观测的工程类型另列 DEV 和 IFC 各自的首绘提交与基础结算范围，沿用同一电压等级和冷暖分组。终端表格以秒为单位，各项采用“最短 - 最长”，按中文显示宽度补齐并将数字右对齐。范围只取 PASS/PARTIAL 项已有的有限非负观测，缺失项显示 `-`。变电电压优先使用报告中的 `voltageKv`，其次识别文件名电压前缀，无法识别的单列“未标注”。该范围只是本轮样本描述，不作为自动性能回退判断。
-
+末尾先列首次响应 `firstResponseMs`、首次几何 `firstGeometryMs`、基础几何齐备 `allGeometryReadyMs` 和完全结算 `settledMs`。有分轨观测的工程类型另列 DEV 和 IFC 各自的首绘提交与基础结算范围，沿用同一电压等级和冷暖分组。终端表格以秒为单位，各项采用“最短 - 最长”，按中文显示宽度补齐并将数字右对齐。范围只取 PASS/PARTIAL 项已有的有限非负观测，缺失项显示 `-`。变电电压优先使用报告中的 `voltageKv`，其次识别文件名电压前缀，无法识别的单列“未标注”。区间仅描述所选样本，不用于自动判定回退。
 已有报告无需重跑工程，可在 `desktop/` 执行 `node ../scripts/with-workspace-temp.mjs scripts/benchmarks/survey-summary.mjs --substation <变电results.json> --line <线路results.json> --substation <通用设计results.json>` 生成同样的终端汇总；各报告须为同一构建已完成的批次。
 
 ## 子命令一览
@@ -117,12 +118,11 @@ CLI 支持以下子命令。参数只列关键项；完整格式以 `npm run ben
 ## 性能决策原则
 
 当前策略为 `gim-performance-policy-v1`，集中定义于 `performance-policy.mjs`。性能优化开发须在至少一方面取得可测的明显提升，否则不算优化成功；功能开发和正确性修正应避免过大回退，单列依据与成本。是否接受由开发者决定。
-
 不设置统一的耗时、内存消耗总目标或增长比例自动验收线。运行时资源预算用于调度保护，不是性能验收标准。样本、路线与复核范围由开发者决定，Agent 不自动批准基线。
 
 - 分别列出导航、可见实体、完全结算的时间变化比例、速度倍数变化、节省秒数、基准/候选绝对值及内存变化字节。不使用未经确认的加权分数，也不把微小正变化自动认定为明显提升。
 - 逐次结果、范围与中位数并列，不隐藏长尾；回退保持可见。正确性理由不等于自动豁免，增加内存是否值得、功能成本是否过大都由开发者判断。
-- `firstResponseMs` 是导航 DOM 就绪代理，不等于实体可见或已验证输入延迟。新版 `firstGeometryMs` 确认有效视口中的模型绘制提交，不等待 GPU 完成；`geometryCommitMs` 单列来源表示提交。条件中的 `geometryTimingPolicy` 区分旧版提交与新版可见语义，禁止直接比较不同口径；旧报告缺失时点保持缺失，不自动映射。完全结算使用 `settledMs`，同批次列各 run 耗时总和；它不冒充含启动/清理的批次墙钟。
+- `firstResponseMs` 是导航 DOM 就绪代理，不等于实体可见或已验证输入延迟。`firstGeometryMs` 确认有效视口中的模型绘制提交，不等待 GPU 完成；`geometryCommitMs` 单列来源表示提交。条件中的 `geometryTimingPolicy` 区分旧版提交与新版可见语义，禁止直接比较不同口径；旧报告缺失时点保持缺失，不自动映射。完全结算使用 `settledMs`，同批次列各 run 耗时总和；它不冒充含启动/清理的批次墙钟。
 - 轮内保留增长（第 2–4 轮与最后三轮关闭后中位数）与跨版本打开峰值增长分别报告。生命周期 PASS 只表示资源、正确性与测量完整性检查通过，不表示内存保留或速度权衡已被接受。
 - 正确性、PARTIAL、采样缺口、构建/样本/环境不匹配独立报告。不可比时只展示观察差值；`compare/gate` 的技术检查不代表优化成功或性能已获接受。复测由开发者选择，工具不因有权衡就要求重复矩阵；已有证据仍适用时优先复用，仅补新变更或未解决缺口。
 - `accept-measurement` 绑定技术证据，附带待人工判断的性能分析；`approve-baseline` 仍是人类显式决定后才执行的独立步骤。Agent 不因任何 PASS 自动调用它。现有真实性、来源复核与完整性校验继续生效；未解决的缺口必须提交给人类决定后续处理。
@@ -177,7 +177,6 @@ CLI 支持以下子命令。参数只列关键项；完整格式以 `npm run ben
 - 注册表中列出的样本路径必须位于工作区内；样本文件缺失、SHA 不符或路径越界会记录为输入错误，其余输入继续执行。
 
 L2 可使用 `gim-batch-directories-v1`：`sampleTier` 固定为 `L2`，`directories` 列出工作区内的目录和通用组名。CLI 递归发现 GIM、计算本次 SHA 并冻结到 Profile；目录缺失、为空、链接、不可读或位于工作区外会作为输入错误报告。目录内容变化会改变 Profile，不能与原基线直接比较。参见[目录示例](../../benchmarks/l2/directories.example.json)。
-
 默认场景为打开工程并等待自动请求的表示与缓存任务结束，不自动请求全部 L2。需要精化的条目可在按路径注册表的对应样本对象上显式加入 `actions`：
 
 ```json
@@ -199,7 +198,6 @@ L2 可使用 `gim-batch-directories-v1`：`sampleTier` 固定为 `L2`，`directo
 ## 在册登记与本地默认发现
 
 仓库登记是精确路径集合，L2 使用目录示例。`npm run bench -- samples` 扫描开发者本地 `demo/` 的约定目录，包括 `substations/` 与 `lines/` 下全部 GIM，并报告实际发现数；它不内置期望数量。两套来源的数量可以不同。
-
 登记项的 `workloadProfile` 仅选择冻结的场景和动作，例如全包索引回归；不修改 `PASS`/`PARTIAL`/`FAIL` 的统一判定规则。
 
 - 批次样本只由 `--directory` 或 `--registry` 取。在册登记只选择输入，不提供判定例外；`PASS`/`PARTIAL`/`FAIL` 由统一运行证据规则判定。
@@ -286,7 +284,6 @@ L2 可使用 `gim-batch-directories-v1`：`sampleTier` 固定为 `L2`，`directo
 ### 工程来源 PARTIAL
 
 工程来源覆盖判定只适用于变电工程；线路和独立设备没有这一覆盖判定。不完整原因必须非空，且只能来自 `source-graph-incomplete`、`source-reference-unresolved`、`ifc-manifest-incomplete`；出现其他原因时为 `FAIL`。
-
 除原因限制外，还要满足以下计数与摘要前提，否则为 `INCONCLUSIVE`：
 
 - `semanticDigest` 和 `sourceSha256` 为完整 SHA256；`placementDigest` 为 `null` 或完整 SHA256。
@@ -311,9 +308,7 @@ L2 可使用 `gim-batch-directories-v1`：`sampleTier` 固定为 `L2`，`directo
 - `semanticValid = true`。
 
 通过后按语义摘要、放置摘要、来源与实体计数、排序后的不完整原因、引用状态和图诊断计算覆盖摘要；含 IFC 时摘要还绑定 manifest。来源几何与工程覆盖同时成立时合并为 `combined` `PARTIAL`，保留两个缺口摘要。
-
 SQLite 核心缓存发布单独验证；冷开缓存已发布、产品正确性为 `passed`/`partial` 时继续暖开。若冷开仅因测量证据不完整而 INCONCLUSIVE，暖开仍执行，整批门禁保持 INCONCLUSIVE；暖开以及后续基线比较必须保持同一缺口摘要、语义/几何结果和工作量。
-
 暖开 DEV catalog 校验按本次运行的唯一来源集合核对：命中数与未命中来源数必须覆盖全部 DEV；未命中只能对应有原始引用/范围证据的 `source-invalid` 或 `missing-dependency` 来源。这里的 catalog 是来源范围缓存，与几何 LOD1 模板不同；**几何 LOD1** 按热点策略不持久化，其 `devLodMisses[1]` 不参与 catalog 命中要求。样本集合的 `L1` 仅表示开发回归资料，不改变缓存规则。冷暖还必须保持同一匿名失败来源摘要；不在注册表登记样本专属缺陷白名单。
 该规则以 `cacheProofPolicy=source-failure-catalog-v1` 冻结进运行条件；旧口径结果不能与其直接比较。
 
@@ -344,18 +339,18 @@ npm run bench -- gate --baseline ../tmp/gim-bench/<已批准基线>.approved.jso
 - 比较输出绝对耗时、百分比、节省秒数和内存字节代价，不以统一耗时、内存或增长比例自动裁决。是否明显提升、功能成本是否过大及是否需要复测由开发者决定。详见[性能决策原则](#性能决策原则)。
 - 摸底批次的 `PASS`/`PARTIAL` 仅表示该次计划执行结果。`baseline` 批次要求冷暖等价、来源缺口摘要及工作量一致；正式认可仍需探针开销、十轮生命周期与测量能力等验收。
 - PASS 和经证据验证的 PARTIAL 使用同一批准入口。PARTIAL 保留原始缺口类型和签名，比较只在覆盖一致时进行。批准文件按候选摘要和时间命名，保存在本地 `tmp/`。
-- SDK 迁移不在本轮 Benchmark 范围内。完整指标口径见[测量架构](../architecture/measurement.md)。
+- 完整指标口径见[测量架构](../architecture/measurement.md)。
 
 ### 测量验收与正式批准
 
 `matrix` 的 `candidate.json` 和 `batch --preset baseline` 的 `results.json` 都是未批准候选。正式原生候选须先绑定同构建、同机器、同固定运行时和同测量协议的验收报告。能力报告须通过 Worker/CDP 自检；开销报告须属于候选的 Profile、来源、场景与工作量，包含至少三组交替运行的独立 off/benchmark 进程；生命周期报告须覆盖候选中的来源，并通过十轮开闭、取消与资源归零检查。生命周期 PASS 表示上述检查通过，不会把来源 PARTIAL 升级成产品 PASS：来源几何或工程覆盖缺口须有充分证据、与候选一致且十轮保持相同的缺口摘要；新增产品失败、缺口变化或证据缺失仍拒绝。新报告保留初始正确性参考与每轮正确性结果，PARTIAL 验收必须携带这些记录。开销与生命周期均从明细重新计算：开销保留待人工判断的时间/内存代价，生命周期保留增长单列观察，接受与否由开发者决定。历史 `outcome` 不代替当前策略重评或人工批准；原始报告不改写。
 
 ```powershell
-# 先执行 matrix 或 batch，保留其候选 JSON 和本轮构建清单。
-npm run bench -- doctor --build <本轮构建清单>
+# 先执行 matrix 或 batch，保留其候选 JSON 和构建清单。
+npm run bench -- doctor --build <构建清单>
 # batch 的样本可以直接引用同一份注册表，不需要重新运行 samples/inventory。
-npm run bench -- overhead --build <本轮构建清单> --candidate <候选JSON> --sample <匿名样本ID> --registry <本轮注册表>
-npm run bench -- lifecycle --build <本轮构建清单> --sample <匿名样本ID> --registry <本轮注册表>
+npm run bench -- overhead --build <构建清单> --candidate <候选JSON> --sample <匿名样本ID> --registry <注册表>
+npm run bench -- lifecycle --build <构建清单> --sample <匿名样本ID> --registry <注册表>
 npm run bench -- accept-measurement --candidate <候选JSON> --doctor <能力report.json> --overhead <overhead.json> --lifecycle <生命周期report.json>
 # 上一步输出新的 accepted-candidate 文件；原候选保持不变。
 npm run bench -- approve-baseline --candidate <accepted-candidate文件> --approver <批准者>
@@ -363,13 +358,11 @@ npm run bench -- gate --baseline <approved基线文件> --candidate <下一版�
 ```
 
 冻结矩阵使用 `overhead --profile <冻结Profile>`，也可同时指定 `--candidate <矩阵候选JSON>`，此时必须匹配 Profile 摘要。矩阵的场景、精化动作和超时均从冻结 case 读取，不使用样本注册表推断动作；单独使用 `--candidate` 只支持批次候选。省略 `--registry` / `--directory` 时，`overhead` 与 `lifecycle` 使用 `samples` 登记的私有语料。当前开销入口每次只执行一组配置的交替轮次，不自动追加复测；历史报告中的独立复测证据仍校验完整性和进程隔离。验收绑定不覆盖候选、不批准基线，也不自动运行工程样本；记录只保存验收所需字段，绑定候选摘要，候选修改后须重新绑定。`approve-baseline` 和后续 `gate` 都复核验收记录，不能用另一构建的能力报告替代。
-
 `--output` 可以指定新文件及尚未创建的子目录，但只能位于工作区 `tmp/` 或 `output/`。逐层拒绝目录链接、文件链接和目录型文件目标；输入文件仍须已存在。
 
 ### 几何内容变更审批
 
 几何编译器使 GLB 字节发生变化时，开发者先用独立网格验证器比较对应构建、来源和场景中的全部变更 occurrence，再由另一位批准者导入验证结果。Benchmark CLI 提供验证结果导入和审批，不实现网格等价算法，也不从包围盒、计数或提速推断等价。没有独立验证报告时保持 INCONCLUSIVE。
-
 验证器输出 `gim-geometry-equivalence-v1` JSON：`outcome: PASS`、`method: independent-mesh-equivalence-v1`、`verifier`、`baselineDigest`、`candidateDigest` 和 `checks`。两个摘要使用 [evidence.mjs](../../desktop/scripts/benchmarks/evidence.mjs) 的 `digest` 对完整输入 JSON 计算。每组变更场景的检查包含：
 
 - `transitionDigest`：对 [geometry-review.mjs](../../desktop/scripts/benchmarks/geometry-review.mjs) 的 `geometryTransition(基线run, 候选run)` 计算摘要，绑定双方构建、内容 SHA、来源、场景、冷暖状态、Profile、工作量与放置指纹。
@@ -400,11 +393,8 @@ npm run bench -- batch --build ../tmp/gim-bench/builds/<构建>/acceptance-build
 ## 详细 Trace 与 Profile
 
 基线批次的原始事件保存在私有 `tmp/gim-bench/runs/<runId>/events.jsonl`，不复制到公开 `output/`。批次的 `runs.private.json` 提供 runId 与私有目录映射。普通 `benchmark` 只有任务/阶段区间，不能离线补造 diagnostic 的完整 Operation/Span、CPU、Heap 或 GPU 记录。
-
 终态采证会在同会话内有界重新等待并采集，漂移对及字段差异保存在 `final-evidence.private.json`。批次 JSON/CSV 的 `finalEvidenceAttempts`、`finalEvidenceDrifts` 展示尝试数与漂移次数；重新采证后通过的 run 仍保留这些计数。会话变化、持续漂移及缺少完整证据继续按失败/不可判定处理，不能使用旧报告绕过新构建验收。
-
 每次原生运行写出 `artifacts.private.json`，逐项说明文件名、字节数与 available / not-requested / unavailable / unsupported 状态。`--mode diagnostic` 即使省略配置也采详细 Trace，并自动生成 `analysis.private.json`、`trace.private.json`；CPU/Heap/Allocation 仍须显式配置。GPU 请求另外写入有界的 `gpu.private.json`，保存实际 Query 样本和省略数；线路 MapLibre 没有接入 GPU Pass Query 时明确标 unsupported，不将帧间隔冒充 GPU 耗时。
-
 以下配置分别在独立诊断运行中使用，不混入普通基线或同时争用同一 HeapProfiler：
 
 | 配置 | 产物/用途 |
@@ -415,43 +405,39 @@ npm run bench -- batch --build ../tmp/gim-bench/builds/<构建>/acceptance-build
 | `benchmarks/diagnostics/trace-gpu.json` | 详细 Trace 与支持时的 GPU Timer Query，不请求系统提权采集 |
 
 在 `desktop/` 中，先为修改后的源码执行 `npm run bench -- build`，再用 `npm run bench -- run --build <新构建清单> --sample <匿名样本ID> --mode diagnostic --diagnostics ../benchmarks/diagnostics/<配置>.json`。文件截断、目标退出或未触发均读取产物清单中的实际状态；历史未采集的 Profile 无法回补。
-
 当前系统录制入口直接返回 `authenticated-system-helper-required`，不读取可写计划、不触发提权或 WPR 录制；WPR/PMC 录制待受保护认证 helper 接入后恢复，已采集 ETL 的离线 WPA 摘要仍可用。CPU Profile 自身窗口与热点分析可用；未经真实时钟域验收的跨域映射标不可用，请求/响应括号仅保留为私有候选，不能用它归因精确 Span CPU。slow-span 使用独立有界活动索引；上下文历史超过 32k 不再阻止新活动 Span 触发。
 
+### 诊断数据与事件文件
+
 诊断中的 `project.open` 保持根 operation；重叠动作使用同根子 Span 和独立能力 scope。默认主线程上下文始终属于根操作，异步动作须显式传递入口捕获的子上下文，不能用“最后活动的动作”推断归属。Worker 新 Probe 使用独立 producer epoch；超过保留范围的旧 run 重建探针时显式记录 retention loss，不复用已消费的序号。活动索引溢出与历史关联截断分别报告，采集取得 Profile 不代表触发搜索、上下文关联或整个操作覆盖完整。
-
 私有 `events.jsonl` 是按批次写入的 NDJSON。每行的 `contexts` 保存本批次上下文去重表，`events` 中的 `contextIndex` 指向该行的上下文；索引仅在本行有效，不是 Run、Task 或 Span 身份。事件仍使用 `gim-measurement-v1` Envelope，保留 producer、sequence、clock 与原始时间；这是存储编码，不是新的事件协议版本。离线读取器同时支持该批次编码与携带完整 `context` 的旧记录，分析前展开上下文，再按原始 Event Ref 去重和归并。
-
 以下命令在 desktop 执行，输入输出均位于工作区：
 
 ```powershell
-npm run bench -- run --build <本轮构建清单> --sample <匿名样本ID> --mode diagnostic --diagnostics ../benchmarks/diagnostics/cpu-main.json
-npm run bench -- analyze --input ../tmp/gim-bench/runs/<本轮runId>/report.json
-npm run bench -- export-trace --input ../tmp/gim-bench/runs/<本轮runId>/report.json
-npm run bench -- report --input ../tmp/gim-bench/runs/<本轮runId>/report.json
+npm run bench -- run --build <构建清单> --sample <匿名样本ID> --mode diagnostic --diagnostics ../benchmarks/diagnostics/cpu-main.json
+npm run bench -- analyze --input ../tmp/gim-bench/runs/<runId>/report.json
+npm run bench -- export-trace --input ../tmp/gim-bench/runs/<runId>/report.json
+npm run bench -- report --input ../tmp/gim-bench/runs/<runId>/report.json
 ```
 
 诊断配置的 captures 支持 kind=cpu/allocations/heap、target=main/worker、family/executorId/taskId/spanId/operationTraceId、受控 stage 阶段名、trigger=operation-start/external/slow-span。external 由控制器按 delayMs 触发；slow-span 必须提供 thresholdMs。单次诊断最多 8 个 capture，默认 CPU 窗口 5 秒、上限 30 秒，单产物容量上限 256 MiB；不能捕获已结束 Span 的历史栈。可使用 captures=[] 仅采详细 Trace，gpu=true 请求可用的 GPU Query。示例见 [`benchmarks/diagnostics/`](../../benchmarks/diagnostics)：`cpu-main.json`、`cpu-worker-slow.json`、`trace-gpu-system.json`。
-
 `analyze` 将摘要写入输入报告同目录的 `analysis.private.json`，原始事件留在 `events.jsonl`，终端只打印覆盖摘要；逐任务阻塞链只分析 duration 最大的前 16 个依赖终点，省略数量见 `taskPathSelection`。Pipeline 是可重叠 span duration 之和，不等于墙钟。内部 HTML 只内嵌有界概览；`export-trace` 写入同目录的 `trace.private.json`（Chrome Trace Event JSON，Perfetto 可读）。生命周期归并、冲突、阻塞链和未归因区间的判定见[测量架构](../architecture/measurement.md#operation-trace-与定点诊断)。
 
+### 系统采集与基线隔离
+
 system 配置仍校验 durationMs 与 bufferMiB，但当前录制入口关闭，返回 `authenticated-system-helper-required`，不启动提权或 WPR。Benchmark 构建不附带不可执行的采集脚本；独立原生内存采样器仍随构建提供。已有 ETL 可由本地受控脚本调用 `system-diagnostics.mjs` 的 `exportSystemTables` 做离线 WPA 摘要，原生 `run` 不自动导出：需 exporter（可省略并从 PATH 查找）、wpaProfile、profileSha256 以及 tables 列/单位契约。表契约 columns 指定 pid/created/start/end/value，可选 tid，并单独指定时间列的 timeUnit（ns/us/ms/s）和数值列的 unit；创建时间必须与独立采样器的 windows-filetime-100ns 身份一致，没有匹配的 owned process 实例时返回 `owned-process-instance-not-matched` 并标 unavailable，不能用进程名称或 PID 猜配。缺少 WPA Profile 时保留原始 ETL，摘要标 unavailable。
-
 诊断运行不能参与普通性能基线。原始 .cpuprofile、.heapprofile、.heapsnapshot、.etl、analysis.private.json 和 trace.private.json 留 tmp；可分享报告由白名单生成，缺口不补零。P95 是给定重复轮次的经验最近秩，结合 Count/Missing 和覆盖状态判读，不宣称少量重复证明尾部性能。
-
 项目自有开发契约固定 v1。当前比较器不把缺失的可见几何时点换算为旧的模型提交时点；旧开发报告、策略格式和派生缓存不作兼容迁移。历史原始日志保留供人工核对，当前基线需重新构建并显式批准。
 
+### 来源耗时与报告显示
+
 来源物理目录提取阶段单独记录为 `engineering.physical-index`，包含首次所需的共享路径索引与 CBM/DEV 物理引用处理；完整语义图仍记录 `engineering.extract`。两者分别归因，不将分类归一化计作物理目录的必要工作。普通加载不生成或复核 STL 源字节证明；性能比较仍以开发者本地同口径实测为准。
-
 包装脚本可用 `-Batch l0`、`-Batch substation` 或 `-Batch line` 只执行开发者选定范围；`-BuildManifest <acceptance-build.json>` 复用已有构建。相同输出目录已存在时自动加时间后缀，不覆盖旧报告。`--build` 指定被冻结的应用构建，运行期间不要求当前工作区源码保持同一指纹；每次原生运行仍核对 EXE、固定运行时和采样器 SHA，并将构建身份写入报告。源码变更后的修复效果需重新构建后测量，选择历史构建则测量该历史二进制。
-
-HTML 明细和汇总中的数值列，表头与单元格统一右对齐并使用等宽数字；宽度不足时横向滚动，保持完整单位。终端范围表分别对齐最短值、分隔符和最长值；未取得的观测继续显示缺失符号。格式更新可直接用已完成 results.json 重建 report.html，不执行工程或改动原始测量值。
+HTML 明细和汇总中的数值列，表头与单元格统一右对齐并使用等宽数字；宽度不足时横向滚动，保持完整单位。终端范围表分别对齐最短值、分隔符和最长值；未取得的观测继续显示缺失符号。可从 `results.json` 直接重建 `report.html`，无需重新打开工程，原始测量值保持不变。
 
 ### DEV / IFC 几何分轨
 
-原有 `firstGeometryMs`（首个有效模型视口绘制提交）与通过/回退门槛不变。双轨只在
-benchmark / diagnostic 模式启用，里程碑共享本次工程打开的时间零点。单跑 `metrics`
-和批量表都将未观察到的时刻保留为 `null`（CSV 空值），不伪造为零；阶段对应如下：
+原有 `firstGeometryMs`（首个有效模型视口绘制提交）与通过/回退门槛不变。双轨只在 benchmark / diagnostic 模式启用，里程碑共享本次工程打开的时间零点。单跑 `metrics` 和批量表都将未观察到的时刻保留为 `null`（CSV 空值），不伪造为零；阶段对应如下：
 
 | 轨道 | 里程碑 |
 | --- | --- |
@@ -459,12 +445,7 @@ benchmark / diagnostic 模式启用，里程碑共享本次工程打开的时间
 | IFC | `ifcFirstLoadAdmittedMs`（首文件离开顺序队列）、`ifcFirstConversionStartMs`（实际工作线程收到源输入开始冷转换）、`ifcFirstUsableMs`（首个权威基础模型登记）、`ifcFirstDrawSubmittedMs`（首个权威 IFC 的有效视口绘制提交）、`ifcBaseSettledMs`（基础列表结算，可包含失败或略过） |
 
 批次取得任一轨道的首绘提交或基础结算观测时，HTML 的“测量结果”和“样本覆盖”表均显示 DEV 与 IFC 的独立列。样本覆盖按现有规则汇总中位数，缺失的单元格显示 `—`。加载、转换、可用时刻及 IFC 等待时间见运行详情。
-
-`ifcFirstOrderedWaitMs` 和 `ifcFirstConversionSlotWaitMs` 是时长，分别对应首文件及首个真正开始的转换；可能来自不同文件，不应直接相减。逐文件等待看 `orderedFileWait` 和
-`conversionSlotWait` 诊断阶段，列表等待包含更早文件占用的墙钟时间。缓存命中可产生可用和绘制时刻，但不产生转换开始，
-`ifcFirstUsableSource` 区分 `lod-cache` 和源文件 `ifc`；`ifcFirstConversionPath` 区分无命中、
-缓存恢复失败后的回退和显式原始读取策略。绘制字段只计真正提交至有效视口的权威模型，
-不含预览、网格、空或隐藏几何，也不代表 GPU 完成、屏幕显示完成或输入延迟验证。
+`ifcFirstOrderedWaitMs` 和 `ifcFirstConversionSlotWaitMs` 是时长，分别对应首文件及首个真正开始的转换；可能来自不同文件，不应直接相减。逐文件等待看 `orderedFileWait` 和 `conversionSlotWait` 诊断阶段，列表等待包含更早文件占用的墙钟时间。缓存命中可产生可用和绘制时刻，但不产生转换开始，`ifcFirstUsableSource` 区分 `lod-cache` 和源文件 `ifc`；`ifcFirstConversionPath` 区分无命中、缓存恢复失败后的回退和显式原始读取策略。绘制字段只计真正提交至有效视口的权威模型，不含预览、网格、空或隐藏几何，也不代表 GPU 完成、屏幕显示完成或输入延迟验证。
 
 ## 相关文档
 

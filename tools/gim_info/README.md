@@ -1,13 +1,8 @@
 # gim_info —— 简易 GIM 文件信息浏览器
 
 统一构建参数、产物约定、安全边界及 Windows 排查见 [tools 总览](../README.md)。
-
-**只看文件、内容和指针**：打开解包后的 GIM 目录，KV 文件看键值、XML 看元素与属性、其它文本/二进制看原文，
-沿 `cbm → cbm`、`cbm → dev → 几何`、`cbm → fam` 的引用一路点下去，随时退回来。
-
-指针按 **`ptr_kinds.py` 的 4 组 9 种语义类型** 区分，
-值列按类型着色、可按类型筛选，「类型谱系…」是简明对照表；分类口径见 **`指针类型谱系.md`**。
-
+**只看文件、内容和指针**：打开解包后的 GIM 目录，KV 文件看键值、XML 看元素与属性、其它文本/二进制看原文，沿 `cbm → cbm`、`cbm → dev → 几何`、`cbm → fam` 的引用一路点下去，随时退回来。
+指针按 **`ptr_kinds.py` 的 4 组 9 种语义类型** 区分，值列按类型着色、可按类型筛选，「类型谱系…」是简明对照表；分类口径见 **`指针类型谱系.md`**。
 不做实体识别、不做四本账、不做业务树、不解析 IFC 实体语义——那些在 [`gim_element`](../gim_element/) 与 [`docs/engineering`](../../docs/engineering/README.md)。本工具只回答四个问题：
 
 1. 这个文件里有哪些键值 / XML 元素 / 原文？
@@ -20,7 +15,6 @@
 ## 两种视图
 
 工具栏「视图」切换：
-
 **1. 引用链（默认）** —— 沿指针逐层展开：
 
 ```
@@ -83,10 +77,8 @@
 | 属性 | A 属性族 | `BASEFAMILY` / `BASEFAMILY1..n` | cbm / dev → fam |
 | 扩展 | I IFC 挂接 / U IFC 实体标识 / S 逻辑模型 / D 材料与出图 | `IFCFILE`/`IFCn` · `IFCGUID` · `SCH`/`逻辑描述文件` · `MATERIALSHEET`/`FILEn.NAME` | → ifc / IFC 内部实体 / 逻辑文件 / xml·DGN |
 
-- **U 与 D 不是文件指针**：`IFCGUID` 是 IFC 内部 GUID，`MATERIALSHEET`/`FILEn.NAME` 是占位或包外图号；
-  界面按「标识键」灰色/琥珀色标注、不生成链接，也不会被算成悬空；
-- 值以 7 种模型后缀 **+ `.sch/.sld/.std/.icd/.ipd/.cpd/.gl/.xml/.dgn`** 结尾 → 指针（s01 的
-  `project.cbm → SCH=project.sch → zjx.std/zjx.sld` 以前被整体漏掉）；
+- **U 与 D 不是文件指针**：`IFCGUID` 是 IFC 内部 GUID，`MATERIALSHEET`/`FILEn.NAME` 是占位或包外图号；界面按「标识键」灰色/琥珀色标注、不生成链接，也不会被算成悬空；
+- 指针可以使用七种模型后缀，也可以使用 `.sch/.sld/.std/.icd/.ipd/.cpd/.gl/.xml/.dgn`。例如 s01 的 `project.cbm → SCH=project.sch → zjx.std/zjx.sld`。
 - 键以 `.NUM` 结尾、`TRANSFORMMATRIXn`/`COLORn`/`BLHA` 等配套参数、以及「同 UUID 伴生文件」都**不是指针**；
 - 解析顺序：**显式路径 / 相对路径 → 全库唯一同名 → 多义或悬空**，路径查找不区分大小写。后缀约定目录只提供缺失文件的下载提示，不裁决同名候选；
 - 多义时 `resolve()` 返回 `Resolution(target='', status='ambiguous', candidates=(...))`。`Ptr.as_dict()` 也保留全部候选。KV、XML 属性和引用链都要求用户选择目标；候选窗口初始无选中项，取消不跳转。选择只用于本次导航，不将源指针永久改成确定归属；
@@ -115,8 +107,7 @@
 序号, 深度, 指针类型, 大类, 键, 文件, 大小, 状态
 ```
 
-`指针类型` 是细分类型名（层级下钻 / 树外索引 / 模型锚点 / …），`大类` 是层级/模型/属性/扩展，
-按链下载时可以只挑某一类。
+`指针类型` 是细分类型名（层级下钻 / 树外索引 / 模型锚点 / …），`大类` 是层级/模型/属性/扩展，按链下载时可以只挑某一类。
 
 - 清单不截断（s01 全量 36,067 行，覆盖 36,112 个文件中的绝大多数），`文件` 就是解包目录里的相对路径，按它去取即可；
 - `状态=待下载` 的行是引用链上还没随包提供的文件——样本只下载到 F2 时，F3/F4/PARTINDEX 及后续 dev/几何都会以红色节点出现在树里，并带 `CBM/xxx.cbm` 这样的准确路径列在清单里，照单继续下载；
@@ -130,8 +121,7 @@ python gim_reader.py --smoke <目录>        # 无 Qt：文件表 / 指针体检
 python gim_reader.py --guitest <目录>      # 界面自检：跳转/返回/自动索引/文本与 XML 显示，截图 _chain_view.png、_browse.png、_xml_view.png
 ```
 
-自动化入口显式将 stdout/stderr 设为 UTF-8，兼容英文 Windows 及冻结解释器忽略 `PYTHONUTF8` 的情况。`--smoke`、`--guitest`、`--self-check` 的异常返回非零状态并记录日志，避免弹出冻结版错误对话框而阻塞 CI。CI 将本轮运行日志写入证据目录的 `info-runtime.log`；普通运行仍使用 `%TEMP%/gim_reader.log`。
-
+自动化入口显式将 stdout/stderr 设为 UTF-8，兼容英文 Windows 及冻结解释器忽略 `PYTHONUTF8` 的情况。`--smoke`、`--guitest`、`--self-check` 的异常返回非零状态并记录日志，避免弹出冻结版错误对话框而阻塞 CI。CI 将运行日志写入证据目录的 `info-runtime.log`；普通运行仍使用 `%TEMP%/gim_reader.log`。
 `--smoke` 输出示例（s01）：
 
 ```
@@ -148,8 +138,7 @@ python gim_reader.py --guitest <目录>      # 界面自检：跳转/返回/自�
 引用链清单: 36067 行 · 已下载 36067 · 待下载 0
 ```
 
-线路样本 line04 用同一套分类统计得到 `L1=779`、`M=343`、`A=547`
-（另有 `G=7842` 条几何装配，早期口径把它并入模型链未单列）。
+线路样本 line04 中，`L1=779`、`M=343`、`A=547`，几何装配 `G=7842` 单独计数。
 
 ## 模块
 
@@ -187,11 +176,8 @@ python gim_reader.py --guitest <目录>      # 界面自检：跳转/返回/自�
 | `-SmokeDir` | 打包后对指定解包目录跑一次冻结版 `--smoke`，失败即报错 |
 | `-Publish` | 额外生成 `dist/GIM信息阅读器.zip`，**压缩包内包含 exe 与 _internal** |
 
-脚本通过 `./build-common.ps1` 暂存旧产物，再按工具根目录的 `reader.spec` 打 onedir，
-校验 exe 和 `_internal` 均存在，并实际运行 `--self-check`。全部成功后删除旧产物，失败时保留备份。直接依赖版本固定在 `requirements-build.txt`（PyInstaller 6.22.3 / PySide6-Essentials 6.12.0）。
-
+脚本通过 `./build-common.ps1` 暂存旧产物，再按工具根目录的 `reader.spec` 打 onedir，校验 exe 和 `_internal` 均存在，并实际运行 `--self-check`。全部成功后删除旧产物，失败时保留备份。直接依赖版本固定在 `requirements-build.txt`（PyInstaller 6.22.3 / PySide6-Essentials 6.12.0）。
 目录包直接加载 `_internal`，无需 `_MEI` 自解包；运行时临时文件创建在 exe 旁的 `tmp/`。
-
 浏览器只依赖 `gimbrowse.py` + `ptr_kinds.py` + `browse_gui.py`，不再需要 `--paths ../gim_element`；已删除停用的实体/融合树及其私有依赖。
 
 ## 已知边界

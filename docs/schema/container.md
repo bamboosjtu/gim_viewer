@@ -21,14 +21,11 @@ GIMPKG* + 可变元数据/零填充 + 压缩 payload
 当前实现在头部搜索窗口内定位压缩签名，窗口上限 1 MiB。
 定位后仍须通过解压器和资源/路径约束校验，签名命中本身不证明归档合法。
 原十个工程包与通用目录设备样本的压缩载荷均为 7z；L0 还观察到一份无 GIMPKG 头、偏移零即 7z 签名的变电资料（匿名 SHA 前缀 `f9f36723`），2018 通用模型范围另有 1 个裸 ZIP（见[台账](sample-corpus.md)）。ZIP 仍按兼容分支处理，不据此宣称已获通用 ZIP 兼容验收。包中的 payload 位置见 [台账](sample-corpus.md)。
-
 头部含源工程元数据，字段分段和长度不应写成固定偏移的通用协议。
 移动端在册分段头部识别同时检查 784 字节头长度、NUL 填充、`QGDW2` 标识、年份和导出日期形状；匹配后分别投影工程名、设计单位、原始单位、导出软件/时间与标准标识。
 这仅描述当前六线路源包的布局证据，不覆盖其他导出格式。单位字段的业务角色不由单位名称推定；未知布局保留原始文本段、字节偏移与编码，不赋予未经验证的字段名。
-
 源 magic 用于类型族，文件名、缓存 projectType 或 ENTITYNAME 大小写不能替代它。GIMPKGS 同时存在工程与独立设备形态，须依据实际 CBM 入口细分；没有 CBM 的独立设备可按唯一、全部 DEV 可达且无环的 DEV 装配根及实际几何引用识别。裸归档没有足以决定类型的 GIM magic，须经内容校验。
 非 magic 元数据可供诊断，不用未经确认的字段布局驱动业务分支。
-
 实现入口：[gimExtractor](../../desktop/src/gim/gimExtractor.ts)、[projectType](../../desktop/src/gim/projectType.ts)、[原生解压](../../desktop/src-tauri/src/gim_extract.rs)。
 
 ## 目录和条目解析
@@ -36,7 +33,6 @@ GIMPKG* + 可变元数据/零填充 + 压缩 payload
 常见目录为 CBM、DEV、PHM、MOD；线路包常使用 Cbm、Dev、Phm、Mod。
 目录名和扩展名按大小写不敏感解析，统一斜线；原路径仍保留用于来源显示。
 目录是导出组织细节，不是固定文件角色契约。
-
 IFC 可位于 DEV 或 CBM，属性 sidecar、PHM/MOD/STL 也不能靠固定目录拼接。
 解析优先使用规范化条目路径，必要时以唯一文件名候选解析；同名多候选不能静默任选。相对路径、异常路径、缺文件和歧义都应有明确结果。
 全局 lookup 见 [fileLookup](../../desktop/src/gim/fileLookup.ts)。
@@ -64,7 +60,6 @@ STL 不必存在，DEV/PHM/MOD 数量不必相等；SCH/STD/SLD 也不是所有�
 
 文本读取处理 UTF-8 BOM、CRLF/LF 和空行。独立设备的 CBM/DEV/FAM 还存在 GBK：设备运行时先严格 UTF-8 解码，失败后按 GB18030 兼容读取，原始源字节保留。CBM/DEV/PHM/SCH 常为 `KEY=VALUE` 变体；FAM 使用分节和多段 `=`，HNum 使用逗号记录，XML/SVG 由结构 parser 处理。
 不能用同一个全局 Map 解析全部文本文件。
-
 键和 ENTITYNAME 比较使用各 parser 的归一化规则；XML primitive 标签保留大小写敏感。
 数值先确认词法、有限性和范围，声明数量与实得记录分开。
 空串、占位哨兵与数值零按字段语义处理，零电压/零长度/零坐标不自动证明业务对象无效。

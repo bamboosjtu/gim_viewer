@@ -1,7 +1,6 @@
 # 开发指南
 
 修改性能相关路径前先读[性能门禁](performance/gates.md)及[对应方向](performance/README.md)。现有 CI 负责结构、协议与计数；开发者选择本地性能复核范围。没有明确失效依据和成本说明，不新增高成本浏览器运行时校验。
-
 本页是开发环境、命令、工作区约定和文档维护的唯一入口。运行时结构与模块边界见[系统架构](architecture.md)及[分层与依赖](architecture/layers.md)；门禁语义与证据规则见[验证](validation.md)；Benchmark 参数见 [Benchmark CLI](performance/benchmark.md)。
 
 ## 目录
@@ -41,7 +40,6 @@ npm run tauri:dev     # Tauri 开发窗口
 ```
 
 `npm run dev` 启动浏览器开发模式（Vite，不含 Tauri 原生能力）。发布构建使用 `npm run tauri:build`，会生成 Release EXE、NSIS 安装包与 portable ZIP。
-
 桌面 `npm run tauri:dev` 和 `npm run tauri:build` 会准备平台匹配的校验运行时，可在 `desktop/` 单独执行 `npm run validation:prepare`。安装包和 Windows Portable 包携带 Node、归档读取器、CLI 与 IFC WASM，最终用户可直接离线校验。准备阶段记录运行时文件 SHA-256，主程序在构建时绑定清单，在用户启动校验前核对文件。解包与生成报告使用独立临时目录，宿主完成后将报告原子发布至应用数据目录。单次执行 30 分钟超时后走取消和子进程回收流程。
 
 ## 日常命令
@@ -67,14 +65,19 @@ npm run tauri:dev     # Tauri 开发窗口
 | `npm run check:engineering-catalog` | JSON 目录、词汇命名空间、独立工具数据副本及目录文档一致性 |
 
 核心 SDK 的源码、目录配置和测试位于 `packages/gim-sdk/`。首次构建先在该目录执行 `npm ci`，再在 `desktop/` 执行 `npm ci`。`npm run sdk:build` 构建独立 ESM，`npm run test:sdk` 在工作区 `tmp/` 中安装实际 SDK tarball，验证全部八个 ESM/类型出口和 Worker 数据移交。源码与目录维护见 [SDK 说明](../packages/gim-sdk/README.md)和[实体目录](engineering/catalogs/README.md)。
-
 桌面 Vite / TypeScript / Vitest 用工作区源码别名连接包源码，构建默认 ESM 的行为由 SDK 独立消费者验证。模块测试可选择 `../packages/gim-sdk/src/semantic` 等原转发模块；test:module 会扩展 SDK 转发目标，并选择所属与依赖消费者测试。lint 从工作区根配置检查桌面与 SDK，并在两边测试中检查异步 Promise 使用。SDK 自带测试类型检查。
 
-新增、修改或重命名的生产 TypeScript 和 JavaScript 文件须加入 `format-architecture.mjs` 清单。范围包括桌面与 Android 前端、共享包，以及清单脚本中列出的开发、契约与 CI 脚本目录。生成的原生 v1 契约由生成一致性检查覆盖。未接入的历史生产文件随修改增量接入。
+### 源码格式与 lint 范围
 
+`scripts/format-architecture.mjs` 通过 Git 自动发现桌面、Android、共享包和指定脚本目录中已跟踪及未被忽略的新文件。新增、重命名和删除源码时无需手工登记。Prettier 检查范围内的生产源码。测试、夹具、生成的原生 v1 契约和构建产物使用各自的检查。
+只有路径和 Git 对象 ID 都匹配且内容未变的登记文件可沿用基础 lint 规则。修改或重命名后，文件自动接受严格的类型感知检查，不更新原有豁免记录。
+Git 签出、编辑器与 Prettier 默认使用 CRLF。桌面 `Cargo.toml` 和 Android `gradlew` 固定使用 LF。Blender 快照根据归一化的源码计算摘要。
 格式与 Rust 门禁共用 `GIM_FORMAT_BASE`。本地默认为 HEAD 并包含未跟踪文件。Windows CI 使用 PR 基线或推送前的提交，首次推送分支用默认分支共同祖先，手工触发用当前提交的上一提交。签出缺少推送前的提交时，CI 按原 SHA 获取并验证它，再进行差异检查。Clippy 使用锁定依赖并检查各原生包的所有目标和特性，correctness 与 suspicious 诊断按错误处理。历史文档注释和属性的两项空行诊断保留为警告，版本控制中的 Rust 源文件统一通过 Rustfmt 检查。
 
+### 版本与依赖
+
 应用版本以 `desktop/package.json` 为准；Tauri 配置引用该文件。portable 组包还会读取 EXE 的 ProductVersion，拒绝把旧程序标成新版本。发布与资产细节见[平台、安全与发布](architecture/platform.md)。
+Desktop、Android 前端与 SDK 的 TypeScript 固定为 5.9.3，Vitest 固定为 2.0.0。各可独立安装的软件包保留自己的锁文件。
 
 ## 测试与门禁命令
 
@@ -96,7 +99,6 @@ npm run tauri:dev     # Tauri 开发窗口
 | `npm run test:local-contract` | 本地注册表协议 |
 
 Windows CI 有前端与 Rust 集成作业，以及独立的 SDK tarball 消费作业。集成作业检查版本、分层、类型、lint、测量协议、覆盖率、原生单测和前端构建。`workflow_dispatch` 还构建并上传便携 Benchmark 发布包。Android PR 和 main 的 push 构建 ARM64 调试 APK 并执行 Android 插件单测，手动签包在签名前也执行插件单测。其他分支的直接 push 执行前端与脚本检查。性能样本及其接受决定由开发者在本地完成。
-
 CI Action 版本由 `.github/action-versions.json` 统一登记。GitHub 维护的 Action 固定于各自的主版本，第三方仓库 Action 固定于完整的提交 SHA。Windows Desktop CI 运行 `node .github/scripts/check-action-versions.mjs`，核对所有工作流的引用与登记值。四个工具 CI 各自只签出本工具目录。六个工作流对分支推送和 PR 共用源码与构建输入白名单，发布标签与手动构建入口独立。纯 README、文档、截图、图标、字体和音视频变更可在本地执行 `node .github/scripts/check-docs.mjs` 检查文档引用。
 
 | 自动 CI | 匹配的变更 |
@@ -106,13 +108,9 @@ CI Action 版本由 `.github/action-versions.json` 统一登记。GitHub 维护�
 | 四个独立工具 CI | 各工具的实现、测试、构建脚本、依赖清单及其自身工作流 |
 
 HTML、CSS、可执行的 WASM 和规则 JSON 是相应产品的构建输入。同时修改代码与文档时，按代码所属范围运行。
-
 单元测试随模块放入 `__tests__/`，共享包持有自己的测试，跨模块编排测试归编排模块；组织规则见[测试组织](validation.md#测试组织)。`test:module` 在 desktop 和 app 下均可使用，会加载各自的 Vitest 配置及排除规则；它不替代独立的原生/样本门禁。
-
 完整命令清单与逐项门禁条件见[验证](validation.md)。远程 CI 只运行无工程样本的单元测试、静态检查和构建；真实与合成工程样本、性能矩阵只在开发者本地运行。
-
 批量冷暖、比较与报告使用 `npm run bench -- ...`，命令、注册表与报告约定见 [Benchmark CLI](performance/benchmark.md)；单机验收步骤见[性能测试指南](performance/guide.md)。详细 Trace、CPU/Allocation/Heap Profile 和 GPU Query 需要显式 `--diagnostics` 配置；WPR/PMC 系统录制入口当前关闭（`authenticated-system-helper-required`），离线 WPA 摘要另需本地 WPAExporter 与冻结 `.wpaProfile`，Perfetto 只用于查看导出的私有 Trace。
-
 原生侧：
 
 ```powershell
@@ -120,6 +118,15 @@ cargo check --manifest-path desktop/src-tauri/Cargo.toml
 cargo test --lib --manifest-path desktop/src-tauri/Cargo.toml
 cargo test --lib --manifest-path app/src-tauri/Cargo.toml
 cargo test --manifest-path crates/gim-native-core/Cargo.toml
+```
+
+### 覆盖率与 Worker 输入协议
+
+CI 独立运行 SDK 用例，将其覆盖率与桌面消费者的结果合并验收。桌面与线路几何门槛见[桌面覆盖率策略](../desktop/coverage-policy.json)。SDK 独立测试与合并报告共用 [SDK 覆盖率策略](../packages/gim-sdk/coverage-policy.json)。
+在 `desktop/` 中可单独验证来源按需输入的 Worker 协议。命令使用无头浏览器和内存 DTO，核对批量输入、物理与语义数据复用及测量控制消息。结果写入 `output/log/source-input-browser.json`，不读取工程样本。
+
+```powershell
+node ../scripts/with-workspace-temp.mjs scripts/engineering/check-worker-browser.mjs "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" 14358 source-input
 ```
 
 ## 变电冷开回退排查
@@ -143,10 +150,10 @@ cargo test --manifest-path crates/gim-native-core/Cargo.toml
 
 独立样本复核的入口是 [gim-sample-verification](../.agents/skills/gim-sample-verification/SKILL.md)。[CLI 文档](../.agents/skills/gim-sample-verification/scripts/README.md)提供 Python 和 Windows 调用示例。Windows CI 只运行无需工程输入的纯规则测试。带归档和目录的回归在本地执行。
 
+### 插件安装与设置
+
 插件设置和只读数据视图共用 `packages/plugin-ui`。首次构建在该目录执行 `npm ci`，再安装宿主依赖。Android 原生构建使用 Python 3、NDK 28.2.13676358 和固定版本的 Node.js Mobile 18.20.4 ARM64 发行包。Gradle 构建任务从上游下载并校验归档与运行库。离线构建可将 `GIM_NODE_MOBILE_ARCHIVE` 设为同一上游 ZIP 的本地路径。下载缓存与 JNI 输出位于模块构建目录。运行时来自公开制品，业务插件由用户另行安装。[构建与校验脚本](../crates/tauri-plugin-gim-import/android/runtime/prepare_runtime.py)
-
 桌面端同样安装已验签的 `.zip`，由 `desktop/src-tauri/src/plugins.rs` 持有包、设置和查询生命周期；查询通过 `desktop/scripts/plugin-runtime/plugin-runner.cjs` 在独立 Node 子进程中执行，`prepare-validation-cli.mjs` 将该运行器复制到 `validation-cli/`。桌面凭据只以 Windows DPAPI 密文保存。插件包、日志和仓库不得包含真实账号或工程地理数据。
-
 Android 从 `app/` 执行，环境要求（JDK 17、Android SDK 36、NDK 28+、Rust Android target）与构建步骤见 [App README](../app/README.md)：
 
 ```powershell
@@ -158,7 +165,6 @@ npm test
 ```
 
 Python 工具位于 `tools/`，各自维护 `.venv` 与打包配置；构建、参数和排查见 [tools/README.md](../tools/README.md)。工具的目录归属见[项目目录](architecture.md#项目目录与模块归属)。
-
 独立漫游转换工具见 [gim_blender](../tools/gim_blender/README.md)：`tools/gim_blender/build.ps1` 生成目录包，可用 `-BlenderDirectory <便携目录> -Publish` 包含 Blender 并生成 ZIP；导入数据固定在 exe 旁 `data/`。GUI 只调用独立 Node 服务，服务、漫游前端与转换器分别运行；`start_demo.cmd` / `stop_demo.cmd` 可脱离 GUI 启停，命令行和窗口顶部显示实际端口与地址。它自带解析和几何实现副本，构建与运行不读取主程序资源。`gim_blender` CI 在 Windows runner 上构建、启动自检并校验精简 GUI 包的 ZIP/SHA-256；可选便携 Blender 运行时仍由开发者本地提供，不在 CI 下载。
 
 ## 工作区与临时目录
@@ -172,7 +178,6 @@ Python 工具位于 `tools/`，各自维护 `.venv` 与打包配置；构建、�
 ## 持久化与运行时资产
 
 首次正式发布前 SQLite 物理 schema 固定为 v1；开发库结构变更由开发者删除旧数据重建，不维护开发版迁移。语义、DEV 几何、IFC 等派生缓存分别按[缓存域](architecture/caches.md)失效。
-
 `desktop/public/worker-bundle.js`、`libarchive.wasm` 和 `wasm/web-ifc*.wasm` 是运行时资产，随项目提交，由桌面脚本在 `predev`/`prebuild` 阶段准备。修改打包或缓存时，按[平台、安全与发布](architecture/platform.md)及[缓存域](architecture/caches.md)核对。
 
 ## 文档维护
@@ -190,7 +195,7 @@ Python 工具位于 `tools/`，各自维护 `.venv` 与打包配置；构建、�
 npm run check:engineering-catalog
 ```
 
-CI 检查 Markdown 的仓库链接、锚点与表格结构。能力描述与运行结果由维护者对照源码和验收记录复核。
+文档按[写作与维护](README.md#写作与维护)组织。运行 `node .github/scripts/check-docs.mjs` 检查仓库链接、锚点与表格结构。产品行为与验收范围需要对照源码、测试和运行证据核实。
 
 ## 相关文档
 
@@ -198,13 +203,5 @@ CI 检查 Markdown 的仓库链接、锚点与表格结构。能力描述与运�
 - [分层与依赖](architecture/layers.md)：目录所有权与依赖规则。
 - [验证](validation.md)：证据边界、不变量与门禁选择。
 - [Benchmark CLI](performance/benchmark.md)：批量冷暖、比较与报告。
-- [性能测试指南](performance/guide.md)：单机验收的 测量口径与步骤。
+- [性能测试指南](performance/guide.md)：单机验收的测量口径与步骤。
 - [文档首页](README.md)：文档地图、写作约定与单一权威表。
-
-仅核对来源按需输入的真实 Worker 协议时，可在 desktop/ 执行 `node ../scripts/with-workspace-temp.mjs scripts/engineering/check-worker-browser.mjs "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" 14358 source-input`。使用自有无头浏览器及内存 DTO，检查批量输入、物理/语义复用及测量控制消息，不读取工程样本或执行性能验收；结果在 output/log/source-input-browser.json。
-
-`scripts/format-architecture.mjs` 在源码目录中使用 Git 自动发现已跟踪文件和未被忽略的新文件。新增、改名和删除文件无需手工维护清单。测试、夹具、构建产物和生成的原生契约沿用各自的检查。Prettier 检查范围内的全部生产源码。历史文件仅在路径和 Git 对象 ID 均与登记版本一致且没有修改时保留原有 lint 规则。修改后自动执行严格的类型感知规则，不更新旧版本的豁免记录。Git 签出和编辑器默认使用 CRLF，Prettier 使用相同约定。Tauri 会将桌面 `Cargo.toml` 重写为 LF，Android 的 `gradlew` 在 Linux 执行，这两个文件固定使用 LF。Blender 快照对归一化的源码内容计算摘要。
-
-Desktop、Android 前端与 SDK 的 TypeScript 固定为 5.9.3，Vitest 固定为 2.0.0。各可独立安装的软件包保留自己的锁文件。
-
-桌面格式检查遍历 Git 登记的桌面、Android 与共享包生产源码，同时检查两个宿主的开发脚本；生成文件与测试夹具由各自的生成或契约检查负责。CI 先验 SDK 独立用例，再复用其覆盖率与桌面消费者合并验收。桌面与线路几何阈值见[桌面覆盖率策略](../desktop/coverage-policy.json)。SDK 独立测试与合并报告共用 [coverage-policy.json](../packages/gim-sdk/coverage-policy.json)。

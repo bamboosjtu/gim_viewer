@@ -1,6 +1,6 @@
-# Semantic Core 拆分
+# Semantic Core 的实体识别与归属
 
-Semantic 负责把来源事实解释成可验证的实体、边界与成员关系。目标不是把大文件按行数切开，而是让每个算法阶段有明确输入、输出和可回放的证据。
+Semantic Core 将原始来源解释为工程实体、边界和成员关系。每项归属结论都要能追溯到来源字段、组成关系和适用的识别规则。
 
 ## 目录
 
@@ -37,7 +37,7 @@ adapters/
 └── sourceTypeDeclarations.ts # 类型、型号和物理父级的声明提取
 ```
 
-## 已完成阶段
+## 从来源证据到实体归属
 
 ### prepareEvidence
 
@@ -66,9 +66,7 @@ adapters/
 ### 来源适配与识别契约
 
 `evidenceReader` 为当前对象建立一次字段索引并保留原始证据地址。Adapter 输出 `SourceFormatFacts`，其中包含原始类型和型号声明、身份与角色声明、宿主、组成及字段读取完整性。中性点成套的输入包含原始类型和实际物理父级。
-
 Semantic 掌管别名、标准目录匹配、隐含角色与用途、类型特征和细分类裁决，并从格式事实生成 `SemanticDecisionInput`。普通对象、设备内成员和屏柜内成员共享一次类型解释。中性点成套和最终归属继续由 Semantic 判定。
-
 分层检查拒绝 Semantic 导入原始来源记录，也拒绝 Adapter 调用目录和内部裁决模块。Adapter 通过对象识别、中性点成套和模型归一化入口接线。
 
 ### 语义裁决规则
@@ -82,7 +80,7 @@ Semantic 掌管别名、标准目录匹配、隐含角色与用途、类型特�
 ## 约束
 
 - 跨实现用例和语义测试核对实体、成员归属与诊断。
-- 拆分不重复读取 CBM/DEV/FAM；来源文档缓存仍由 Source 层持有。
+- 各模块共享来源文档，避免重复读取 CBM/DEV/FAM；来源文档缓存仍由 Source 层持有。
 - 等价的设备声明与真实装配放在 CBM F2、F3、F4 时，设备类别、整体边界和部件归属一致。来源路径和 occurrence ID 各自保留。
 - Engineering 只消费 Semantic 快照做融合，Projection 不修正底层语义。
 - 解析语法归 Parser；Semantic 不直接读文件、不调用 DOM/Worker。

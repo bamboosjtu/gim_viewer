@@ -5,15 +5,10 @@
 ## 保留的做法
 
 静态场景按需绘制，连续加载合并刷新；相机、尺寸、选择、显隐、材质、实例矩阵与 Fragments 新块实际变化均能请求下一帧。无视觉变化的周期完成通知不能重绘全站。静态容器冻结自动矩阵更新，放置和挂接时显式更新，避免逐帧重复处理完整树。
-
 后台几何变更的刷新间隔随上一帧提交成本调整，最短 80 ms，最长 1.5 s。相机、尺寸和交互操作仍可即时请求绘制，首次可见几何继续以实际进入视口绘制流程为准。
-
 模板/材质/资源共享和可用的合批降低无效提交，是否启用实例化以当前配置为准，不把历史试验当默认功能。视域评估对相机、bounds、档位和受影响对象增量处理，不能每个目录/模板返回都全站扫描和重排。
-
 普通选择先定位/高亮现有表示，不等 L2 CSG。利用实际可见性和已有 bounds 缩小拾取候选，避免每次构造全部 Mesh 数组；模型树虚拟化、按需展开和预建搜索索引，避免选择时再归一化整包。
-
 仅隐藏对象或类型时，以受影响的 IFC ID 建立并恢复显隐基线。楼层或隔离需要模型几何 ID 的补集，同一已挂载模型复用该列表。拾取在首命中不可用时继续查询，先应用剖切条件，按对象保留最近允许的交点，再分批读取可见性。
-
 透视相机使用对数深度缓冲，减少站区远景中铺装与下方地形之间的深度冲突。复核时应在多个距离比较相隔毫米级的两个不同颜色的实际表面，同时检查近景构件。保留两层几何及原始高差，不通过隐藏地形或改变配色处理遮挡。
 
 ## 门禁
@@ -28,5 +23,4 @@
 ## 本地复核
 
 分别看主线程采样、Draw Calls、三角数、无变化帧数、矩阵更新、提交队列、输入到高亮下一帧，以及材质/纹理释放。Profile 栈采样权重不是墙钟或精确 CPU 秒数。按需绘制的加载收益不能掩盖峰值内存增加或冷场景可见性变化。
-
 代码：[按需绘制](../../desktop/src/viewer/demandRendering.ts)、[DEV 视域](../../desktop/src/services/dev-geometry/devLodRuntime.ts)、[可见拾取](../../desktop/src/viewer/ifcVisibleRaycast.ts)、[树](../../desktop/src/ui/engineeringTreeView.ts)。检查：[绘制](../../desktop/src/viewer/__tests__/demandRendering.test.ts)、[静态矩阵](../../desktop/src/viewer/__tests__/staticContainer.test.ts)、[拾取](../../desktop/src/viewer/__tests__/ifcVisibleRaycast.test.ts)、[相机/提交](../../desktop/src/services/dev-geometry/__tests__/devLodRuntime.test.ts)。

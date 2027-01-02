@@ -17,7 +17,6 @@
 ```
 
 合成示例不含工程来源标识。SDK Raw Parser 识别工程拼写及 A.3.21 的大写节点与属性，保留原始拼写；宿主按明确的来源布局解释矩阵。标签、字段及兼容分支见 [XML primitive](xml-primitives.md)。
-
 `<Device><Entities /></Device>` 是合法空内容；有 Entity 但全部 malformed 或 unsupported 不能记成 empty。缺少 `Entities` 时当前 parser 也返回空文档。
 
 ## Entity 字段
@@ -43,9 +42,7 @@
 ## Boolean 与实体引用
 
 Boolean 的 `Type` 归一化后只接受 union/intersection/difference，其他操作 Unsupported。
-
 `Entity1/Entity2` 通过本文件 Entity ID 引用，两者均须为可表示为非负安全整数的十进制数字串，允许首尾空白。操作数无效、缺失、成环或几何异常时，该 Boolean 无可用几何。每个求值节点包含自身 Entity 变换，中间节点和可见根各应用一次，再应用单位和外部装配变换；镜像同步翻转三角面绕序。隐藏操作数可参与求值。
-
 L0/L1 不执行 CSG：
 
 - Union 组合操作数轮廓；

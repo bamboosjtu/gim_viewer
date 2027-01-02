@@ -34,7 +34,6 @@
 ## 工程会话与组合根
 
 `app/session/projectSessionState` 管理工程和几何的独立代次、会话作用域、打开意图与 Viewer 清理交接。`ProjectSelectionState` 管理选择请求及释放，Viewer 使用共享窄契约。`app/composition/projectRuntimes` 按来源路由 Feature。`bindProjectShell` 将打开、关闭和最近工程接到对应操作，业务模块通过端口发布展示结果。
-
 组合根为清理注入 Viewer、任务取消和展示端口。共享宿主适配器持有 IFC、MOD/STL、DEV 模板释放与高亮清理。Viewer 仍报告 IFC 模型时，当前清理保留索引并阻止打开，以便重试释放。
 
 ## Worker 通信
@@ -50,8 +49,6 @@
 | `patrolWorker` | 巡视资产构建器分派碰撞几何编译 | 编译结束或巡视取消时由构建器清理 |
 | `validationReport.worker` | 每次本地报告导入单独创建解析 Worker | 导入完成、失败或取消时终止 |
 | `capabilityWorker` | Benchmark 宿主按需启动能力探针 | 探针结束时终止 |
-
-
 
 ## 工程派生缓存
 
@@ -132,7 +129,6 @@ flowchart TD
 | `devLodDiagnostics` / `devLodTypes` | 诊断形状和内部共享类型 | 诊断实例由会话共享；类型模块只使用类型导入 |
 
 `DevLodRuntime` 组合这些组件，向它们提供会话有效性、Worker、来源准备、诊断发布和就绪刷新回调。组件不接收整个运行时实例，也不通过类型断言访问其私有状态。普通选择、自动 LOD 和显式 L2 的策略仍由运行时协调。
-
 Viewer 的初始化只加载 `selectionNavigation`。节点选择在用户操作时接入几何加载，源读取与 Viewer 提交分别持有会话检查。
 
 ## 原生持久化
@@ -154,7 +150,6 @@ Viewer 的初始化只加载 `selectionNavigation`。节点选择在用户操作
 | `db/validation_profile.rs` | 调用级校验计时 |
 
 实现模块按具体依赖导入相邻模块；文件安全、二进制协议和数据库事务分别维护。内部辅助函数只在 `db` 范围可见，`db.rs` 导出公开命令与 DTO，`lib.rs` 集中注册 Tauri 命令。
-
 数据库测试位于 `db/tests.rs`；真实 SQLite 交换入口继续使用 `db::substation_sqlite_tests::substation_sqlite_exchange`。
 
 ## 验证入口

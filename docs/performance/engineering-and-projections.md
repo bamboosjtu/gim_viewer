@@ -5,9 +5,7 @@
 ## 保留的做法
 
 Parser/Adapter 提供来源证据，Core 判断类别、身份和成员，来源树/清册/组成树独立投影，几何按物理地址编译与放置。分类、树排序、组合分组和标准展示变化不改变物理根、矩阵、模板键或有效模板编译次数。
-
 识别复用文档属性记录，保留 Pset/分段、实例/类型范围及单位，occurrence 赋值另存。字段选择、词汇索引、名称缓存和排序器有明确生命周期，不能逐属性/逐实例重复初始化、全表搜索或复制原文。标准要求是独立数据查询，不进入编译器或充当身份生成器。
-
 详情只查询已物化子集，明确未加载/未驻留/覆盖不足和分页结束；显式物化才恢复证据。索引同修订复用，可重建证据通过压缩检查点释放 Worker 大图和堆容量；解析覆盖不因详情释放而变成未解析。
 
 ## 门禁
@@ -23,7 +21,5 @@ Parser/Adapter 提供来源证据，Core 判断类别、身份和成员，来源
 ## 反例与本地复核
 
 历史上存在重复 IFC 语义构建、逐属性重复扫描、提前建立全量详情索引、空闲 Worker 保留整图及导航大对象来回复制。优先复用结果、分页和释放拥有的数据，不删可追溯证据来换速度。
-
 观察 `engineering.extract/normalize`、证据驻留、导航投影/编码、缓存命中和真实几何编译次数。领域正确性及人工归属真值与性能分别验收。
-
 代码：[纯领域](../../packages/gim-sdk/src/semantic/normalize.ts)、[证据 Provider](../../packages/gim-sdk/src/source/evidenceProvider.ts)、[导航](../../packages/gim-sdk/src/projection/navigation.ts)。检查：[实体/来源边界](../../desktop/src/services/engineering/__tests__/engineeringService.test.ts)、[证据检查点](../../desktop/src/infrastructure/workers/__tests__/engineeringEvidenceCheckpoint.test.ts)、[导航缓存](../../desktop/src/infrastructure/cache/__tests__/engineeringNavigationCache.test.ts)、[表示](../../desktop/src/services/dev-geometry/__tests__/sourceGeometryService.test.ts)。

@@ -29,12 +29,9 @@ gim_device/
 ## 一、直接用 exe
 
 线框源码的棱边阈值为 1°：保留圆柱/圆台侧面的纵向棱线，同时排除共面三角剖分对角线；细线和屏幕空间粗线使用同一阈值。不能用 24° 的锐边阈值代替完整分段线框，否则圆柱侧面会被滤掉，只剩端部圆环。修改源码后需重新打包，已有 dist 中的 exe 不会自动更新。
-
 双击 `dist/GIM设备查看器/GIM设备查看器.exe`，把 `.gim` 拖进窗口，或 `Ctrl+O` 选择文件。
 首次启动约 5–10 秒（目录包 需先解压到临时目录），之后秒开。
-
 分发时复制 `dist/GIM设备查看器/` 完整目录或对应 ZIP。
-
 菜单里可导出三维视图 PNG（`Ctrl+S`，按画布 2 倍分辨率，不含界面）。
 
 ## 二、从源码运行
@@ -63,9 +60,7 @@ GIM_SMOKE_MODE=edge python viewer_app.py --smoke a.gim out.png   # 自检线框�
 ```
 
 不要复用 `gim_element` 的 `.venv`：它使用 PySide6-Essentials，不包含本查看器需要的 QtWebEngine。
-
 `viewer.spec` 排除 PATH 中误收集的无版本 ICU DLL，使用 Windows 原生 ICU，避免冻结版 QtCore 的 DLL 入口不匹配。
-
 等价手动入口：
 
 ```powershell
@@ -75,10 +70,8 @@ python -m venv .venv
 # 产物：dist/GIM设备查看器/GIM设备查看器.exe
 ```
 
-`viewer.spec` 里的资源路径基于 `SPECPATH`，所以从任意工作目录调用都能正确收集
-`viewer_shell.html` / `three.min.js` / `OrbitControls.js` / `app.ico`。
-py7zr 的解压后端（`pyzstd`/`pyppmd`/`pybcj`/`inflate64`/`brotli`…）是编译扩展，已用
-`collect_all` 全量收集，漏一个就会在解包时报找不到模块。
+`viewer.spec` 里的资源路径基于 `SPECPATH`，所以从任意工作目录调用都能正确收集 `viewer_shell.html` / `three.min.js` / `OrbitControls.js` / `app.ico`。
+py7zr 的解压后端（`pyzstd`/`pyppmd`/`pybcj`/`inflate64`/`brotli`…）是编译扩展，已用 `collect_all` 全量收集，漏一个就会在解包时报找不到模块。
 
 ## 四、解析核心单独使用
 
@@ -104,7 +97,7 @@ GIM 的几何位置**不在 mod 里**，而是逐边累计的矩阵链：
 CBM.TRANSFORMMATRIX × DEV.SUBDEVICEn 矩阵 × DEV.SOLIDMODELn 矩阵 × PHM.TRANSFORMMATRIXn × Entity 局部矩阵
 ```
 
-几个必须遵守的点（`gim_core.build_instances` 已实现）：
+`gim_core.build_instances` 按以下规则装配设备。
 
 1. **DEV 是有序块文本**。`SUBDEVICEn` 和 `SOLIDMODELn` 各自紧跟一个 `TRANSFORMMATRIXk`，两类块都可能出现 `TRANSFORMMATRIX0` —— 扁平字典会互相覆盖，必须按源顺序绑到最近的目标。
 2. **DEV 可嵌套子 DEV**（如 2QS 隔离开关：根 DEV 有 28 个子设备，摆在 3×3 网格上，其中还有 `y=-1` 的镜像）。只读第一层会让所有绝缘支柱叠在一处。
@@ -128,8 +121,7 @@ python tests/manual/render.py some.gim --out tag --views iso,front
 
 ## 覆盖范围与已知边界
 
-抽样 98 个规范库 gim（26,970 个实体）统计的图元分布：Cylinder 41%、Cuboid 32%、StretchedBody 7%、EccentricTruncatedCone 4.2%、Sphere 3.8%、PorcelainBushing 3.6%、TruncatedCone 1.9%、Boolean 1.8%、Ring 1.1%、TerminalBlock 1.0%。前 5 种覆盖 88%，已实现约 99% 的实体出几何。
-
+抽样 98 个规范库 gim（26,970 个实体）统计的图元分布：Cylinder 41%、Cuboid 32%、StretchedBody 7%、EccentricTruncatedCone 4.2%、Sphere 3.8%、PorcelainBushing 3.6%、TruncatedCone 1.9%、Boolean 1.8%、Ring 1.1%、TerminalBlock 1.0%。前 5 种覆盖 88%，约 99% 的实体可生成几何。
 几何来源除 MOD（XML 图元）外还支持 **STL**（二进制 + ASCII）：120 个抽样里 19 个是MOD+STL 混合、101 个纯 MOD、0 个纯 STL。STL 网格挂在顶层 `meshes`，实体以 `TriMesh` 引用。
 
 - **Boolean 不做真 CSG**：按第一操作数取形，界面提示「N 个布尔实体按操作数近似」。需要精确挖孔得引入 CSG 库，体积和复杂度都会上去。
@@ -145,5 +137,4 @@ python tests/manual/render.py some.gim --out tag --views iso,front
 5. **Qt 的 `runJavaScript` 不会自动调用箭头函数**，必须写 `(() => {…})()`，否则回调永远为空；回调对 JS 对象序列化也不可靠，让 JS 返回 `JSON.stringify(...)` 字符串。
 6. **`QWidget.grab()` 抓不到 WebEngine 的 GPU 合成层**（截图全白），导出走 `canvas.toDataURL()`，且 WebGL 需 `preserveDrawingBuffer: true`。
 7. 容器两种都要支持：带 `GIMPKGS/GIMPKGT` 头的（搜索 7z 签名定位 payload），和 LW36 那种裸 7z（第 0 字节即签名）。
-8. **线框走屏幕空间粗线**，不是 `LineBasicMaterial`：WebGL 里 `linewidth` 在绝大多数驱动上被强制为 1 个**设备**像素，高 DPI 屏上只剩半个 CSS 像素；而 48 mm 厚的横担在 13 m 视野里本来只有 3 px 高，1 px 的线根本撑不起形体，看起来就像「构件没画出来」。`buildFatEdges()` 把每条边扩成 6 顶点三角形带（`InstancedBufferGeometry` + 顶点着色器里按屏幕法线偏移，宽度按设备像素给），只在纯线框模式启用；`both` 模式仍是 1 px 细线叠加。构建失败会置 `userData.fatFail` 并回退细线，不影响显示。**另一个坑**：线材质若开 `transparent + opacity`，在浅色背景上会被混到几乎看不见
-   （实测暗像素只有不透明深色的 1/37）。纯线框必须不透明。
+8. **线框走屏幕空间粗线**，不是 `LineBasicMaterial`：WebGL 里 `linewidth` 在绝大多数驱动上被强制为 1 个**设备**像素，高 DPI 屏上只剩半个 CSS 像素；而 48 mm 厚的横担在 13 m 视野里本来只有 3 px 高，1 px 的线根本撑不起形体，看起来就像「构件没画出来」。`buildFatEdges()` 把每条边扩成 6 顶点三角形带（`InstancedBufferGeometry` + 顶点着色器里按屏幕法线偏移，宽度按设备像素给），只在纯线框模式启用；`both` 模式仍是 1 px 细线叠加。构建失败会置 `userData.fatFail` 并回退细线，不影响显示。**另一个坑**：线材质若开 `transparent + opacity`，在浅色背景上会被混到几乎看不见（实测暗像素只有不透明深色的 1/37）。纯线框必须不透明。

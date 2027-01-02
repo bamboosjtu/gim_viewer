@@ -1,7 +1,6 @@
 # GIM Viewer 文档
 
 本目录描述当前实现、契约和验收状态。Windows 和 Android 当前开发版本均为 `0.3.2`。版本以 `desktop/package.json` 和 `app/package.json` 为准。
-
 文档以源码、测试和实际运行证据为准。研究材料在 `research/`，未关闭缺陷在[问题与限制](open-issues.md)，工程样本放在 `demo/`（不随仓库分发），性能输入登记在 [`benchmarks/`](../benchmarks/README.md)。
 
 ## 目录
@@ -88,6 +87,8 @@
 |---|---|
 | [开发指南](development.md) | 环境、命令、工作区、运行时资产、文档维护 |
 | [验证](validation.md) | 证据分层、必须成立的不变量、自动门禁、真实复核与覆盖率 |
+| [启动指标](performance/startup-metrics.md) | 区分首次可见、基础几何齐备、工程树就绪和完全结算 |
+| [Windows 性能参考基线](performance/baseline.md) | 构建身份、冷暖耗时、样本覆盖与内存峰值 |
 | [性能测试指南](performance/guide.md) | 怎么测：测量定义、冷/暖步骤、手工与 CLI 路线 |
 | [Benchmark CLI](performance/benchmark.md) | 批量 CLI、子命令、注册表、报告、Trace/Profile 与状态/退出码 |
 | [性能门禁](performance/gates.md) | 打开、来源、几何、缓存、投影、交互和测量的审查规则 |
@@ -116,7 +117,9 @@
 | 样本身份、SHA 与统计 | [样本台账](schema/sample-corpus.md) |
 | 未关闭缺陷与已接受限制 | [问题与限制](open-issues.md) |
 | 界面结构、视觉样式与响应式布局 | [桌面端 UI 规范](desktop/ui.md)、[移动端 UI 规范](app/ui.md) |
-| 性能测量方法与 CLI | [性能测试指南](performance/guide.md)、[Benchmark CLI](performance/benchmark.md) |
+| 性能测量方法与 CLI | [启动指标](performance/startup-metrics.md) | 区分首次可见、基础几何齐备、工程树就绪和完全结算 |
+| [Windows 性能参考基线](performance/baseline.md) | 构建身份、冷暖耗时、样本覆盖与内存峰值 |
+| [性能测试指南](performance/guide.md)、[Benchmark CLI](performance/benchmark.md) |
 | 性能接受与基线批准 | 开发者本地 `tmp/gim-bench/` 报告；Agent 不自动批准 |
 | 命令与工作区约定 | [开发指南](development.md) |
 | 验证证据规则 | [验证](validation.md) |
@@ -129,13 +132,14 @@
 1. **每页先说明范围。** 首段回答“本页覆盖什么、不覆盖什么”，并链接相邻文档。
 2. **标题不写序号。** 二级标题用名词短语，靠目录和锚点导航。
 3. **长页给目录。** 二级标题较多或需要跨节跳转的页面，在开头放 `## 目录`。
-4. **事实与边界分开。** 当前行为、证据范围、未实现/未验收分别表述；不把研究候选、计划或历史方案写成当前能力。
+4. **按读者的问题组织内容。** 说明当前行为、适用条件和已知限制。研究假设与实测结果分别标明，省去开发过程、按日期追加的记录和任务进度。
 5. **数字只写权威处。** 阈值、版本、样本数在权威文档维护，其他文档引用而不复制。
 6. **匿名化。** `docs/schema/` 只使用匿名样本 ID；其他目录不写真实工程名、地理归属、建设单位或内部工程标识。
 7. **链接用相对路径。** 仓库内链接相对当前文件；外部资料用完整 URL 并注明用途。
 8. **同一事实只维护一处。** 架构变化更新对应 `architecture/` 页；目录变化更新 `engineering/catalogs/`；格式变化更新 `schema/`；性能口径更新 `performance/`。
+9. **正文连续排版。** 每个自然段写在一行内，相邻正文之间不留空行。用小标题、列表和表格区分主题，保留 Markdown 结构所需的换行。
 
-CI 在代码或配置变更触发的工作流中检查已登记文档的链接；纯文档变更不触发工作流，请在本地运行 `node .github/scripts/check-docs.mjs`。行为与验收结论由对应模块用例与运行记录验证。机器目录索引在 `desktop/` 下执行：
+纯文档变更不触发 Windows CI。在仓库根目录运行 `node .github/scripts/check-docs.mjs` 可检查文档链接、锚点与表格。行为与验收结论由对应模块用例和运行证据验证。要核对机器目录索引，在 `desktop/` 下运行以下命令。
 
 ```powershell
 npm run check:engineering-catalog

@@ -5,11 +5,8 @@
 ## 时刻与工作量
 
 导航 DOM、可用几何提交、首次有效视口绘制、基础表示收敛、缓存发布和最终结算分别记录。首次几何确认实际模型绘制提交，不等待 GPU 完成。基础 L0 收敛不是全站精确 L2，也不意味着 partial/unsupported/failed 为零。
-
 计时策略从实际前端读取。旧几何提交与新首次可见、包含持久化与排除持久化的自动加载，不能直接计算节省百分比；保留两侧绝对值和不同口径。不能靠提前结算、少加载、暂停生产工作、降低覆盖或隐藏错误制造改善。
-
 最终结算继续包含承诺的缓存终态、后台任务和静默窗口；尾部排空后再取最终证据，防止结算后才启动 Spatial/名称等工作。异步并发阶段总时长和 CPU 样本栈权重都不能直接相加为用户等待时间。
-
 Windows 本地 Benchmark 的 `process-memory.json` 从原有进程树快照保留 `privateByPid`，按同一快照的创建时间关联实例。已有浏览器连接只查询一次进程类型，只有查询前后 PID 与创建时间都一致才能归属；缺证据时记为 unknown。可用且分项加总匹配的行提供 `privateByRole`。这些明细仅保留在本地，GPU 进程的 Private Bytes 不代表显存。常规采样沿用 1 秒间隔，diagnostic 模式间隔为 250 ms，诊断峰值不参与常规基线比较。
 
 ## 门禁
@@ -25,9 +22,6 @@ Windows 本地 Benchmark 的 `process-memory.json` 从原有进程树快照保�
 ## 本地决定
 
 报告绝对耗时、百分比、节省秒数及整批总和，不擅自加权；每个明显变慢的对象和每个峰值成本保留。局部 codec/矩阵/读取收益不能直接扩写成整站成功，较好的后测不能抹去此前高峰值或失败。
-
 优化须有至少一个可测的明显提升，是否有意义和是否接受由开发者判断。功能/正确性成本应具体归因，不自动豁免回退。没有统一的秒数、内存总量或增长比例验收线。轮内保留增长与跨版本峰值分别报告；`optimizationAccepted` 不自动为 true。
-
 采集器/环境改变或证据缺口才补相应 doctor、开销、生命周期或诊断证据；不默认每轮重跑整套矩阵。旧实验中的固定目标、固定重复次数和旧政策版本不恢复为现行门禁。
-
 代码：[政策](../../desktop/scripts/benchmarks/performance-policy.mjs)、[比较](../../desktop/scripts/benchmarks/compare.mjs)、[最终取证](../../desktop/scripts/benchmarks/completion.mjs)、[采样](../../desktop/scripts/benchmarks/cdp.mjs)。检查：[政策](../../desktop/scripts/benchmarks/performance-policy.test.mjs)、[Worker 生命周期](../../desktop/src/measurement/__tests__/hostWorker.test.ts)和 `test:measurement-tools` 对应协议测试；本地实测仍独立。

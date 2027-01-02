@@ -1,12 +1,9 @@
 # 性能测试指南
 
-本页只定义**怎么测**：手工 Release + CDP 路线下的 测量定义、冷/暖步骤、证据导出和错误清单，面向单机验收与诊断。权威实测结果以开发者本地 CLI 打印的 `privateResults` 和 `tmp/gim-bench/` 私有报告为准；`output/` 为默认匿名派生视图，显式非匿名 survey 例外。本页不复制结果数字。
-
+本页只定义**怎么测**：手工 Release + CDP 路线下的测量定义、冷/暖步骤、证据导出和错误清单，面向单机验收与诊断。权威实测结果以开发者本地 CLI 打印的 `privateResults` 和 `tmp/gim-bench/` 私有报告为准；`output/` 为默认匿名派生视图，显式非匿名 survey 例外。本页不复制结果数字。
 读者包括按步骤验收的用户/验收人员，以及用固定构建、样本、缓存状态和结构化 JSON 复现的 Agent/开发者。
-
 三条路线的分工见下节；测量协议、采集面和完整性口径见[测量与本地 Benchmark](../architecture/measurement.md)。
-
-本页定义怎么测；开发中需要保留的优化及防回退约束见[性能门禁](gates.md)和[方向索引](README.md)。
+开发约束见[性能门禁](gates.md)和[方向索引](README.md)。
 
 ## 目录
 
@@ -39,7 +36,6 @@
 ## 先明确测什么
 
 先固定工程类型、测量口径与冷暖定义，再开始计时。
-
 性能决策采用 [Benchmark 当前原则](benchmark.md#性能决策原则)：性能优化须在至少一方面取得可测的明显提升；功能和正确性修正应避免过大回退并解释具体成本。没有统一的耗时、内存或增长比例验收线，是否接受由开发者决定。报告百分比、节省秒数、绝对耗时与整批耗时之和，轮内保留增长和跨版本峰值增长分开；缺少可比环境或完整证据只报告观察差值。复核范围由开发者选择，已有证据适用时不重复构建或追加完整矩阵。
 
 ### 两种工程
@@ -82,7 +78,7 @@
 
 暖启动有效的硬条件：
 
-1. 上一轮冷启动确实达到基础表示 settled，并确认基础缓存写入完成；
+1. 配对的冷启动确实达到基础表示 settled，并确认基础缓存写入完成；
 2. 使用同一个 EXE 及其冻结构建身份、同一个工程文件；当前工作区可以继续开发，不能把工作区指纹相等作为执行已选构建的前提；
 3. 只重启进程，没有重新解压、没有改缓存版本、没有改样本。
 
@@ -126,7 +122,6 @@ npm run tauri:build
 ```
 
 `npm run tauri:build` 会执行 Tauri Release 构建，并在结束后生成 portable 目录/ZIP。不要用 `npm run dev` 或 `tauri:dev` 做验收，它们是开发构建。
-
 快速验证单个 exe 可以只用：
 
 ```powershell
@@ -134,7 +129,6 @@ npx tauri build --no-bundle
 ```
 
 但正式验收应使用 `npm run tauri:build`，确认 portable 包中的 exe 与 Fixed WebView2 Runtime 一起启动。
-
 常见产物：
 
 - Release exe：`desktop/src-tauri/target/release/gim-viewer.exe`
@@ -221,7 +215,7 @@ node scripts/benchmarks/acceptance-probe.mjs '<临时目录 acceptance-build.jso
 
 **probe**：
 
-- 预检校验当前源码及产物哈希，为本轮创建独立 WebView profile，并通过本实例的 loopback CDP 读取原生 `get_db_path`，校验 Known Folder 目录、实际数据库路径与解析后的真实路径。
+- 预检校验当前源码及产物哈希，为每次运行创建独立 WebView profile，并通过本实例的 loopback CDP 读取原生 `get_db_path`，校验 Known Folder 目录、实际数据库路径与解析后的真实路径。
 - 构建清单中的 `nativeCachePathVerified: false` 不会因目录存在而变成成功；只有运行记录中的原生路径校验通过才算隔离已验证。
 - 预检不打开 GIM、不选择对象，结束时清理本次启动的进程树，保留日志和 profile 供排查。
 
@@ -236,7 +230,7 @@ node scripts/benchmarks/acceptance-probe.mjs '<临时目录 acceptance-build.jso
 ### 关闭旧进程
 
 ```powershell
-# 正常关闭本轮验收实例，并确认其自身的子进程已退出。
+# 正常关闭验收实例，并确认其自身的子进程已退出。
 # 不按 msedgewebview2 进程名称批量结束其他应用。
 ```
 
@@ -327,7 +321,6 @@ catalogReady === true
 - `cleanupProfile`。
 
 手工 JSON 只到产品时刻与诊断快照；`modelTreeReadyMs`、`firstGeometryMs`、`allGeometryReadyMs`、`automaticLoadMs`、`cachePublishMs`、`settledMs` 和 `writeDrainMs` 由 [Benchmark CLI](benchmark.md#报告文件与判读边界) 的私有报告生成。`automaticLoadMs` 取核心语义、导航、全部 IFC、DEV 基础表示与 DEV 几何的最晚时刻，不能当作“基础表示”单项；后者用 `devBaseRepresentationsSettled`。
-
 `taskPhases` 提供有界的任务阶段聚合及慢样本，DEV 的 taskId 关联模板、Worker 与实例提交；sourcePath、LOD、优先级、cacheSource、Worker 会话/序号用于区分来源和调度。
 
 - 默认不逐任务写 console 日志。
@@ -336,7 +329,6 @@ catalogReady === true
 - 阶段可能嵌套或并行，不将 totalMs 相加；`cpuTimeAvailable: false` 表示未测得 CPU 时间。
 
 `productMoments.devCurrentViewSettled` 记录当前视图真正 settled 的首次时刻，包括已结束但有失败的情况，其 meta 保留失败数；`devCurrentViewReady` 继续表示没有失败的 ready 时刻。两者不能互相替代。手工验收优先用 `Ctrl+Shift+B` 记录，并在记录中标注额外诊断的触发区间；正式比较与基线使用 CLI 私有报告。
-
 关于 `Ctrl+Shift+D`：
 
 - 它只读取当前会话已经采集的状态，不重新扫描源文件。
@@ -399,13 +391,13 @@ Current view  = 严格口径用 deviceLod.currentViewSettled（状态栏“当�
 
 ## 暖启动步骤
 
-前提：上一轮冷启动已达到基础表示 settled、对应缓存写入完成，并且缓存没有被删除或改写。
+前提：配对的冷启动已达到基础表示 settled、对应缓存写入完成，并且缓存没有被删除或改写。
 
 1. 关闭应用进程；
-2. 保留本轮已核实的独立验收缓存，日常缓存始终不清理；
+2. 保留已核实的独立验收缓存，日常缓存始终不清理；
 3. 重新启动同一个 exe；
 4. 打开同一 `demo/<sample>.gim`；
-5. 按冷启动同样的三个测量里程碑 记录；
+5. 按冷启动同样的三个测量里程碑记录；
 6. `Ctrl+Shift+B` 导出，`coldWarm` 设为 `warm`。
 
 如果冷启动未到 基础表示完成：

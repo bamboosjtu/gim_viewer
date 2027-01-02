@@ -48,7 +48,6 @@ CBM 提供来源骨架与引用图，FAM 提供原始属性。业务身份、图
 ## 独立设备入口
 
 独立设备采用唯一的 `ENTITYNAME=Device` CBM，文件可用 UUID 命名而没有 `project.cbm`。通过其 `OBJECTMODELPOINTER` 指向根 DEV，子装配沿 DEV 的 SUBDEVICE 引用展开，不补造 F1–F4 节点，也不把虚拟子设备当作第二个几何 seed。根 DEV 的 SYMBOLNAME 优先作为设备名称，FAM 来源按实际 BASEFAMILY/BASEFAMILYPOINTER 读取。设备库中另有完整 project→F1–F4 形态，按该形态解析，不能仅按所在目录认定都是独立 Device 包。
-
 没有 CBM 的独立设备包按实际 DEV 引用图寻找唯一根：DEV 图必须连通且无环，并存在可解析的物理模型引用；多根、断开的库及缺失子 DEV 不猜选。设备导航根投影为 Device，路径与原始属性仍指向实际根 DEV，不伪造 CBM 文件或原始 ENTITYNAME 字段。子 DEV 仅在装配链中展开。
 
 ## 变电层级
@@ -61,14 +60,11 @@ project → F1System → F2System → F3System → F4System
 这是常见投影，不要求所有导出包具有固定深度或所有字段。
 可读名称从 SYSTEMNAMEn、FAM 和原始名称等来源建立；分类代码不强行翻译成统一专业。
 保留父子源引用，分支防环；同一文件多条合法引用与意外循环区分。
-
 来源 occurrence 保留经由字段及 `relationKind`：`SUBSYSTEM` 为 organization，`SUBDEVICE` 为 composition。`sourceComposition` 将 CBM 语义组成、DEV 物理装配和 IFC 对象分解转成中立关系证据，组织边不会生成设备宿主。语义组成可指向仅属性的父部件，物理 `parent` 与 devOccurrence 地址仍独立。关系按 occurrence 建索引，不按模板路径合并。
-
 PARTINDEX 的 `OBJECTMODELPOINTER` 是身份线索。
 当父节点同时有 CBM SUBDEVICEn 清单与 DEV SUBDEVICEn 清单时，不能按同下标 join。
 先在所属物理装配子树检索同 DEV 身份候选，支持嵌套路径；无候选或多候选保留状态。
 PARTINDEX 和 DEV_SUBDEVICE 不产生新的物理根或重复 seed。
-
 模板唯一性和 occurrence 唯一性见 [几何模型](geometry-model.md)。
 
 ## 线路层级与引用图
@@ -96,7 +92,6 @@ F4 依据 GROUPTYPE 表达 TOWER、WIRE、CROSS。
 塔位来源为有效 TOWER 分组的地理字段，不把 Tower_Device 数量或 CROSS 的点数当塔数。
 边界杆塔可被多个耐张段引用；图节点按规范化路径复用、边与所属关系保留。
 同塔跳线与跨塔导线分开，不构造虚假物理档。
-
 F2/FAM 的 LINELENGTH 为源属性值；其单位/用途不能由图数量推定。
 统计多 F2 时明确求和口径，不用它替代地理曲线长度。
 六包原值见 [台账](sample-corpus.md)。
@@ -115,11 +110,9 @@ F2/FAM 的 LINELENGTH 为源属性值；其单位/用途不能由图数量推定
 这是合成例子。支持 `标签=内部键=值`、`标签=标签=值`、`=内部键=值` 等形式。
 当前变电 parser 以最后一段作为值，前面第一个非空候选作为 label/Map key，最后一个非空候选作为 rawKey；不把厂商写法扩张为不同 domain model。
 非空候选不足时记录 malformed。值中存在额外 `=` 时保留 rawLine，不能声称通用无损分隔协议。
-
 每条来源记录保留 sourcePath、section、sourceLine、label、rawKey、rawValue 和 rawLine。
 sourceLine 为源物理行的一基编号。相同节、相同键的重复行都是独立记录。
 单值 Map 使用最后物理行，包括空值；它不代替原始属性集合。
-
 线路 FAM 同样保留业务字段与来源，DEV/FAM 可以异名。
 业务身份候选依次使用三维设计模型编码、电网工程标识系统编码、设备编码、调度编码、实物 ID 的非空原记录，不生成猜测编码；业务编码没有必然全包唯一性，不能替代文件/节点/occurrence 主键。
 
@@ -133,7 +126,6 @@ sourceLine 为源物理行的一基编号。相同节、相同键的重复行都
 | 线路 | 展示键 A、属性键 B、值 C | 展示键 Formula、属性键 Internal、值 A=B | 无展示键，属性键 Key、值 Value |
 
 线路是扁平记录投影，无等号的独立行（含 `[Custom]` 这样的文本）保留为键和空值，不继承变电的分节归属语义。
-
 变电的键候选忽略 GIM 空占位，取首个有效标签及最后一个有效内部键；线路缺内部键时保留稳定回退键。两域投影是明确的来源格式契约，不把同一物理分段直接当成同一种单值属性。只有新的来源证据证实解释错误时才调整规则，并失效受影响的缓存域。
 
 ## 线路 CROSS 被跨越物类型
@@ -151,9 +143,7 @@ CROSS 叶对象的类型由其自身 `BASEFAMILY` 所引用的 FAM 属性键族�
 | 地下通信电缆 | 在册最简键族仅有展示标签“等级”及“权属”（内部 GRADE/OWNERSHIP） | 等级、权属 |
 
 `HIGH/WIDE/NAME/GRADE/OWNERSHIP` 是跨类复用字段，单个通用键不能决定类型；无展示标签的公路须同一 FAM 同时具备 GRADE、NAME、WIDE。地下通信电缆的两键规则限定于上述已验证键族，不能把任意 GRADE/OWNERSHIP 对解释成电缆。可选字段存在差异，不要求整套 FAM 键完全相等。
-
 每份 FAM 独立识别，不能拼接两份不完整键族形成类型。多个不同类型命中时保留“类型冲突”及候选证据；没有可辨识键族时显示“未分类跨越物”。分类保留来源路径、键/标签、原值和状态，业务码保持独立。地图概览与详情共享分类字段，原始属性仍可逐行查阅。桌面 F4 CROSS 分组可以包含多个不同类型的叶对象，组标题汇总叶类型，不把合法混合组当成单个对象冲突。
-
 六包分布见 [台账](sample-corpus.md#六线路-cross-叶对象分类)。实现见 [共享分类器](../../packages/powerline-core/src/crossingClassification.ts)。
 
 ## IFC 与语义的证据等级
@@ -167,19 +157,16 @@ CROSS 叶对象的类型由其自身 `BASEFAMILY` 所引用的 FAM 属性键族�
 | 没有对象 GUID/无法解析 | 未关联，不能伪造确定 IFC 对象 |
 
 CBM 的 IFCFILE 与 IFCGUID 都按共享单值契约读取：相同重复值不重复建关联，冲突值保留原始行、候选与 ambiguous。不能用最后一个文件配第一个 GUID；文件或 GUID 不唯一时不发布确定对象关联。IFC 对象仍独立发现，文件级清单不代替对象级证据。
-
 IFC 空间归属、分解、host 边界与局部 placement 有独立来源。
 文件发现和对象关联不能用一个布尔值代表。详情读取与缓存策略见 [IFC 运行时](../architecture/ifc-runtime.md)；来源记录如何进入工程整体见[实体与来源模型](../engineering/entities.md)。
 
 ## 当前实现入口
 
-[cbmParser](../../desktop/src/gim/cbmParser.ts)、
-[lineCbmParserCore](../../desktop/src/gim/lineCbmParserCore.ts)、
-[famParser](../../packages/gim-sdk/src/source/famParser.ts)、
-[lineAttrParserCore](../../packages/powerline-core/src/lineAttrParserCore.ts)、
-[substationEvidence](../../desktop/src/gim/substationEvidence.ts)。
+[cbmParser](../../desktop/src/gim/cbmParser.ts)、[lineCbmParserCore](../../desktop/src/gim/lineCbmParserCore.ts)、[famParser](../../packages/gim-sdk/src/source/famParser.ts)、[lineAttrParserCore](../../packages/powerline-core/src/lineAttrParserCore.ts)、[substationEvidence](../../desktop/src/gim/substationEvidence.ts)。
 
+### 重复字段与来源冲突
 
+普通键值文本统一由共享 SourceDocument 保留物理行和重复拼写。parseKeyValue 只是标量投影：冲突值返回空投影并保留诊断，不使用后写覆盖。重复 SUBSYSTEM 是列表边；编号槽冲突保留候选与行号，不自动绑定。线路图和 FileDev 视图显示冲突证据；包含冲突的不可恢复完整投影不发布为完整缓存。SCH 读取/解析失败与无 SCH/空索引分别处理。
 
 ## 相关文档
 
@@ -189,5 +176,3 @@ IFC 空间归属、分解、host 边界与局部 placement 有独立来源。
 - [实体与来源模型](../engineering/entities.md)
 - [线路文本 MOD](powerline-mod.md)
 - [变电 XML MOD](substation-mod.md)
-
-普通键值文本统一由共享 SourceDocument 保留物理行和重复拼写。parseKeyValue 只是标量投影：冲突值返回空投影并保留诊断，不使用后写覆盖。重复 SUBSYSTEM 是列表边；编号槽冲突保留候选与行号，不自动绑定。线路图和 FileDev 视图显示冲突证据；包含冲突的不可恢复完整投影不发布为完整缓存。SCH 读取/解析失败与无 SCH/空索引分别处理。

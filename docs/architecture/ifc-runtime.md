@@ -61,7 +61,7 @@
 
 - 冷转换只打开一次完整派生模型。可选的首个连接构件子集使用独立 API，在完整模型打开前释放。转换时在 Worker 输入中留空 `IFCRELVOIDSELEMENT`，按类型排除机械紧固件。
 - 桌面变电队列按顺序借用[空闲转换 Worker](../../desktop/src/viewer/ifcConversionWorkerSlot.ts)。复用范围限于该队列的 JavaScript 运行环境，各条目独立持有源字节、模型、区域索引和回调。回收与逐来源计数见 [IFC 性能约束](../performance/ifc-and-spatial.md)。
-- [转换 Worker 的导入适配](../../desktop/scripts/ifc-import-reuse.mjs)只对内容摘要匹配的 Fragments 3.4.6 ESM 生效。按同一模型内的几何 ID 和分解缩放复用成功的壳体，保留每个实例的变换、材质及分配 ID 的顺序。版本或摘要不匹配时使用原始实现。升级依赖时复核上游的缩放登记及本地重复实例测试，上游修复后移除缩放修正，并同步复核区域范围回调。
+- [转换 Worker 的导入适配](../../desktop/scripts/ifc-import-reuse.mjs)只对内容摘要匹配的 Fragments 3.4.6 ESM 生效。按同一模型内的几何 ID 和分解缩放复用成功的壳体，保留每个实例的变换、材质及分配 ID 的顺序。版本或摘要不匹配时使用原始实现。依赖版本变化时，核对缩放登记、重复实例及区域范围回调，避免对同一缩放重复修正。
 - 单位从派生模型读取；坐标使用 IfcProject 长度单位、representation context、递归 LocalPlacement（含 Site 父链）和 solid/profile 放置。
 - 矩阵列主序：先源放置、再单位缩放、再工程 source-to-viewer 锚点。metadata 原点只用于 Float32 精度，根矩阵抵消平移。
 - 不拟合研究 benchmark 的 T；MapConversion、mapped/BRep 主体和其他未覆盖轮廓保留诊断，交给 LOD2。
@@ -116,11 +116,8 @@
 ### 单对象中立几何
 
 对象 Worker 在源坐标模式按 Express ID 取得 web-ifc 部件，复制并释放 WASM 资源。相同几何 ID 在一次提取中复用局部缓冲。SDK 的 `compileIfcObject` 接收显式坐标阶段，把 Y-up 米制局部几何及放置转换为右手 Z-up 毫米。已做归一化的后端放置只恢复一次 coordination matrix 的逆；源坐标部件可直接换基。项目长度单位用于解释源参数。
-
 每个放置保留模型、来源版本与路径、Express ID、Global ID、几何 ID 和部件序号。Desktop 使用中立模板和实例构建场景，将场景锚点施加在组上。单对象拾取可返回实际命中部件的来源地址。区域浏览和显式精细请求分别保留 L1 和 L2 的质量。
-
 区域目录沿用源坐标 Y-up 米制盒。索引收集器按几何 ID 复用局部盒。壳体导入时同步使用刚取得的未缩放顶点计算局部盒，只保存六个范围数值。未提供顶点的构件仍单独读取几何，最后通过 SDK 的仿射盒合并得到对象盒。区域查询与精确框选可以从此索引换算中立范围，命中时无需模型句柄。区域实例拾取保留源对象、部件序号与几何 ID，连接预览的分块沿用同一部件地址。Fragments 缓存负责远景显示，远景与连接预览记录实际 L0 质量。
-
 web-ifc 未返回三角面时保留求值状态。已确认源对象没有表示可记作空；有表示或缺少来源依据时记录为未知并保留浏览回退。
 
 ## 相关文档

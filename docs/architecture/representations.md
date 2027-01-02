@@ -46,7 +46,6 @@ matrix          列主序累计矩阵（含 CBM/装配变换，平移按单位�
 ## 表示索引
 
 `RepresentationAddressIndex` 是不依赖实体快照的纯地址索引：按来源 occurrence 保存一个或多个 DEV/IFC 地址，独立提供根/装配路径及 IFC 对象反查。Geometry 入口可以在识别完成前使用它。
-
 `EngineeringRepresentationIndex` 在该索引上融合唯一主归属，接收：
 
 - `EngineeringSnapshot` 的成员关系；

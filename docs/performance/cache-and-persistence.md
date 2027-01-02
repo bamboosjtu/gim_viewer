@@ -5,11 +5,8 @@
 ## 保留的做法
 
 来源、实体、导航、Spatial、DEV catalog/模板、IFC 远景/近景/属性分别拥有身份和失效范围。分类或投影改动不使有效几何失效；某个缓存坏只重建相应域/条目。项目自有开发契约保持 v1，旧开发格式失效重建，不维护迁移分支；源事实不能被缓存覆盖。
-
 模板按键合并请求和复用实例。L0 持久化基础表示，L1 选择性保存热点，L2 依明确需求保持会话内状态；确切策略以当前代码为准。重复 L1 请求的热度从已有计数恢复，不能每次从零开始。
-
 缓存结果明确区分 hit、miss、read-error、invalid、deferred。批次中一个坏/超限条目不使其余命中消失；正常延后不伪装损坏。写入返回值、原子替换、完整范围和完成凭据决定是否持久化成功，不由“已有几何”推定。
-
 内存结果先发布，后续编码/写入独立后压。物理目录先供几何使用；语义/投影和缓存终态分开。最终结算仍包含承诺的真实写入，不删除等待来包装提速。
 
 ## 门禁
@@ -26,5 +23,4 @@
 ## 本地复核
 
 同时记录 catalog 与每级模板的 hit/miss/invalid/deferred、冷编译、写入失败、写入字节/队列/排水。核对同一 EXE/运行时、源 SHA、WebView profile 与原生数据根。冷发布不完整后的重开是部分恢复，不是完整暖开。
-
 代码：[模板缓存](../../desktop/bridge/devLodCache.ts)、[批读租约](../../desktop/src/services/dev-geometry/devTemplateCacheReader.ts)、[持久化拥有者](../../desktop/src/services/dev-geometry/devLodArtifactWriter.ts)、[工程缓存](../../desktop/src/infrastructure/cache/engineeringCacheStore.ts)。检查：[缓存状态](../../desktop/bridge/__tests__/devLodCache.test.ts)、[输入预算](../../desktop/src/services/dev-geometry/__tests__/devTemplateCacheReader.test.ts)、[暖路径零额外校验/写入](../../desktop/src/services/dev-geometry/__tests__/devLodRuntime.test.ts)、[延后编码](../../desktop/src/services/engineering/__tests__/engineeringDeferredCache.test.ts)、[写入取消与清理](../../desktop/src/infrastructure/cache/__tests__/engineeringCacheStore.test.ts)。

@@ -1,9 +1,7 @@
 # 正确性与验证
 
 Viewer 对规范不符合采用 Best-Effort。未知 MOD 标签及原始字段保留在来源记录；同文档内已支持的兄弟图元可以独立生成和展示。运行时记录局部失败、范围未知及近似质量。Validate CLI 的 FAIL 不参与打开或渲染准入。文件越界、归档安全、资源配额与非法放置仍在相应边界生效。
-
 本页维护**正确性门禁、证据边界和证据记录规则**：哪些证据能证明什么、哪些不变量必须成立、自动与人工门禁如何选择和记录。环境、命令语法与工作区约定由[开发指南](development.md)维护，本页只保留“门禁命令 → 证明什么”的映射。
-
 实现机制、性能结果和样本统计不在本页维护：
 
 - 当前实现见[系统架构](architecture.md)及各主题文档；
@@ -38,15 +36,12 @@ Viewer 对规范不符合采用 Best-Effort。未知 MOD 标签及原始字段�
 | Trace/Profile 诊断 | 单次运行的等待、阻塞候选、CPU/内存热点与未归因区间 | 产品性能结论、跨构建因果或优化收益 |
 
 同一结论必须注明输入身份、构建、缓存状态与操作路径；不能用不同构建或不同工作量的成功结果互相替代。
-
 测试临时输入、输出、子进程 `TEMP/TMP/TMPDIR` 统一使用工作区根目录 `tmp/`，可分享报告写入 `output/`；Benchmark 的权威私有报告仍在 `tmp/`。禁止访问系统目录作为测试数据或清理目标。Node 测试入口通过工作区临时目录启动器运行，Rust 测试从编译期工作区路径取得临时目录。
-
 测试集和对照基线由开发者自行构建。Benchmark 的权威结果保存在工作区 `tmp/` 私有报告，`output/` 默认只提供匿名派生视图；显式非匿名 survey 仅允许展示标准方案号和已匿名验证样本名，仍不能作为 gate 或批准输入。两者都只描述所记录的构建、样本和运行环境，不能将缺样本跳过或单元测试通过表述为复杂工程验收通过。
 
 ## 必须成立的不变量
 
 当前的识别回归还需分别断言：Inventory 查询零新增 IO、单 FAM 请求不读无关 FAM、属性记录/赋值/原文范围守恒、PARTINDEX 唯一/多/无候选及双重用途、设备类型与用途/类别/边界独立、识别异常保留来源/几何、组成投影异常保留实体/来源视图。标准字段 verified 不扩大到同一行其他字段。自动测试不替代三类设备真实样本差异审查与本地性能复核。
-
 下表按主题列出当前实现必须成立的检查要求。
 
 | 主题 | 检查要求 |
@@ -82,9 +77,7 @@ Viewer 对规范不符合采用 Best-Effort。未知 MOD 标签及原始字段�
 ## 自动验证
 
 跨语言契约由 `npm run test:native-contracts` 检查生成输出、DTO 所有权和共享夹具的 TS 编译；范围包括图、几何引用/manifest、提取、平台元数据、命令名和共享版本，借用序列化视图保持无条目复制；`gim-native-core` Rust 单测对同一 JSON 夹具做序列化往返，检查必需 nullable、未知字段/错误码。注册表测试对照生成命令名集合，并要求桌面、Android 和平台插件使用生成的错误 DTO；TS 编译约束 command union，边界脚本拒绝原生命令字面量。前端回归分别验证 code 与展示文本无关、pack 完整性、来源物化重试和未知协议拒绝；合法响应解码故障仍可恢复已提交的源 SHA 清单，安全/源/会话错误不能换解码器。
-
 原生命令线程门禁随桌面 `cargo test --lib` 执行，亦可用 `cargo test --manifest-path desktop/src-tauri/Cargo.toml --lib command_registry --locked` 定向运行。它对照桌面/Android 注册表检查 async 工作入口、spawn_blocking 范围和内存取消例外；回归另外覆盖排队后的源替换/线路 session 替换、旧解压预检、读锁期间取消、文件授权与 SHA、任务 panic 后恢复。这些检查证明线程与提交契约，不证明真实磁盘吞吐、WebView 响应或性能收益。Android 主机侧库测试不替代真机验收。
-
 远程 CI 仅运行不依赖工程样本的单元测试、静态检查和构建；真实与合成工程样本、九工程对照和性能矩阵均不纳入 CI。命令语法、环境和工作区约定见[开发指南](development.md)。
 
 ### Desktop 第一人称巡视本地验收
@@ -109,13 +102,9 @@ Viewer 对规范不符合采用 Best-Effort。未知 MOD 标签及原始字段�
 | Rust | 模块内 `#[cfg(test)]` 和各 crate 的集成测试，保持原生模块归属 |
 
 跨模块测试归实际编排入口或适配模块；例如组成投影服务的集成测试留在 services，空间投影算法测试归 `services/engineering/`。测试覆盖多个模块时，不复制测试到每个模块。
-
 只用于测试拼装来源与识别结果的组合器放模块 `__tests__/fixtures.ts`，调用实际的来源收集与归一化接口。产品代码分别编排这两个阶段，不为旧测试保留同步组合入口或重复解码实现。
-
 桌面和 Android 均提供 `npm run test:module -- <目录或源文件> [...]`。该入口使用当前应用的 Vitest 配置，递归收集所选模块的源码与自有测试，再由 Vitest 的依赖图选择关联测试，因此会同时运行其他模块中的消费者测试。它沿用现有发现/排除规则，不启动真实样本、SQLite 原生集成或性能矩阵。全量 `npm test` 和独立门禁仍保留。
-
 共享 JSON 契约夹具使用静态导入纳入依赖图；例如识别契约 JSON 改动可直接选择跨语言对照测试。动态文件读取和 Python 子进程内部依赖不属于 JS 导入图；独立算法修改仍同时执行工具 `unit/` 与对应 TS 模块门禁。
-
 在 `desktop/` 执行 `npm run test:module -- ../packages/gim-sdk/src/semantic ../packages/gim-sdk/src/source` 可核对领域、来源适配及桌面消费者。单文件变更可指定对应 SDK 源文件，共享线路核心可传 `../packages/powerline-core/src`。识别和投影测试应按当前目录核对公开结果。
 
 | 门禁命令（`desktop/` 下） | 证明什么 |
@@ -143,11 +132,8 @@ Viewer 对规范不符合采用 Best-Effort。未知 MOD 标签及原始字段�
 ### 性能开发门禁
 
 [性能门禁](performance/gates.md)是打开、来源、几何、缓存、投影、交互和测量改动的开发审查入口；[方向索引](performance/README.md)给出当前做法、反例和已有检查落点。现有 CI 的边界、类型、协议与计数测试保护结构，不运行工程样本或性能矩阵，也不增加统一耗时/内存增长线。
-
 新增或扩大运行时 hash、逐顶点/三角形复核及重复全图扫描，须说明具体失效依据、边界/频率、复用方案和成本；无理由不通过审查。该约束不是添加产品校核器或再做一次生产校验。普通暖模板额外 digest/源读取/编译应为零，已有 bounds 的模板不再审计顶点或重复遍历；由 `devLodRuntime`、`devGlbTemplateRuntime` 的轻量用例保护。
-
 功能/正确性成本、性能收益和测量完整性独立评估；不通过移动结算时点或减少工作量认定提速。只对新改动、失败或证据缺口补必要检查，真实复核范围及接受由开发者选择，不默认完整矩阵。结构用例通过不能关闭尚未完成的原生性能验收。
-
 改动范围较窄时，优先运行对应的专项门禁；完整命令清单见[开发指南](development.md)。
 
 | 改动范围 | 门禁（`desktop/` 下） |
@@ -164,24 +150,20 @@ Viewer 对规范不符合采用 Best-Effort。未知 MOD 标签及原始字段�
 | 基线批准/几何等价 | `npm run bench -- accept-measurement`、`approve-baseline`、`approve-geometry-change`。PASS 和有来源证据的 PARTIAL 走同一批准入口，几何内容变化另行提供等价证据 |
 
 样本只读检查使用[样本验证技能](../.agents/skills/gim-sample-verification/SKILL.md)。从根目录运行 `python -B .agents/skills/gim-sample-verification/scripts/verify.py probe demo/substations/substation01.gim` 可核对原包身份和压缩签名。读取 7z 内容前参见[依赖、命令和退出码](../.agents/skills/gim-sample-verification/scripts/README.md)。`compare` 用于同源快照，`check` 只核对指定的独立断言。局部缺口、输入错误和来源不可比分别报告。不要把自比或静态相等视为渲染验收。
-
 Windows CI 仅运行 Skill 的 `tests/unit/` 纯值与协议测试。本地 `tests/local/` 覆盖容器、最小目录、装配、线路、对象关联和对照命令。真实样本可按[本地台账复核](../.agents/skills/gim-sample-verification/scripts/README.md#资源与复核)选择范围。没有原包或依赖时不记通过。
-
 真实工程验收使用开发者私有注册表与原生运行报告。工程归属签认按样本 SHA 关联来源 occurrence、类别、直接父级、所属整体和成员状态，记录签认人、日期、结论及差异原因。
 
 ## 真实桌面复核
 
 **线路三维复核**　桌面与 Android 分别核对默认地图、切换场景、点塔定位、切回地图及重开工程。对照引用槽和原始矩阵检查导地线端点、串挂点、各腿基础顶面及露高。区分模板示例与实际装配，单项参数测试不能证明同类工程已全部覆盖。纵断面在断链和分叉处应分段，选择塔位同步到主视口。联网测试使用获准的范围，记录地面控制点切换前后差异、离线回退与旧请求取消。大线路分开记录远近景驻留、调度、首个可见实体和内存峰值，开发者复核性能基线。
-
 复核时固定提交、源 SHA、EXE/资产哈希、WebView 环境和缓存初始状态；通过生产入口操作，不暂停解析/编译。
 
 ### IFC 连接几何本地门禁
 
 桌面端 `npm run test:ifc-connections-local` 的 Node 分支还用九个放置、四种缩放（含非均匀缩放和镜像）的本地 IFC 用例对照原版与转换 Worker 使用的 Fragments 导入器，核对顶点读取次数和固定模型 ID 下的未压缩产物。远程 CI 仅检查构建适配的文件范围和内容摘要。
-
 Viewer 的连接分块单测使用模拟 API，验证协议、索引边界、分块及堆替换。`npm run test:ifc-connections-local` 用匿名最小 IFC4 和真实 Node web-ifc/WASM 对照完整扫描；追加 `-- --build <当前源码对应的隔离 Benchmark Release 清单>`，在控制器拥有的固定 WebView2 进程中执行同一案例和生产读取器。两者均覆盖六分量、三角形顺序、矩阵、颜色、包围盒、重复/非顺序索引、空对象、归一化、消费等待及真实堆增长。报告保存源、WASM、读取器/案例 SHA、逐部分结果；原生分支另保存浏览器版本、构建和固定运行时指纹。失败退出非零，`nativeWebView2Verified` 仅原生分支通过时为 true，Node 通过保持 false。入口不加入 CI；真实工程连接语义、冷暖及跨机器的完整门禁仍需下列额外证据，不能用一个引擎案例替代：
 
-- 固定本轮构建、`web-ifc` / WASM 哈希、WebView2 版本与源 SHA；选择确有连接构件和多块网格的来源，冷开、暖开各保留完整性与错误证据。
+- 固定被测构建、`web-ifc` / WASM 哈希、WebView2 版本与源 SHA；选择确有连接构件和多块网格的来源，冷开、暖开各保留完整性与错误证据。
 - 在本地诊断中，以同一模型、同一 ExpressId/geometryExpressID 和同一变换，对照完整 `GetIndexArray` / `GetVertexArray` 扫描与分块读取。确认 `GetVertexDataSize()` 为 Float32 元素数、指针偏移以字节为单位；逐块比较索引展开后的 position/normal 六分量、三角形数量、变换矩阵与包围盒。
 - 覆盖重复/非顺序索引、多块、空几何、消费等待及 WASM 堆增长；读取前后检查数据指针有效性，记录失败对象，不将缺失对象补零。异常索引、非有限值的拒绝规则仍由无样本单测守护。
 - 函数、原始 IFC、ExpressId 对照和诊断数据只存 `tmp/`；公开报告仅保留筛选后的计数、误差、可用性及省略说明。性能收益另需同构建身份可核对的固定冷暖样本对照。
@@ -217,7 +199,7 @@ Viewer 的连接分块单测使用模拟 API，验证协议、索引边界、分
 ### 当前已覆盖
 
 - 本地真实工程由开发者注册到 `local-tests/` 或 `benchmarks/`；权威结果写入工作区 `tmp/gim-bench/`，`output/` 为默认匿名派生视图；来源、实体、几何和缓存证据分别判读。
-- 九工程入口的研究台账守恒、固定案例与来源扫描对照属于不同验收项；旧输出与当前 parser/规则指纹不一致时不能作为本版通过证据。
+- 九工程入口的研究台账守恒、固定案例与来源扫描对照属于不同验收项；旧输出与当前 parser/规则指纹不一致时不能作为通过依据。
 - 完整实体/成员/投影金标准尚待建立。
 - 生产构建的真实浏览器操作覆盖工程组成/来源、搜索、显隐、精化和工程切换。
 - 0.2.5 基线已在 1920×1080、2560×1440 和 Windows 100%／125% 缩放下复核。变电与独立设备覆盖面板收放后的拾取、剖切手柄和两点测距，线路覆盖地图塔位命中。另核对长树滚动、窗口状态恢复、屋面隐藏恢复、楼层过滤和附加 IFC。0.3.0 的插件面板、工程数据视图和巡视改动未重跑完整窗口矩阵；复核范围见[桌面端 UI 规范](desktop/ui.md#窗口与界面复核)。
@@ -235,7 +217,6 @@ Viewer 的连接分块单测使用模拟 API，验证协议、索引边界、分
 ### 分类与清册
 
 - `npm run test:recognition`：独立 Node 环境的实体识别专项；全量模型和部件、词汇冲突、显式宿主与独立边界，及 TS/Python 一致性。在 Windows Desktop CI 中运行，不启动几何编译和渲染，也不另设独立 workflow。
-
 - `npm run test:local`：对开发者登记的一变、一线、一设备运行原生打开与证据检查；缺样本不计通过。
 - `npm run check:engineering-catalog`：检查 JSON 目录、模型/部件词汇命名空间、宿主策略和独立工具副本；TypeScript/Python 行为一致性另由共享来源 DTO 对照测试验证，不能替代真实样本人工核对。
 - 模板测试：单独检查组成路径变化不影响清册/来源、清册使用自己的搜索索引、同名实例不合并。
@@ -263,7 +244,7 @@ cargo test --manifest-path app/src-tauri/Cargo.toml six_native_imports -- --igno
 - 发布前覆盖塔、档、跨越的树和地图入口及双向选择，验证 HNum 有输入可预览、缺失可降级，以及天地图、OSM、Canvas 的回退链路。
 - 模拟器数据不能替代真机性能承诺。
 
-移动端既定真机验收使用 vivo X Fold5 和 line02 或开发者选定的更大线路样本，目标为冷导入不超过 10 秒、合法缓存打开不超过 3 秒。冷开从 SAF 返回选择计时，暖开从点击已有工程计时，终点均为工程树和 Canvas 工程覆盖层可交互。记录连续响应、ANR 和内存，底图网络耗时单列。这项验收由开发者在本地执行，当前状态见[移动端遗留问题](open-issues.md#移动端验收与遗留问题本阶段范围外)。
+移动端既定真机验收使用 vivo X Fold5 和 line02 或开发者选定的更大线路样本，目标为冷导入不超过 10 秒、合法缓存打开不超过 3 秒。冷开从 SAF 返回选择计时，暖开从点击已有工程计时，终点均为工程树和 Canvas 工程覆盖层可交互。记录连续响应、ANR 和内存，底图网络耗时单列。这项验收由开发者在本地执行，当前状态见[移动端验证范围](open-issues.md#移动端验证范围)。
 
 ## 证据记录
 
@@ -277,7 +258,6 @@ cargo test --manifest-path app/src-tauri/Cargo.toml six_native_imports -- --igno
 - 输出位置和边界。
 
 截图只证明可见状态；结束码、JSON 可解析、缓存命中或阶段完成都不能单独证明语义正确。
-
 不得：
 
 - 把 skip 计入通过。
@@ -309,9 +289,7 @@ cargo test --manifest-path app/src-tauri/Cargo.toml six_native_imports -- --igno
 | `ui/**` | 70% | 75% | 70% |
 
 `test:coverage` 先用 Vitest 的阈值匹配器检查变电应用层四个模块是否受同一门禁约束，并用低覆盖夹具验证门禁会失败。随后采集 SDK 自有用例和桌面消费者，合并同一源码的 Istanbul 覆盖数据后检查上表八个 SDK 目录。Geometry 与 Engineering 在合并覆盖率中采用与 SDK 独立运行一致的阈值。桌面热点门槛由 Vitest 读取[桌面覆盖率策略](../desktop/coverage-policy.json)执行，线路几何在合并报告中复用同一组数值。SDK 与桌面报告分别在 `output/coverage/sdk` 和 `output/coverage/desktop`，合并摘要在 `output/coverage/coverage-summary.json`。两个采集范围必须非空，SDK 用例在同一命令中只执行一次。
-
 `output/coverage/summary.json` 的 `largestModules` 按可执行行数列出前 20 个模块的行、函数与分支覆盖，供评审比较。现有覆盖率下限仍独立执行。
-
 热点门禁覆盖打开/取消/失败、变电冷开与暖恢复、后台发布、Viewer 重试、线路导航/地图/检查器联动及资源释放。其余层报告覆盖率。Android 的 `npm run test:coverage` 生成 `output/coverage/app/coverage-summary.json`，Android CI 运行该报告步骤，覆盖率仅供查看。`npm run test:presentation-boundaries` 验证边界检查器，`check:engineering-boundaries` 在本地与 CI 检查实际源码。schema 回归验证拒绝不匹配库且保留原表，属性补写回归覆盖显式空、保留、无效属性、混合源及来源读取失败。Android 源详情回归验证有界读取和已观测文件状态变化时的拒绝。
 
 ### Python 纯逻辑测试
@@ -325,10 +303,12 @@ cargo test --manifest-path app/src-tauri/Cargo.toml six_native_imports -- --igno
 - `tools/gim_info/tests/unit/test_gimbrowse.py`
 
 CI 自动发现整个 `unit/`，新增模块单元测试不再需要维护文件名白名单。归档、来源装配、指针目录与 GUI 测试放在同工具的 `tests/local/`，仅开发者本地执行；不能把 CI 的发现范围扩大到整个 `tests/`。
-
 其他静态检查（`npm run lint`、`npm run check:version`、`npm run check:engineering-boundaries`）的命令语法与用途见[开发指南](development.md)，本页不重复。
-
 页面 CSP、内联样式和 `unsafe-inline` 的约束不属于本页验证规则，见[平台、安全与发布](architecture/platform.md#安全边界)。
+
+### 线路覆盖率
+
+线路核心的杆塔选型、拓扑、导线、基础和移动预览计入合并覆盖率，门槛为行和语句 85%、分支 70%、函数 85%。桌面线路投影、巡视绑定、XML MOD 组合器和工具栏另有按职责设置的门槛。真实样本、固定 WebView2 和移动真机的证据分别登记。
 
 ## 相关文档
 
@@ -340,5 +320,3 @@ CI 自动发现整个 `unit/`，新增模块单元测试不再需要维护文件
 - [问题与限制](open-issues.md)：未关闭缺陷与已接受限制。
 - [平台、安全与发布](architecture/platform.md)：安全边界与页面策略。
 - [开发者本地验收](../desktop/local-tests/README.md)：本地入口与跟踪注册表。
-
-线路核心的杆塔选型、拓扑、导线、基础和移动预览计入合并覆盖率，门槛为行和语句 85%、分支 70%、函数 85%。桌面线路投影、巡视绑定、XML MOD 组合器和工具栏另有按职责设置的门槛。真实样本、固定 WebView2 和移动真机的证据分别登记。

@@ -65,7 +65,7 @@ interface ParseResult<T> {
 
 - `desktop/src/gim/cbmParser.ts` 的 `buildCbmTree()` 仍是来源树构建器；CBM 词法/原始字段已由 `parser/cbm.ts` 提供。
 - 单模型空间扫描由 SDK Source 的 `parseIfcModel` 负责，使用 `parser/ifcStep.ts` 的 STEP 字符扫描与按需物化。
-- STD/SLD 的 XML 适配器已完成：宿主只负责 DOMParser 和节点适配，语法/净化在 Parser。
+- STD/SLD 的 XML 由宿主通过 DOMParser 读取并适配节点，Parser 负责语法解析与净化。
 - IFC 的 STEP 词法已下沉；IFC 几何/语义的 web-ifc 适配属于宿主/adapters，不在 Parser 内直接绑定 WASM。
 
 ## 门禁
