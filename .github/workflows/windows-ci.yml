@@ -246,7 +246,11 @@ jobs:
         run: npm test -- ../packages/measurement-core/src
 
       - name: Check native acceptance tooling
-        run: npm run test:acceptance-tools
+        shell: pwsh
+        run: |
+          npm run test:acceptance-tools
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & ./scripts/check-portable-zip.test.ps1
 
       - name: Check local registry protocol (no model samples)
         run: npm run test:local-contract
@@ -396,27 +400,8 @@ jobs:
             throw 'Portable ZIP checksum mismatch'
           }
 
-          # Validate the uploaded ZIP itself, not just its source directory.
-          $archive = [IO.Compression.ZipFile]::OpenRead($zip.FullName)
-          try {
-            $prefix = [IO.Path]::GetFileNameWithoutExtension($zip.Name)
-            foreach ($entry in @('GIM-Reader.exe', 'portable-manifest.json', '使用说明.txt',
-                'validation-cli/node.exe', 'validation-cli/command.js', 'validation-cli/gim-archive-reader.exe',
-                'validation-cli/ifc/web-ifc-api-node.cjs', 'validation-cli/ifc/web-ifc-node.wasm',
-                'webview2-fixed-runtime/msedgewebview2.exe', 'webview2-fixed-runtime/msedge.dll',
-                'webview2-fixed-runtime/icudtl.dat', 'webview2-fixed-runtime/resources.pak')) {
-              $archived = $archive.GetEntry("$prefix/$entry")
-              if ($null -eq $archived -or $archived.Length -eq 0) {
-                throw "Portable ZIP entry missing or empty: $entry"
-              }
-            }
-            $reader = [IO.StreamReader]::new($archive.GetEntry("$prefix/portable-manifest.json").Open())
-            try { $archivedManifest = $reader.ReadToEnd() | ConvertFrom-Json }
-            finally { $reader.Dispose() }
-            if ($archivedManifest.commit -ne $env:EXPECTED_COMMIT -or $archivedManifest.buildMode -ne 'benchmark') {
-              throw 'Portable ZIP manifest does not match this benchmark build'
-            }
-          } finally { $archive.Dispose() }
+          # Check the archive against the exact runtime staged by the desktop build.
+          & ./scripts/check-portable-zip.ps1 -ZipPath $zip.FullName -ExpectedCommit $env:EXPECTED_COMMIT
 
           pwsh -NoProfile -File ./scripts/smoke-portable.ps1 -PackageDirectory $packageDir
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

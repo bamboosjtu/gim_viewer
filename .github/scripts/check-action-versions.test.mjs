@@ -109,7 +109,15 @@ test("Windows CI requires the portable instructions in the uploaded ZIP", () => 
     new URL("../workflows/windows-ci.yml", import.meta.url),
     "utf8",
   );
-  const requiredEntries = workflow.match(
+  assert.match(
+    workflow,
+    /& \.\/scripts\/check-portable-zip\.ps1 -ZipPath \$zip\.FullName -ExpectedCommit \$env:EXPECTED_COMMIT/,
+  );
+  const verifier = readFileSync(
+    new URL("../../desktop/scripts/check-portable-zip.ps1", import.meta.url),
+    "utf8",
+  );
+  const requiredEntries = verifier.match(
     /foreach\s*\(\$entry in @\(([^)]*)\)\)/,
   )?.[1];
   assert.ok(requiredEntries, "portable ZIP entry check is missing");
