@@ -1,6 +1,10 @@
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { setTiandituKey } from '../../config/tianditu.js';
-import { createOsmOnlineRasterStyle, createTiandituSatelliteStyle } from '../lineMapStyle.js';
+import {
+  createOsmOnlineRasterStyle,
+  createTiandituSatelliteStyle,
+  osmBackup,
+} from '../lineMapStyle.js';
 
 afterEach(() => setTiandituKey(''));
 
@@ -19,4 +23,19 @@ it('does not create a Tianditu layer until a key is configured', () => {
   expect(createTiandituSatelliteStyle).toThrow(/Key/);
   setTiandituKey('demo');
   expect(JSON.stringify(createTiandituSatelliteStyle())).toContain('tk=demo');
+});
+
+it('keeps the backup dormant until needed and only inserts it once under OSM', () => {
+  const map = { getLayer: vi.fn(), getSource: vi.fn(), addSource: vi.fn(), addLayer: vi.fn() };
+  const activate = osmBackup(map);
+  activate();
+  expect(map.addSource).not.toHaveBeenCalled();
+  map.getLayer.mockReturnValue({ id: 'osm-raster' });
+  activate();
+  activate();
+  expect(map.addSource).toHaveBeenCalledOnce();
+  expect(map.addLayer).toHaveBeenCalledWith(
+    expect.objectContaining({ source: 'osm-fallback' }),
+    'osm-raster',
+  );
 });

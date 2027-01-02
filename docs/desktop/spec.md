@@ -302,7 +302,7 @@ GIM Viewer 是面向电网工程模型的本地浏览器，当前运行于 Tauri
 - 底图选择保存在 localStorage，重新打开线路工程不重置为默认。
 - 少量瓦片错误不会销毁已加载的 MapLibre 地图。
 - MapLibre load 超过 5 秒时仍激活透明 overlay，按工程 bbox 定位并校正容器尺寸，避免 Canvas-only 永久遮挡在线底图。
-- OSM 图层下垫一层同源 OSM 数据的 CARTO 栅格：官方瓦片整块超时/限流时仍能显示底图，OSM 正常时被上层完全覆盖。
+- 优先请求 OpenStreetMap 官方瓦片。瓦片请求失败，或首屏超时且没有可用瓦片时，才在下方加载 CARTO 备用图层。
 - 容器尺寸变化通过 ResizeObserver 触发 `map.resize()`。
 - Key 保存在本地 SQLite 的 `app_setting` 表，不写入构建产物。
 - 保存 Key 后当前线路工程立即刷新卫星/地形/矢量按钮可用性；底图切换提示只写状态栏，不再拉起中央加载遮罩。

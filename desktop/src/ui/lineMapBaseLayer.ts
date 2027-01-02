@@ -52,6 +52,7 @@ import { isTiandituKeyAvailable } from '../config/tianditu.js';
 import {
   createEmptyLineMapStyle,
   createOsmOnlineRasterStyle,
+  osmBackup,
   createTiandituSatelliteStyle,
   createTiandituTerrainStyle,
   createTiandituVectorStyle,
@@ -217,9 +218,14 @@ export async function createMapLibreProbe(
   // 等待 map 加载完成（证明 WebGL 上下文 + style 可用）
   // 在线 raster 模式（OSM + 天地图）下 tile error 计数 + 阈值触发 onBasemapUnavailable
   let onlineTileErrorCount = 0;
+  const showBackup = osmBackup(map);
+  let hasTile = false;
   let basemapUnavailableNotified = false;
   const tileLoaded = (event: { tile?: { state: string } }) => {
-    if (event.tile?.state === 'loaded') onlineTileErrorCount = 0;
+    if (event.tile?.state === 'loaded') {
+      hasTile = true;
+      onlineTileErrorCount = 0;
+    }
   };
   if (isOnlineRasterMode) map.on('sourcedata', tileLoaded);
   const ONLINE_TILE_ERROR_THRESHOLD = 12;
@@ -261,71 +267,21 @@ export async function createMapLibreProbe(
         abort();
         return;
       }
-      // Some WebView2/network combinations never deliver map `load` when raster
-      // tile requests stall. The map canvas and style already exist at this point;
-      // resolve after a bounded wait so the transparent overlay can still switch
-      // and show tiles as they arrive (instead of an opaque Canvas-only layer
-      // hiding MapLibre forever).
+      // Apply the initial camera exactly once, even when tiles stall. A late
+      // load must not undo panning after the overlay became interactive.
+      const ready = () => {
+        if (settled) return;
+        fitInitialBounds(map, options?.initialBounds);
+        finish();
+      };
       loadTimer = setTimeout(() => {
         if (settled) return;
-        logger.warn(
-          '[MapLibre probe] load event timeout; activating overlay without waiting for map.load',
-        );
-        // 瓦片慢时 load 可能永不触发；仍要按 bbox 定位并校正容器尺寸，
-        // 否则地图停在 (0,0)/zoom 0 或旧尺寸，看起来“打开不加载”。
-        try {
-          map.resize();
-        } catch (err) {
-          logger.warn('[MapLibre probe] timeout resize 失败:', err);
-        }
-        if (options?.initialBounds) {
-          try {
-            map.fitBounds(
-              [
-                options.initialBounds[0],
-                options.initialBounds[1],
-                options.initialBounds[2],
-                options.initialBounds[3],
-              ],
-              { padding: 48, duration: 0 },
-            );
-          } catch (err) {
-            logger.warn('[MapLibre probe] timeout fitBounds 失败:', err);
-          }
-        }
-        finish();
+        if (!hasTile) showBackup();
+        ready();
       }, 5000);
       const onLoad = () => {
-        // 在线 raster 模式下 load 后仍需监听 tile error
-        // 原因：style load 成功 ≠ 瓦片请求成功；瓦片请求在 load 后才大规模发起
-        // 场景：style JSON 解析完成 → load 事件触发 → 后续瓦片请求失败（net::ERR_CONNECTION_CLOSED / 401）
-        // 若此时移除 error listener，onBasemapUnavailable 永不触发，回退失效
-        // 仅 empty 模式在 load 后移除（首个 error 才致命，load 成功即不再需要）
-        if (!isOnlineRasterMode) {
-          map.off('error', onError);
-        }
-        // 容器尺寸在 map 构造后可能才稳定；先同步一次尺寸再 fitBounds，
-        // 否则首帧按旧的 0/小尺寸计算，表现为打开不加载、缩放后只显示一半。
-        try {
-          map.resize();
-        } catch (err) {
-          logger.warn('[MapLibre probe] load resize 失败:', err);
-        }
-        // 加载后 fitBounds（如果提供了初始边界），duration:0 无动画
-        if (options?.initialBounds) {
-          try {
-            const bounds: LngLatBoundsLike = [
-              options.initialBounds[0], // minLng
-              options.initialBounds[1], // minLat
-              options.initialBounds[2], // maxLng
-              options.initialBounds[3], // maxLat
-            ];
-            map.fitBounds(bounds, { padding: 48, duration: 0 });
-          } catch (err) {
-            logger.warn('[MapLibre probe] fitBounds 失败:', err);
-          }
-        }
-        finish();
+        if (!isOnlineRasterMode) map.off('error', onError);
+        ready();
       };
       const onError = (e: unknown) => {
         // Aborted requests during project switch are not a basemap outage.
@@ -336,6 +292,7 @@ export async function createMapLibreProbe(
           // 达到阈值后触发 onBasemapUnavailable，让调用方回退 Canvas-only
           // 注意：load 前后均会触发（onLoad 不移除在线 raster error listener）
           onlineTileErrorCount++;
+          if (onlineTileErrorCount === 1) showBackup();
           if (onlineTileErrorCount <= ONLINE_TILE_ERROR_THRESHOLD) {
             logger.warn(
               `[MapLibre probe] tile error (${onlineTileErrorCount}/${ONLINE_TILE_ERROR_THRESHOLD}, non-fatal):`,
@@ -532,4 +489,19 @@ function basemapStyle(mode: LineBasemapMode): StyleSpecification {
   if (mode === 'tianditu-satellite') return createTiandituSatelliteStyle();
   if (mode === 'tianditu-terrain') return createTiandituTerrainStyle();
   return createTiandituVectorStyle();
+}
+
+function fitInitialBounds(map: MapLibreMap, bounds: CreateMapLibreProbeOptions['initialBounds']) {
+  try {
+    map.resize();
+  } catch (err) {
+    logger.warn('[MapLibre probe] resize 失败:', err);
+  }
+  if (!bounds) return;
+  try {
+    const box: LngLatBoundsLike = [bounds[0], bounds[1], bounds[2], bounds[3]];
+    map.fitBounds(box, { padding: 48, duration: 0 });
+  } catch (err) {
+    logger.warn('[MapLibre probe] fitBounds 失败:', err);
+  }
 }

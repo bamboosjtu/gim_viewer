@@ -1,5 +1,5 @@
 /** OSM 直接请求标准瓦片。天地图在用户配置密钥后按底图与注记两层加载。 */
-import type { StyleSpecification } from 'maplibre-gl';
+import type { Map as MapLibreMap, StyleSpecification } from 'maplibre-gl';
 import {
   buildTiandituTileUrl,
   TIANDITU_ATTRIBUTION,
@@ -218,4 +218,33 @@ export function createTiandituVectorStyle(): StyleSpecification {
 /** 天地图 tiles 数组：全部子域参与负载均衡，提升瓦片并行加载速度 */
 function tiandituTiles(layer: TiandituLayerType): string[] {
   return TIANDITU_SUBDOMAINS.map((sub) => buildTiandituTileUrl(layer, sub));
+}
+
+/** Insert a backup only after the standard OSM source fails or stalls. */
+export function osmBackup(
+  map: Pick<MapLibreMap, 'getLayer' | 'getSource' | 'addSource' | 'addLayer'>,
+) {
+  let active = false;
+  return () => {
+    if (active || !map.getLayer('osm-raster')) return;
+    active = true;
+    try {
+      if (!map.getSource('osm-fallback')) {
+        map.addSource('osm-fallback', {
+          type: 'raster',
+          tiles: ['https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png'],
+          tileSize: 256,
+          maxzoom: 19,
+          attribution: '© OpenStreetMap contributors © CARTO',
+        });
+      }
+      map.addLayer(
+        { id: 'osm-fallback-raster', type: 'raster', source: 'osm-fallback' },
+        'osm-raster',
+      );
+    } catch {
+      // A disposed or incomplete style must not interrupt the engineering overlay.
+      active = false;
+    }
+  };
 }
