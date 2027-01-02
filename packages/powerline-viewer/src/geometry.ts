@@ -11,6 +11,7 @@ const axis = new T.Vector3(0, 0, 1);
 type Batch = {
   transforms: T.Matrix4[];
   paths: string[];
+  bolt?: boolean;
   geometry: T.BufferGeometry;
 };
 function mesh(template: Extract<GeometryTemplate, { kind: "mesh" }>) {
@@ -185,7 +186,12 @@ function addParts(
     }
     let record = parts.get(tpl);
     if (!record) {
-      record = { geometry: mesh(tpl), transforms: [], paths: [] };
+      record = {
+        geometry: mesh(tpl),
+        transforms: [],
+        paths: [],
+        bolt: item.source.variantKey === "bolt",
+      };
       parts.set(tpl, record);
     }
     record.transforms.push(matrix);
@@ -233,6 +239,7 @@ export function makeTower(id: string, items: Item[]) {
       /^BASE/i.test(item.slot) &&
       item.exposure != null &&
       item.source.format === "line-mod" &&
+      item.source.variantKey !== "bolt" &&
       batch.objects.some((o) => o.parts.length)
     ) {
       const [x, y, z] = item.matrix.slice(12, 15).map((v) => v * 0.001);
@@ -247,8 +254,15 @@ export function makeTower(id: string, items: Item[]) {
   }
   if (rods.transforms.length) group.add(instances(rods, 0x506079));
   else rods.geometry.dispose();
-  for (const p of parts.values())
-    group.add(instances(p, /^BASE/i.test(p.paths[0]) ? 0xc5b393 : 0x8498a6));
+  const foundations: T.MeshStandardMaterial[] = [];
+  let hasBolts = false;
+  for (const p of parts.values()) {
+    const base = /^BASE/i.test(p.paths[0]);
+    const part = instances(p, p.bolt ? 0x744523 : base ? 0xc5b393 : 0x8498a6);
+    if (p.bolt) hasBolts = true;
+    else if (base) foundations.push(part.material);
+    group.add(part);
+  }
   if (ports.length)
     group.add(
       new T.Points(
@@ -263,7 +277,24 @@ export function makeTower(id: string, items: Item[]) {
         }),
       ),
     );
-  return { group, controls, skipped, contacts };
+  const inspect = foundationView(hasBolts ? foundations : []);
+  return { group, controls, skipped, contacts, inspect };
+}
+
+// Keep anchors opaque. Change only the selected tower's concrete on a
+// crossing of the local ground level, without rebuilding its geometry.
+function foundationView(materials: T.MeshStandardMaterial[]) {
+  let underground = false;
+  return (below: boolean) => {
+    if (below === underground) return;
+    underground = below;
+    for (const material of materials) {
+      material.transparent = below;
+      material.depthWrite = !below;
+      material.opacity = below ? 0.26 : 1;
+      material.needsUpdate = true;
+    }
+  };
 }
 
 export function makeGround(controls: GroundPoint[]) {
@@ -318,7 +349,7 @@ export function makeGround(controls: GroundPoint[]) {
     new T.MeshStandardMaterial({
       color: 0x91ac74,
       vertexColors: true,
-      side: T.DoubleSide,
+      side: T.FrontSide,
     }),
   );
 }

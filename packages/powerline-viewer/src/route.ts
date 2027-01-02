@@ -1,46 +1,20 @@
 import { SpatialBlocks, packLines } from "./lod.js";
 import { Corridor } from "./corridor.js";
 import * as T from "three";
-import { SourceMatrixDecoder } from "@gim/gim-sdk/parser";
-import {
-  localFrame,
-  bundleScale,
-  validLocation,
-} from "@gim/powerline-core/spatial.js";
+import { wirePlacement } from "./wirePlacement.js";
+import { localFrame, validLocation } from "@gim/powerline-core/spatial.js";
 import type { LineInput, Point, Wire } from "./switch.js";
 
 type Frame = ReturnType<typeof localFrame>;
 const V = T.Vector3;
-const up = new V(0, 0, 1);
-function endPoints(w: Wire, side: number, frame: Frame) {
-  const coord = side === 0 ? w.start : w.end,
-    center = new V(...frame(coord));
-  const raw = w.fields["POINT" + side + ".BLHA"]?.split(",");
-  const az = raw?.[3]?.trim() ? Number(raw[3]) : NaN;
-  const split = Number(w.fields.SPLIT || 1);
-  if (!Number.isInteger(split) || split < 1 || split > 32) return [];
-  const decoder = new SourceMatrixDecoder();
-  const offsets: number[][] = [];
-  for (let n = 0; n < split; n++) {
-    const value = w.fields["POINT" + side + ".MATRIX" + n];
-    const matrix = value && decoder.read(value);
-    if (!matrix) return [];
-    offsets.push(matrix.slice(12, 15));
-  }
-  const scale = bundleScale(offsets, w.spacing);
-  // This source variant stores local offsets in mm and an explicit sag in m.
-  const local =
-    w.sag != null && decoder.evidence.appendix === split && Number.isFinite(az);
-  if (!scale && !local) return [];
-  return offsets.map((o) => {
-    const point = new V().fromArray(o).multiplyScalar(scale ?? 0.001);
-    if (local) point.applyAxisAngle(up, (az * Math.PI) / 180);
-    return point.add(center);
-  });
-}
-export function paths(w: Wire, frame: Frame, coarse = false) {
-  const a = endPoints(w, 0, frame),
-    b = endPoints(w, 1, frame);
+export function paths(
+  w: Wire,
+  frame: Frame,
+  coarse = false,
+  placement = wirePlacement([], [w], frame),
+) {
+  const a = placement.points(w, 0),
+    b = placement.points(w, 1);
   if (!a.length || a.length !== b.length) {
     if (w.jump) return [];
     return [[new V(...frame(w.start)), new V(...frame(w.end))]];
@@ -58,11 +32,20 @@ export function paths(w: Wire, frame: Frame, coarse = false) {
   });
 }
 export function overview(input: LineInput) {
-  const sites = input.sites.filter((s) => validLocation(s.coord));
+  const validSites = input.sites.filter((s) => validLocation(s.coord));
   const origin =
-    sites.find((s) => s.coord[2] != null)?.coord ?? sites[0]?.coord;
+    validSites.find((s) => s.coord[2] != null)?.coord ?? validSites[0]?.coord;
   if (!origin) throw Error("没有可定位的塔位");
   const frame = localFrame(origin);
+  let gaps = 0;
+  const wires = input.wires.filter((w) => {
+    const ok = validLocation(w.start) && validLocation(w.end);
+    if (!ok) gaps++;
+    return ok;
+  });
+  const placement = wirePlacement(validSites, wires, frame);
+  const { sites } = placement;
+  const build = (w: Wire, coarse = false) => paths(w, frame, coarse, placement);
   const root = new T.Group(),
     bounds = new T.Box3();
   const byId = new Map<string, T.Box3>();
@@ -80,13 +63,6 @@ export function overview(input: LineInput) {
   );
   pins.userData.ids = sites.map((s) => s.id);
   root.add(pins);
-  let gaps = 0;
-  const wires = input.wires.filter((w) => {
-    const ok = validLocation(w.start) && validLocation(w.end);
-    if (!ok) gaps++;
-    return ok;
-  });
-  const build = (w: Wire, coarse: boolean) => paths(w, frame, coarse);
   const record = (id: string, points: T.Vector3[]) => {
     const box = byId.get(id) ?? new T.Box3();
     for (const p of points) box.expandByPoint(p);
@@ -121,6 +97,7 @@ export function overview(input: LineInput) {
     root,
     origin,
     frame,
+    build,
     wires,
     blocks,
     mobile: input.mobile,

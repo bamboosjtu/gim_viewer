@@ -37,7 +37,11 @@ export function validLocation(p: Geo) {
   );
 }
 /** Explicit FAM spacing disambiguates the translation units. */
-export function bundleScale(points: number[][], spacing?: number) {
+export function bundleScale(
+  points: number[][],
+  spacing?: number,
+  mode: "strict" | "preview" = "strict",
+) {
   if (!spacing || spacing <= 0 || points.length < 2 || points.length > 32)
     return;
   let gap = Infinity;
@@ -47,8 +51,13 @@ export function bundleScale(points: number[][], spacing?: number) {
         b = points[j];
       gap = Math.min(gap, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]));
     }
-  const matches = [1, 0.001].filter(
-    (scale) => Math.abs(gap * scale * 1000 - spacing) <= 10,
-  );
+  const matches = [1, 0.001].filter((scale) => {
+    const actual = gap * scale * 1000;
+    // A clamp can differ from nominal FAM spacing. For display only, a factor
+    // of two still distinguishes metres from millimetres without snapping it.
+    return mode === "preview"
+      ? actual > 0 && actual >= spacing / 2 && actual <= spacing * 2
+      : Math.abs(actual - spacing) <= 10;
+  });
   return matches.length === 1 ? matches[0] : undefined;
 }

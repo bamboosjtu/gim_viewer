@@ -1,5 +1,9 @@
 import { LineCompiler } from "./client.js";
-import { portScale, translationUnits } from "./placement.js";
+import {
+  portScale,
+  translationUnits,
+  stringPlacementScale,
+} from "./placement.js";
 import {
   parseCbmText,
   parseDev,
@@ -19,6 +23,7 @@ export type Item = {
   source: CompiledGeometrySource;
   path: string;
   matrix: Matrix;
+  height?: number;
   slot: string;
   exposure?: number;
   ground?: number;
@@ -147,6 +152,7 @@ export class AssemblyReader {
     );
     if (!tower) return 1;
     const evidence = new Set<number>();
+    const heights = new Set<number>();
     for (const k of Object.keys(fields)
       .filter((k) => /^STRING\d+\.STRING$/.test(k))
       .slice(0, 16)) {
@@ -159,12 +165,15 @@ export class AssemblyReader {
           row.matrix,
         );
         if (scale) evidence.add(scale);
+        const inferred = stringPlacementScale(tower.height, row.matrix[14]);
+        if (inferred) heights.add(inferred);
       } catch {
         /* The traversal reports unresolved components. */
       }
     }
-    if (evidence.size > 1) s.errors++;
-    return evidence.size === 1 ? [...evidence][0] : 1;
+    const units = evidence.size ? evidence : heights;
+    if (units.size > 1) s.errors++;
+    return units.size === 1 ? [...units][0] : 1;
   }
   private async component(
     owner: string,

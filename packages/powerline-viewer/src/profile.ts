@@ -1,5 +1,5 @@
 import type { Wire } from "./switch.js";
-import { paths, type overview } from "./route.js";
+import { type overview } from "./route.js";
 type Route = ReturnType<typeof overview>;
 type Station = { index: number; distance: number; wires: Wire[] };
 type Segment = { list: Station[]; distance: number };
@@ -82,7 +82,7 @@ function series(route: Route, list: Station[]) {
     }
     for (const wire of s.wires) {
       if (wire.start[2] == null || wire.end[2] == null) continue;
-      for (const line of paths(wire, route.frame))
+      for (const line of route.build(wire))
         conductors.push(
           line.map((p, k) => [
             x + (span * k) / (line.length - 1),

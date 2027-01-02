@@ -374,6 +374,8 @@ describe("parseSectionKvRecord", () => {
     expect(b1.index).toBe(1);
     expect(b1.spec).toBe("M64");
     expect(b1.length).toBe(232.0);
+    expect(b1.projectionMm).toBe(232);
+    expect(b1.anchorMm).toBe(2160);
     // restFields：位置 3-12（索引 2-11），共 10 个 token
     expect(b1.restFields.length).toBe(10);
     expect(b1.restFields[0]).toBe("2"); // grade

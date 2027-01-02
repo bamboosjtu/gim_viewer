@@ -46,7 +46,7 @@ function shape(strip: Strip, patch?: Patch, sample?: Height) {
     center.lerpVectors(start.center, end.center, f);
     normal.lerpVectors(start.normal, end.normal, f);
     for (let col = 0; col <= cols; col++) {
-      v.copy(center).addScaledVector(normal, (col * 2) / cols - 1);
+      v.copy(center).addScaledVector(normal, 1 - (col * 2) / cols);
       geo.attributes.position.setXYZ(
         row * (cols + 1) + col,
         v.x,
@@ -166,7 +166,7 @@ export class Corridor {
   private material() {
     const m = new T.MeshStandardMaterial({
       color: 0x91ac74,
-      side: T.DoubleSide,
+      side: T.FrontSide,
       roughness: 1,
     });
     this.paint(m);

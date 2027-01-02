@@ -112,6 +112,7 @@ class LineView implements Display {
   private overviewMode = true;
   private solo = false;
   private detail?: T.Group;
+  private inspectFoundation?: (below: boolean) => void;
   private land: ReturnType<typeof makeGround>;
   private groundMode = 0;
   private close = false;
@@ -151,6 +152,7 @@ class LineView implements Display {
     );
     this.stopDistance = host.observeDistance((d) => {
       this.fade(d);
+      this.updateFoundation();
       this.schedule();
     });
     this.root.rotation.x = -Math.PI / 2;
@@ -352,7 +354,16 @@ class LineView implements Display {
     this.updateGround();
     this.fit(box, direction.applyQuaternion(this.root.quaternion));
   }
+  private updateFoundation() {
+    const site = this.route.sites[this.active];
+    if (!site || !this.inspectFoundation) return;
+    const level =
+      this.route.corridor.height(site.id) ??
+      this.route.locations[this.active].z;
+    this.inspectFoundation(this.host.camera().position.y < level);
+  }
   private updateGround() {
+    this.updateFoundation();
     this.route.pins.visible = this.overviewMode;
     if (this.haze && this.host.scene instanceof T.Scene)
       this.host.scene.fog = this.overviewMode
@@ -458,7 +469,7 @@ class LineView implements Display {
         .applyAxisAngle(new V(0, 0, 1), this.detail?.rotation.z ?? 0)
         .applyQuaternion(this.root.quaternion);
       const baseBox = new T.Box3(p.clone(), p.clone()).expandByScalar(12);
-      if (this.land) {
+      if (this.detail) {
         const bounds = new T.Box3();
         for (const child of this.detail?.children ?? []) {
           if (
@@ -499,6 +510,7 @@ class LineView implements Display {
     if (this.detail) disposeGroup(this.detail);
     if (this.land) disposeGroup(this.land);
     this.detail = this.land = undefined;
+    this.inspectFoundation = undefined;
     this.updateGround();
   }
   private enabled(on: boolean) {
@@ -512,7 +524,7 @@ class LineView implements Display {
     const site = this.route.sites[i];
     const result = await this.reader.collect(site, precise, valid);
     if (!valid()) return;
-    const { group, controls, skipped, contacts } = makeTower(
+    const { group, controls, skipped, contacts, inspect } = makeTower(
       site.id,
       result.items,
     );
@@ -523,6 +535,7 @@ class LineView implements Display {
       group.userData.id = site.id;
       this.root.add(group);
       this.detail = group;
+      this.inspectFoundation = inspect;
       this.neighbors.replace(i);
       group.updateWorldMatrix(true, true);
       this.contacts = contacts;

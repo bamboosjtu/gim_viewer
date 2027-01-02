@@ -503,12 +503,7 @@ function parseBoltValue(
   value: string,
   modPath: string,
   index: number,
-): {
-  spec: string;
-  length: number;
-  restFields: string[];
-  position: BoltPosition;
-} {
+): Omit<BoltRecord, "index"> {
   const semiIdx = value.indexOf(";");
   let seg1: string;
   let seg2: string;
@@ -541,7 +536,17 @@ function parseBoltValue(
     z: parseFloat(seg2Tokens[3]),
   };
 
-  return { spec, length, restFields, position };
+  const anchorMm = Number(seg1Tokens[9]);
+  const dimensions =
+    seg1Tokens.length === 12 &&
+    /^M\d+$/i.test(spec) &&
+    Number.isFinite(length) &&
+    length >= 0 &&
+    Number.isFinite(anchorMm) &&
+    anchorMm > 0
+      ? { projectionMm: length, anchorMm }
+      : {};
+  return { spec, length, ...dimensions, restFields, position };
 }
 
 // ============================================================================

@@ -44,3 +44,15 @@ export function lowerTemplate(
     }),
   };
 }
+
+/** Display fallback when no unique G point agrees with the string origin.
+ * Compare only lengths from this assembly. Never snap a string to a port. */
+export function stringPlacementScale(
+  heightMetres: number | undefined,
+  z: number,
+) {
+  if (!heightMetres || !(heightMetres > 0) || !(z > 0)) return;
+  const ratio = z / heightMetres;
+  if (ratio >= 1 / 3 && ratio <= 3) return 1000;
+  if (ratio >= 1000 / 3 && ratio <= 3000) return 1;
+}
