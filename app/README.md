@@ -78,7 +78,7 @@ npm run tauri -- android build --config src-tauri/tauri.probe.conf.json --target
 ## 密钥与存储
 
 Android 安装包不读取或内嵌 `.env` 密钥。首次安装的天地图密钥为空，用户在“地图设置”中手动配置，保存在应用私有目录；未配置时使用 OSM，在线底图失败仍可查看工程图。
-根目录 `.env` 的 `VITE_TIANDITU_KEY` 仅供 Vite 本机浏览器开发预览使用，开发路由不进入发布包。
+浏览器预览同样默认使用 OpenStreetMap。天地图密钥由用户在设置中填写，预览设置仅保存在本机浏览器中。
 旧格式设置中的密钥在升级时清除一次，避免沿用旧包自动写入的开发配置；新版手动配置正常保留。
 地图请求向所选底图服务发送用户配置的密钥和瓦片范围。
 工程保存于 Android 应用 filesDir 下 `projects/<sha256>/`：源 GIM、SQLite 文本来源与语义/预览缓存、metadata。SAF 流式复制和校验，原生解压受配额约束，Worker 建立对象与索引。

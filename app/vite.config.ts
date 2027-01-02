@@ -1,9 +1,10 @@
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig } from "vite";
 import { readFile, readdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { devTemplateFingerprint } from "./scripts/devTemplateFingerprint";
 export default defineConfig(({ mode }) => ({
   clearScreen: false,
+  envPrefix: "VITE_GIM_",
   resolve: { dedupe: ["three"] },
   server: { strictPort: true, fs: { allow: [".."] } },
   build: {
@@ -58,7 +59,6 @@ export default defineConfig(({ mode }) => ({
       name: "local-mobile-preview",
       configureServer(server) {
         // Development harness only. These routes are absent from production builds.
-        const env = loadEnv(mode, resolve(".."), "VITE_TIANDITU_KEY");
         server.middlewares.use(async (req, res, next) => {
           if (!req.url?.startsWith("/__dev/")) {
             next();
@@ -67,15 +67,6 @@ export default defineConfig(({ mode }) => ({
           res.setHeader("Content-Type", "application/json");
           res.setHeader("Cache-Control", "no-store");
           try {
-            if (req.url === "/__dev/settings") {
-              res.end(
-                JSON.stringify({
-                  tiandituKey: env.VITE_TIANDITU_KEY ?? "",
-                  baseLayer: "osm",
-                }),
-              );
-              return;
-            }
             if (req.url === "/__dev/samples") {
               const files = await readdir(resolve("../output/mobile-samples"));
               res.end(
@@ -90,7 +81,9 @@ export default defineConfig(({ mode }) => ({
             const header = req.url.match(/^\/__dev\/header\/(line0[1-6])$/);
             if (header) {
               const { open } = await import("node:fs/promises");
-              const file = await open(resolve(`../demo/${header[1]}.gim`));
+              const file = await open(
+                resolve(`../demo/lines/${header[1]}.gim`),
+              );
               try {
                 const bytes = Buffer.alloc(1024 * 1024);
                 const { bytesRead } = await file.read(

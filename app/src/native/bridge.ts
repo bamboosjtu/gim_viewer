@@ -90,7 +90,7 @@ export async function getSettings(): Promise<Settings> {
   const old = localStorage.getItem("gim-preview-settings");
   return old
     ? (JSON.parse(old) as Settings)
-    : fetch("/__dev/settings").then((r) => r.json() as Promise<Settings>);
+    : { tiandituKey: "", baseLayer: "osm" };
 }
 export async function saveSettings(settings: Settings): Promise<void> {
   if (native) return invokeCommand(MOBILE_COMMANDS.save_settings, { settings });

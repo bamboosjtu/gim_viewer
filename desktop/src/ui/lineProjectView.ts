@@ -955,10 +955,15 @@ function attachBasemapSwitcher(view: LineViewResources, mapData: LineMapData): v
   view.basemapLayerContext = { layerPanel, mapData };
   renderBasemapSwitcherIntoLayerPanel(view, layerPanel, mapData);
   if (!view.removeBasemapSettingsListener) {
-    // 设置面板保存天地图 Key 后，当前线路工程立即刷新底图按钮可用性；
-    // 若当前正使用天地图模式，下一次切换会带上新 Key（无需重新打开工程）。
-    const onSettingsChanged = () => {
+    const onSettingsChanged = (event: Event) => {
       if (!view.basemapLayerContext) return;
+      const detail = (event as CustomEvent<{ key?: string }>).detail;
+      if (detail?.key && detail.key !== 'tianditu.apiKey') return;
+      if (isTiandituMode(runtimeBasemapMode)) {
+        const mode = isTiandituKeyAvailable() ? runtimeBasemapMode : 'osm-online';
+        switchBasemap(view, mode, container, view.basemapLayerContext.mapData);
+        return;
+      }
       renderBasemapSwitcherIntoLayerPanel(
         view,
         view.basemapLayerContext.layerPanel,

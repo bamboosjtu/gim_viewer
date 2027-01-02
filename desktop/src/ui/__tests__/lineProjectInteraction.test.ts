@@ -129,12 +129,14 @@ it('restores the saved basemap on the first line view in a fresh window', async 
   const key = 'gim-line-basemap-mode';
   const previous = localStorage.getItem(key);
   try {
+    (await import('../../config/tianditu.js')).setTiandituKey('demo');
     localStorage.setItem(key, 'tianditu-terrain');
     await fixture();
     await vi.waitFor(() => expect(m.probe).toHaveBeenCalledWith(
       expect.anything(), expect.objectContaining({ basemapMode: 'tianditu-terrain' }),
     ));
   } finally {
+    (await import('../../config/tianditu.js')).setTiandituKey('');
     if (previous === null) localStorage.removeItem(key);
     else localStorage.setItem(key, previous);
   }

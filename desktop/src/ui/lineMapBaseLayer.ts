@@ -154,51 +154,9 @@ export async function createMapLibreProbe(
   options?.signal?.throwIfAborted();
 
   // ---- M4-A2 第 3 轮：底图模式选择 ----
-  // 优先级：tianditu-* > osm-online > empty
-  const basemapMode: LineBasemapMode = options?.basemapMode ?? 'empty';
-  const isOsmMode = basemapMode === 'osm-online';
-  const isTiandituSatelliteMode = basemapMode === 'tianditu-satellite';
-  const isTiandituTerrainMode = basemapMode === 'tianditu-terrain';
-  const isTiandituVectorMode = basemapMode === 'tianditu-vector';
-  // 在线 raster 模式（OSM + 天地图）都需要持续监听 tile error
-  const isOnlineRasterMode =
-    isOsmMode || isTiandituSatelliteMode || isTiandituTerrainMode || isTiandituVectorMode;
-  // 在线 raster 模式启用 attributionControl（© OpenStreetMap / © 天地图）
-  // MapLibre attributionControl 类型：false | AttributionControlOptions（不接受 true）
-  // 在线 raster 模式传 { compact: false } 始终展开 attribution；其他模式传 false 禁用
-
-  // ---- 天地图 key 检查（未配置时回退到 OSM） ----
-  let effectiveBasemapMode = basemapMode;
-  if (
-    (isTiandituSatelliteMode || isTiandituTerrainMode || isTiandituVectorMode) &&
-    !isTiandituKeyAvailable()
-  ) {
-    logger.warn('[MapLibre probe] 未配置天地图 API Key，回退到 OSM online');
-    effectiveBasemapMode = 'osm-online';
-  }
-  const useOsmStyle = effectiveBasemapMode === 'osm-online';
-  const useTiandituSatelliteStyle = effectiveBasemapMode === 'tianditu-satellite';
-  const useTiandituTerrainStyle = effectiveBasemapMode === 'tianditu-terrain';
-  const useTiandituVectorStyle = effectiveBasemapMode === 'tianditu-vector';
-
-  // 选择 style：
-  // - tianditu-satellite：img_w + cia_w 双图层
-  // - tianditu-terrain：ter_w + cta_w 双图层
-  // - tianditu-vector：vec_w + cva_w 双图层
-  // - osm-online：OSM raster style
-  // - empty / 其他：empty style（最终兜底）
-  let style: StyleSpecification;
-  if (useTiandituSatelliteStyle) {
-    style = createTiandituSatelliteStyle();
-  } else if (useTiandituTerrainStyle) {
-    style = createTiandituTerrainStyle();
-  } else if (useTiandituVectorStyle) {
-    style = createTiandituVectorStyle();
-  } else if (useOsmStyle) {
-    style = createOsmOnlineRasterStyle();
-  } else {
-    style = createEmptyLineMapStyle();
-  }
+  const mode = options?.basemapMode ?? 'empty';
+  const isOnlineRasterMode = mode !== 'empty';
+  const style = basemapStyle(mode);
 
   // 挂载点 div（底图层，z-index:0 在 Canvas overlay 之下）
   const mountDiv = document.createElement('div');
@@ -260,6 +218,10 @@ export async function createMapLibreProbe(
   // 在线 raster 模式（OSM + 天地图）下 tile error 计数 + 阈值触发 onBasemapUnavailable
   let onlineTileErrorCount = 0;
   let basemapUnavailableNotified = false;
+  const tileLoaded = (event: { tile?: { state: string } }) => {
+    if (event.tile?.state === 'loaded') onlineTileErrorCount = 0;
+  };
+  if (isOnlineRasterMode) map.on('sourcedata', tileLoaded);
   const ONLINE_TILE_ERROR_THRESHOLD = 12;
   // 在线 raster error listener 引用，destroy 时显式清理
   // 在线 raster 模式下 onLoad 不移除 error listener（需持续监听 load 后的 tile error），
@@ -381,7 +343,7 @@ export async function createMapLibreProbe(
             );
           }
           if (onlineTileErrorCount >= ONLINE_TILE_ERROR_THRESHOLD) {
-            notifyBasemapUnavailable(e);
+            notifyBasemapUnavailable(new Error(formatMapEvent(e)));
           }
           return;
         }
@@ -409,6 +371,7 @@ export async function createMapLibreProbe(
     // 初始化阶段 reject 时调用方尚未拿到 handle，destroyLineMapResources
     // 无法清理这个 mount。这里必须对 map、监听器、mount 和协议做回滚，
     // 否则线路→变电切换会留下不可见但仍占用 WebGL/DOM 的地理图层。
+    if (isOnlineRasterMode) map.off('sourcedata', tileLoaded);
     if (onlineErrorHandler) {
       try {
         map.off('error', onlineErrorHandler);
@@ -466,6 +429,7 @@ export async function createMapLibreProbe(
     destroy() {
       if (destroyed) return;
       destroyed = true;
+      if (isOnlineRasterMode) map.off('sourcedata', tileLoaded);
       mapAlive = false;
       mapResizeObserver?.disconnect();
       mapResizeObserver = null;
@@ -557,10 +521,15 @@ export async function createMapLibreProbe(
 
 /** 格式化 MapLibre 事件对象（用于错误消息） */
 function formatMapEvent(e: unknown): string {
-  if (e && typeof e === 'object' && 'error' in e) {
-    const err = (e as { error?: unknown }).error;
-    if (err instanceof Error) return err.message;
-    return String(err);
-  }
-  return String(e);
+  const err = e && typeof e === 'object' && 'error' in e ? e.error : e;
+  const message = err instanceof Error ? err.message : String(err);
+  return message.replace(/([?&]tk=)[^&\s]+/gi, '$1[redacted]');
+}
+
+function basemapStyle(mode: LineBasemapMode): StyleSpecification {
+  if (mode === 'empty') return createEmptyLineMapStyle();
+  if (mode === 'osm-online' || !isTiandituKeyAvailable()) return createOsmOnlineRasterStyle();
+  if (mode === 'tianditu-satellite') return createTiandituSatelliteStyle();
+  if (mode === 'tianditu-terrain') return createTiandituTerrainStyle();
+  return createTiandituVectorStyle();
 }

@@ -1,27 +1,4 @@
-/**
- * M4-A2 第 2/3 轮：MapLibre style 工厂。
- *
- * 提供六种 style：
- * - empty：纯色背景，不加载瓦片（兜底模式）
- * - osm-online：OpenStreetMap 在线 raster 底图（MVP 默认）
- * - tianditu-satellite：天地图卫星影像（img_w + cia_w 双图层）
- * - tianditu-terrain：天地图地形图（ter_w + cta_w 双图层）
- * - tianditu-vector：天地图矢量图（vec_w + cva_w 双图层）
- *
- * empty 模式包含一个 background 层，确保无瓦片时仍有底色。
- *
- * 天地图三种 style 采用"底图层 + 注记层"双 source 叠加设计：
- * - 底图层：img_w（卫星）/ ter_w（地形）/ vec_w（矢量），提供基础地图信息
- * - 注记层：cia_w / cta_w / cva_w，叠加中文地名、道路名等标注
- * 双 source 设计是天地图官方推荐的 MapLibre 集成方式（注记层透明背景）。
- *
- * osm-online / 天地图仅在开发阶段用于调试 overlay 与底图对齐：
- * - 不批量下载瓦片
- * - 不预取大范围瓦片
- * - 不缓存为离线包
- * - 必须显示 attribution
- */
-
+/** OSM 直接请求标准瓦片。天地图在用户配置密钥后按底图与注记两层加载。 */
 import type { StyleSpecification } from 'maplibre-gl';
 import {
   buildTiandituTileUrl,
@@ -65,19 +42,11 @@ export function createOsmOnlineRasterStyle(): StyleSpecification {
   return {
     version: 8,
     sources: {
-      // OSM 官方瓦片在部分网络下会整块超时/限流；下面垫一层同源 OSM 数据的
-      // CARTO 栅格，OSM 瓦片缺失时仍能看到底图，避免出现整块空白。
-      // 上层加载成功后完全覆盖 fallback，不影响正常 OSM 显示。
-      'osm-fallback': {
-        type: 'raster',
-        tiles: ['https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png'],
-        tileSize: 256,
-        attribution: '© OpenStreetMap contributors © CARTO',
-      },
       osm: {
         type: 'raster',
         tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
         tileSize: 256,
+        maxzoom: 19,
         attribution: '© OpenStreetMap contributors',
       },
     },
@@ -86,11 +55,6 @@ export function createOsmOnlineRasterStyle(): StyleSpecification {
         id: 'background',
         type: 'background',
         paint: { 'background-color': '#e6eaee' },
-      },
-      {
-        id: 'osm-fallback-raster',
-        type: 'raster',
-        source: 'osm-fallback',
       },
       {
         id: 'osm-raster',

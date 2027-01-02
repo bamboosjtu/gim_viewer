@@ -1,3 +1,5 @@
+import { isTiandituKeyAvailable } from './tianditu.js';
+
 /** 大于此值的 IFC 在加载队列中延后，并可按设置跳过非关键来源。 */
 export const LARGE_IFC_BYTES = 64 * 1024 * 1024;
 
@@ -73,7 +75,9 @@ export function setRuntimeBasemapMode(mode: LineBasemapMode): void {
 
 /** 重置运行时底图模式为用户上次选择（首次为编译期默认值）。 */
 export function resetRuntimeBasemapMode(): void {
-  runtimeBasemapMode = readStoredBasemapMode();
+  const mode = readStoredBasemapMode();
+  runtimeBasemapMode =
+    mode.startsWith('tianditu-') && !isTiandituKeyAvailable() ? LINE_BASEMAP_MODE : mode;
 }
 
 /**

@@ -1,6 +1,6 @@
 import { patrolAliases } from '../packages/patrol-core/workspace-entries.mjs';
 import { sdkAliases } from '../packages/gim-sdk/workspace-entries.mjs';
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig } from 'vite';
 import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,24 +18,7 @@ function packageVersion(name: string) {
 const fragmentsPkgVersion = packageVersion('@thatopen/fragments');
 const webIfcPkgVersion = packageVersion('web-ifc');
 
-export default defineConfig(({ mode }) => {
-  // npm 命令约定从 desktop/ 执行，但项目级配置文件位于仓库根目录。
-  // 统一 envDir 后，根目录 .env 中的 VITE_* 变量在 dev/build 两条路径中
-  // 都能被读取；同时兼容早期 desktop/.env 使用的 TIANDITU_APIKEY 命名，
-  // 避免用户已经配置 Key 却被静默判定为“未配置”。
-  const envRoot = resolve(__dirname, '..');
-  const rootEnv = loadEnv(mode, envRoot, '');
-  const desktopEnv = loadEnv(mode, __dirname, '');
-  const tiandituKey =
-    [
-      rootEnv.VITE_TIANDITU_KEY,
-      desktopEnv.VITE_TIANDITU_KEY,
-      desktopEnv.TIANDITU_APIKEY,
-      rootEnv.TIANDITU_APIKEY,
-    ]
-      .map((value) => String(value ?? '').trim())
-      .find(Boolean) ?? '';
-
+export default defineConfig(() => {
   return {
     plugins: [
       ifcImportReuse(__dirname, fragmentsPkgVersion),
@@ -51,16 +34,12 @@ export default defineConfig(({ mode }) => {
     ],
     worker: { format: 'es', plugins: () => [ifcImportReuse(__dirname, fragmentsPkgVersion)] },
     clearScreen: false,
-    // Vite 默认以 process.cwd()（desktop/）为 envDir；这里显式指向仓库根，
-    // 让根目录 .env 成为文档和实际行为一致的唯一推荐位置。
-    envDir: envRoot,
+    envPrefix: ['VITE_GIM_', 'VITE_ENABLE_MAPLIBRE'],
     // P2 评审 #7：注入实际安装版本（package.json 依赖声明是 semver 范围，补丁
     // 升级不改变范围字符串；Fragments 缓存键必须随实际安装版本变化）
     define: {
       __FRAGMENTS_PKG_VERSION__: JSON.stringify(fragmentsPkgVersion),
       __WEB_IFC_PKG_VERSION__: JSON.stringify(webIfcPkgVersion),
-      // 只映射天地图这一项；不把 desktop/.env 中的其它非 VITE 变量暴露到前端。
-      'import.meta.env.VITE_TIANDITU_KEY': JSON.stringify(tiandituKey),
     },
     resolve: {
       dedupe: ['three'],

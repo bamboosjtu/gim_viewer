@@ -291,6 +291,7 @@ export class MapWorkspace {
             type: "raster",
             tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
             tileSize: 256,
+            maxzoom: 19,
             attribution: "© OpenStreetMap contributors",
           },
         },
@@ -330,7 +331,7 @@ export class MapWorkspace {
         container: this.glElement,
         style: this.style(),
         ...this.camera,
-        attributionControl: { compact: true },
+        attributionControl: { compact: false },
         renderWorldCopies: false,
         maxZoom: 21,
       });
@@ -357,21 +358,36 @@ export class MapWorkspace {
       canvas: "工程图",
     }[this.base];
     this.status(`连接 ${baseLabel}…`, this.base);
-    map.on("load", () => {
-      if (token !== this.generation) return;
-      this.updateOverlay();
-    });
-    map.on("sourcedata", (e) => {
-      if (
-        token !== this.generation ||
-        !e.sourceId?.startsWith("tiles") ||
-        e.dataType !== "source" ||
-        !e.isSourceLoaded
-      )
-        return;
+    let ready = false;
+    let tileLoaded = false;
+    const reveal = () => {
+      if (!ready || !tileLoaded || token !== this.generation) return;
       clearTimeout(this.fallbackTimer);
       this.canvas.hidden = true;
       this.status(baseLabel, this.base);
+    };
+    map.on("load", () => {
+      if (token !== this.generation) return;
+      this.updateOverlay();
+      ready = true;
+      reveal();
+    });
+    map.on("sourcedata", (e) => {
+      const tile: unknown = e.tile;
+      if (
+        token !== this.generation ||
+        (e.sourceId !== "tiles" && e.sourceId !== "tiles0") ||
+        e.dataType !== "source" ||
+        !tile ||
+        typeof tile !== "object" ||
+        !("state" in tile) ||
+        tile.state !== "loaded"
+      )
+        return;
+      this.errors = 0;
+      if (tileLoaded) return;
+      tileLoaded = true;
+      reveal();
     });
     map.on("moveend", () => {
       if (token !== this.generation) return;
@@ -380,36 +396,45 @@ export class MapWorkspace {
     });
     map.on("render", () => this.updateLabel());
     map.on("click", (e) => {
-      if (!map.getLayer("towers")) return;
-      const found = map
-        .queryRenderedFeatures(
-          [
-            [e.point.x - 14, e.point.y - 14],
-            [e.point.x + 14, e.point.y + 14],
-          ],
-          { layers: ["towers", "crosses", "cross-paths", "spans"] },
-        )
-        .sort(
-          (a, b) =>
-            (a.properties?.kind === "tower"
-              ? 0
-              : a.properties?.kind === "cross"
-                ? 1
-                : 2) -
-            (b.properties?.kind === "tower"
-              ? 0
-              : b.properties?.kind === "cross"
-                ? 1
-                : 2),
-        );
-      const id: unknown = found.find((f) => f.properties?.id)?.properties?.id;
-      if (id && (typeof id === "string" || typeof id === "number"))
-        this.onSelect(String(id));
+      if (token === this.generation) this.selectAt(map, e.point);
     });
-    map.on("error", () => {
-      if (token === this.generation && ++this.errors >= 4) this.fallback(token);
+    map.on("error", (event) => {
+      const error: unknown = event.error;
+      if (
+        token !== this.generation ||
+        (error instanceof Error && /abort|cancel/i.test(error.message))
+      )
+        return;
+      if (++this.errors >= 4) this.fallback(token);
     });
     this.fallbackTimer = setTimeout(() => this.fallback(token), 10000);
+  }
+  private selectAt(map: GLMap, point: { x: number; y: number }) {
+    if (!map.getLayer("towers")) return;
+    const found = map
+      .queryRenderedFeatures(
+        [
+          [point.x - 14, point.y - 14],
+          [point.x + 14, point.y + 14],
+        ],
+        { layers: ["towers", "crosses", "cross-paths", "spans"] },
+      )
+      .sort(
+        (a, b) =>
+          (a.properties?.kind === "tower"
+            ? 0
+            : a.properties?.kind === "cross"
+              ? 1
+              : 2) -
+          (b.properties?.kind === "tower"
+            ? 0
+            : b.properties?.kind === "cross"
+              ? 1
+              : 2),
+      );
+    const id: unknown = found.find((f) => f.properties?.id)?.properties?.id;
+    if (id && (typeof id === "string" || typeof id === "number"))
+      this.onSelect(String(id));
   }
   private createRaster(token: number) {
     const style = this.style();
@@ -430,6 +455,7 @@ export class MapWorkspace {
       () => this.draw(),
       () => {
         if (token !== this.generation) return;
+        this.errors = 0;
         clearTimeout(this.fallbackTimer);
         this.status(label, this.base);
         const attribution = document.getElementById("fallback-attribution");
