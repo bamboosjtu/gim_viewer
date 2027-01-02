@@ -115,6 +115,7 @@ PHM 可引用 MOD、STL 或混合。没有证据表明它们固定构成某种 L
 ## GL 辅助来源
 
 同 UUID `.gl` 可与 DEV 形成 sidecar，包含 ConnectGuid、Direction、ConnectionRules、GimGeCableConcentration 等来源。存在辅助文件不代表它自动参与 SOLIDMODEL 主链。它的连接/空间字段与主几何事实分别保留，不能由相似 UUID 猜测主装配关系。
+`GimGeCableSymbolicCurve` 中的标注线、标高线和 `GimGeCableConcentration` 中的接线点可以作为辅助信息保留。单独的标注或接线点不能证明存在具有确定路径和管径的三维电缆。
 
 ## 实现与验证边界
 

@@ -122,7 +122,7 @@ IFC 的 web-ifc/RegionalIndex 范围是绝对 Y-up 米制；进入投影前统�
 - `engineeringService.test.ts`：投影插件接入工程组成；
 - 本地工程回归入口：`npm run test:local -- --build <原生构建清单>`，样本由开发者在私有注册表中登记。
 
-当前不证明：建筑轮廓的完整 Site→Building→Storey→Space 语义图谱、同 GUID 多文件 footprint 拆分/合并、真实桌面空间推断性能；这些仍是[问题与限制](../open-issues.md)中的未关闭项。
+当前推断不能恢复完整的场地、建筑、楼层和空间边界，也不能可靠地拆分或合并多个 IFC 文件中同一 GUID 的建筑轮廓。对工程树的影响见[问题与限制 L-15](../open-issues.md#变电模型浏览)。
 
 ## 相关文档
 

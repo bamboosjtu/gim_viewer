@@ -70,7 +70,7 @@
 - 同一 GUID 在多个 IFC 文件/足迹出现时，不按文件名强行合并；尚未完成按 footprint 拆分/合并。
 - 没有逐对象 `IFCGUID` 时，`spaces` 可能为空；这时只能使用楼层名、交付文件名或声明，不能宣称建筑已识别。
 - 几何轮廓兜底只处理“没有语义建筑路径”的构件/房间，规则和阈值见[空间推断](spatial-inference.md)。
-- 完整 Site/Building/Storey/Space 边界面、同 GUID footprint 边界和真实桌面验收仍未关闭，见[问题与限制](../open-issues.md)。
+- 这些限制对冷开和暖开都适用。空间证据不足时保留候选或未分类，见[问题与限制 L-15](../open-issues.md#变电模型浏览)。
 
 ## 验证
 

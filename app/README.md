@@ -39,7 +39,7 @@ rustup target add aarch64-linux-android x86_64-linux-android
 # 或：npm run tauri -- android build --target aarch64 --apk --debug
 ```
 
-已有 `src-tauri/gen/android/` 工程可直接构建。重新生成时应保留 SDK 与 Gradle 版本、备份禁用和数据提取规则等配置。调试 APK 用于安装验证，正式发布要求见[移动端验证范围](../docs/open-issues.md#移动端验证范围)。
+已有 `src-tauri/gen/android/` 工程可直接构建。重新生成时应保留 SDK 与 Gradle 版本、备份禁用和数据提取规则等配置。调试 APK 用于安装验证，正式发布要求见[Android 发布包验收](../docs/validation.md#android-发布包验收)。
 Release 开启 R8，并加载 Android 默认优化规则及项目的 Jackson 枚举反射保留规则；
 不能仅凭 Debug 启动成功认定 Release 可用。发布 APK 需用正式 keystore 签名。
 本地内部测试包使用 Android 调试证书签署优化 Release，供安装验收，不作为正式发布签名。

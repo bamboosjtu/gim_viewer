@@ -148,7 +148,7 @@ Three 通过公开 renderer 事件采集提交区间、帧/Pass 计数，不修�
 ## Windows 系统诊断适配
 
 `systemCapabilities` 探测本机 WPR、WPAExporter 和 PMC。探测结果只说明工具与计数器是否可用。`elevatedCaptureAvailable` 和 `actualCaptureVerified` 均为 `false`。
-[系统诊断模块](../../desktop/scripts/benchmarks/system-diagnostics.mjs)检查采集窗口和缓冲预算。配置有效时，系统录制返回 `unavailable` 和原因码 `authenticated-system-helper-required`。应用不会请求提权、生成 WPRP 或 ETL，也不提供 ETL 转换或 WPA 表格导出。CPU、堆、分配与 GPU 诊断独立运行。参见[诊断配置](../performance/benchmark.md#详细-trace-与-profile)与[已知限制](../open-issues.md)。
+[系统诊断模块](../../desktop/scripts/benchmarks/system-diagnostics.mjs)检查采集窗口和缓冲预算。配置有效时，系统录制返回 `unavailable` 和原因码 `authenticated-system-helper-required`。应用不会请求提权、生成 WPRP 或 ETL，也不提供 ETL 转换或 WPA 表格导出。CPU、堆、分配与 GPU 诊断独立运行。采集范围与使用条件见[诊断配置](../performance/benchmark.md#详细-trace-与-profile)。
 
 ### 自动表示与持久化计时
 
